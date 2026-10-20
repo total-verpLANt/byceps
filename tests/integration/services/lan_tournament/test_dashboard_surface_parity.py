@@ -157,8 +157,10 @@ def german_translations():
 
 
 @pytest.fixture(autouse=True)
-def german(monkeypatch, german_translations):
+def german(monkeypatch, german_translations, admin_app):
     """Read the catalogue as it stands, not the compiled one on disk."""
+    # An earlier test may have left its locale in the pushed app context.
+    flask_babel.refresh()
     monkeypatch.setattr(
         flask_babel.Domain,
         'get_translations',

@@ -16,6 +16,7 @@ SEEDING = 'tournament_seeding_service.py'
 QUALIFICATION = 'tournament_qualification_service.py'
 PARTICIPANT = 'tournament_participant_service.py'
 TEAM = 'tournament_team_service.py'
+RESTART = 'tournament_restart_service.py'
 REPOSITORY = 'tournament_repository.py'
 DASHBOARD_REPOSITORY = 'tournament_dashboard_repository.py'
 COORDINATION = 'tournament_dashboard_coordination_service.py'
@@ -336,6 +337,8 @@ PHASE = ('unit', 'test_phase_timing.py', 'test_generation_samples_one_time_and_r
 REMOVAL = ('unit', 'test_removal_timing.py', 'test_every_removal_owner_reconciles_or_is_a_self_service_owner')
 LIFECYCLE_TEST = ('integration', 'test_operational_lifecycle.py', 'test_preassigned_matches_begin_at_actual_start')
 CORRECTION = ('unit', 'test_result_timing_atomicity.py', 'test_a_correction_invalidates_the_downstream_before_the_retraction')
+RESTART_CLOCK = ('integration', 'test_tournament_restart_service.py', 'test_restart_from_ongoing_freezes_the_clock')
+RESTART_TEAM = ('integration', 'test_create_team_restart.py', 'test_create_team_with_restart_registers_the_captain_and_creates_the_team')
 
 OWNERS = {
     (MATCH, 'admin_set_and_confirm_match'): Owner(('time', 'reconcile'), (RESULT, RESULT_ATOMIC)),
@@ -360,6 +363,7 @@ OWNERS = {
     (PARTICIPANT, 'remove_participants_without_tickets'): Owner(('time', 'reconcile'), (REMOVAL,)),
     (TEAM, 'delete_team'): Owner(('time', 'reconcile'), (REMOVAL,)),
     (TEAM, 'remove_team_member'): Owner(('time', 'reconcile'), (REMOVAL,)),
+    (RESTART, 'create_team_with_restart'): Owner(('time', 'retire', 'reconcile'), (RESTART_CLOCK, RESTART_TEAM), site=(RESTART, 'restart_tournament_flush')),
 }
 
 # A commit owner that changes no timing fact, or whose hook is held by the
