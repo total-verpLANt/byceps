@@ -13,6 +13,7 @@ from byceps.util.result import Err, Ok, Result
 
 from . import (
     signals,
+    tournament_coin_service,
     tournament_domain_service,
     tournament_match_service,
     tournament_participant_service,
@@ -217,6 +218,37 @@ def restart_tournament_flush(
     )
 
 
+def _coin_roster_user_ids(
+    tournament: Tournament, captain_user_id: UserID
+) -> set[UserID]:
+    """Return the users a restart can re-bind, the captain included.
+
+    The restart clears the bracket, so every contestant that was out is
+    bound again: all active participants. Lock the matches first (the lock
+    order puts them before the coin accounts). Return an empty set while
+    coins are disabled.
+    """
+    if not tournament_coin_service.is_enabled(tournament.party_id):
+        return set()
+
+    tournament_repository.lock_matches_for_update(
+        [
+            m.id
+            for m in tournament_repository.get_matches_for_tournament(
+                tournament.id
+            )
+        ]
+    )
+    user_ids = {
+        p.user_id
+        for p in tournament_repository.get_participants_for_tournament(
+            tournament.id
+        )
+    }
+    user_ids.add(captain_user_id)
+    return user_ids
+
+
 def dispatch_restart_effects(
     outcome: RestartOutcome, initiator_id: UserID
 ) -> None:
@@ -241,12 +273,18 @@ def create_team_with_restart(
     description: str | None = None,
     image_url: str | None = None,
     join_code: str | None = None,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[tuple[TournamentTeam, TeamCreatedEvent], str]:
     """Create a team in a running tournament by restarting it.
 
     Every check that can refuse runs before the first deletion. The
     restart, the captain's registration and the team commit together, and
     the signals follow the commit.
+
+    The restart binds the coins of every contestant that was out. That
+    overbooks users whose freed coins went elsewhere, so it needs
+    `ack_coin_overbook` and a reason, and marks them.
     """
     if not confirm_restart:
         return Err(RESTART_NOT_CONFIRMED_ERROR)
@@ -270,6 +308,12 @@ def create_team_with_restart(
     tag, captain = validated.unwrap()
 
     if captain is None:
+        held = tournament_participant_service._refuse_if_substituted_out(
+            tournament_id, captain_user_id
+        )
+        if held.is_err():
+            return Err(held.unwrap_err())
+
         count_result = tournament_domain_service.validate_participant_count(
             tournament,
             tournament_repository.get_participant_count(tournament_id),
@@ -277,6 +321,10 @@ def create_team_with_restart(
         if count_result.is_err():
             return Err(count_result.unwrap_err())
 
+    free_before = tournament_coin_service.snapshot_free_flush(
+        tournament.party_id,
+        _coin_roster_user_ids(tournament, captain_user_id),
+    )
     restarted = restart_tournament_flush(
         tournament,
         reason=clean_reason,
@@ -298,6 +346,7 @@ def create_team_with_restart(
                 captain_user_id,
                 substitute_player=False,
                 team_id=None,
+                coin_cost_bound=tournament.coin_cost,
             )
         )
 
@@ -313,6 +362,17 @@ def create_team_with_restart(
     if created.is_err():
         return Err(created.unwrap_err())
     team = created.unwrap()
+
+    overbooked = tournament_coin_service.require_overbook_ack_flush(
+        tournament,
+        free_before,
+        acknowledged=ack_coin_overbook,
+        initiator_id=initiator_id,
+        reason=coin_overbook_reason,
+        trigger='create_team_with_restart',
+    )
+    if overbooked.is_err():
+        return Err(overbooked.unwrap_err())
 
     tournament_repository.commit_session()
 

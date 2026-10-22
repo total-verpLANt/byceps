@@ -4235,11 +4235,81 @@ def _unconfirm_match_flush(
     )
 
 
+def _coin_snapshot_flush(match_id: TournamentMatchID) -> dict[UserID, int]:
+    """Lock the tournament users' coin accounts and return their free coins.
+
+    Take it under the locks, before a change that can put a contestant
+    back in. Return `{}` and lock nothing while the party runs no coins.
+    On an exception the session has been rolled back.
+    """
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    try:
+        match = tournament_repository.find_match(_as_match_id(match_id))
+        if match is None:
+            return {}
+
+        tournament = tournament_repository.get_tournament(match.tournament_id)
+        if not tournament_coin_service.is_enabled(tournament.party_id):
+            return {}
+
+        participants = tournament_repository.get_participants_for_tournament(
+            tournament.id, include_removed=True
+        )
+        return tournament_coin_service.snapshot_free_flush(
+            tournament.party_id, {p.user_id for p in participants}
+        )
+    except Exception:
+        tournament_repository.rollback_session()
+        raise
+
+
+def _coin_gate_flush(
+    tournament_id: TournamentID,
+    before: Mapping[UserID, int],
+    *,
+    ack_coin_overbook: bool,
+    coin_overbook_reason: str | None,
+    initiator_id: UserID,
+    trigger: str,
+) -> Result[None, str]:
+    """Refuse the flushed change if it overbooks coins and is not acknowledged.
+
+    On `Err` or an exception the session has been rolled back.
+    """
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    if not before:
+        return Ok(None)
+
+    try:
+        gate = tournament_coin_service.require_overbook_ack_flush(
+            tournament_repository.get_tournament(tournament_id),
+            before,
+            acknowledged=ack_coin_overbook,
+            initiator_id=initiator_id,
+            reason=coin_overbook_reason,
+            trigger=trigger,
+        )
+    except Exception:
+        tournament_repository.rollback_session()
+        raise
+
+    if gate.is_err():
+        tournament_repository.rollback_session()
+        return Err(gate.unwrap_err())
+    return Ok(None)
+
+
 def unconfirm_match(
     match_id: TournamentMatchID,
     initiator_id: UserID,
     *,
     reason: str | None = None,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[None, str]:
     """Unconfirm a match and cascade-retract advanced contestants.
 
@@ -4252,9 +4322,14 @@ def unconfirm_match(
 
     With a `reason`, a `match-result-retracted` log entry is written
     in the same transaction.
+
+    A retraction can put an eliminated contestant back in and bind their
+    coins again. It needs `ack_coin_overbook` and a `coin_overbook_reason`
+    when that overbooks someone.
     """
     _lock_reachable_matches(match_id)
     changed_at = _begin_operation(match_id)
+    before = _coin_snapshot_flush(match_id)
 
     try:
         result = _unconfirm_match_flush(
@@ -4272,6 +4347,17 @@ def unconfirm_match(
     events, deleted_events, tournament_was_uncompleted, tournament_id = (
         result.unwrap()
     )
+
+    gate = _coin_gate_flush(
+        tournament_id,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger='unconfirm_match',
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
 
     timing = _reconcile_timing_flush(tournament_id, changed_at)
     if timing.is_err():
@@ -4659,6 +4745,8 @@ def correct_match_result(
     ) = None,
     ack_critical: bool = False,
     acknowledged_match_ids: Collection[TournamentMatchID] | None = None,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[tuple[CorrectionCase, bool], str]:
     """Correct a match result, with audit logging.
 
@@ -4671,6 +4759,10 @@ def correct_match_result(
     advances contestants are written in place: the match stays
     confirmed and nothing downstream is touched or needs an
     acknowledgement, so the case is `NO_DOWNSTREAM`.
+
+    A correction can put an eliminated contestant back in and bind
+    their coins again. It needs `ack_coin_overbook` and a
+    `coin_overbook_reason` when that overbooks someone.
 
     Return the case and whether corrected scores were applied.
     """
@@ -4808,6 +4900,7 @@ def correct_match_result(
         )
 
     tournament_id = subject.tournament_id
+    before = _coin_snapshot_flush(match_id)
 
     # The retraction strips the downstream matches and the correction may
     # put the same pairing back. Close their episodes first, so a
@@ -4898,6 +4991,17 @@ def correct_match_result(
         ) = apply_result.unwrap()
         confirmed_events = [confirmed_event]
         scores_applied = True
+
+    gate = _coin_gate_flush(
+        tournament_id,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger='correct_match_result',
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
 
     timing = _reconcile_timing_flush(tournament_id, changed_at)
     if timing.is_err():

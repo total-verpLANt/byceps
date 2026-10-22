@@ -42,7 +42,12 @@
   <p class="gv-me-seat">Nicht angemeldet</p>
   {%- endif %}
 
-  {%- if can_join %}
+  {%- if can_join and coin_join_blocked|default(false) %}
+  <div class="gv-panel-actions lt-coin-join">
+    <button type="button" class="gv-btn gv-primary" disabled aria-describedby="coin-join-reason">{{ _('Join tournament') }}</button>
+  </div>
+  <p class="gv-muted" id="coin-join-reason">{{ _('Not enough free coins.') }}</p>
+  {%- elif can_join %}
   <form class="gv-panel-actions" action="{{ url_for('.join', tournament_id=tournament.id) }}" method="post">
     <button type="submit" class="gv-btn gv-primary">{{ _('Join tournament') }}</button>
   </form>
@@ -51,6 +56,7 @@
     <button type="submit" class="gv-btn">{{ _('Leave tournament') }}</button>
   </form>
   {%- endif %}
+  {%- include 'site/lan_tournament/_waitlist.html' %}
 </section>
 
 {%- if is_team_tournament %}

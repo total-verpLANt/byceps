@@ -60,6 +60,11 @@ def collaborators():
         patch.object(tournament_service, 'signals') as signals,
         patch.object(tournament_service, 'tournament_match_service') as matches,
         patch.object(
+            tournament_service.tournament_coin_service,
+            'is_enabled',
+            return_value=False,
+        ),
+        patch.object(
             tournament_service.tournament_domain_service,
             'change_tournament_status',
             wraps=tournament_service.tournament_domain_service.change_tournament_status,

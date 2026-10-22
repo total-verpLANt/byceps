@@ -29,5 +29,9 @@
       <span>{{ gv_percent|round|int }} %</span>
       {%- endif %}
     </div>
+    {%- set gv_waiting = waitlist_count|default(0) %}
+    {%- if gv_waiting %}
+    <p class="ov-cap__wait">{{ gv_waiting }} {% if is_team_tournament %}{{ _('Players') }} {% endif %}{{ _('waiting') }}</p>
+    {%- endif %}
   </div>
 </section>

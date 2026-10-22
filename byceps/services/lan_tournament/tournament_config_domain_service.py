@@ -35,6 +35,7 @@ MAX_NAME_LENGTH = 80
 MAX_GAME_LENGTH = 80
 MAX_TEXT_LENGTH = 10_000
 MAX_COUNT = tournament_request_domain_service.MAX_PARTICIPANT_LIMIT
+MAX_COIN_COST = 10_000
 
 NAME_REQUIRED_ERROR = 'Please enter a name.'
 LENGTH_ERROR = 'At most %(max)d characters – currently %(length)d.'
@@ -67,6 +68,7 @@ PLAYOFF_KWARGS = (
 _WHOLE_NUMBER = ValidationMessage(WHOLE_NUMBER_ERROR)
 _AT_LEAST_ONE = ValidationMessage(NUMBER_AT_LEAST_ERROR, (('min', 1),))
 _AT_LEAST_TWO = ValidationMessage(AT_LEAST_TWO_ERROR)
+_AT_LEAST_ZERO = ValidationMessage(NUMBER_AT_LEAST_ERROR, (('min', 0),))
 
 # Field, lowest value, message below it, highest value.
 _COUNT_RULES = (
@@ -76,6 +78,7 @@ _COUNT_RULES = (
     ('max_teams', 1, _WHOLE_NUMBER, MAX_COUNT),
     ('min_players_in_team', 1, _WHOLE_NUMBER, MAX_COUNT),
     ('max_players_in_team', 1, _WHOLE_NUMBER, MAX_COUNT),
+    ('coin_cost', 0, _AT_LEAST_ZERO, MAX_COIN_COST),
     ('group_size_min', 2, _AT_LEAST_TWO, MAX_COUNT),
     (
         'group_size_max',
@@ -122,6 +125,7 @@ class TournamentConfigInput:
     max_teams: int | None = None
     min_players_in_team: int | None = None
     max_players_in_team: int | None = None
+    coin_cost: int | None = None
     point_table: list[int] | str | None = None
     advancement_count: int | None = None
     group_size_min: int | None = None
@@ -147,6 +151,7 @@ class TournamentConfig:
     start_time: datetime | None
     settings: tournament_domain_service.TournamentSettings
     points_carry_to_losers: bool | None
+    coin_cost: int
 
 
 def normalize_config(
@@ -383,6 +388,7 @@ def normalize_config(
             start_time=start_time,
             settings=settings,
             points_carry_to_losers=points_carry_to_losers,
+            coin_cost=config_input.coin_cost or 0,
         )
     )
 
@@ -468,6 +474,7 @@ def config_input_of(tournament: Tournament) -> TournamentConfigInput:
         max_teams=tournament.max_teams,
         min_players_in_team=tournament.min_players_in_team,
         max_players_in_team=tournament.max_players_in_team,
+        coin_cost=tournament.coin_cost,
         point_table=(
             list(tournament.point_table) if tournament.point_table else None
         ),

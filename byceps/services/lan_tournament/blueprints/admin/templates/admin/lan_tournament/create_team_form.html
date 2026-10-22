@@ -50,6 +50,11 @@
     {%- endif %}
     </div>
 
+    {%- if coin_stake|default(none) is not none %}
+    {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+    {{ ack_coin_overbook(coin_stake, 'restart', coin_ack_form, 'coin-ack-restart') }}
+    {%- endif %}
+
     {%- if restart_required %}
     {{ form_buttons(_('Restart tournament and create team'), icon='warning', color='danger', cancel_url=url_for('.teams_for_tournament', tournament_id=tournament.id)) }}
     {%- else %}

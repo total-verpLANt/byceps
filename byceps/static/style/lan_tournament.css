@@ -638,6 +638,158 @@
   color: var(--lt-muted);
 }
 
+.ov-cap__wait {
+  margin: 0.5rem 0 0;
+  text-align: right;
+  font-size: 0.78rem;
+  color: var(--lt-muted);
+}
+
+.lt-waitlist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.lt-waitlist p {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.lt-waitlist form {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .lt-waitlist form,
+  .lt-waitlist .button {
+    width: 100%;
+  }
+
+  .lt-waitlist .button {
+    min-height: 44px;
+  }
+}
+
+.ov-stamp--muted { color: var(--lt-muted); }
+
+/* The user's own coins and the join button disabled for lack of them. */
+.ov-coins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--lt-border);
+  background: var(--lt-card);
+}
+
+.ov-coins__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0;
+}
+
+.ov-coins__figures dt {
+  margin: 0 0 0.3rem;
+}
+
+.ov-coins__figures dd {
+  margin: 0;
+}
+
+.ov-coins__num--over {
+  color: var(--redDeep, var(--lt-brand-danger));
+}
+
+.lt-coin-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.lt-coin-join p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .lt-coin-join .button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* Substitutes: the candidate's offer box, the team page section and the
+   orga panel. `.lt-orga-panel textarea.form-control` does not reach the
+   first two. */
+.lt-substitute textarea.form-control {
+  height: auto;
+  min-height: 0;
+  resize: vertical;
+}
+
+.lt-substitute-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+.lt-substitute-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-substitute-item {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--lt-border);
+}
+
+.lt-substitute-item p {
+  margin: 0 0 0.35rem;
+}
+
+.lt-substitute-insert {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--lt-border);
+}
+
+.lt-substitute-decline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lt-substitute-decline .form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .lt-substitute-decline {
+    flex-wrap: wrap;
+  }
+
+  .lt-substitute-decline .form-control {
+    flex-basis: 100%;
+  }
+
+  .lt-substitute form,
+  .lt-substitute .button {
+    width: 100%;
+  }
+
+  .lt-substitute .button {
+    min-height: 44px;
+  }
+}
+
 .ov-label {
   display: inline-flex;
   align-items: center;

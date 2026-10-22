@@ -58,6 +58,33 @@ def no_seeding_draft():
         yield repo
 
 
+@pytest.fixture(autouse=True)
+def no_waitlist():
+    """Keep the waitlist expiry off the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_service'
+        '.tournament_waitlist_service'
+    ) as service:
+        yield service
+
+
+@pytest.fixture(autouse=True)
+def no_coins():
+    """Keep the coin reads of a start off the database."""
+    with (
+        patch(
+            'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+            return_value=False,
+        ),
+        patch(
+            'byceps.services.lan_tournament.tournament_coin_service'
+            '.has_conflicts',
+            return_value=(),
+        ),
+    ):
+        yield
+
+
 def _create_tournament(**kwargs) -> Tournament:
     defaults = {
         'id': TournamentID(generate_uuid()),

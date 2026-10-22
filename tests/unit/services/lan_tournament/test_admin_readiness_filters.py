@@ -79,6 +79,9 @@ def backend(site, monkeypatch):  # noqa: F811 -- imported fixture
         'start_gate',
         lambda _: SimpleNamespace(state='ready', notices=()),
     )
+    monkeypatch.setattr(
+        admin.tournament_coin_service, 'is_enabled', lambda _: False
+    )
     names, hover = Mock(return_value=({}, {})), Mock(return_value=({}, {}))
     monkeypatch.setattr(admin, 'build_contestant_name_lookups', names)
     monkeypatch.setattr(admin, 'build_hover_lookups', hover)

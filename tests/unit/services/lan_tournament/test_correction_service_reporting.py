@@ -10,6 +10,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from byceps.services.lan_tournament.models.tournament_match import (
     CorrectionCase,
     TournamentMatchID,
@@ -68,6 +70,16 @@ def _make_match() -> MagicMock:
 # ------------------------------------------------------------------ #
 # a failed correction is reported honestly
 # ------------------------------------------------------------------ #
+
+
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin gates of the engine away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
 
 
 def test_correct_match_result_error_states_nothing_changed_on_apply_failure():

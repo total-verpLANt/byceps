@@ -1,0 +1,33 @@
+{#- genial-verplant: the coins of the logged-in user -#}
+{%- from 'site/lan_tournament/_overview_icons.html' import render_coin_icon %}
+{%- set gv_coins = coin_balance %}
+{%- set gv_free = [gv_coins.free, 0]|max %}
+{%- set gv_tournament = tournament|default(none) if overview_mode|default(none) != 'personal' else none %}
+<section class="gv-coins" data-coin-standing>
+  <span class="gv-coins-icon">{{ render_coin_icon() }}</span>
+  <div class="gv-coins-text">
+    <h2>Deine Coins</h2>
+    {%- if gv_coins.free < 0 %}
+    <p class="gv-coins-over">Du hast mehr Coins gebunden, als du besitzt.</p>
+    {%- elif not gv_tournament %}
+    <p>Damit meldest du dich zu Turnieren an.</p>
+    {%- elif gv_tournament.coin_cost %}
+    <p>Dieses Turnier kostet {{ gv_tournament.coin_cost }} Coin{{ 's' if gv_tournament.coin_cost != 1 }}.</p>
+    {%- else %}
+    <p>Dieses Turnier ist kostenlos.</p>
+    {%- endif %}
+  </div>
+  <div class="gv-coins-stand">
+    <p><b{% if gv_coins.free < 0 %} class="gv-coins-over"{% endif %}>{{ gv_coins.free }}</b> von {{ gv_coins.total }} frei</p>
+    {%- if 0 < gv_coins.total <= 10 %}
+    <span class="gv-coins-pips" aria-hidden="true">
+      {%- for _ in range(gv_coins.total) %}<i{% if loop.index > gv_free %} class="is-bound"{% endif %}></i>{% endfor -%}
+    </span>
+    {%- elif gv_coins.total > 10 %}
+    <span class="gv-fill" aria-hidden="true"><i style="width: {{ (100 * gv_free / gv_coins.total)|round|int }}%"></i></span>
+    {%- endif %}
+    {%- if gv_coins.bound %}
+    <small>{{ gv_coins.bound }} gebunden</small>
+    {%- endif %}
+  </div>
+</section>

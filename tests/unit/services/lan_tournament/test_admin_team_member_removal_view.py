@@ -29,6 +29,12 @@ ADMIN_USER_ID = UserID(generate_uuid())
 _V = 'byceps.services.lan_tournament.blueprints.admin.views'
 
 
+def _V_CoinAck():
+    from byceps.services.lan_tournament.blueprints.admin.views import _CoinAck
+
+    return _CoinAck()
+
+
 @pytest.fixture(scope='module')
 def app():
     a = Flask(__name__)
@@ -47,6 +53,8 @@ def _patched_view():
         patch(f'{_V}.redirect_to'),
         patch(f'{_V}.tournament_team_service') as mock_team_svc,
         patch(f'{_V}._get_team_or_404', return_value=team),
+        patch(f'{_V}._get_tournament_or_404'),
+        patch(f'{_V}._coin_ack', return_value=_V_CoinAck()),
     ):
         yield {
             'flash_error': mock_flash_error,
@@ -76,7 +84,11 @@ def test_the_removal_names_the_acting_admin(app):
         _call(app)
 
     mocks['team_svc'].remove_team_member.assert_called_once_with(
-        TEAM_ID, MEMBER_USER_ID, initiator_id=ADMIN_USER_ID
+        TEAM_ID,
+        MEMBER_USER_ID,
+        initiator_id=ADMIN_USER_ID,
+        ack_coin_overbook=False,
+        coin_overbook_reason=None,
     )
     mocks['flash_success'].assert_called_once()
 

@@ -1,5 +1,10 @@
   {# Join/Leave buttons #}
-  {%- if can_join %}
+  {%- if can_join and coin_join_blocked|default(false) %}
+  <div class="block lt-coin-join">
+    <button type="button" class="button color-info" disabled aria-describedby="coin-join-reason">{{ _('Join tournament') }}</button>
+    <p class="dimmed" id="coin-join-reason">{{ _('Not enough free coins.') }}</p>
+  </div>
+  {%- elif can_join %}
   <div class="block">
     <form action="{{ url_for('.join', tournament_id=tournament.id) }}" method="post">
       <button type="submit" class="button color-info">{{ _('Join tournament') }}</button>
@@ -16,3 +21,5 @@
     <p class="dimmed">{{ _('You are registered for this tournament.') }}</p>
   </div>
   {%- endif %}
+
+  {%- include 'site/lan_tournament/_waitlist.html' %}

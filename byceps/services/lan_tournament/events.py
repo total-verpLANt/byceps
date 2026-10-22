@@ -12,10 +12,12 @@ from .models.tournament_match import (
     MatchSide,
     TournamentMatchID,
 )
+from .models.substitution import SubstitutionID
 from .models.tournament_participant import TournamentParticipantID
 from .models.tournament_request import TournamentRequestID
 from .models.tournament_status import TournamentStatus
 from .models.tournament_team import TournamentTeamID
+from .models.waitlist_entry import WaitlistEntryID
 
 
 # tournament
@@ -87,6 +89,56 @@ class ParticipantJoinedEvent(_BaseParticipantEvent):
 
 @dataclass(frozen=True, kw_only=True)
 class ParticipantLeftEvent(_BaseParticipantEvent):
+    pass
+
+
+# waitlist
+
+
+@dataclass(frozen=True, kw_only=True)
+class _BaseWaitlistEvent(_BaseTournamentEvent):
+    entry_id: WaitlistEntryID
+    user_id: UserID
+
+
+@dataclass(frozen=True, kw_only=True)
+class ParticipantWaitlistedEvent(_BaseWaitlistEvent):
+    pass
+
+
+@dataclass(frozen=True, kw_only=True)
+class ParticipantPromotedEvent(_BaseWaitlistEvent):
+    participant_id: TournamentParticipantID
+
+
+@dataclass(frozen=True, kw_only=True)
+class WaitlistPromotionSkippedEvent(_BaseWaitlistEvent):
+    reason: str
+
+
+# substitution
+
+
+@dataclass(frozen=True, kw_only=True)
+class _BaseSubstitutionEvent(_BaseTournamentEvent):
+    substitution_id: SubstitutionID
+    team_id: TournamentTeamID
+    outgoing_user_id: UserID
+    candidate_user_id: UserID
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubstitutionRequestedEvent(_BaseSubstitutionEvent):
+    pass
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubstitutionActivatedEvent(_BaseSubstitutionEvent):
+    pass
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubstitutionReturnedEvent(_BaseSubstitutionEvent):
     pass
 
 

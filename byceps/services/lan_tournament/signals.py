@@ -15,6 +15,14 @@ tournament_uncompleted    = lan_tournament_signals.signal('tournament-uncomplete
 participant_joined = lan_tournament_signals.signal('participant-joined')
 participant_left   = lan_tournament_signals.signal('participant-left')
 
+participant_waitlisted     = lan_tournament_signals.signal('participant-waitlisted')
+participant_promoted       = lan_tournament_signals.signal('participant-promoted')
+waitlist_promotion_skipped = lan_tournament_signals.signal('waitlist-promotion-skipped')
+
+substitution_requested = lan_tournament_signals.signal('substitution-requested')
+substitution_activated = lan_tournament_signals.signal('substitution-activated')
+substitution_returned  = lan_tournament_signals.signal('substitution-returned')
+
 team_created            = lan_tournament_signals.signal('team-created')
 team_deleted            = lan_tournament_signals.signal('team-deleted')
 team_member_joined      = lan_tournament_signals.signal('team-member-joined')

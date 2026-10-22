@@ -3,7 +3,7 @@ import logging
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import cast, NamedTuple, TYPE_CHECKING, TypeVar
+from typing import Any, cast, NamedTuple, TYPE_CHECKING, TypeVar
 from uuid import UUID
 
 from sqlalchemy import (
@@ -11,6 +11,7 @@ from sqlalchemy import (
     BigInteger,
     case,
     ColumnElement,
+    CursorResult,
     delete,
     extract,
     func,
@@ -212,6 +213,7 @@ def create_tournament(tournament: Tournament, *, commit: bool = True) -> None:
         playoff_qualifiers_per_group=tournament.playoff_qualifiers_per_group,
         playoff_qualifier_count=tournament.playoff_qualifier_count,
         playoff_release_mode=_enum_name(tournament.playoff_release_mode),
+        coin_cost=tournament.coin_cost,
     )
 
     db_tournament.position = tournament.position
@@ -294,6 +296,7 @@ def update_tournament(tournament: Tournament) -> None:
     db_tournament.playoff_release_mode = _enum_name(
         tournament.playoff_release_mode
     )
+    db_tournament.coin_cost = tournament.coin_cost
 
     db.session.commit()
 
@@ -712,6 +715,7 @@ def _db_tournament_to_tournament(
         operational_clock_activated_at=(
             db_tournament.operational_clock_activated_at
         ),
+        coin_cost=db_tournament.coin_cost,
     )
 
 
@@ -941,6 +945,10 @@ def create_participant(
         participant.created_at,
         substitute_player=participant.substitute_player,
         team_id=participant.team_id,
+        coin_cost_bound=participant.coin_cost_bound,
+        coin_overbooked_at=participant.coin_overbooked_at,
+        coin_overbooked_by=participant.coin_overbooked_by,
+        coin_overbook_reason=participant.coin_overbook_reason,
     )
 
     db.session.add(db_participant)
@@ -1202,8 +1210,14 @@ def reactivate_participant(
     substitute_player: bool,
     team_id: TournamentTeamID | None,
     created_at: datetime,
+    coin_cost_bound: int | None = None,
+    clear_coin_overbook: bool = True,
 ) -> None:
-    """Reactivate a soft-deleted participant."""
+    """Reactivate a soft-deleted participant.
+
+    `coin_cost_bound` of `None` keeps the stored snapshot. A stale
+    overbook marker is reset unless `clear_coin_overbook` is `False`.
+    """
     db_participant = db.session.get(DbTournamentParticipant, participant_id)
     if db_participant is None:
         raise ValueError(f'Unknown participant ID "{participant_id}"')
@@ -1212,7 +1226,81 @@ def reactivate_participant(
     db_participant.substitute_player = substitute_player
     db_participant.team_id = team_id
     db_participant.created_at = created_at
+    if coin_cost_bound is not None:
+        db_participant.coin_cost_bound = coin_cost_bound
+    if clear_coin_overbook:
+        db_participant.coin_overbooked_at = None
+        db_participant.coin_overbooked_by = None
+        db_participant.coin_overbook_reason = None
     db.session.flush()
+
+
+def set_participant_coin_overbooked_flush(
+    participant_id: TournamentParticipantID,
+    *,
+    at: datetime,
+    by: UserID,
+    reason: str,
+) -> bool:
+    """Mark the participant as administratively overbooked.
+
+    Flush only, caller commits. Return whether a row was updated.
+    """
+    result = cast(
+        CursorResult[Any],
+        db.session.execute(
+            update(DbTournamentParticipant)
+            .where(DbTournamentParticipant.id == participant_id)
+            .values(
+                coin_overbooked_at=at,
+                coin_overbooked_by=by,
+                coin_overbook_reason=reason,
+            )
+        ),
+    )
+    db.session.flush()
+    return result.rowcount == 1
+
+
+def rebind_live_participations_flush(party_id: PartyID) -> int:
+    """Snapshot the current coin cost on the live participations of the party.
+
+    Live rows belong to a tournament that is not completed or cancelled and
+    are not removed.
+    Flush only: the caller has locked the party's tournaments and commits.
+    Return the number of updated rows.
+    """
+    tournament_ids = db.session.scalars(
+        select(DbTournament.id).where(
+            DbTournament.party_id == party_id,
+            or_(
+                DbTournament.tournament_status.is_(None),
+                DbTournament.tournament_status.not_in(
+                    (
+                        TournamentStatus.COMPLETED.name,
+                        TournamentStatus.CANCELLED.name,
+                    )
+                ),
+            ),
+        )
+    ).all()
+    if not tournament_ids:
+        return 0
+
+    result = cast(
+        CursorResult[Any],
+        db.session.execute(
+            update(DbTournamentParticipant)
+            .where(
+                DbTournamentParticipant.tournament_id == DbTournament.id,
+                DbTournament.id.in_(tournament_ids),
+                DbTournamentParticipant.removed_at.is_(None),
+            )
+            .values(coin_cost_bound=DbTournament.coin_cost)
+        ),
+    )
+    db.session.flush()
+    return result.rowcount
 
 
 def get_participants_for_tournament(
@@ -1467,6 +1555,10 @@ def _db_participant_to_participant(
         team_id=db_participant.team_id,
         created_at=db_participant.created_at,
         removed_at=db_participant.removed_at,
+        coin_cost_bound=db_participant.coin_cost_bound,
+        coin_overbooked_at=db_participant.coin_overbooked_at,
+        coin_overbooked_by=db_participant.coin_overbooked_by,
+        coin_overbook_reason=db_participant.coin_overbook_reason,
     )
 
 

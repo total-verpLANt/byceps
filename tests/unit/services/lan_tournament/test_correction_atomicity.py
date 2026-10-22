@@ -12,6 +12,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from byceps.services.lan_tournament.models.tournament_match import (
     CorrectionCase,
     MatchInvitationID,
@@ -82,6 +84,16 @@ def _record(calls: list[str], tag: str):
         calls.append(tag)
 
     return send
+
+
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin gates of the engine away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
 
 
 @dataclass

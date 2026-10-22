@@ -27,8 +27,8 @@
     ],
     ['contestant_type', 'game_format', 'elimination_mode'],
     [
-      'req_map', 'min_players', 'max_players', 'min_teams', 'max_teams',
-      'min_players_in_team', 'max_players_in_team'
+      'req_map', 'min_players', 'max_players', 'coin_cost', 'min_teams',
+      'max_teams', 'min_players_in_team', 'max_players_in_team'
     ],
     [
       'score_ordering', 'point_table', 'group_size_min', 'group_size_max',
@@ -63,6 +63,7 @@
     pointTableMax: 64,
     pointValueMax: 999999999,
     countMax: 1024,
+    coinCostMax: 10000,
     playoffGroupMax: 255,
     lobbyMax: 255
   };
@@ -85,7 +86,8 @@
     min_teams: 'Min. teams',
     max_teams: 'Max. teams',
     min_players_in_team: 'Min. players per team',
-    max_players_in_team: 'Max. players per team'
+    max_players_in_team: 'Max. players per team',
+    'coin_cost': 'Coin cost'
   };
   var SUMMARY_LABELS = {
     SOLO: 'Solo',
@@ -441,7 +443,8 @@
     [
       ['min_players', 1], ['max_players', 1], ['min_teams', 1],
       ['max_teams', 1], ['min_players_in_team', 1],
-      ['max_players_in_team', 1], ['group_size_min', 2],
+      ['max_players_in_team', 1], ['coin_cost', 0, 'coinCostMax'],
+      ['group_size_min', 2],
       ['group_size_max', 2, 'lobbyMax'], ['advancement_count', 1],
       ['playoff_group_count', 1, 'playoffGroupMax'],
       ['playoff_qualifiers_per_group', 1], ['playoff_qualifier_count', 1]

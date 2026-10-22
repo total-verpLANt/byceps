@@ -43,6 +43,16 @@ PARTICIPANT_A = TournamentParticipantID(generate_uuid())
 
 
 @pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin gates of the engine away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def readiness_reset():
     pending_ids: tuple[MatchInvitationID, ...] = (MatchInvitationID(generate_uuid()),)
     def reset(match_id, *, occurred_at):

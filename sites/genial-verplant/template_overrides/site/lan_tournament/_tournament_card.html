@@ -74,6 +74,13 @@
     <span class="gv-fill" aria-hidden="true"><i style="width: {{ [gv_count * 100 // gv_limit, 100]|min }}%"></i></span>
       {%- endif %}
     {%- endif %}
+    {%- set gv_waiting = (waitlist_counts|default({})).get(tournament.id, 0) %}
+    {%- if gv_waiting %}
+    <div class="tournament-waiting">{{ gv_waiting }} {{ _('waiting') }}</div>
+    {%- endif %}
+    {%- if coins_enabled|default(false) and tournament.coin_cost %}
+    <div class="tournament-coins">{{ _('Coin cost') }}: {{ tournament.coin_cost }}</div>
+    {%- endif %}
     {%- if gv_open %}
     <a class="gv-event-go" href="{{ url_for('.view_match', match_id=gv_open.match.id) }}">Zum Match <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
     {%- endif %}

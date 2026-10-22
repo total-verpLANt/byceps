@@ -68,6 +68,16 @@ USER_ID = UserID(generate_uuid())
 
 
 @pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin gates of the engine away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def invitation_collaborators():
     """Isolate recipient storage and queue, retaining real engine adapters."""
     pending_ids: tuple[MatchInvitationID, ...] = (

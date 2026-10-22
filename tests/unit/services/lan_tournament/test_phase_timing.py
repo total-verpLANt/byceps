@@ -8,6 +8,7 @@ import pytest
 
 from byceps.services.lan_tournament import (
     tournament_match_service as engine,
+    tournament_coin_service as coins,
     tournament_operational_service as operational,
     tournament_qualification_service as qualification,
     tournament_repository as repo,
@@ -147,6 +148,7 @@ class Harness:
                 i: SimpleNamespace(screen_name=f'user-{i.int}') for i in ids
             },
         )
+        self.patch(coins, 'is_enabled', lambda party_id: False)
         self.traced(repo, 'lock_tournament_for_update', 'lock')
         self.traced(repo, 'commit_session', 'commit')
         self.traced(repo, 'rollback_session', 'rollback')
@@ -434,6 +436,7 @@ def _unrelease(
     monkeypatch.setattr(repo, 'retire_dashboard_matches_flush', mark('retire'))
     monkeypatch.setattr(repo, 'clear_playoff_release', mark('clear_release'))
     monkeypatch.setattr(repo, 'rollback_session', mark('rollback'))
+    monkeypatch.setattr(coins, 'is_enabled', lambda party_id: False)
     monkeypatch.setattr(engine, 'clear_bracket', mark('clear_bracket', []))
     monkeypatch.setattr(
         qualification.tournament_log_service, 'create_log_entry', mark('log')

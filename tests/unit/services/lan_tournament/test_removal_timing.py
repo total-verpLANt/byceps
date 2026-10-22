@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, UTC
 import inspect
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -54,6 +54,9 @@ from byceps.services.lan_tournament.models.tournament_team import (
 from byceps.services.lan_tournament.tournament_operational_domain_service import (  # noqa: E501
     derive_due_match_ids,
     pairing_key,
+)
+from byceps.services.lan_tournament.tournament_waitlist_service import (
+    PromotionOutcome,
 )
 from byceps.services.party.models import PartyID
 from byceps.services.user.models import User, UserID
@@ -351,6 +354,43 @@ class _World:
         return [
             call for call in self.manager.method_calls if str(call[0]) == name
         ]
+
+
+@pytest.fixture(autouse=True)
+def no_substitutions():
+    """Give the team removal paths no substitution to close."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_substitute_repository'
+        '.get_substitutions_for_team',
+        return_value=[],
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin gates of the engine away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def waitlist():
+    with (
+        patch(
+            'byceps.services.lan_tournament.tournament_participant_service.tournament_waitlist_repository'
+        ) as mock_waitlist_repo,
+        patch(
+            'byceps.services.lan_tournament.tournament_waitlist_service.promote_after_free_slot_flush',
+            return_value=PromotionOutcome(),
+        ),
+    ):
+        mock_waitlist_repo.count_open_entries.return_value = 0
+        mock_waitlist_repo.find_open_entry_by_user.return_value = None
+        yield mock_waitlist_repo
 
 
 @pytest.fixture

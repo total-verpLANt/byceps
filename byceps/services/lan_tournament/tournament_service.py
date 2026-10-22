@@ -13,6 +13,7 @@ from byceps.util.result import Err, Ok, Result
 
 from . import (
     signals,
+    tournament_coin_service,
     tournament_domain_service,
     tournament_match_service,
     tournament_image_service,
@@ -26,7 +27,10 @@ from . import (
     tournament_score_service,
     tournament_seeding_repository,
     tournament_seeding_service,
+    tournament_substitute_repository,
     tournament_team_service,
+    tournament_waitlist_repository,
+    tournament_waitlist_service,
 )
 from .db_error_helpers import extract_constraint_name
 from .models.bracket import Bracket
@@ -303,6 +307,7 @@ def create_tournament(
     creation_token: UUID | None = None,
     log_event_type: str | None = None,
     log_data: dict[str, Any] | None = None,
+    coin_cost: int = 0,
 ) -> Result[tuple[Tournament, TournamentCreatedEvent], str | ValidationMessage]:
     """Create a tournament.
 
@@ -417,6 +422,7 @@ def create_tournament(
         image_id=image_id,
         image_alt_text=image_alt_text,
         creation_token=creation_token,
+        coin_cost=coin_cost,
     )
 
     playoff_result = _validate_playoff_config(tournament)
@@ -545,6 +551,7 @@ def update_tournament(
     playoff_release_mode: PlayoffReleaseMode | None | _Unset = _UNSET,
     image_id: TournamentImageID | None | _Unset = _UNSET,
     image_alt_text: str | None | _Unset = _UNSET,
+    coin_cost: int | _Unset = _UNSET,
     initiator_id: UserID | None = None,
 ) -> Result[Tournament, str | ValidationMessage]:
     """Update a tournament.
@@ -566,10 +573,16 @@ def update_tournament(
     and applies `image_url`. Not passed, a changed `image_url` drops the
     stored image. Neither image field is under the status lock.
 
+    A `coin_cost` that is not passed keeps the stored cost. It is not
+    under the status lock; existing sign-ups keep their snapshot.
+
     The playoff fields follow `locked_playoff_fields`, not the status
     lock. With an `initiator_id`, a changed playoff field of an ongoing
     tournament tries the automatic release, since a new cut or release
     mode can make it due.
+
+    A raised (or removed) `max_players` fills the free slots from the
+    waitlist in the same transaction as the update.
     """
     if category is not None and not isinstance(category, TournamentCategory):
         return Err('Please choose a valid tournament category.')
@@ -665,6 +678,8 @@ def update_tournament(
         playoff_qualifier_count = tournament.playoff_qualifier_count
     if isinstance(playoff_release_mode, _Unset):
         playoff_release_mode = tournament.playoff_release_mode
+    if isinstance(coin_cost, _Unset):
+        coin_cost = tournament.coin_cost
 
     # Validate the playoff fields against the incoming structure.
     playoff_result = _validate_playoff_config(
@@ -816,6 +831,7 @@ def update_tournament(
         playoff_qualifiers_per_group=playoff_qualifiers_per_group,
         playoff_qualifier_count=playoff_qualifier_count,
         playoff_release_mode=playoff_release_mode,
+        coin_cost=coin_cost,
     )
 
     # A legacy row with an empty cut that is locked still saves other edits.
@@ -825,7 +841,20 @@ def update_tournament(
         tournament_repository.rollback_session()
         return Err(tournament_domain_service.FFA_CUT_REQUIRED_MSGID)
 
+    max_players_raised = tournament.max_players is not None and (
+        max_players is None or max_players > tournament.max_players
+    )
+    waitlist_outcome = tournament_waitlist_service.PromotionOutcome()
+
     try:
+        # The repository writer commits, so the promotion goes first: both
+        # land in one transaction, and a rollback takes both back.
+        if max_players_raised:
+            waitlist_outcome = (
+                tournament_waitlist_service.promote_after_free_slot_flush(
+                    updated, now=datetime.now(UTC), initiator_id=initiator_id
+                )
+            )
         tournament_repository.update_tournament(updated)
     except IntegrityError as e:
         tournament_repository.rollback_session()
@@ -835,6 +864,10 @@ def update_tournament(
     except Exception:
         tournament_repository.rollback_session()
         raise
+
+    tournament_waitlist_service.dispatch_promotion_signals(
+        tournament_id, waitlist_outcome, initiator=None
+    )
 
     event = TournamentUpdatedEvent(
         occurred_at=datetime.now(UTC),
@@ -913,15 +946,17 @@ def delete_tournament(
     3. Match contestants
     4. Matches
     5. Winner references (FK back to teams/participants)
-    6. Participants
-    7. Teams
-    8. Orga assignments, seeding drafts and qualification decisions
-    9. Tournament request link (`fk_lan_tournament_requests_created_
-       tournament_id` carries no ON DELETE; a request that produced
-       this tournament has its `created_tournament_id` cleared here,
-       and the clearing recorded in its own history, before the
-       tournament row that FK points at is removed)
-    10. Tournament itself
+    6. Waitlist entries
+    7. Substitutions
+    8. Participants
+    9. Teams
+    10. Orga assignments, seeding drafts and qualification decisions
+    11. Tournament request link (`fk_lan_tournament_requests_created_
+        tournament_id` carries no ON DELETE; a request that produced
+        this tournament has its `created_tournament_id` cleared here,
+        and the clearing recorded in its own history, before the
+        tournament row that FK points at is removed)
+    12. Tournament itself
     """
     tournament_repository.lock_tournament_for_update(tournament_id)
 
@@ -965,6 +1000,12 @@ def delete_tournament(
         )
         tournament_repository.clear_winner_for_tournament(
             tournament_id, commit=False
+        )
+        tournament_waitlist_repository.delete_entries_for_tournament_flush(
+            tournament_id
+        )
+        tournament_substitute_repository.delete_substitutions_for_tournament_flush(
+            tournament_id
         )
         tournament_repository.delete_participants_for_tournament(
             tournament_id, commit=False
@@ -1164,6 +1205,9 @@ def change_status(
     *,
     confirm_generated_layout: bool = False,
     allow_completed_reopen: bool = False,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
+    ack_coin_conflicts: bool = False,
 ) -> Result[tuple[Tournament, TournamentStatusChangedEvent], str]:
     """Change the tournament status.
 
@@ -1171,6 +1215,15 @@ def change_status(
     A plain round robin settled while it was not running completes on
     the change into ONGOING; the returned tournament still says ONGOING
     then.
+
+    Reopening registration fills the free slots from the waitlist. A
+    start or a cancel expires the open waitlist entries.
+
+    With coins enabled, a reopen binds the coins of the live
+    participants again: a reopen that overbooks one needs
+    `ack_coin_overbook` and a `coin_overbook_reason`. A start while a
+    participant has bound more coins than they own needs
+    `ack_coin_conflicts`.
     """
     tournament_repository.lock_tournament_for_update(tournament_id)
     tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
@@ -1257,6 +1310,13 @@ def change_status(
         if _ffa_round_zero_stall(tournament):
             tournament_repository.rollback_session()
             return Err(tournament_match_service.FFA_STALLS_ERROR)
+        if not ack_coin_conflicts and tournament_coin_service.has_conflicts(
+            tournament
+        ):
+            tournament_repository.rollback_session()
+            return Err(
+                tournament_coin_service.COIN_CONFLICT_START_ACK_REQUIRED_ERROR
+            )
 
     (event,) = result.unwrap()
 
@@ -1285,13 +1345,66 @@ def change_status(
             updated, winner_team_id=None, winner_participant_id=None
         )
 
+    free_before: dict[UserID, int] = {}
+    waitlist_outcome = tournament_waitlist_service.PromotionOutcome()
+
     try:
+        # A reopen binds the coins of the live participants again,
+        # also those of a removed row a substitution holds. Matches
+        # are locked before accounts, as in every other writer.
+        if (
+            tournament.tournament_status == TournamentStatus.COMPLETED
+            and new_status != TournamentStatus.COMPLETED
+            and tournament_coin_service.is_enabled(tournament.party_id)
+        ):
+            matches = (
+                tournament_repository.get_matches_for_tournament_ordered_fresh(
+                    tournament_id
+                )
+            )
+            tournament_repository.lock_matches_for_update(
+                [match.id for match in matches]
+            )
+            participants = (
+                tournament_repository.get_participants_for_tournament(
+                    tournament_id, include_removed=True
+                )
+            )
+            free_before = tournament_coin_service.snapshot_free_flush(
+                tournament.party_id, {p.user_id for p in participants}
+            )
+
         persisted = _persist_status_change_flush(
             tournament, updated, event, initiator_id
         )
         if persisted.is_err():
             tournament_repository.rollback_session()
             return Err(persisted.unwrap_err())
+
+        overbooked = tournament_coin_service.require_overbook_ack_flush(
+            updated,
+            free_before,
+            acknowledged=ack_coin_overbook,
+            initiator_id=initiator_id,
+            reason=coin_overbook_reason,
+            trigger='reopen',
+        )
+        if overbooked.is_err():
+            tournament_repository.rollback_session()
+            return Err(overbooked.unwrap_err())
+
+        # A start or a cancel ends the queue; a resume is not a start.
+        if is_start or new_status == TournamentStatus.CANCELLED:
+            tournament_waitlist_service.expire_open_entries_flush(
+                tournament, now=event.occurred_at, initiator_id=initiator_id
+            )
+        # Reopening registration frees the slots a closed phase kept.
+        if new_status == TournamentStatus.REGISTRATION_OPEN:
+            waitlist_outcome = (
+                tournament_waitlist_service.promote_after_free_slot_flush(
+                    updated, now=event.occurred_at, initiator_id=initiator_id
+                )
+            )
         tournament_repository.commit_session()
     except Exception:
         tournament_repository.rollback_session()
@@ -1302,6 +1415,9 @@ def change_status(
     change = persisted.unwrap()
     try:
         _dispatch_status_change_effects(tournament, event, initiator_id)
+        tournament_waitlist_service.dispatch_promotion_signals(
+            tournament_id, waitlist_outcome, initiator=None
+        )
     finally:
         tournament_readiness_service.dispatch_pending_invitations(
             change.pending_invitation_ids,

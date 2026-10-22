@@ -88,6 +88,9 @@ def route_environment(monkeypatch, make_user):
     monkeypatch.setattr(
         authz.tournament_orga_service, 'is_orga_for_tournament', is_orga
     )
+    monkeypatch.setattr(
+        admin_views.tournament_coin_service, 'is_enabled', lambda _: False
+    )
     monkeypatch.setattr(site_views, 'gettext', _translate)
     monkeypatch.setattr(admin_views, 'gettext', _translate)
     monkeypatch.setattr(view_utils, 'gettext', _translate)
@@ -192,6 +195,7 @@ def test_scoped_orga_reopen_form_flag_is_ignored(
         env.user.id,
         confirm_generated_layout=bool(confirmation),
         allow_completed_reopen=False,
+        ack_coin_conflicts=False,
     )
     if global_admin:
         env.is_orga.assert_not_called()
@@ -286,6 +290,9 @@ def test_admin_reopen_alone_passes_explicit_opt_in(
         env.user.id,
         confirm_generated_layout=bool(confirmation),
         allow_completed_reopen=allow_reopen,
+        ack_coin_overbook=False,
+        coin_overbook_reason=None,
+        ack_coin_conflicts=False,
     )
     status_title = expected_status.name.replace('_', ' ').title()
     assert _flashes(client) == [

@@ -133,6 +133,7 @@ def import_tournament_config(
         max_teams=settings.max_teams,
         min_players_in_team=settings.min_players_in_team,
         max_players_in_team=settings.max_players_in_team,
+        coin_cost=config.coin_cost,
         point_table=settings.point_table,
         advancement_count=settings.advancement_count,
         group_size_min=settings.group_size_min,

@@ -63,12 +63,24 @@
         <td class="bared">
           <div class="button-row is-compact is-right-aligned">
             <a href="{{ url_for('.update_team_form', team_id=team.id) }}" class="button is-compact" title="{{ _('Edit') }}">{{ render_icon('edit') }}</a>
-            <form action="{{ url_for('.delete_team', team_id=team.id) }}" method="post" style="display: inline;">
+            <form action="{{ url_for('.delete_team', team_id=team.id) }}" method="post" id="delete-team-{{ team.id }}" style="display: inline;">
               <button type="submit" class="button is-compact" title="{{ _('Delete') }}" onclick="return confirm('{{ _('Delete team?') }}');">{{ render_icon('delete') }}</button>
             </form>
           </div>
         </td>
       </tr>
+      {#- The box joins the delete form by its id; its row opens after a refusal. #}
+      {%- if coin_stake|default(none) is not none and coin_stake.get('delete:' ~ team.id) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      <tr>
+        <td colspan="4" class="bared">
+          <details{% if coin_team_id|default(none) == team.id|string %} open{% endif %}>
+            <summary>{{ _('Coins: confirm if deleting %(name)s overbooks a participant', name=team.name) }}</summary>
+            {{ ack_coin_overbook(coin_stake, 'delete:' ~ team.id, coin_ack_form if coin_team_id|default(none) == team.id|string else none, 'coin-ack-delete-' ~ loop.index, 'delete-team-' ~ team.id) }}
+          </details>
+        </td>
+      </tr>
+      {%- endif %}
       {%- endfor %}
     </tbody>
   </table>

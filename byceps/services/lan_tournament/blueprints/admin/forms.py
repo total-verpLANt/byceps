@@ -251,6 +251,9 @@ class _BaseForm(LocalizedForm):
                 max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
             ),
         ],
+        description=lazy_gettext(
+            'Team tournaments get a waitlist only with a participant limit.'
+        ),
     )
     min_teams = _CountField(
         lazy_gettext('Min. teams'),
@@ -303,6 +306,16 @@ class _BaseForm(LocalizedForm):
                 max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
             ),
         ],
+    )
+    coin_cost = _CountField(
+        lazy_gettext('Coin cost'),
+        validators=[
+            Optional(),
+            SafeNumberRange(
+                min=0, max=tournament_config_domain_service.MAX_COIN_COST
+            ),
+        ],
+        default=0,
     )
     point_table = StringField(
         lazy_gettext('Points by placement'),
@@ -657,6 +670,53 @@ class MatchCorrectionForm(LocalizedForm):
 
 
 class MatchUnconfirmForm(LocalizedForm):
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        validators=[InputRequired(), Length(max=2000), storable_text],
+    )
+
+
+class CoinOverbookForm(LocalizedForm):
+    """Carry the admin acknowledgement of a coin overbooking.
+
+    Both fields are optional: the page shows them only while the party
+    runs coins, and the service refuses an overbooking without them.
+    """
+
+    ack_coin_overbook = BooleanField(
+        lazy_gettext('Confirm the coin overbooking'),
+        validators=[Optional()],
+    )
+    coin_overbook_reason = TextAreaField(
+        lazy_gettext('Reason for the coin overbooking'),
+        validators=[Optional(), Length(max=500), storable_text],
+    )
+
+
+class WaitlistActionForm(LocalizedForm):
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        validators=[InputRequired(), Length(max=2000), storable_text],
+    )
+
+
+class SubstitutionActionForm(LocalizedForm):
+    """Carry the reason of a review decision.
+
+    Only a refusal or a return needs one: the view checks that, because
+    an approval shares the field.
+    """
+
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        validators=[Optional(), Length(max=2000), storable_text],
+    )
+
+
+class InsertSubstituteForm(AddTeamMemberForm):
+    outgoing_participant_id = SelectField(
+        lazy_gettext('Original player'), [InputRequired()]
+    )
     reason = TextAreaField(
         lazy_gettext('Reason'),
         validators=[InputRequired(), Length(max=2000), storable_text],

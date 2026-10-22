@@ -96,6 +96,16 @@ def app():
     return a
 
 
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin boxes of the view away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
 def _make_tournament(
     contestant_type: ContestantType = ContestantType.SOLO,
     game_format: GameFormat | None = GameFormat.ONE_V_ONE,

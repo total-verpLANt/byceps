@@ -79,6 +79,13 @@
             {{ participant_counts.get(tournament.id, 0) }} / {{ tournament.max_players }}
           </div>
           {%- endif %}
+          {%- set waiting_count = (waitlist_counts|default({})).get(tournament.id, 0) %}
+          {%- if waiting_count %}
+          <div class="tournament-start tournament-waiting">{{ waiting_count }} {{ _('waiting') }}</div>
+          {%- endif %}
+          {%- if coins_enabled|default(false) and tournament.coin_cost %}
+          <div class="tournament-start tournament-coins">{{ _('Coin cost') }}: {{ tournament.coin_cost }}</div>
+          {%- endif %}
           {%- if tournament.start_time %}
           <div class="tournament-start">
             {{ tournament.start_time|dateformat }}, {{ tournament.start_time|timeformat('short') }}

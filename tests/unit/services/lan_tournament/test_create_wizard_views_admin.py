@@ -117,6 +117,9 @@ def _post(
         mocks.tournament_svc = enter('tournament_service')
         mocks.request_svc = enter('tournament_request_service')
         mocks.create_form = enter('create_form')
+        mocks.coins_enabled = enter(
+            'tournament_coin_service.is_enabled', return_value=False
+        )
         mocks.build_refusal = enter(
             '_build_refusal', return_value={'lead': 'stub'}
         )
@@ -880,6 +883,7 @@ def test_validate_create_sets_body_limit_first(app):
 
     with (
         patch(f'{_V}.party_service') as mock_party_svc,
+        patch(f'{_V}.tournament_coin_service.is_enabled', return_value=False),
         patch(f'{_V}._build_create_form', side_effect=spy),
         app.test_request_context('/', method='POST', data=_VALID_DATA),
     ):

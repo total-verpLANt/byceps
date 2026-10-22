@@ -1,0 +1,233 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% from 'macros/admin.html' import render_extra_in_heading %}
+{% from 'macros/icons.html' import render_icon %}
+{% set current_page_party = party %}
+{% set current_tab = 'coins' %}
+{% set page_title = [_('LAN'), party.title, _('Coins')] %}
+
+{% macro render_bindings(bindings) -%}
+  {%- for binding in bindings -%}
+    <a href="{{ url_for('.view', tournament_id=binding.tournament_id) }}">{{ binding.tournament_name }}</a> ({{ binding.cost }}){% if not loop.last %}, {% endif %}
+  {%- endfor -%}
+{%- endmacro %}
+
+{% block head %}
+  <style>
+    .coins-num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .coins-box textarea {
+      margin-bottom: 0.25rem;
+    }
+    .coins-hint {
+      margin-top: 0.25rem;
+    }
+  </style>
+{%- endblock %}
+
+{% block body %}
+{%- set may_administrate = g.user.has_permission('lan_tournament.administrate') %}
+
+  <h1 class="title">{{ _('Coins') }}</h1>
+  <p class="lead">{{ _('Every user owns the default coins plus their adjustment. Joining a tournament binds its coin cost until the participant is out or the tournament ends.') }}</p>
+
+  <section class="box coins-box" id="coin-settings">
+    <h2>{{ _('Coin settings') }}</h2>
+    {%- if settings_line %}
+    <p class="dimmed">{{ settings_line }}</p>
+    {%- endif %}
+    {%- if not coins_enabled %}
+    <p>{{ _('Coins are off for this party. Participants see nothing about coins.') }}</p>
+    {%- endif %}
+    {%- if may_administrate %}
+    <form action="{{ url_for('.update_coin_settings', party_id=party.id) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="revision" value="{{ settings_form.revision }}">
+      <div class="form-control-block">
+        <label class="form-label"><input type="checkbox" name="enabled" value="1"{% if settings_form.enabled %} checked{% endif %}> {{ _('Enabled') }}</label>
+      </div>
+      <div class="form-control-block">
+        <label class="form-label" for="coin-default-coins">{{ _('Default coins per user') }}</label>
+        <input class="form-control" type="number" inputmode="numeric" min="0" max="10000" step="1" id="coin-default-coins" name="default_coins" value="{{ settings_form.default_coins }}" required>
+      </div>
+      {%- if settings_preview %}
+      <p><span class="tag is-danger">{{ render_icon('warning') }} {{ settings_preview }}</span></p>
+      {%- endif %}
+      <div class="form-control-block">
+        <label class="form-label"><input type="checkbox" name="confirm_overbook" value="1"{% if settings_form.confirm_overbook %} checked{% endif %}> {{ _('Confirm the coin overbooking') }}</label>
+        <div class="dimmed coins-hint">{{ _('Needed only if this action leaves a participant with more coins bound than they own.') }}</div>
+      </div>
+      <div class="button-row">
+        <button type="submit" class="button color-primary">{{ _('Save') }}</button>
+      </div>
+    </form>
+    {%- else %}
+    <p>
+      {%- if coins_enabled %}{{ render_icon('enabled') }}{% else %}<span class="dimmed">{{ render_icon('disabled') }}</span>{% endif %}
+      {{ _('Enabled') }} · {{ _('Default coins per user') }}: {{ settings_form.default_coins }}
+    </p>
+    {%- endif %}
+  </section>
+
+  {%- if coins_enabled %}
+
+  <section class="box coins-box" id="coin-conflicts">
+    <h2>{{ _('Conflicts') }} {{ render_extra_in_heading(conflict_rows|length + marked_rows|length) }}</h2>
+    {%- if not conflict_rows and not marked_rows %}
+    <p class="dimmed">{{ _('No conflicts.') }}</p>
+    {%- endif %}
+    {%- if conflict_rows %}
+    <p>{{ _('These participants have more coins bound than they own:') }}</p>
+    <table class="itemlist is-vcentered is-wide">
+      <thead>
+        <tr>
+          <th>{{ _('User') }}</th>
+          <th class="coins-num">{{ _('Total') }}</th>
+          <th class="coins-num">{{ _('Bound') }}</th>
+          <th class="coins-num">{{ _('Free') }}</th>
+          <th>{{ _('Bindings') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in conflict_rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td class="coins-num">{{ row.total }}</td>
+          <td class="coins-num">{{ row.bound }}</td>
+          <td class="coins-num"><span class="tag is-danger">{{ render_icon('warning') }} {{ row.free }}</span></td>
+          <td>{{ render_bindings(row.bindings) }}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    {%- endif %}
+    {%- if marked_rows %}
+    <h3>{{ _('Confirmed overbookings') }}</h3>
+    <table class="itemlist is-vcentered is-wide">
+      <thead>
+        <tr>
+          <th>{{ _('User') }}</th>
+          <th>{{ _('Tournament') }}</th>
+          <th>{{ _('Confirmed by') }}</th>
+          <th>{{ _('Date') }}</th>
+          <th>{{ _('Reason') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in marked_rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td><a href="{{ url_for('.view', tournament_id=row.tournament_id) }}">{{ row.tournament_name }}</a></td>
+          <td>{{ row.by if row.by else '' }}</td>
+          <td>{{ row.at|dateformat }}, {{ row.at|timeformat('short') }}</td>
+          <td>{{ row.reason if row.reason else '' }}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    {%- endif %}
+  </section>
+
+  {%- if may_administrate %}
+  <section class="box coins-box" id="coin-adjust">
+    <h2>{{ _('Adjust coins') }}</h2>
+    <form action="{{ url_for('.adjust_coins', party_id=party.id) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="expected_adjustment" value="{{ adjust_form.expected_adjustment }}">
+      <div class="form-control-block">
+        <label class="form-label" for="coin-adjust-user">{{ _('User') }}</label>
+        <input class="form-control" type="text" id="coin-adjust-user" name="user" value="{{ adjust_form.user }}" maxlength="64" autocomplete="off" required>
+        <div class="dimmed coins-hint">{{ _('Screen name or user ID') }}</div>
+      </div>
+      <div class="form-control-block">
+        <label class="form-label" for="coin-adjust-delta">{{ _('Adjustment') }}</label>
+        <input class="form-control" type="text" inputmode="numeric" pattern="(\+|-)?[0-9]{1,6}" id="coin-adjust-delta" name="delta" value="{{ adjust_form.delta }}" autocomplete="off" required>
+        <div class="dimmed coins-hint">{{ _('Positive values add coins, negative values remove them.') }}</div>
+      </div>
+      <div class="form-control-block">
+        <label class="form-label" for="coin-adjust-reason">{{ _('Reason') }}</label>
+        <textarea class="form-control" id="coin-adjust-reason" name="reason" rows="2" maxlength="500" required>{{ adjust_form.reason }}</textarea>
+      </div>
+      <div class="form-control-block">
+        <label class="form-label"><input type="checkbox" name="confirm_overbook" value="1"{% if adjust_form.confirm_overbook %} checked{% endif %}> {{ _('Confirm the coin overbooking') }}</label>
+        <div class="dimmed coins-hint">{{ _('Needed only if this action leaves a participant with more coins bound than they own.') }}</div>
+      </div>
+      <div class="button-row">
+        <button type="submit" class="button color-primary">{{ _('Adjust coins') }}</button>
+      </div>
+    </form>
+  </section>
+  {%- endif %}
+
+  <section class="box coins-box" id="coin-balances">
+    <h2>{{ _('Balances') }} {{ render_extra_in_heading(balance_rows|length) }}</h2>
+    {%- if balance_rows %}
+    <table class="itemlist is-vcentered is-wide">
+      <thead>
+        <tr>
+          <th>{{ _('User') }}</th>
+          <th class="coins-num">{{ _('Total') }}</th>
+          <th class="coins-num">{{ _('Bound') }}</th>
+          <th class="coins-num">{{ _('Free') }}</th>
+          <th>{{ _('Bindings') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in balance_rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td class="coins-num">{{ row.total }}</td>
+          <td class="coins-num">{{ row.bound }}</td>
+          <td class="coins-num">
+            {%- if row.is_conflict %}<span class="tag is-danger">{{ render_icon('warning') }} {{ row.free }}</span>{% else %}{{ row.free }}{% endif -%}
+          </td>
+          <td>{{ render_bindings(row.bindings) }}</td>
+          <td class="bared">
+            {%- if may_administrate %}
+            <a class="button is-compact" href="{{ url_for('.coins_for_party', party_id=party.id, user=row.name) }}#coin-adjust">{{ _('Adjust') }}</a>
+            {%- endif %}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    {%- else %}
+    <p class="dimmed">{{ _('Nobody holds coins or has an adjustment yet.') }}</p>
+    {%- endif %}
+  </section>
+
+  <section class="box coins-box" id="coin-adjustments">
+    <h2>{{ _('Recent adjustments') }}</h2>
+    {%- if adjustment_rows %}
+    <table class="itemlist is-vcentered is-wide">
+      <thead>
+        <tr>
+          <th>{{ _('Date') }}</th>
+          <th>{{ _('User') }}</th>
+          <th class="coins-num">{{ _('Adjustment') }}</th>
+          <th>{{ _('Reason') }}</th>
+          <th>{{ _('By') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in adjustment_rows %}
+        <tr>
+          <td>{{ row.at|dateformat }}, {{ row.at|timeformat('short') }}</td>
+          <td>{{ row.name }}</td>
+          <td class="coins-num">{{ '%+d'|format(row.delta) }}</td>
+          <td>{{ row.reason }}</td>
+          <td>{{ row.by }}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    {%- else %}
+    <p class="dimmed">{{ _('No adjustments yet.') }}</p>
+    {%- endif %}
+  </section>
+
+  {%- endif %}
+
+{%- endblock %}

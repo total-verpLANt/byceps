@@ -24,6 +24,9 @@ from byceps.services.lan_tournament.models.tournament_team import (
     TournamentTeam,
     TournamentTeamID,
 )
+from byceps.services.lan_tournament.tournament_waitlist_service import (
+    PromotionOutcome,
+)
 from byceps.services.party.models import PartyID
 from byceps.services.user.models import UserID
 from byceps.services.lan_tournament.tournament_match_service import (
@@ -40,11 +43,51 @@ PARTY_ID = PartyID('lan-2025')
 
 
 @pytest.fixture(autouse=True)
+def no_substitutions():
+    """Give the team removal paths no substitution to close."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_substitute_repository'
+        '.get_substitutions_for_team',
+        return_value=[],
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def audit_log():
     with patch(
         'byceps.services.lan_tournament.tournament_participant_service.tournament_log_service'
     ) as mock_log:
         yield mock_log.create_log_entry
+
+
+@pytest.fixture(autouse=True)
+def waitlist():
+    with (
+        patch(
+            'byceps.services.lan_tournament.tournament_participant_service.tournament_waitlist_repository'
+        ) as mock_waitlist_repo,
+        patch(
+            'byceps.services.lan_tournament.tournament_waitlist_service.promote_after_free_slot_flush',
+            return_value=PromotionOutcome(),
+        ),
+    ):
+        mock_waitlist_repo.count_open_entries.return_value = 0
+        mock_waitlist_repo.find_open_entry_by_user.return_value = None
+        yield mock_waitlist_repo
+
+
+@pytest.fixture(autouse=True)
+def coins():
+    with patch(
+        'byceps.services.lan_tournament.tournament_participant_service.tournament_coin_service'
+    ) as mock_coins:
+        mock_coins.require_free_coins_flush.side_effect = (
+            lambda tournament, user_id: Ok(tournament.coin_cost)
+        )
+        mock_coins.snapshot_free_flush.return_value = {}
+        mock_coins.require_overbook_ack_flush.return_value = Ok(())
+        yield mock_coins
 
 
 def _assert_removals_staged(audit_log, count):

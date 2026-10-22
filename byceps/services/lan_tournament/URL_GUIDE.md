@@ -376,7 +376,7 @@ All routes: `lan_tournament.administrate`. A seeding target is `initial` (defaul
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/participants`
 - **Method**: GET
 - **Permission**: `lan_tournament.view`
-- **Description**: Lists all participants with ticket status and team assignment
+- **Description**: Lists all participants with ticket status and team assignment, and the open waitlist in queue order (rank, user, joined at, a mark for a prioritized entry) with the Move to Head and Remove forms
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/participants`
 
 #### Add Participant Form
@@ -407,6 +407,24 @@ All routes: `lan_tournament.administrate`. A seeding target is `initial` (defaul
 - **Permission**: `lan_tournament.administrate`
 - **Description**: Bulk removes all participants who lack valid party tickets. In team tournaments, transfers captain roles before removal. During ONGOING status, uses soft-delete to preserve match history.
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/participants/remove_without_tickets`
+
+#### Move Waitlist Entry to Head (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/waitlist/<entry_id>/prioritize`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**:
+  - `reason`: Reason text (required, at most 2000 characters; it is written to the audit log)
+- **Description**: Moves an open waitlist entry to the head of the queue. The entry takes the next free place through the normal promotion order, so the ticket, account and capacity checks still apply: a place is never created outside the queue. If a place is free already, the entry takes it at once. An `entry_id` that belongs to another tournament answers "Waitlist entry not found." and changes nothing; a malformed `entry_id` is `404`. Redirects to the participants page after every outcome
+- **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/22222222-3333-4444-5555-666666666666/prioritize`
+
+#### Remove Waitlist Entry (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/waitlist/<entry_id>/remove`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**:
+  - `reason`: Reason text (required, at most 2000 characters; it is written to the audit log)
+- **Description**: Closes an open waitlist entry as removed. The same ownership rule as Move Waitlist Entry to Head applies. Redirects to the participants page after every outcome
+- **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/22222222-3333-4444-5555-666666666666/remove`
 
 ### Match Management (Admin)
 
@@ -594,6 +612,20 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **Description**: Allows user to unregister from a tournament (only during REGISTRATION_OPEN status)
 - **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/leave`
 
+#### Join Waitlist
+- **URL**: `/lan-tournaments/<tournament_id>/waitlist/join`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`)
+- **Description**: Puts the current user on the waitlist of a full tournament. Only during REGISTRATION_OPEN, with a valid ticket for the party, and only while the tournament is full (capacity is `max_players`; a tournament without `max_players` is never full and has no waitlist). Refused for a registered participant and for a user who is on the list already. When a place becomes free, the first eligible entry is registered automatically and the user gets a mail. The user is always the logged-in user, never a form field
+- **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/join`
+
+#### Leave Waitlist
+- **URL**: `/lan-tournaments/<tournament_id>/waitlist/leave`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`)
+- **Description**: Takes the current user off the waitlist. It works in every tournament status while the entry is open. If a promotion registered the user before the click, the page says so instead of reporting an error
+- **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/leave`
+
 ### Team Management (User)
 
 #### List Teams
@@ -769,6 +801,15 @@ Tournament orgas (and global administrators) run the seeding flow on the site. A
 | `/lan-tournaments/orga/tournaments/<tournament_id>/leaderboard/reopen` | POST | Reopen Leaderboard (`reason` required) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/advance_ffa_round` | POST | Advance FFA Round (Draft) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/generate_ffa_grand_final` | POST | Generate FFA Grand Final |
+
+### Orga Waitlist (Site)
+
+Tournament orgas (and global administrators) manage the waitlist of their tournament in the "Waitlist" panel of the tournament page. Both routes need `@login_required` and `@scoped_orga_required` (403 for anyone who may not administrate the tournament in the URL). The service looks the entry up by the pair (`tournament_id`, `entry_id`), so an `entry_id` of another tournament under this URL answers "Waitlist entry not found." and changes nothing; this lookup is the only guard against a cross-tournament entry, because `@scoped_orga_required` authorizes the URL's `tournament_id` alone. Behaviour, form field and audit entries match the admin routes of the same name (see Participant Management (Admin)). Both redirect to the tournament page after every outcome.
+
+| Route | Method | Admin counterpart |
+|-------|--------|-------------------|
+| `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/prioritize` | POST | Move Waitlist Entry to Head (`reason` required) |
+| `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/remove` | POST | Remove Waitlist Entry (`reason` required) |
 
 ### Orga Dashboard (Site)
 
@@ -979,6 +1020,7 @@ Currently, there are no dedicated REST API endpoints. All interactions happen th
 - `team_id`: UUID (e.g., `fedcba98-7654-3210-fedc-ba9876543210`)
 - `match_id`: UUID (e.g., `abcdef01-2345-6789-abcd-ef0123456789`)
 - `comment_id`: UUID (e.g., `11111111-2222-3333-4444-555555555555`)
+- `entry_id`: UUID of a waitlist entry (e.g., `22222222-3333-4444-5555-666666666666`)
 
 ---
 
@@ -1040,3 +1082,63 @@ This follows common web conventions where:
 
 **✅ Correct:**
 - `/lan-tournaments/...` (both admin and site use this prefix)
+
+## Substitution routes (admin)
+
+Admins manage the substitutions of a team on the admin team page (`/lan-tournaments/teams/<team_id>`, `lan_tournament.administrate` to act, `lan_tournament.view` to read): the counts of open rows, the substitutions of the team newest first with a status tag, the reasons and the actions that fit each status, and the "Insert a substitute" form. The four routes below are all POST, gated by `@permission_required('lan_tournament.administrate')`, and redirect to the team page after every outcome. A `substitution_id` that does not exist, belongs to another tournament or to another team than the URL's `team_id` answers 404. Every `Err` of the service is flashed through `gettext`.
+
+| Route | Method | Purpose |
+|---|---|---|
+| `/lan-tournaments/teams/<team_id>/substitutions/insert` | POST | Offer a player the place of a team member (form fields `outgoing_participant_id`, `screen_name`, `reason` required). Creates an offer, never an immediate swap: the player must accept it (source `ADMIN_DIRECT`). |
+| `/lan-tournaments/teams/<team_id>/substitutions/<substitution_id>/approve` | POST | Approve an `ACCEPTED` request (`reason` optional). A `REQUESTED` row is refused: "The candidate has not answered yet." |
+| `/lan-tournaments/teams/<team_id>/substitutions/<substitution_id>/reject` | POST | Close a `REQUESTED` or `ACCEPTED` row (`reason` required). This is also how an admin withdraws a request: only the requester can cancel their own request. |
+| `/lan-tournaments/teams/<team_id>/substitutions/<substitution_id>/return` | POST | Return the original player of an `ACTIVE` substitution and drop the substitute (`reason` required). |
+
+- Endpoints: `lan_tournament_admin.admin_insert_substitute`, `.admin_approve_substitution`, `.admin_reject_substitution`, `.admin_return_original`.
+- Approve and return are offered only while the tournament is `ONGOING` or `PAUSED`; the service refuses them otherwise ("Substitutions are possible only while the tournament is running."). Reject works in any status.
+- Audit entries (event types of the seeding audit log, with the original and the substitute in the Details cell): `participant-substitute-requested`, `-accepted`, `-declined`, `-cancelled`, `-rejected`, `-approved`, `-inserted` (an admin offer the player accepted), `-returned`.
+
+## Substitution routes (site and orga)
+
+A substitute takes the place of a team member in a running team tournament (`ONGOING` or `PAUSED`). Every route is a POST, redirects after every outcome and flashes `gettext(error_message)` of the service `Err`. The service owns every rule; the views only pass `g.user`. A request goes `REQUESTED` (awaiting the candidate), `ACCEPTED` (awaiting review), `ACTIVE` on approval. An orga insert is an offer the candidate's acceptance activates at once.
+
+### Candidate, requester and team (site, `@login_required`)
+
+| Route | Endpoint | Who | Redirects to |
+|-------|----------|-----|--------------|
+| `/lan-tournaments/<tournament_id>/teams/<team_id>/substitutions/request` | `lan_tournament.substitution_request` | the team captain (any member) or a member (themselves); form fields `outgoing_participant_id`, `screen_name`, optional `note` | the team page |
+| `/lan-tournaments/<tournament_id>/substitutions/<substitution_id>/accept` | `lan_tournament.substitution_accept` | the candidate only | the tournament page |
+| `/lan-tournaments/<tournament_id>/substitutions/<substitution_id>/decline` | `lan_tournament.substitution_decline` | the candidate only; optional `reason` | the tournament page |
+| `/lan-tournaments/<tournament_id>/substitutions/<substitution_id>/cancel` | `lan_tournament.substitution_cancel` | the requester only (`REQUESTED` and `ACCEPTED` rows); an orga closes a row through reject | the team page |
+
+- The candidate is named by screen name, never by ID. A name nobody carries gets the same answer as an ineligible player ("This player cannot be a substitute."), so the form does not tell which names exist or who plays where.
+- The candidate's offer box sits on the tournament page and shows to the candidate of a `REQUESTED` row only, while the tournament runs. The request form and the substitution history sit on the team page: the team members and the orga see the whole history, anyone else only the rows they are part of (requester, outgoing member, candidate).
+- A `substitution_id` of another tournament under this URL answers "Substitution not found." (404 on cancel): the service looks the row up by the pair (`tournament_id`, `substitution_id`).
+
+### Orga (site, `@login_required` and `@scoped_orga_required`)
+
+| Route | Endpoint | Form |
+|-------|----------|------|
+| `/lan-tournaments/orga/tournaments/<tournament_id>/substitutions/<substitution_id>/approve` | `lan_tournament.orga_approve_substitution` | optional `reason`; `ACCEPTED` rows only (a `REQUESTED` row answers "The candidate has not answered yet.") |
+| `/lan-tournaments/orga/tournaments/<tournament_id>/substitutions/<substitution_id>/reject` | `lan_tournament.orga_reject_substitution` | `reason` required; closes a `REQUESTED` or `ACCEPTED` row in any status |
+| `/lan-tournaments/orga/tournaments/<tournament_id>/substitutions/<substitution_id>/return` | `lan_tournament.orga_return_original` | `reason` required; `ACTIVE` rows only, while the tournament runs |
+| `/lan-tournaments/orga/tournaments/<tournament_id>/substitutions/insert` | `lan_tournament.orga_insert_substitute` | `outgoing_participant_id`, `screen_name`, `reason` required; creates an offer the candidate has to accept |
+
+The "Substitutions" panel on the tournament page lists the open and active rows with the counts "n awaiting the candidate, m awaiting review" and the actions that fit each status. It shows to orgas and global administrators only.
+
+## Coin routes (admin)
+
+The coin party page lives under the party, next to the dashboard and the maintenance tab: tab "Coins" (`id='coins'`, `lan_tournament.view`) of the admin layout. The page works for a party without a settings row (coins off): it then shows only the settings card, so an admin can turn coins on. The balances, conflicts, adjust form and recent adjustments appear while coins are on.
+
+| Route | Method | Permission | Purpose |
+|---|---|---|---|
+| `/lan-tournaments/for_party/<party_id>/coins` | GET | `lan_tournament.view` | The page. Optional `?user=<screen name or user ID>` prefills the adjust form with that user and the adjustment their account holds now. |
+| `/lan-tournaments/for_party/<party_id>/coins/settings` | POST | `lan_tournament.administrate` | Turn coins on or off and set the default coins. Fields `enabled`, `default_coins`, hidden `revision`, `confirm_overbook`, `csrf_token`. |
+| `/lan-tournaments/for_party/<party_id>/coins/adjust` | POST | `lan_tournament.administrate` | Add or remove coins of one user. Fields `user` (screen name or user ID), `delta` (signed whole number), `reason` (required), `confirm_overbook`, hidden `expected_adjustment`, `csrf_token`. |
+
+- Endpoints: `lan_tournament_admin.coins_for_party`, `.update_coin_settings`, `.adjust_coins`. An unknown `party_id` answers 404.
+- Both writes validate the dashboard CSRF token (`validate_dashboard_csrf`, field `csrf_token`); a missing or wrong token answers 403 and the page again with what was typed. Every field is untrusted.
+- A refusal renders the page again with what was sent and flashes `gettext(error_message)`: 403 (form check failed), 409 (stale: the settings `revision` or the account's `expected_adjustment` no longer matches), 422 (anything else). Success flashes and answers 303 to the page.
+- `expected_adjustment` is the adjustment of the user's account when the form was rendered: a double submit applies once and the second gets "The coins of this user changed meanwhile." Typing the name of a user whose adjustment is not 0 without `?user=` is refused the same way; the page then shows the current value.
+- Enabling coins or lowering the default coins needs `confirm_overbook` when it puts users over their coin budget ("This change puts N users over their coin budget."). The settings are never audited in the database; the adjustment history is the record of the coins an admin granted.
+- The participants page of a tournament shows the tag "Coin overbooking" next to a participant whose overbooking an admin confirmed, while coins are on. The audit event `participant-coin-overbooked` (label "Coin overbooking") shows the user, their free coins before and after, and the reason.

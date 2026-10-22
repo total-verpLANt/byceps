@@ -1,0 +1,55 @@
+{% from 'macros/icons.html' import render_icon %}
+
+{#- The coin overbooking box of an admin action. `stake` maps a box key to
+    the users that action puts at stake (`None` while the party runs no
+    coins); nothing renders without the key. `form` carries the values of
+    a refused submission, or `none`. `form_id` ties the inputs to a form
+    that holds the submit button elsewhere. -#}
+{%- macro ack_coin_overbook(stake, key, form, id, form_id=none) %}
+{%- set rows = stake.get(key) if stake is not none else none %}
+{%- if rows is not none %}
+<div class="notification color-warning lt-coin-ack" role="group" aria-labelledby="{{ id }}-title">
+  <p id="{{ id }}-title"><strong>{{ render_icon('warning') }} {{ _('Coin overbooking') }}</strong></p>
+  {%- if rows %}
+  <p>{{ _('This action can leave a participant with more coins bound than they own. Check the balances and confirm the overbooking only if it is intended.') }}</p>
+  <div style="overflow-x: auto;">
+    <table class="itemlist is-vcentered is-wide">
+      <thead>
+        <tr>
+          <th>{{ _('User') }}</th>
+          <th>{{ _('Total') }}</th>
+          <th>{{ _('Bound') }}</th>
+          <th>{{ _('Free') }}</th>
+          <th>{{ _('Bindings') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.balance.total }}</td>
+          <td>{{ row.balance.bound }}</td>
+          <td>
+            {%- if row.balance.free < 0 %}<span class="tag is-danger">{{ row.balance.free }}</span>{% else %}{{ row.balance.free }}{% endif -%}
+          </td>
+          <td>
+            {%- for binding in row.balance.bindings %}{{ binding.tournament_name }} ({{ binding.cost }}){% if not loop.last %}, {% endif %}{% else %}<span class="dimmed">&ndash;</span>{% endfor -%}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- else %}
+  <p>{{ _('Needed only if this action leaves a participant with more coins bound than they own.') }}</p>
+  {%- endif %}
+  <div class="form-control-block">
+    <label class="form-check-label"><input type="checkbox" name="ack_coin_overbook" value="y"{% if form_id %} form="{{ form_id }}"{% endif %}{% if form is not none and form.ack_coin_overbook.data %} checked{% endif %}> <span>{{ _('Confirm the coin overbooking') }}</span></label>
+  </div>
+  <div class="form-control-block{% if form is not none and form.coin_overbook_reason.errors %} invalid{% endif %}">
+    <label class="form-label" for="{{ id }}-reason">{{ _('Reason for the coin overbooking') }}</label>
+    <textarea class="form-control" name="coin_overbook_reason" id="{{ id }}-reason" rows="2" maxlength="500"{% if form_id %} form="{{ form_id }}"{% endif %}>{{ (form.coin_overbook_reason.data or '') if form is not none else '' }}</textarea>
+  </div>
+</div>
+{%- endif %}
+{%- endmacro %}

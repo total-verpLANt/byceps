@@ -34,6 +34,29 @@ ROOT = Path(__file__).resolve().parents[4]
 GENERIC = ROOT / 'byceps/services/lan_tournament/blueprints/site/templates'
 
 
+@pytest.fixture(autouse=True)
+def _no_waitlist_reads(monkeypatch):
+    monkeypatch.setattr(
+        views,
+        'tournament_waitlist_repository',
+        Mock(
+            get_open_entries=Mock(return_value=[]),
+            get_open_entries_for_user=Mock(return_value=[]),
+            count_open_entries_for_tournaments=Mock(return_value={}),
+            find_latest_closed_entry_by_user=Mock(return_value=None),
+        ),
+    )
+
+
+@pytest.fixture(autouse=True)
+def _no_coin_reads(monkeypatch):
+    monkeypatch.setattr(
+        views.tournament_coin_service,
+        'is_enabled',
+        Mock(return_value=False),
+    )
+
+
 @pytest.fixture
 def site(monkeypatch):
     app = Flask(__name__)

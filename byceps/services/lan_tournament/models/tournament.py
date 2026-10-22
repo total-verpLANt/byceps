@@ -72,6 +72,7 @@ class Tournament:
     operational_clock_elapsed_us: int = 0
     operational_clock_running_since: datetime | None = None
     operational_clock_activated_at: datetime | None = None
+    coin_cost: int = 0
 
     @property
     def has_playoffs(self) -> bool:

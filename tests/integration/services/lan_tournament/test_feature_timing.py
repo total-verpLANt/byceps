@@ -741,11 +741,13 @@ def test_installed_review_changes_are_atomic_and_independent_of_ack(
         assert installed == [], (module.__name__, installed)
 
     # No stored review fact: not in the ORM, not in the live schema.
+    # The approval columns of a substitution are not a match review.
     assert (
         _read(
             'SELECT table_name, column_name FROM information_schema.columns'
             ' WHERE table_schema = current_schema()'
             " AND table_name LIKE 'lan_tournament%'"
+            " AND table_name <> 'lan_tournament_substitutions'"
             " AND (column_name ILIKE '%dispute%'"
             " OR column_name ILIKE '%review%')"
         )

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -38,6 +39,9 @@ from byceps.services.lan_tournament.models.tournament_team import (
     TournamentTeam,
     TournamentTeamID,
 )
+from byceps.services.lan_tournament.tournament_waitlist_service import (
+    PromotionOutcome,
+)
 from byceps.services.party.models import PartyID
 from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok
@@ -48,6 +52,44 @@ from tests.helpers import generate_uuid
 NOW = datetime(2025, 6, 15, 14, 0, 0, tzinfo=UTC)
 TOURNAMENT_ID = TournamentID(generate_uuid())
 PARTY_ID = PartyID('lan-2025')
+
+
+@pytest.fixture(autouse=True)
+def waitlist():
+    with (
+        patch(
+            'byceps.services.lan_tournament.tournament_participant_service.tournament_waitlist_repository'
+        ) as mock_waitlist_repo,
+        patch(
+            'byceps.services.lan_tournament.tournament_waitlist_service.promote_after_free_slot_flush',
+            return_value=PromotionOutcome(),
+        ),
+    ):
+        mock_waitlist_repo.count_open_entries.return_value = 0
+        mock_waitlist_repo.find_open_entry_by_user.return_value = None
+        yield mock_waitlist_repo
+
+
+@pytest.fixture(autouse=True)
+def substitutions():
+    with patch(
+        'byceps.services.lan_tournament.tournament_participant_service.tournament_substitute_repository'
+    ) as mock_substitute_repo:
+        mock_substitute_repo.get_active_outgoing_participant_ids.return_value = set()
+        yield mock_substitute_repo
+
+
+@pytest.fixture(autouse=True)
+def coins():
+    with patch(
+        'byceps.services.lan_tournament.tournament_participant_service.tournament_coin_service'
+    ) as mock_coins:
+        mock_coins.require_free_coins_flush.side_effect = (
+            lambda tournament, user_id: Ok(tournament.coin_cost)
+        )
+        mock_coins.snapshot_free_flush.return_value = {}
+        mock_coins.require_overbook_ack_flush.return_value = Ok(())
+        yield mock_coins
 
 
 # -------------------------------------------------------------------- #
@@ -649,7 +691,7 @@ def test_admin_add_records_initiator_on_event(
     mock_repo.find_soft_deleted_participant_by_user.return_value = None
 
     # Use a sentinel for the initiator
-    initiator = object()
+    initiator = SimpleNamespace(id=UserID(generate_uuid()))
 
     result = tournament_participant_service.admin_add_participant(
         TOURNAMENT_ID, user_id, initiator=initiator

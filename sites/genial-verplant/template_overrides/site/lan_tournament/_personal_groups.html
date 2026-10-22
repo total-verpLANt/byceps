@@ -1,5 +1,6 @@
 {#- genial-verplant rows of the own tournaments, one card per entry -#}
-{%- set gv_shown = personal_groups.values()|map('length')|sum %}
+{%- set gv_waitlist = waitlist_entries|default([]) %}
+{%- set gv_shown = personal_groups.values()|map('length')|sum + gv_waitlist|length %}
 <div class="gv-mine">
  <div class="gv-mine-list">
   {%- for group, group_entries in personal_groups.items() %}
@@ -15,6 +16,7 @@
   {%- endfor %}
 </div>
 </div>
+{{ waitlist_section(gv_waitlist) }}
 {%- if not gv_shown %}
   {%- if total_count %}{% include 'lan_tournament/_category_empty.html' %}
   {%- else %}<p class="no-data-message">{{ _('You are not participating in any tournaments at this party.') }}</p>{% endif %}

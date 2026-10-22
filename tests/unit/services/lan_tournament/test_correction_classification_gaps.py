@@ -8,6 +8,8 @@ and share one lock discipline between the retraction entry points.
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.tournament_match import (
     CorrectionCase,
@@ -79,6 +81,16 @@ def _classify(subject, matches):
 # ------------------------------------------------------------------ #
 # DE bracket reset: GF M2 is deleted, not retracted
 # ------------------------------------------------------------------ #
+
+
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin gates of the engine away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
 
 
 def test_gf_m1_with_pending_gf_m2_is_reported_as_a_deletion():

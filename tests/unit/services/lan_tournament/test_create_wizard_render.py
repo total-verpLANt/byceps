@@ -9,6 +9,7 @@ import json
 import pathlib
 import re
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 from flask import Flask
@@ -137,6 +138,15 @@ def env():
 @pytest.fixture
 def ctx(app):
     with app.app_context(), app.test_request_context('/'):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
         yield
 
 
@@ -874,6 +884,7 @@ def test_build_create_wizard_context_keys(ctx):
         'server_banner',
         'refusal',
         'source_values',
+        'coins_enabled',
     }
     assert re.fullmatch(
         r'Europe/Berlin \(UTC\+0[12]:00\)', wizard['timezone_label']
@@ -902,6 +913,7 @@ def test_build_create_wizard_context_keys(ctx):
         'stagedImage',
         'firstErrorStep',
         'serverErrors',
+        'coinsEnabled',
         'strings',
     }
     assert config['sessionKey'] == 'lt-create:p1:r1'

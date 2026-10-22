@@ -1,0 +1,32 @@
+  {%- if coin_balance|default(none) %}
+  {%- include 'site/lan_tournament/_coin_standing.html' %}
+  {%- endif %}
+
+  {%- for offer in substitution_offers|default([]) %}
+  {%- set _offer = offer.substitution %}
+  <div class="box block lt-substitute" id="substitute-offer-{{ _offer.id }}">
+    <div class="lt-substitute-head">
+      <h2 class="title">{{ _('Substitute offer') }}</h2>
+      <span class="ov-stamp ov-stamp--info">{{ _('Awaiting your answer') }}</span>
+    </div>
+    {%- if _offer.source.name == 'ADMIN_DIRECT' %}
+    <p>{{ _('The orga team offers you the place of %(player)s in the team "%(team)s".', player=offer.outgoing, team=offer.team_name) }}</p>
+    <p class="dimmed">{{ _('If you accept, you join the team right away.') }}</p>
+    {%- else %}
+    <p>{{ _('The team "%(team)s" asks you to take the place of %(player)s.', team=offer.team_name, player=offer.outgoing) }}</p>
+    {%- if _offer.note %}
+    <p class="text-pre-wrap"><span class="dimmed">{{ _('Note') }}:</span> {{ _offer.note }}</p>
+    {%- endif %}
+    <p class="dimmed">{{ _('If you accept, an orga reviews the request before you join the team.') }}</p>
+    {%- endif %}
+    <div class="button-row">
+      <form action="{{ url_for('.substitution_accept', tournament_id=tournament.id, substitution_id=_offer.id) }}" method="post">
+        <button type="submit" class="button color-success">{{ _('Accept') }}</button>
+      </form>
+      <form action="{{ url_for('.substitution_decline', tournament_id=tournament.id, substitution_id=_offer.id) }}" method="post" class="lt-substitute-decline">
+        <input class="form-control" type="text" name="reason" size="24" maxlength="2000" aria-label="{{ _('Reason (optional)') }}" placeholder="{{ _('Reason (optional)') }}">
+        <button type="submit" class="button color-danger">{{ _('Decline') }}</button>
+      </form>
+    </div>
+  </div>
+  {%- endfor %}

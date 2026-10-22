@@ -38,6 +38,10 @@
         <div class="ov-cap__bar ov-cap__bar--{{ 'full' if percentage >= 100 else 'scarce' if percentage >= 70 else 'available' }}" aria-hidden="true"><i style="width: {{ percentage|round|int }}%"></i></div>
         <p class="ov-cap__pct">{{ percentage|round|int }} %</p>
         {%- endif %}
+        {%- set waiting_count = waitlist_count|default(0) %}
+        {%- if waiting_count %}
+        <p class="ov-cap__wait">{{ waiting_count }} {% if is_team_tournament %}{{ _('Players') }} {% endif %}{{ _('waiting') }}</p>
+        {%- endif %}
       </div>
     </div>
   </header>

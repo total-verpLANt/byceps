@@ -1,0 +1,293 @@
+"""
+byceps.services.lan_tournament.tournament_waitlist_repository
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"""
+
+from collections.abc import Collection
+from datetime import datetime
+from typing import Any, cast
+
+from sqlalchemy import CursorResult, delete, func, select, update
+from sqlalchemy.sql.dml import Update
+
+from byceps.database import db
+from byceps.services.user.models import UserID
+from byceps.util.uuid import generate_uuid7
+
+from .dbmodels.waitlist_entry import DbTournamentWaitlistEntry
+from .models.tournament import TournamentID
+from .models.waitlist_entry import (
+    WaitlistCloseReason,
+    WaitlistEntry,
+    WaitlistEntryID,
+)
+
+
+def create_entry_flush(
+    tournament_id: TournamentID, user_id: UserID, created_at: datetime
+) -> WaitlistEntry:
+    """Queue the user for the tournament (flush only, caller commits)."""
+    db_entry = DbTournamentWaitlistEntry(
+        WaitlistEntryID(generate_uuid7()),
+        tournament_id,
+        user_id,
+        created_at,
+    )
+    db.session.add(db_entry)
+    db.session.flush()
+    return _db_entity_to_entry(db_entry)
+
+
+def find_open_entry_by_user(
+    tournament_id: TournamentID, user_id: UserID
+) -> WaitlistEntry | None:
+    """Return the user's open entry, or `None` if there is none."""
+    db_entry = db.session.scalars(
+        select(DbTournamentWaitlistEntry)
+        .filter_by(tournament_id=tournament_id, user_id=user_id)
+        .where(DbTournamentWaitlistEntry.closed_at.is_(None))
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if db_entry is None:
+        return None
+    return _db_entity_to_entry(db_entry)
+
+
+def find_open_entry(
+    tournament_id: TournamentID, entry_id: WaitlistEntryID
+) -> WaitlistEntry | None:
+    """Return the open entry, or `None` if it is closed, unknown or
+    belongs to another tournament.
+    """
+    db_entry = db.session.scalars(
+        select(DbTournamentWaitlistEntry)
+        .filter_by(tournament_id=tournament_id, id=entry_id)
+        .where(DbTournamentWaitlistEntry.closed_at.is_(None))
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if db_entry is None:
+        return None
+    return _db_entity_to_entry(db_entry)
+
+
+def find_latest_closed_entry_by_user(
+    tournament_id: TournamentID, user_id: UserID
+) -> WaitlistEntry | None:
+    """Return the user's most recently closed entry, or `None`."""
+    db_entry = db.session.scalars(
+        select(DbTournamentWaitlistEntry)
+        .filter_by(tournament_id=tournament_id, user_id=user_id)
+        .where(DbTournamentWaitlistEntry.closed_at.is_not(None))
+        .order_by(
+            DbTournamentWaitlistEntry.closed_at.desc(),
+            DbTournamentWaitlistEntry.id.desc(),
+        )
+        .limit(1)
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if db_entry is None:
+        return None
+    return _db_entity_to_entry(db_entry)
+
+
+def get_open_entries(
+    tournament_id: TournamentID, *, for_update: bool = False
+) -> list[WaitlistEntry]:
+    """Return the open entries in promotion order: the most recently
+    prioritized first, then first come, first served.
+
+    With `for_update`, lock the rows; the caller must hold the
+    tournament lock.
+    """
+    stmt = (
+        select(DbTournamentWaitlistEntry)
+        .filter_by(tournament_id=tournament_id)
+        .where(DbTournamentWaitlistEntry.closed_at.is_(None))
+        .order_by(
+            DbTournamentWaitlistEntry.prioritized_at.is_(None),
+            DbTournamentWaitlistEntry.prioritized_at.desc(),
+            DbTournamentWaitlistEntry.created_at,
+            DbTournamentWaitlistEntry.id,
+        )
+        .execution_options(populate_existing=True)
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    db_entries = db.session.scalars(stmt).all()
+    return [_db_entity_to_entry(db_entry) for db_entry in db_entries]
+
+
+def get_open_entries_for_user(
+    user_id: UserID, tournament_ids: Collection[TournamentID]
+) -> list[WaitlistEntry]:
+    """Return the user's open entries in those tournaments."""
+    if not tournament_ids:
+        return []
+    db_entries = db.session.scalars(
+        select(DbTournamentWaitlistEntry)
+        .filter_by(user_id=user_id)
+        .where(
+            DbTournamentWaitlistEntry.tournament_id.in_(tournament_ids),
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+        .order_by(
+            DbTournamentWaitlistEntry.created_at,
+            DbTournamentWaitlistEntry.id,
+        )
+        .execution_options(populate_existing=True)
+    ).all()
+    return [_db_entity_to_entry(db_entry) for db_entry in db_entries]
+
+
+def prioritize_entry_flush(
+    entry_id: WaitlistEntryID, *, at: datetime, by: UserID
+) -> bool:
+    """Move the open entry to the head of the queue (flush only).
+
+    Return whether an open entry was updated.
+    """
+    num_updated = _execute_update_flush(
+        update(DbTournamentWaitlistEntry)
+        .where(
+            DbTournamentWaitlistEntry.id == entry_id,
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+        .values(prioritized_at=at, prioritized_by=by)
+    )
+    return num_updated == 1
+
+
+def count_open_entries(tournament_id: TournamentID) -> int:
+    """Return the number of open entries of the tournament."""
+    return (
+        db.session.scalar(
+            select(func.count(DbTournamentWaitlistEntry.id))
+            .filter_by(tournament_id=tournament_id)
+            .where(DbTournamentWaitlistEntry.closed_at.is_(None))
+        )
+        or 0
+    )
+
+
+def count_open_entries_for_tournaments(
+    tournament_ids: Collection[TournamentID],
+) -> dict[TournamentID, int]:
+    """Return the open entry count per tournament in a single query;
+    tournaments without open entries are omitted.
+    """
+    if not tournament_ids:
+        return {}
+    rows = (
+        db.session.execute(
+            select(
+                DbTournamentWaitlistEntry.tournament_id,
+                func.count(DbTournamentWaitlistEntry.id),
+            )
+            .where(
+                DbTournamentWaitlistEntry.tournament_id.in_(tournament_ids),
+                DbTournamentWaitlistEntry.closed_at.is_(None),
+            )
+            .group_by(DbTournamentWaitlistEntry.tournament_id)
+        )
+        .tuples()
+        .all()
+    )
+    return dict(rows)
+
+
+def close_entry_flush(
+    entry_id: WaitlistEntryID,
+    *,
+    reason: WaitlistCloseReason,
+    closed_at: datetime,
+    closed_by: UserID | None,
+) -> bool:
+    """Close the open entry (flush only).
+
+    Return whether an open entry was closed.
+    """
+    num_updated = _execute_update_flush(
+        update(DbTournamentWaitlistEntry)
+        .where(
+            DbTournamentWaitlistEntry.id == entry_id,
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+        .values(
+            closed_at=closed_at,
+            close_reason=reason.value,
+            closed_by=closed_by,
+        )
+    )
+    return num_updated == 1
+
+
+def close_open_entries_for_tournament_flush(
+    tournament_id: TournamentID,
+    *,
+    reason: WaitlistCloseReason,
+    closed_at: datetime,
+    closed_by: UserID | None,
+) -> int:
+    """Close all open entries of the tournament (flush only).
+
+    Return the number of closed entries.
+    """
+    return _execute_update_flush(
+        update(DbTournamentWaitlistEntry)
+        .where(
+            DbTournamentWaitlistEntry.tournament_id == tournament_id,
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+        .values(
+            closed_at=closed_at,
+            close_reason=reason.value,
+            closed_by=closed_by,
+        )
+    )
+
+
+def set_entry_skip_flush(
+    entry_id: WaitlistEntryID, *, reason: str, at: datetime
+) -> None:
+    """Record the last skip of the entry (flush only)."""
+    db.session.execute(
+        update(DbTournamentWaitlistEntry)
+        .where(DbTournamentWaitlistEntry.id == entry_id)
+        .values(last_skip_reason=reason, last_skipped_at=at)
+    )
+    db.session.flush()
+
+
+def delete_entries_for_tournament_flush(tournament_id: TournamentID) -> None:
+    """Delete all entries of the tournament (flush only)."""
+    db.session.execute(
+        delete(DbTournamentWaitlistEntry).filter_by(tournament_id=tournament_id)
+    )
+    db.session.flush()
+
+
+def _execute_update_flush(stmt: Update) -> int:
+    """Execute the update, flush and return the number of matched rows."""
+    result = cast(CursorResult[Any], db.session.execute(stmt))
+    db.session.flush()
+    return result.rowcount
+
+
+def _db_entity_to_entry(db_entry: DbTournamentWaitlistEntry) -> WaitlistEntry:
+    return WaitlistEntry(
+        id=db_entry.id,
+        tournament_id=db_entry.tournament_id,
+        user_id=db_entry.user_id,
+        created_at=db_entry.created_at,
+        closed_at=db_entry.closed_at,
+        close_reason=(
+            WaitlistCloseReason(db_entry.close_reason)
+            if db_entry.close_reason is not None
+            else None
+        ),
+        closed_by=db_entry.closed_by,
+        last_skip_reason=db_entry.last_skip_reason,
+        last_skipped_at=db_entry.last_skipped_at,
+        prioritized_at=db_entry.prioritized_at,
+        prioritized_by=db_entry.prioritized_by,
+    )

@@ -2060,6 +2060,12 @@
           t('Players per team'), 'min_players_in_team',
           'max_players_in_team', t('no minimum')));
       }
+      if (config.coinsEnabled) {
+        var coinCost = String(values.coin_cost || '').trim();
+        people.push(row(
+          'coin_cost', t('Coin cost'), coinCost === '' ? '0' : coinCost
+        ));
+      }
       if (origin && values.contestant_type) {
         var decision = config.request
           ? state.reqMap

@@ -27,6 +27,19 @@
       width: 10%;
       text-align: center;
     }
+    .waitlist-list .column-rank {
+      width: 8%;
+      text-align: center;
+    }
+    .waitlist-list .column-prioritized {
+      width: 12%;
+    }
+    .waitlist-list .column-actions {
+      width: 30%;
+    }
+    .waitlist-list textarea {
+      margin-bottom: 0.25rem;
+    }
   </style>
 {%- endblock %}
 
@@ -52,7 +65,7 @@
   {%- if participants %}
   {%- if participants_without_tickets %}
   <div class="button-row">
-    <form action="{{ url_for('.remove_participants_without_tickets', tournament_id=tournament.id) }}" method="post" style="display: inline;">
+    <form action="{{ url_for('.remove_participants_without_tickets', tournament_id=tournament.id) }}" method="post" id="remove-without-tickets" style="display: inline;">
       {%- if is_team_tournament %}
       <button type="submit" class="button is-warning" onclick="return confirm('{{ _('Remove %(count)s ticketless participants and transfer captain roles?', count=participants_without_tickets|length) }}');">
         {{ render_icon('delete') }} {{ _('Remove Ticketless Participants') }} ({{ participants_without_tickets|length }})
@@ -64,6 +77,11 @@
       {%- endif %}
     </form>
   </div>
+  {#- The box joins the purge form by its id; it renders after a refusal only. #}
+  {%- if coin_purge|default(false) and coin_stake|default(none) is not none and coin_stake.get('purge') is not none %}
+  {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+  {{ ack_coin_overbook(coin_stake, 'purge', coin_ack_form|default(none), 'coin-ack-purge', 'remove-without-tickets') }}
+  {%- endif %}
   {%- endif %}
   <table class="itemlist is-vcentered is-wide participant-list">
     <thead>
@@ -86,6 +104,9 @@
           {%- else -%}
             {{ participant.user_id|string }}
           {%- endif -%}
+          {%- if coins_enabled|default(false) and participant.coin_overbooked_at %}
+          <span class="tag is-danger"{% if participant.coin_overbook_reason %} title="{{ participant.coin_overbook_reason }}"{% endif %}>{{ render_icon('warning') }} {{ _('Coin overbooking') }}</span>
+          {%- endif %}
         </td>
         <td class="column-substitute">
           {%- if participant.substitute_player %}
@@ -116,12 +137,21 @@
         </td>
         <td class="bared">
           <div class="button-row is-compact is-right-aligned">
-            <form action="{{ url_for('.remove_participant', tournament_id=tournament.id, participant_id=participant.id) }}" method="post" style="display: inline;">
+            <form action="{{ url_for('.remove_participant', tournament_id=tournament.id, participant_id=participant.id) }}" method="post" id="remove-participant-{{ participant.id }}" style="display: inline;">
               <button type="submit" class="button is-compact" title="{{ _('Remove') }}" onclick="return confirm('{{ _('Remove participant?') }}');">{{ render_icon('delete') }}</button>
             </form>
           </div>
         </td>
       </tr>
+      {#- The box joins the remove form by its id; it renders after a refusal only. #}
+      {%- if coin_participant_id|default(none) == participant.id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ participant.id) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      <tr>
+        <td colspan="6" class="bared">
+          {{ ack_coin_overbook(coin_stake, 'remove:' ~ participant.id, coin_ack_form|default(none), 'coin-ack-remove-participant', 'remove-participant-' ~ participant.id) }}
+        </td>
+      </tr>
+      {%- endif %}
       {%- endfor %}
     </tbody>
   </table>
@@ -129,6 +159,51 @@
   <div class="box">
     <div class="dimmed">{{ _('No participants have joined yet.') }}</div>
   </div>
+  {%- endif %}
+
+  {%- if waitlist_entries %}
+  <h2>{{ _('Waitlist') }} {{ render_extra_in_heading(waitlist_entries|length) }}</h2>
+  <table class="itemlist is-vcentered is-wide waitlist-list">
+    <thead>
+      <tr>
+        <th class="column-rank">{{ _('Rank') }}</th>
+        <th class="column-user">{{ _('User') }}</th>
+        <th class="column-joined">{{ _('Joined') }}</th>
+        <th class="column-prioritized"></th>
+        <th class="column-actions"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for entry in waitlist_entries %}
+      <tr>
+        <td class="column-rank">{{ loop.index }}</td>
+        <td class="column-user">
+          {%- set _user = users_by_id.get(entry.user_id) -%}
+          {%- if _user -%}
+            {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, link_profiles=False, seats_by_user_id=seats_by_user_id) }}
+          {%- else -%}
+            {{ entry.user_id|string }}
+          {%- endif -%}
+        </td>
+        <td class="column-joined">{{ entry.created_at|dateformat }}, {{ entry.created_at|timeformat('short') }}</td>
+        <td class="column-prioritized">
+          {%- if entry.prioritized_at %}
+            <span class="tag color-info">{{ _('Prioritized') }}</span>
+          {%- endif %}
+        </td>
+        <td class="column-actions bared">
+          <form action="{{ url_for('.admin_prioritize_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" method="post">
+            {{ waitlist_form.reason(id='waitlist-reason-' ~ entry.id, class='form-control', rows='2', maxlength='2000', required='required', placeholder=_('Reason (required)'), aria_label=_('Reason')) }}
+            <div class="button-row is-compact is-right-aligned">
+              <button type="submit" class="button is-compact">{{ render_icon('arrow-up') }} {{ _('Move to head') }}</button>
+              <button type="submit" class="button is-compact is-danger" formaction="{{ url_for('.admin_remove_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" onclick="return confirm('{{ _('Remove this entry from the waitlist?') }}');">{{ render_icon('delete') }} {{ _('Remove') }}</button>
+            </div>
+          </form>
+        </td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
   {%- endif %}
 
 {%- endblock %}

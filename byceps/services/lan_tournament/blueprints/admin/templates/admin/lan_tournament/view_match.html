@@ -309,6 +309,10 @@
         <textarea name='reason' id='ffa_unconfirm_reason' rows='2'
                   required maxlength='2000' style='width: 100%;'></textarea>
       </div>
+      {%- if coin_stake|default(none) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      {{ ack_coin_overbook(coin_stake, 'match', coin_ack_form, 'coin-ack-unconfirm') }}
+      {%- endif %}
       <button type='submit' class='button color-warning'>
         {{ render_icon('warning') }} {{ _('Unconfirm Match') }}
       </button>
@@ -521,6 +525,10 @@
                   id='correction_reason' rows='3'
                   required maxlength='2000'></textarea>
       </div>
+      {%- if coin_stake|default(none) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      {{ ack_coin_overbook(coin_stake, 'match', coin_ack_form, 'coin-ack-correction') }}
+      {%- endif %}
       <button type='submit'
               class='button {{ 'color-danger' if _needs_ack else 'color-warning' }}'>
         {{ render_icon('warning') }} {{ _('Correct Result') }}

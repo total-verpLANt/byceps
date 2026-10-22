@@ -17606,3 +17606,520 @@ msgstr "Die Playoffs wurden freigegeben. Sie werden ebenfalls gelöscht und müs
 
 msgid "Restart the tournament and create this team? All matches and results will be deleted."
 msgstr "Turnier neu starten und dieses Team anlegen? Alle Partien und Ergebnisse werden gelöscht."
+
+msgid "The tournament has free places. Join it directly."
+msgstr "Das Turnier hat noch freie Plätze. Tritt ihm direkt bei."
+
+msgid "You are already on the waitlist."
+msgstr "Du stehst bereits auf der Warteliste."
+
+msgid "The waitlist is not open."
+msgstr "Die Warteliste ist nicht geöffnet."
+
+msgid "Waitlist entry not found."
+msgstr "Wartelisteneintrag nicht gefunden."
+
+msgid "A reason is required."
+msgstr "Eine Begründung ist erforderlich."
+
+msgid "No valid ticket for this party."
+msgstr "Kein gültiges Ticket für diese Party."
+
+msgid "Waitlist"
+msgstr "Warteliste"
+
+msgid "Rank"
+msgstr "Platz"
+
+msgid "Prioritized"
+msgstr "Vorgezogen"
+
+msgid "Reason (required)"
+msgstr "Begründung (Pflichtfeld)"
+
+msgid "Move to head"
+msgstr "Vorziehen"
+
+msgid "Remove this entry from the waitlist?"
+msgstr "Diesen Eintrag von der Warteliste entfernen?"
+
+msgid "Waitlist entry has been moved to the head of the queue and took a free place."
+msgstr "Der Wartelisteneintrag wurde an die Spitze der Warteschlange gesetzt und hat einen freien Platz erhalten."
+
+msgid "Waitlist entry has been moved to the head of the queue."
+msgstr "Der Wartelisteneintrag wurde an die Spitze der Warteschlange gesetzt."
+
+msgid "Could not move the waitlist entry: %(error)s"
+msgstr "Der Wartelisteneintrag konnte nicht vorgezogen werden: %(error)s"
+
+msgid "Waitlist entry has been removed."
+msgstr "Der Wartelisteneintrag wurde entfernt."
+
+msgid "Could not remove the waitlist entry: %(error)s"
+msgstr "Der Wartelisteneintrag konnte nicht entfernt werden: %(error)s"
+
+msgid "Team tournaments get a waitlist only with a participant limit."
+msgstr "Team-Turniere erhalten nur mit einer Teilnehmerbegrenzung eine Warteliste."
+
+msgid "waiting"
+msgstr "wartend"
+
+msgid "Join waitlist"
+msgstr "Warteliste beitreten"
+
+msgid "Leave waitlist"
+msgstr "Warteliste verlassen"
+
+msgid "This tournament is full. Join the waitlist to be registered automatically when a place becomes free."
+msgstr "Dieses Turnier ist voll. Tritt der Warteliste bei, um automatisch angemeldet zu werden, sobald ein Platz frei wird."
+
+msgid "You will be registered automatically when a place becomes free."
+msgstr "Du wirst automatisch angemeldet, sobald ein Platz frei wird."
+
+msgid "Your waitlist place ended when the tournament started."
+msgstr "Dein Wartelistenplatz ist erloschen, weil das Turnier gestartet wurde."
+
+msgid "Your waitlist place ended when the tournament was cancelled."
+msgstr "Dein Wartelistenplatz ist erloschen, weil das Turnier abgebrochen wurde."
+
+msgid "You are on the waitlist of the tournament \"%(name)s\"."
+msgstr "Du stehst auf der Warteliste des Turniers „%(name)s”."
+
+msgid "You have left the waitlist of the tournament \"%(name)s\"."
+msgstr "Du hast die Warteliste des Turniers „%(name)s” verlassen."
+
+msgid "Could not join the waitlist: %(error)s"
+msgstr "Beitritt zur Warteliste fehlgeschlagen: %(error)s"
+
+msgid "Could not leave the waitlist: %(error)s"
+msgstr "Verlassen der Warteliste fehlgeschlagen: %(error)s"
+
+msgid "Joined the waitlist"
+msgstr "Auf die Warteliste gesetzt"
+
+msgid "Left the waitlist"
+msgstr "Warteliste verlassen"
+
+msgid "Moved to the head of the waitlist"
+msgstr "An die Spitze der Warteliste gesetzt"
+
+msgid "Removed from the waitlist"
+msgstr "Von der Warteliste entfernt"
+
+msgid "Waitlist ended"
+msgstr "Warteliste beendet"
+
+msgid "Moved up from the waitlist"
+msgstr "Von der Warteliste nachgerückt"
+
+msgid "Promotion skipped"
+msgstr "Nachrücken übersprungen"
+
+#, python-format
+msgid "%(n)s waitlist entry closed"
+msgid_plural "%(n)s waitlist entries closed"
+msgstr[0] "%(n)s Wartelisteneintrag geschlossen"
+msgstr[1] "%(n)s Wartelisteneinträge geschlossen"
+
+msgid "This player was substituted out. Return them through the substitution first."
+msgstr "Dieser Spieler wurde ausgewechselt. Bitte zuerst über die Auswechslung zurückholen."
+
+msgid "Return the original player first."
+msgstr "Bitte zuerst den ursprünglichen Spieler zurückholen."
+
+msgid "The candidate has not answered yet."
+msgstr "Der Kandidat hat noch nicht geantwortet."
+
+msgid "Substitutes exist in team tournaments only."
+msgstr "Einwechslungen gibt es nur in Team-Turnieren."
+
+msgid "This player cannot be a substitute."
+msgstr "Dieser Spieler kann nicht eingewechselt werden."
+
+msgid "You are not allowed to do this."
+msgstr "Du darfst das nicht tun."
+
+msgid "Substitutions are possible only while the tournament is running."
+msgstr "Einwechslungen sind nur möglich, solange das Turnier läuft."
+
+msgid "The team changed since this substitution was made."
+msgstr "Das Team hat sich seit dieser Einwechslung verändert."
+
+msgid "This player already has an open substitution."
+msgstr "Für diesen Spieler gibt es bereits eine offene Einwechslung."
+
+msgid "Substitution not found."
+msgstr "Einwechslung nicht gefunden."
+
+msgid "The substitution cannot be changed in its current state."
+msgstr "Die Einwechslung kann in ihrem aktuellen Zustand nicht geändert werden."
+
+msgid "Original player"
+msgstr "Ursprünglicher Spieler"
+
+msgid "Original"
+msgstr "Ursprünglicher Spieler"
+
+msgid "Substitutions"
+msgstr "Einwechslungen"
+
+#, python-format
+msgid "%(n)s awaiting the candidate"
+msgstr "Warten auf den Ersatzspieler: %(n)s"
+
+#, python-format
+msgid "%(n)s awaiting review"
+msgstr "Warten auf Prüfung: %(n)s"
+
+msgid "Awaiting candidate"
+msgstr "Wartet auf Ersatzspieler"
+
+msgid "Awaiting review"
+msgstr "Wartet auf Prüfung"
+
+msgid "Active"
+msgstr "Aktiv"
+
+msgid "Returned"
+msgstr "Zurückgeholt"
+
+msgid "Declined"
+msgstr "Abgesagt"
+
+msgid "Offered by"
+msgstr "Angeboten von"
+
+msgid "Requested by"
+msgstr "Angefragt von"
+
+msgid "Reviewed by"
+msgstr "Geprüft von"
+
+msgid "Returned by"
+msgstr "Zurückgeholt von"
+
+msgid "Reason (required to reject)"
+msgstr "Begründung (zum Ablehnen nötig)"
+
+msgid "Return the original player and remove the substitute?"
+msgstr "Den ursprünglichen Spieler zurückholen und den Ersatzspieler entfernen?"
+
+msgid "Return original"
+msgstr "Ursprünglichen Spieler zurückholen"
+
+msgid "Reject this substitution?"
+msgstr "Diese Einwechslung ablehnen?"
+
+msgid "No substitutions yet."
+msgstr "Noch keine Einwechslungen."
+
+msgid "Insert a substitute"
+msgstr "Ersatzspieler einwechseln"
+
+msgid "The player gets an offer and takes the place only after accepting it."
+msgstr "Der Spieler bekommt ein Angebot und übernimmt den Platz erst, wenn er zusagt."
+
+msgid "Send offer"
+msgstr "Angebot senden"
+
+#, python-format
+msgid "%(name)s has been offered the place."
+msgstr "%(name)s wurde der Platz angeboten."
+
+#, python-format
+msgid "Could not insert a substitute: %(error)s"
+msgstr "Ersatzspieler konnte nicht eingewechselt werden: %(error)s"
+
+msgid "The substitution has been approved."
+msgstr "Die Einwechslung wurde genehmigt."
+
+#, python-format
+msgid "Could not approve the substitution: %(error)s"
+msgstr "Einwechslung konnte nicht genehmigt werden: %(error)s"
+
+msgid "The substitution has been rejected."
+msgstr "Die Einwechslung wurde abgelehnt."
+
+#, python-format
+msgid "Could not reject the substitution: %(error)s"
+msgstr "Einwechslung konnte nicht abgelehnt werden: %(error)s"
+
+msgid "The original player is back in the team."
+msgstr "Der ursprüngliche Spieler ist wieder im Team."
+
+#, python-format
+msgid "Could not return the original player: %(error)s"
+msgstr "Ursprünglicher Spieler konnte nicht zurückgeholt werden: %(error)s"
+
+msgid "Substitute requested"
+msgstr "Ersatzspieler angefragt"
+
+msgid "Substitute accepted"
+msgstr "Ersatzspieler hat zugesagt"
+
+msgid "Substitute declined"
+msgstr "Ersatzspieler hat abgesagt"
+
+msgid "Substitute request cancelled"
+msgstr "Ersatzanfrage zurückgezogen"
+
+msgid "Substitution rejected"
+msgstr "Einwechslung abgelehnt"
+
+msgid "Substitution approved"
+msgstr "Einwechslung genehmigt"
+
+msgid "Substitute inserted"
+msgstr "Ersatzspieler eingewechselt"
+
+msgid "Original returned"
+msgstr "Ursprünglicher Spieler zurückgeholt"
+
+msgid "%(candidate)s awaiting the candidate, %(review)s awaiting review"
+msgstr "Wartet auf Ersatzspieler: %(candidate)s, wartet auf Prüfung: %(review)s"
+
+msgid "Could not request the substitute: %(error)s"
+msgstr "Der Ersatzspieler konnte nicht angefragt werden: %(error)s"
+
+msgid "A substitute request has been sent to %(name)s."
+msgstr "Eine Ersatzspieler-Anfrage wurde an %(name)s gesendet."
+
+msgid "You accepted the offer and joined the team."
+msgstr "Du hast das Angebot angenommen und bist dem Team beigetreten."
+
+msgid "You accepted the offer. An orga reviews the request before you join the team."
+msgstr "Du hast das Angebot angenommen. Die Turnier-Orga prüft die Anfrage, bevor du dem Team beitrittst."
+
+msgid "Could not accept the offer: %(error)s"
+msgstr "Das Angebot konnte nicht angenommen werden: %(error)s"
+
+msgid "You declined the offer."
+msgstr "Du hast das Angebot abgelehnt."
+
+msgid "Could not decline the offer: %(error)s"
+msgstr "Das Angebot konnte nicht abgelehnt werden: %(error)s"
+
+msgid "The request has been cancelled."
+msgstr "Die Anfrage wurde zurückgezogen."
+
+msgid "Could not cancel the request: %(error)s"
+msgstr "Die Anfrage konnte nicht zurückgezogen werden: %(error)s"
+
+msgid "The original player has returned to the team."
+msgstr "Der ursprüngliche Spieler ist ins Team zurückgekehrt."
+
+msgid "Could not insert the substitute: %(error)s"
+msgstr "Der Ersatzspieler konnte nicht eingesetzt werden: %(error)s"
+
+msgid "A substitute offer has been sent to %(name)s."
+msgstr "Ein Ersatzspieler-Angebot wurde an %(name)s gesendet."
+
+msgid "Substitute offer"
+msgstr "Ersatzspieler-Angebot"
+
+msgid "Awaiting your answer"
+msgstr "Wartet auf deine Antwort"
+
+msgid "The orga team offers you the place of %(player)s in the team "%(team)s"."
+msgstr "Die Turnier-Orga bietet dir den Platz von %(player)s im Team "%(team)s" an."
+
+msgid "If you accept, you join the team right away."
+msgstr "Wenn du annimmst, trittst du dem Team sofort bei."
+
+msgid "The team "%(team)s" asks you to take the place of %(player)s."
+msgstr "Das Team "%(team)s" bittet dich, den Platz von %(player)s zu übernehmen."
+
+msgid "If you accept, an orga reviews the request before you join the team."
+msgstr "Wenn du annimmst, prüft die Turnier-Orga die Anfrage, bevor du dem Team beitrittst."
+
+msgid "Reason (optional)"
+msgstr "Begründung (optional)"
+
+msgid "Decline"
+msgstr "Absagen"
+
+msgid "Bring the original player back and remove the substitute from the team?"
+msgstr "Den ursprünglichen Spieler zurückholen und den Ersatzspieler aus dem Team entfernen?"
+
+msgid "Return the original player"
+msgstr "Ursprünglichen Spieler zurückholen"
+
+msgid "The player receives an offer and has to accept it first."
+msgstr "Der Spieler erhält ein Angebot und muss es zuerst annehmen."
+
+msgid "Player to replace"
+msgstr "Zu ersetzender Spieler"
+
+msgid "Substitutes"
+msgstr "Ersatzspieler"
+
+msgid "Request a substitute"
+msgstr "Ersatzspieler anfragen"
+
+msgid "The player has to accept first. An orga then reviews the request before the swap."
+msgstr "Der Spieler muss zuerst zustimmen. Danach prüft die Turnier-Orga die Anfrage, bevor getauscht wird."
+
+msgid "Substitution history"
+msgstr "Verlauf der Einwechslungen"
+
+msgid "Cancel request"
+msgstr "Anfrage zurückziehen"
+
+msgid "Not enough free coins."
+msgstr "Nicht genügend freie Coins."
+
+msgid "This change overbooks the coins of at least one participant. Check the coin bindings and confirm the coin overbooking to continue."
+msgstr "Diese Änderung überbucht die Coins mindestens eines Teilnehmers. Prüfe die Coin-Belegungen und bestätige die Überbuchung, um fortzufahren."
+
+msgid "This change overbooks the coins of at least one participant. An admin must confirm it in the admin area."
+msgstr "Diese Änderung überbucht die Coins mindestens eines Teilnehmers. Ein Admin muss sie im Admin-Bereich bestätigen."
+
+msgid "Participants have more coins bound than they own. Confirm to start anyway."
+msgstr "Teilnehmer haben mehr Coins gebunden, als sie besitzen. Bestätige, um trotzdem zu starten."
+
+msgid "This change puts %(count)s users over their coin budget. Confirm to continue."
+msgstr "Diese Änderung bringt %(count)s Benutzer über ihr Coin-Budget. Bestätige, um fortzufahren."
+
+msgid "The coin settings changed meanwhile. Reload the page and try again."
+msgstr "Die Coin-Einstellungen wurden zwischenzeitlich geändert. Lade die Seite neu und versuche es erneut."
+
+msgid "The default coins are out of range."
+msgstr "Die Standard-Coins liegen außerhalb des erlaubten Bereichs."
+
+msgid "The adjustment is out of range."
+msgstr "Die Anpassung liegt außerhalb des erlaubten Bereichs."
+
+msgid "The coins of this user changed meanwhile. Check the balance and try again."
+msgstr "Die Coins dieses Benutzers haben sich zwischenzeitlich geändert. Prüfe den Kontostand und versuche es erneut."
+
+msgid "Coins"
+msgstr "Coins"
+
+msgid "Bound"
+msgstr "Gebunden"
+
+msgid "Overbooked"
+msgstr "Überbucht"
+
+msgid "Participants who hold more coins than they own, and participants whose overbooking an admin confirmed."
+msgstr "Teilnehmer, die mehr Coins gebunden haben, als sie besitzen, und Teilnehmer, deren Überbuchung ein Admin bestätigt hat."
+
+msgid "These participants have more coins bound than they own:"
+msgstr "Diese Teilnehmer haben mehr Coins gebunden, als sie besitzen:"
+
+msgid "Start despite the coin conflicts"
+msgstr "Trotz der Coin-Konflikte starten"
+
+msgid "Confirm the coin overbooking"
+msgstr "Coin-Überbuchung bestätigen"
+
+msgid "Reason for the coin overbooking"
+msgstr "Begründung für die Coin-Überbuchung"
+
+msgid "Coin overbooking"
+msgstr "Coin-Überbuchung"
+
+msgid "This action can leave a participant with more coins bound than they own. Check the balances and confirm the overbooking only if it is intended."
+msgstr "Diese Aktion kann dazu führen, dass ein Teilnehmer mehr Coins gebunden hat, als er besitzt. Prüfe die Kontostände und bestätige die Überbuchung nur, wenn sie gewollt ist."
+
+msgid "Bindings"
+msgstr "Bindungen"
+
+msgid "Needed only if this action leaves a participant with more coins bound than they own."
+msgstr "Nur nötig, wenn diese Aktion dazu führt, dass ein Teilnehmer mehr Coins gebunden hat, als er besitzt."
+
+msgid "Participants have more coins bound than they own: %(names)s."
+msgstr "Teilnehmer haben mehr Coins gebunden, als sie besitzen: %(names)s."
+
+msgid "Coins: confirm if deleting %(name)s overbooks a participant"
+msgstr "Coins: bestätigen, falls das Löschen von %(name)s einen Teilnehmer überbucht"
+
+msgid "Coin cost"
+msgstr "Coin-Kosten"
+
+msgid "Coins: total / used / free"
+msgstr "Coins: gesamt / belegt / frei"
+
+msgid "Used"
+msgstr "Belegt"
+
+msgid "0 means free. Changing it later affects new sign-ups only."
+msgstr "0 bedeutet kostenlos. Eine spätere Änderung gilt nur für neue Anmeldungen."
+
+msgid "Adjust"
+msgstr "Anpassen"
+
+msgid "Adjust coins"
+msgstr "Coins anpassen"
+
+msgid "Adjustment"
+msgstr "Anpassung"
+
+msgid "Balances"
+msgstr "Kontostände"
+
+msgid "Coin settings"
+msgstr "Coin-Einstellungen"
+
+msgid "Coins are off for this party. Participants see nothing about coins."
+msgstr "Coins sind für diese Party ausgeschaltet. Teilnehmer sehen nichts zu Coins."
+
+msgid "Confirmed by"
+msgstr "Bestätigt von"
+
+msgid "Confirmed overbookings"
+msgstr "Bestätigte Überbuchungen"
+
+msgid "Conflicts"
+msgstr "Konflikte"
+
+msgid "Default coins per user"
+msgstr "Standard-Coins pro Benutzer"
+
+msgid "Every user owns the default coins plus their adjustment. Joining a tournament binds its coin cost until the participant is out or the tournament ends."
+msgstr "Jeder Benutzer besitzt die Standard-Coins plus seine Anpassung. Die Anmeldung zu einem Turnier bindet dessen Coin-Kosten, bis der Teilnehmer ausgeschieden ist oder das Turnier endet."
+
+msgid "No adjustments yet."
+msgstr "Noch keine Anpassungen."
+
+msgid "No conflicts."
+msgstr "Keine Konflikte."
+
+msgid "Nobody holds coins or has an adjustment yet."
+msgstr "Noch hält niemand Coins oder hat eine Anpassung."
+
+msgid "Positive values add coins, negative values remove them."
+msgstr "Positive Werte fügen Coins hinzu, negative entfernen sie."
+
+msgid "Recent adjustments"
+msgstr "Letzte Anpassungen"
+
+msgid "Screen name or user ID"
+msgstr "Benutzername oder Benutzer-ID"
+
+msgid "Adjusted the coins of %(name)s by %(delta)s. Free coins now: %(free)s."
+msgstr "Die Coins von %(name)s wurden um %(delta)s angepasst. Freie Coins jetzt: %(free)s."
+
+msgid "The coin settings were saved."
+msgstr "Die Coin-Einstellungen wurden gespeichert."
+
+msgid "Users who would be over their coin budget with these values: %(count)s"
+msgstr "Benutzer, die mit diesen Werten über ihrem Coin-Budget lägen: %(count)s"
+
+msgid "Free coins %(before)s → %(after)s"
+msgstr "Freie Coins %(before)s → %(after)s"
+
+msgid "The account of the original player is not active."
+msgstr "Das Konto des ursprünglichen Spielers ist nicht aktiv."
+
+msgid "The original player has no ticket for this party."
+msgstr "Der ursprüngliche Spieler hat kein Ticket für diese Party."
+
+msgid "The original player does not have enough free coins."
+msgstr "Der ursprüngliche Spieler hat nicht genug freie Coins."
+
+msgid "The team is full. Remove a member before the original player returns."
+msgstr "Das Team ist voll. Entferne ein Mitglied, bevor der ursprüngliche Spieler zurückkehrt."
+
+msgid "The team was removed."
+msgstr "Das Team wurde entfernt."

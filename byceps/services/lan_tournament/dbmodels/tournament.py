@@ -76,6 +76,10 @@ class DbTournament(db.Model):
             'operational_clock_elapsed_us >= 0',
             name='ck_lan_tournaments_operational_clock_elapsed_us',
         ),
+        db.CheckConstraint(
+            'coin_cost BETWEEN 0 AND 10000',
+            name='ck_lan_tournaments_coin_cost_range',
+        ),
     )
 
     id: Mapped[TournamentID] = mapped_column(
@@ -170,6 +174,9 @@ class DbTournament(db.Model):
     )
     operational_clock_running_since: Mapped[datetime | None]
     operational_clock_activated_at: Mapped[datetime | None]
+    coin_cost: Mapped[int] = mapped_column(
+        db.Integer, nullable=False, default=0, server_default='0'
+    )
 
     def __init__(
         self,
@@ -212,6 +219,7 @@ class DbTournament(db.Model):
         playoff_qualifiers_per_group: int | None = None,
         playoff_qualifier_count: int | None = None,
         playoff_release_mode: str | None = None,
+        coin_cost: int = 0,
     ) -> None:
         self.id = tournament_id
         self.party_id = party_id
@@ -254,6 +262,7 @@ class DbTournament(db.Model):
         self.playoff_release_mode = playoff_release_mode
         self.playoff_auto_release_suspended = False
         self.operational_clock_elapsed_us = 0
+        self.coin_cost = coin_cost
 
     def __repr__(self) -> str:
         return (

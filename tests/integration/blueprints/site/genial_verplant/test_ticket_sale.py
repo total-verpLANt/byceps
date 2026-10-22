@@ -472,8 +472,10 @@ def test_homepage_has_no_meter_before_sale(
     assert 'data-gv-ics' not in hero
 
 
-def test_homepage_open_sale(make_sale_product, capacity, anonymous):
+def test_homepage_open_sale(make_sale_product, capacity, gv_party, anonymous):
     make_sale_product()
+    # Package fixtures of other test files may hold tickets for the party.
+    sold = ticket_service.count_sold_tickets_for_party(gv_party.id)
 
     html = fetch(anonymous, '/')
 
@@ -483,9 +485,9 @@ def test_homepage_open_sale(make_sale_product, capacity, anonymous):
     assert f'<strong>{SHOWN_PRICE}</strong>' in hero
     assert '<span class="gv-live" aria-hidden="true"></span>' in hero
     assert 'data-gv-meter' in html
-    assert 'aria-valuetext="0 von 240 Tickets vergeben"' in html
+    assert f'aria-valuetext="{sold} von 240 Tickets vergeben"' in html
     assert '<span class="gv-of">von</span>' in html
-    assert '240 noch nicht vergeben' in html
+    assert f'{240 - sold} noch nicht vergeben' in html
     assert 'data-sale-starts' not in html
 
 

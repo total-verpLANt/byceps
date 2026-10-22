@@ -129,8 +129,13 @@ def test_generate_handles_completion_and_normal_match_count(
         g.user = SimpleNamespace(id='u0')
         route.generate_function('t0')
 
+    coin_kwargs = (
+        {'ack_coin_overbook': False, 'coin_overbook_reason': None}
+        if route.surface == 'admin'
+        else {}
+    )
     route.generate.assert_called_once_with(
-        't0', 'ffa:SE:2', expected_version=3, initiator_id='u0'
+        't0', 'ffa:SE:2', expected_version=3, initiator_id='u0', **coin_kwargs
     )
     if result == 'completed':
         route.redirect.assert_called_once_with('.bracket', tournament_id='t0')

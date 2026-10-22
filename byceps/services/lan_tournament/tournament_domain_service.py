@@ -111,6 +111,7 @@ def create_tournament(
     image_id: 'TournamentImageID | None' = None,
     image_alt_text: str | None = None,
     creation_token: UUID | None = None,
+    coin_cost: int = 0,
 ) -> tuple[Tournament, TournamentCreatedEvent]:
     """Create a new tournament."""
     tournament_id = TournamentID(generate_uuid7())
@@ -154,6 +155,7 @@ def create_tournament(
         image_id=image_id,
         image_alt_text=image_alt_text,
         creation_token=creation_token,
+        coin_cost=coin_cost,
     )
 
     event = TournamentCreatedEvent(
@@ -858,6 +860,27 @@ def validate_participant_count(
         return Err('Tournament is full.')
 
     return Ok(None)
+
+
+WAITLIST_PROMOTION_STATES = frozenset(
+    {
+        TournamentStatus.REGISTRATION_OPEN,
+        TournamentStatus.REGISTRATION_CLOSED,
+    }
+)
+
+
+def free_slots(tournament: Tournament, active_count: int) -> int | None:
+    """Return the free participant slots, or `None` if unlimited."""
+    if tournament.max_players is None:
+        return None
+
+    return max(tournament.max_players - active_count, 0)
+
+
+def is_tournament_full(tournament: Tournament, active_count: int) -> bool:
+    """Return `True` if a further join would exceed `max_players`."""
+    return free_slots(tournament, active_count) == 0
 
 
 def validate_team_count(

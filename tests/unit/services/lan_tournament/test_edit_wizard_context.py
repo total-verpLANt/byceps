@@ -2,6 +2,7 @@ import dataclasses
 from datetime import datetime, UTC
 import json
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
 from babel.messages.pofile import read_po
@@ -84,6 +85,7 @@ _CREATE_CONFIG_KEYS = {
     'stagedImage',
     'firstErrorStep',
     'serverErrors',
+    'coinsEnabled',
     'strings',
 }
 _CREATE_CONTEXT_KEYS = {
@@ -98,6 +100,7 @@ _CREATE_CONTEXT_KEYS = {
     'server_banner',
     'refusal',
     'source_values',
+    'coins_enabled',
 }
 
 
@@ -116,6 +119,15 @@ def app():
 @pytest.fixture
 def ctx(app):
     with app.app_context(), app.test_request_context('/'):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
         yield
 
 

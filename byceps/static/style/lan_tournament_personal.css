@@ -45,6 +45,14 @@
 .personal-tournaments .tournament-info .tag { white-space: normal; }
 .personal-tournaments .tournament-participants { grid-column: 2; font-size: .9rem; }
 .personal-tournaments .tournament-info .personal-status { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: .6rem 0 0; padding: .4rem .65rem; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 8%, transparent); font-size: .85rem; font-weight: 700; line-height: 1.5; white-space: normal; }
+.personal-tournaments .tournament-info .personal-waitlist-stamp { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: .6rem 0 0; }
+.personal-tournaments .personal-card--waitlist .personal-compact-actions p { margin: 0; }
+.personal-tournaments .personal-coins { padding: 1rem; border: 1px solid var(--personal-border); border-radius: var(--personal-radius); background: var(--personal-surface); }
+.personal-tournaments .personal-coins h2 { margin: 0 0 .75rem; }
+.personal-tournaments .personal-coins__figures { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 0; }
+.personal-tournaments .personal-coins__figures dt { margin: 0 0 .25rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; opacity: .8; }
+.personal-tournaments .personal-coins__figures dd { margin: 0; font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.personal-tournaments .personal-coins__over { color: var(--personal-open); }
 .personal-tournaments .personal-team-note { margin-top: .75rem; font-size: .85rem; }
 .personal-tournaments .personal-team-note p { margin: .25rem 0; }
 .personal-tournaments .personal-match-box { padding: 1rem; background: var(--personal-surface); border-left: 1px solid var(--personal-border); border-radius: var(--personal-radius); }

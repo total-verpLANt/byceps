@@ -847,6 +847,206 @@ Deployment requires human approval: apply 026 (and any rollback) on the target
 database yourself, after a backup. It is a schema change; the application
 does not apply it.
 
+### 028_add_waitlist.sql
+
+Creates `lan_tournament_waitlist_entries`, the queue of users waiting for a free
+slot of a full tournament. A closed entry stays as history. An entry is open
+while `closed_at IS NULL`; `close_reason` is `promoted`, `left`, `removed`,
+`joined` or `expired` (the tournament started or was cancelled while the entry
+was open), guarded by `ck_lan_tournament_waitlist_entries_close_reason`.
+Three pair checks keep optional column pairs consistent: `closed_at` with
+`close_reason` (`..._closed_pair`), `prioritized_at` with `prioritized_by`, the
+move of an entry to the head of the queue (`..._prioritized_pair`), and
+`last_skip_reason` with `last_skipped_at`, the dedupe of the skip notification
+(`..._skip_pair`). Every FK is named
+`fk_lan_tournament_waitlist_entries_<column>` for `tournament_id`, `user_id`,
+`closed_by` and `prioritized_by`. The partial unique index
+`uq_lan_tournament_waitlist_entries_open_user` allows one open entry per
+user and tournament; the partial index `ix_lan_tournament_waitlist_entries_open`
+serves the queue order `(tournament_id, created_at, id)` of the open entries.
+All timestamps are `TIMESTAMP WITH TIME ZONE`. The table carries its
+constraints inline, so a re-run leaves an existing table untouched. The dbmodel
+twin `DbTournamentWaitlistEntry` names every constraint and index the same, so
+`create_all()` already builds the table on a fresh schema. Apply after 026
+(027 stays reserved for the TMT2 integration).
+
+Verify after applying:
+
+```sql
+SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
+WHERE conrelid = 'lan_tournament_waitlist_entries'::regclass
+ORDER BY conname;
+
+SELECT indexname, indexdef FROM pg_indexes
+WHERE tablename = 'lan_tournament_waitlist_entries'
+ORDER BY indexname;
+```
+
+The first query must return the primary key, four `fk_` constraints and four
+`ck_` constraints (`close_reason`, `closed_pair`, `prioritized_pair`,
+`skip_pair`). The second must return the primary key index and the two partial
+indexes `uq_lan_tournament_waitlist_entries_open_user` and
+`ix_lan_tournament_waitlist_entries_open`, both with `WHERE (closed_at IS
+NULL)`.
+
+**Rollback:** `rollback_028.sql` drops the table. Every waitlist entry is lost,
+open and closed. Participants already promoted from the waitlist are kept, and
+so are the audit log entries of the waitlist events (they have no FK to the
+table).
+
+Deployment requires human approval: apply 028 (and any rollback) on the target
+database yourself, after a backup. It is a schema change; the application
+does not apply it.
+
+### 029_add_substitutions.sql
+
+Creates `lan_tournament_substitutions`, the record of a team member swapped for
+a substitute. A row stays as history after the swap ends. `status` is
+`requested` (awaiting the candidate), `accepted` (awaiting review), `declined`,
+`rejected`, `active`, `returned` or `cancelled`, guarded by
+`ck_lan_tournament_substitutions_status`; `source` is `request` or
+`admin_direct`, guarded by `ck_lan_tournament_substitutions_source`.
+`outgoing_was_captain` (`NOT NULL DEFAULT FALSE`) and `candidate_previous_team_id`
+snapshot the captaincy of the outgoing member and the team the candidate left,
+so a return can restore both. The consent step is `candidate_responded_at` and
+`decline_reason`, the review is `reviewed_by`, `reviewed_at` and
+`review_reason`, the return is `returned_by`, `returned_at` and `return_reason`.
+Six FKs are named `fk_lan_tournament_substitutions_<column>`:
+`tournament_id` references `lan_tournaments`, and `outgoing_user_id`,
+`candidate_user_id`, `requested_by`, `reviewed_by` and `returned_by` reference
+`users`. `team_id`, `outgoing_participant_id`, `candidate_previous_team_id` and
+`substitute_participant_id` have no FK on purpose: a team of a restarted
+tournament can be hard-deleted, and a substitution that names it must not block
+that. The partial unique index `uq_lan_tournament_substitutions_open_slot`
+allows one `requested`, `accepted` or `active` substitution per outgoing
+participant and any number of closed ones. The indexes
+`ix_lan_tournament_substitutions_tournament_id`, `..._team_id` and
+`..._candidate_user_id` serve the lookups per tournament, team and candidate.
+All timestamps are `TIMESTAMP WITH TIME ZONE`. The table carries its
+constraints inline, so a re-run leaves an existing table untouched. The dbmodel
+twin `DbTournamentSubstitution` names every constraint and index the same, so
+`create_all()` already builds the table on a fresh schema. Apply after 028
+(027 stays reserved for the TMT2 integration).
+
+Verify after applying:
+
+```sql
+SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
+WHERE conrelid = 'lan_tournament_substitutions'::regclass
+ORDER BY conname;
+
+SELECT indexname, indexdef FROM pg_indexes
+WHERE tablename = 'lan_tournament_substitutions'
+ORDER BY indexname;
+```
+
+The first query must return the primary key, six `fk_` constraints and two
+`ck_` constraints (`status`, `source`). The second must return the primary key
+index, the partial unique index `uq_lan_tournament_substitutions_open_slot`
+with `WHERE (status = ANY (ARRAY['requested'::text, 'accepted'::text,
+'active'::text]))`, and the three plain indexes `ix_lan_tournament_substitutions_*`.
+
+**Rollback:** `rollback_029.sql` drops the table. Every substitution is lost,
+open and closed, with its consent and review history. The participants and
+teams the substitutions already changed are kept, and so are the audit log
+entries of the substitution events (they have no FK to the table). An `active`
+substitution can no longer be returned through the application afterwards.
+
+Deployment requires human approval: apply 029 (and any rollback) on the target
+database yourself, after a backup. It is a schema change; the application
+does not apply it.
+
+### 030_add_coin_system.sql
+
+Adds the coin system: three new tables and coin columns on two existing ones.
+`lan_tournament_party_coin_settings` holds one row per party (`party_id TEXT`,
+no FK): `enabled` (`NOT NULL DEFAULT FALSE`), `default_coins` (`DEFAULT 0`,
+`ck_lan_tournament_party_coin_settings_default_coins` allows 0 to 10000),
+`revision`, `updated_at` and the nullable `updated_by`
+(`fk_lan_tournament_party_coin_settings_updated_by`). `lan_tournament_coin_accounts`
+holds the adjustment of one user in one party under the composite primary key
+`pk_lan_tournament_coin_accounts (party_id, user_id)`;
+`ck_lan_tournament_coin_accounts_adjustment` allows -10000 to 10000 and
+`fk_lan_tournament_coin_accounts_user_id` names the user FK.
+`lan_tournament_coin_adjustments` is the history of every change: `delta`
+(never 0, `ck_lan_tournament_coin_adjustments_delta`), `reason`, `user_id` and
+`initiator_id` (`fk_lan_tournament_coin_adjustments_user_id` and `..._initiator_id`)
+and `created_at`, with the index `ix_lan_tournament_coin_adjustments_party_user
+(party_id, user_id)`. `party_id` carries no FK in any of the three tables.
+`lan_tournaments.coin_cost` is `INTEGER NOT NULL DEFAULT 0` with
+`ck_lan_tournaments_coin_cost_range` (0 to 10000). `lan_tournament_participants`
+gets `coin_cost_bound` (`NOT NULL DEFAULT 0`,
+`ck_lan_tournament_participants_coin_cost_bound` keeps it non-negative) and the
+nullable `coin_overbooked_at`, `coin_overbooked_by`
+(`fk_lan_tournament_participants_coin_overbooked_by`, a FK to `users`) and
+`coin_overbook_reason`. All timestamps (`updated_at`, `created_at`,
+`coin_overbooked_at`) are `TIMESTAMP WITH TIME ZONE`. Existing rows get the
+defaults (`0`/`NULL`), so no new check can reject them. The new tables carry
+their constraints inline and the columns use `ADD COLUMN IF NOT EXISTS`;
+PostgreSQL has no `ADD CONSTRAINT IF NOT EXISTS`, so the three constraints added
+to the existing tables are guarded by a `pg_constraint` lookup scoped to the
+table. A re-run is a no-op and keeps every value. The dbmodel twins in
+`dbmodels/tournament.py`, `dbmodels/participant.py` and `dbmodels/coin.py` name
+every constraint and index the same, so `create_all()` already builds the
+schema on a fresh database. Apply after 029 (027 stays reserved for the TMT2
+integration).
+
+The two `ALTER TABLE` statements take an `ACCESS EXCLUSIVE` lock on
+`lan_tournaments` and `lan_tournament_participants` until the transaction ends,
+and the FK and CHECK adds scan the participants table. The script creates the
+tables first and alters last (tournament before participants, the order of the
+application's writers) and sets `lock_timeout = '5s'`, so a blocked `ALTER`
+fails instead of queueing behind running writers. Apply it outside a running
+tournament, when no match or roster change is in flight.
+
+Verify after applying:
+
+```sql
+SELECT table_name, column_name, data_type, is_nullable, column_default
+FROM information_schema.columns
+WHERE table_schema = current_schema()
+  AND ((table_name = 'lan_tournaments' AND column_name = 'coin_cost')
+    OR (table_name = 'lan_tournament_participants'
+        AND column_name IN ('coin_cost_bound', 'coin_overbooked_at',
+                            'coin_overbooked_by', 'coin_overbook_reason')))
+ORDER BY table_name, column_name;
+
+SELECT conrelid::regclass AS table_name, conname,
+       pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid IN ('lan_tournament_party_coin_settings'::regclass,
+                   'lan_tournament_coin_accounts'::regclass,
+                   'lan_tournament_coin_adjustments'::regclass)
+   OR conname IN ('ck_lan_tournaments_coin_cost_range',
+                  'fk_lan_tournament_participants_coin_overbooked_by',
+                  'ck_lan_tournament_participants_coin_cost_bound')
+ORDER BY 1, 2;
+
+SELECT indexname, indexdef FROM pg_indexes
+WHERE tablename = 'lan_tournament_coin_adjustments'
+ORDER BY indexname;
+```
+
+The first query must return five rows: `coin_cost` with default `0`, and the four
+participant columns with `coin_cost_bound` `NOT NULL` default `0` and
+`coin_overbooked_at` of type `timestamp with time zone`. The second must return
+the primary key and the `fk_` and `ck_` constraints of the three new tables
+(`..._pkey` for the settings and the adjustments, `pk_lan_tournament_coin_accounts`
+for the accounts) plus the three constraints added to the existing tables. The
+third must return the primary key index and
+`ix_lan_tournament_coin_adjustments_party_user` on `(party_id, user_id)`.
+
+**Rollback:** `rollback_030.sql` drops the three tables, then the added
+constraints and columns. Every coin setting, account, adjustment and
+bound-coin snapshot is lost, and so are the overbook records. The tournaments
+and participants themselves are kept, and so are the audit rows of the coin
+events in `lan_tournament_log_entries` (they have no FK to the coin tables).
+Run the rollback only after the application no longer reads the coin columns.
+
+Deployment requires human approval: apply 030 (and any rollback) on the target
+database yourself, after a backup. It is a schema change; the application
+does not apply it.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:

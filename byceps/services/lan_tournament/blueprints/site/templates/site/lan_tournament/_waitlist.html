@@ -1,0 +1,28 @@
+  {%- set my_waitlist_place = current_user_waitlist_position|default(none) %}
+  {# Waitlist #}
+  {%- if my_waitlist_place %}
+  <div class="block lt-waitlist">
+    <span class="ov-stamp ov-stamp--info">{{ _('Waitlist') }} #{{ my_waitlist_place }}</span>
+    <p class="dimmed">{{ _('You will be registered automatically when a place becomes free.') }}</p>
+    <form action="{{ url_for('.waitlist_leave', tournament_id=tournament.id) }}" method="post">
+      <button type="submit" class="button color-warning">{{ _('Leave waitlist') }}</button>
+    </form>
+  </div>
+  {%- elif can_join_waitlist|default(false) %}
+  <div class="block lt-waitlist">
+    <p class="dimmed">{{ _('This tournament is full. Join the waitlist to be registered automatically when a place becomes free.') }}</p>
+    <form action="{{ url_for('.waitlist_join', tournament_id=tournament.id) }}" method="post">
+      <button type="submit" class="button color-info">{{ _('Join waitlist') }}</button>
+    </form>
+  </div>
+  {%- elif current_user_waitlist_expired|default(false) %}
+  <div class="block">
+    <p class="dimmed">
+      {%- if tournament.tournament_status and tournament.tournament_status.name == 'CANCELLED' -%}
+        {{ _('Your waitlist place ended when the tournament was cancelled.') }}
+      {%- else -%}
+        {{ _('Your waitlist place ended when the tournament started.') }}
+      {%- endif -%}
+    </p>
+  </div>
+  {%- endif %}

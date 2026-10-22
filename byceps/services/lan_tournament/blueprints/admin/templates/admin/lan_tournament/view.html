@@ -671,13 +671,26 @@
         {%- endfor %}
       </span>
       {%- elif start_gate.state == 'confirm' %}
+      {#- A coin conflict makes the gate `confirm` as well, with an unchanged layout. #}
+      {%- set coin_conflicts = start_gate.coin_conflicts|default(()) %}
+      {%- set layout_confirm = layout_changed|default(not coin_conflicts) %}
       <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post" class="lt-start-gate" data-lt-start-gate="confirm">
+        {%- if layout_confirm %}
         <p class="lt-start-gate__why">{{ _('The seeding was changed after the bracket was generated. Starting uses the generated layout; later seeding changes are dropped.') }}
           <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a></p>
+        {%- endif %}
+        {%- if coin_conflicts %}
+        <p class="lt-start-gate__why">{{ _('Participants have more coins bound than they own: %(names)s.', names=coin_conflicts|join(', ')) }}</p>
+        {%- endif %}
         {%- for text in (start_gate.notices if start_gate else ()) %}
         <p class="lt-start-gate__why">{{ text }}</p>
         {%- endfor %}
+        {%- if layout_confirm %}
         <label class="lt-start-gate__confirm"><input type="checkbox" name="confirm_generated_layout" value="1" required> {{ _('Start with the generated layout') }}</label>
+        {%- endif %}
+        {%- if coin_conflicts %}
+        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_coin_conflicts" value="1" required> {{ _('Start despite the coin conflicts') }}</label>
+        {%- endif %}
         <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
       </form>
       {%- else %}
@@ -714,7 +727,7 @@
     {%- elif tournament.tournament_status.name == 'COMPLETED' %}
       {#- The only way out of COMPLETED, and admin-only: an orga can
           complete a tournament from the site but cannot undo it. -#}
-      <form action="{{ url_for('.reopen', tournament_id=tournament.id) }}" method="post" data-action="reopen-tournament">
+      <form action="{{ url_for('.reopen', tournament_id=tournament.id) }}" method="post" id="reopen-tournament-form" data-action="reopen-tournament">
         <button type="submit" class="button color-warning">{{ _('Reopen') }}</button>
       </form>
       <p class="dimmed">{{ _('Reopening clears the recorded winner and returns the tournament to ongoing.') }}</p>
@@ -726,6 +739,11 @@
       </form>
     {%- endif %}
   </div>
+  {#- The box sits outside the button row and joins the reopen form by its id. #}
+  {%- if coin_stake|default(none) is not none %}
+  {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+  {{ ack_coin_overbook(coin_stake, 'reopen', coin_ack_form, 'coin-ack-reopen', 'reopen-tournament-form') }}
+  {%- endif %}
   {%- endif %}
 
   {# Cancel confirmation modal #}

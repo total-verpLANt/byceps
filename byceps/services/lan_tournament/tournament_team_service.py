@@ -1,5 +1,5 @@
 import dataclasses
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import datetime, UTC
 from functools import wraps
 from urllib.parse import urlparse
@@ -35,6 +35,7 @@ from .models.tournament_status import TournamentStatus
 from .models.tournament_team import TournamentTeam, TournamentTeamID
 from .tournament_participant_service import (
     _changed,
+    _close_team_substitutions_flush,
     _dispatch_roster_invitations_after_signals,
     _lock_roster_matches_flush,
     _operation_time_of,
@@ -391,11 +392,81 @@ def update_team(
     return Ok(updated)
 
 
+def _coin_snapshot_flush(
+    tournament: Tournament, user_ids: Collection[UserID] | None = None
+) -> dict[UserID, int]:
+    """Lock the coin accounts of the users, return their free coins.
+
+    Take it under the roster locks, before a change that can put a
+    contestant back in. The users are `user_ids`, or everybody of the
+    tournament. Only a running tournament has contestants who are out.
+    Return `{}` and lock nothing for any other tournament, and while the
+    party runs no coins.
+    """
+    if tournament.tournament_status not in (
+        TournamentStatus.ONGOING,
+        TournamentStatus.PAUSED,
+    ):
+        return {}
+
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    if not tournament_coin_service.is_enabled(tournament.party_id):
+        return {}
+
+    if user_ids is None:
+        user_ids = {
+            p.user_id
+            for p in tournament_repository.get_participants_for_tournament(
+                tournament.id, include_removed=True
+            )
+        }
+    return tournament_coin_service.snapshot_free_flush(
+        tournament.party_id, user_ids
+    )
+
+
+def _coin_gate_flush(
+    tournament: Tournament,
+    before: Mapping[UserID, int],
+    *,
+    ack_coin_overbook: bool,
+    coin_overbook_reason: str | None,
+    initiator_id: UserID | None,
+    trigger: str,
+) -> Result[None, str]:
+    """Refuse the flushed change if it overbooks coins and is not acknowledged.
+
+    The caller rolls back on `Err`.
+    """
+    if not before:
+        return Ok(None)
+
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    gate = tournament_coin_service.require_overbook_ack_flush(
+        tournament,
+        before,
+        acknowledged=ack_coin_overbook,
+        initiator_id=initiator_id,
+        reason=coin_overbook_reason,
+        trigger=trigger,
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
+    return Ok(None)
+
+
 @_rollback_roster_on_failure
 def delete_team(
     team_id: TournamentTeamID,
     *,
     current_user_id: UserID | None = None,
+    initiator_id: UserID | None = None,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[TeamDeletedEvent, str]:
     """Delete a team and clean up references.
 
@@ -407,6 +478,11 @@ def delete_team(
     - Participants: Sets team_id to NULL (team members remain as individuals)
     - Match contestants: Deletes contestant records referencing this team
     - Tournament winner: Clears winner_team_id if this team is the winner
+
+    In a running tournament the opponents who lost to the team are no
+    longer out, because their match has no winner left. Their coins bind
+    again: that needs `ack_coin_overbook`, a `coin_overbook_reason` and
+    the `initiator_id` when it overbooks someone.
     """
     team = _find_locked_team(team_id)
     if team is None:
@@ -417,14 +493,32 @@ def delete_team(
         return Err('Only the team captain can delete this team.')
 
     affected = _lock_roster_matches_flush(team.tournament_id, team_ids=[team_id])
-    changed_at = _operation_time_of(
-        tournament_repository.get_tournament(team.tournament_id, fresh=True)
+    tournament = tournament_repository.get_tournament(
+        team.tournament_id, fresh=True
     )
+    changed_at = _operation_time_of(tournament)
+    before = _coin_snapshot_flush(tournament)
     # Remove references without committing before pairing/history cleanup.
     tournament_repository.remove_team_from_participants_flush(team_id)
     _remove_team_contestants_flush(team_id, affected, changed_at=changed_at)
     _clear_team_winner_flush(team)
     tournament_repository.delete_team_flush(team_id)
+    _close_team_substitutions_flush(
+        team.tournament_id,
+        team_id,
+        now=datetime.now(UTC),
+        initiator_id=initiator_id,
+    )
+    gate = _coin_gate_flush(
+        tournament,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger='delete_team',
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
     timed = _reconcile_roster_timing_flush(team.tournament_id, changed_at)
     if timed.is_err():
         return Err(timed.unwrap_err())
@@ -691,8 +785,18 @@ def transfer_captain(
 def admin_add_member(
     team_id: TournamentTeamID,
     user_id: UserID,
+    *,
+    initiator_id: UserID | None = None,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[TeamMemberJoinedEvent, str]:
-    """Admin: add a tournament participant to a team (no join code)."""
+    """Admin: add a tournament participant to a team (no join code).
+
+    In a running tournament a participant without a team is out, and
+    their coins are free. A team takes them back in and binds the coins
+    again: that needs `ack_coin_overbook`, a `coin_overbook_reason` and
+    the `initiator_id` when it overbooks them.
+    """
     team = _find_locked_team(team_id)
     if team is None or team.removed_at is not None:
         return Err('Unknown team.')
@@ -719,8 +823,19 @@ def admin_add_member(
     affected = _lock_roster_matches_flush(
         team.tournament_id, participant_ids=[participant.id], team_ids=[team_id]
     )
+    before = _coin_snapshot_flush(tournament, [participant.user_id])
     updated = dataclasses.replace(participant, team_id=team_id)
     tournament_repository.update_participant_flush(updated)
+    gate = _coin_gate_flush(
+        tournament,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger='admin_add_member',
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
     refreshed = _refresh_roster_matches_flush(affected, occurred_at=datetime.now(UTC))
     if refreshed.is_err():
         return Err(refreshed.unwrap_err())
@@ -748,6 +863,8 @@ def remove_team_member(
     *,
     initiator_id: UserID | None = None,
     acting_captain_id: UserID | None = None,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[TeamMemberLeftEvent, str]:
     """Remove a non-captain member from a team.
 
@@ -755,6 +872,11 @@ def remove_team_member(
     release that the removal makes due; it defaults to the captain.
     The site passes the `acting_captain_id`, who must hold the role and
     sit on the team once the locks are taken.
+
+    In a running tournament an emptied team leaves the active set, and
+    contestants it had beaten are back in with their coins bound again.
+    That needs `ack_coin_overbook`, a `coin_overbook_reason` and the
+    `initiator_id` when it overbooks someone.
     """
     # Note: Unlike self-service `leave_team`, this function
     # intentionally skips tournament status checks — callers are
@@ -783,6 +905,10 @@ def remove_team_member(
     if participant is None:
         return Err('User is not a member of this team.')
 
+    tournament = tournament_repository.get_tournament(
+        team.tournament_id, fresh=True
+    )
+    before = _coin_snapshot_flush(tournament)
     updated = dataclasses.replace(participant, team_id=None)
     tournament_repository.update_participant_flush(updated)
 
@@ -800,7 +926,6 @@ def remove_team_member(
     team_deleted_event = None
     remaining_members = tournament_repository.get_participants_for_team(team_id)
     if len(remaining_members) == 0:
-        tournament = tournament_repository.get_tournament(team.tournament_id, fresh=True)
         changed_at = _operation_time_of(tournament)
         bracket_is_active = tournament.tournament_status in (
             TournamentStatus.ONGOING,
@@ -818,6 +943,12 @@ def remove_team_member(
             )
             tournament_repository.remove_team_from_participants_flush(team_id)
             tournament_repository.soft_delete_team_flush(team_id, now)
+            _close_team_substitutions_flush(
+                team.tournament_id,
+                team_id,
+                now=now,
+                initiator_id=initiator_id,
+            )
             release_due = tournament.has_playoffs
         else:
             tournament_repository.remove_team_from_participants_flush(team_id)
@@ -837,6 +968,16 @@ def remove_team_member(
             tournament_id=team.tournament_id,
             team_id=team_id,
         )
+    gate = _coin_gate_flush(
+        tournament,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger='remove_team_member',
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
     if defwin is not None:
         affected.extend(event.match_id for event in defwin.advanced)
     refreshed = _refresh_roster_matches_flush(affected, occurred_at=now)

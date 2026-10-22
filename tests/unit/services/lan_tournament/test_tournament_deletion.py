@@ -47,6 +47,17 @@ def _tournament_with_winning_team(team):
 
 
 @pytest.fixture(autouse=True)
+def no_substitutions():
+    """Give the team removal paths no substitution to close."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_substitute_repository'
+        '.get_substitutions_for_team',
+        return_value=[],
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def invitation_dispatch():
     pending_ids: tuple[MatchInvitationID, ...] = ()
     with patch(
@@ -88,6 +99,22 @@ def mock_seeding_repository():
 
 
 @pytest.fixture(autouse=True)
+def mock_waitlist_repository():
+    with patch(
+        'byceps.services.lan_tournament.tournament_service.tournament_waitlist_repository'
+    ) as mock:
+        yield mock
+
+
+@pytest.fixture(autouse=True)
+def mock_substitute_repository():
+    with patch(
+        'byceps.services.lan_tournament.tournament_service.tournament_substitute_repository'
+    ) as mock:
+        yield mock
+
+
+@pytest.fixture(autouse=True)
 def mock_qualification_repository():
     with patch(
         'byceps.services.lan_tournament.tournament_service.tournament_qualification_repository'
@@ -113,6 +140,8 @@ def test_delete_tournament_cascades_all_dependencies(
     mock_orga_repository,
     mock_request_repository,
     mock_seeding_repository,
+    mock_waitlist_repository,
+    mock_substitute_repository,
     mock_qualification_repository,
 ):
     """Test that delete_tournament() deletes all dependent entities in correct order."""
@@ -122,6 +151,13 @@ def test_delete_tournament_cascades_all_dependencies(
     mock_request_repository.unlink_created_tournament_flush.return_value = []
 
     order = []
+    cleanup = []
+    mock_substitute_repository.delete_substitutions_for_tournament_flush.side_effect = (
+        lambda *args, **kwargs: cleanup.append('substitutions')
+    )
+    mock_repository.delete_participants_for_tournament.side_effect = (
+        lambda *args, **kwargs: cleanup.append('participants')
+    )
 
     def record_audit(*args, **kwargs):
         assert mock_repository.method_calls == [
@@ -165,6 +201,16 @@ def test_delete_tournament_cascades_all_dependencies(
     assert mock_seeding_repository.method_calls == [
         call.delete_seedings_for_tournament(tournament_id)
     ]
+
+    assert mock_waitlist_repository.method_calls == [
+        call.delete_entries_for_tournament_flush(tournament_id)
+    ]
+
+    # The substitutions go before the participants they point at.
+    assert mock_substitute_repository.method_calls == [
+        call.delete_substitutions_for_tournament_flush(tournament_id)
+    ]
+    assert cleanup == ['substitutions', 'participants']
 
     assert mock_qualification_repository.method_calls == [
         call.delete_decisions_for_tournament(tournament_id)

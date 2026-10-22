@@ -120,11 +120,13 @@ def _labels(tabs):
 _ADMIN_TAB_CASES = [
     # permissions,                 tab labels the user sees
     ({_ADMINISTRATE},              ['Dashboard']),
-    ({_VIEW, _ADMINISTRATE},       ['Overview', 'Dashboard', 'Tournaments']),
-    ({_VIEW},                      ['Overview', 'Tournaments']),
+    ({_VIEW, _ADMINISTRATE},       ['Overview', 'Dashboard', 'Tournaments',
+                                    'Coins']),
+    ({_VIEW},                      ['Overview', 'Tournaments', 'Coins']),
     ({_VIEW, _REQUEST_VIEW, _MAINTAIN},
                                    ['Overview', 'Tournaments',
-                                    'Tournament requests', 'Maintenance']),
+                                    'Tournament requests', 'Coins',
+                                    'Maintenance']),
     ({_REQUEST_VIEW},              ['Tournament requests']),
     ({_MAINTAIN},                  ['Maintenance']),
     (set(),                        []),
@@ -149,11 +151,14 @@ def test_admin_dashboard_tab_follows_overview(app, admin_layout):
         'Dashboard',
         'Tournaments',
         'Tournament requests',
+        'Coins',
         'Maintenance',
     ]
     dashboard = tabs[1]
     assert dashboard[1] == f'{_ADMIN_DASHBOARD}@{_PARTY_ID}'
     assert [href for _, href, _ in tabs].count(dashboard[1]) == 1
+    coins = tabs[4]
+    assert coins[1] == f'lan_tournament_admin.coins_for_party@{_PARTY_ID}'
 
 
 # fmt: off
@@ -163,6 +168,7 @@ _CURRENT_TAB_CASES = [
     ('dashboard',     'Dashboard'),
     ('tournaments',   'Tournaments'),
     ('requests',      'Tournament requests'),
+    ('coins',         'Coins'),
     ('maintenance',   'Maintenance'),
 ]
 # fmt: on

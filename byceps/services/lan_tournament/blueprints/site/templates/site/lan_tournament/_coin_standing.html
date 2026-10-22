@@ -1,0 +1,31 @@
+{#- The coins of the logged-in user, on a tournament page and on "My tournaments" -#}
+{%- from 'site/lan_tournament/_overview_icons.html' import render_coin_icon %}
+{%- set my_coins = coin_balance %}
+{%- if overview_mode|default(none) == 'personal' %}
+  <section class="personal-coins block" data-coin-standing>
+    <h2>{{ _('Coins: total / used / free') }}</h2>
+    <dl class="personal-coins__figures">
+      <div><dt>{{ _('Total') }}</dt><dd>{{ my_coins.total }}</dd></div>
+      <div><dt>{{ _('Used') }}</dt><dd>{{ my_coins.bound }}</dd></div>
+      <div><dt>{{ _('Free') }}</dt><dd{% if my_coins.free < 0 %} class="personal-coins__over"{% endif %}>{{ my_coins.free }}</dd></div>
+    </dl>
+  </section>
+{%- else %}
+  <section class="ov-coins block" data-coin-standing>
+    <span class="ov-label">{{ render_coin_icon() }}{{ _('Coins: total / used / free') }}</span>
+    <dl class="ov-coins__figures">
+      <div>
+        <dt class="ov-label">{{ _('Total') }}</dt>
+        <dd class="ov-cap__num">{{ my_coins.total }}</dd>
+      </div>
+      <div>
+        <dt class="ov-label">{{ _('Used') }}</dt>
+        <dd class="ov-cap__num">{{ my_coins.bound }}</dd>
+      </div>
+      <div>
+        <dt class="ov-label">{{ _('Free') }}</dt>
+        <dd class="ov-cap__num{{ ' ov-coins__num--over' if my_coins.free < 0 }}">{{ my_coins.free }}</dd>
+      </div>
+    </dl>
+  </section>
+{%- endif %}

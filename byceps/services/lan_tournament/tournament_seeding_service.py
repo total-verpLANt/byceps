@@ -414,12 +414,67 @@ def apply_action(
     return result
 
 
+def _coin_snapshot_flush(tournament_id: TournamentID) -> dict[UserID, int]:
+    """Lock the tournament users' coin accounts and return their free coins.
+
+    Take it under the tournament lock, before the matches are replaced.
+    Return `{}` and lock nothing while the party runs no coins.
+    """
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    tournament = tournament_repository.get_tournament(tournament_id)
+    if not tournament_coin_service.is_enabled(tournament.party_id):
+        return {}
+
+    participants = tournament_repository.get_participants_for_tournament(
+        tournament_id, include_removed=True
+    )
+    return tournament_coin_service.snapshot_free_flush(
+        tournament.party_id, {p.user_id for p in participants}
+    )
+
+
+def _coin_gate_flush(
+    tournament_id: TournamentID,
+    before: Mapping[UserID, int],
+    *,
+    ack_coin_overbook: bool,
+    coin_overbook_reason: str | None,
+    initiator_id: UserID,
+) -> Result[None, str]:
+    """Refuse the flushed generation if it overbooks coins and is not
+    acknowledged.
+
+    The caller rolls back on `Err`.
+    """
+    if not before:
+        return Ok(None)
+
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    gate = tournament_coin_service.require_overbook_ack_flush(
+        tournament_repository.get_tournament(tournament_id),
+        before,
+        acknowledged=ack_coin_overbook,
+        initiator_id=initiator_id,
+        reason=coin_overbook_reason,
+        trigger='generate_from_seeding',
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
+    return Ok(None)
+
+
 def generate_from_seeding(
     tournament_id: TournamentID,
     target: str = INITIAL_TARGET,
     *,
     expected_version: int,
     initiator_id: UserID,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[int | str, str]:
     """Generate the bracket, groups or lobbies from the draft.
 
@@ -429,6 +484,11 @@ def generate_from_seeding(
     `generated_seed_code` and version and the audit entry commit together;
     the signals follow the commit. A draft whose code the matches already
     follow generates nothing and returns `GENERATION_UNCHANGED`.
+
+    Regenerating the playoffs can take a contestant in who the release
+    had left out, and bind their coins again. It needs
+    `ack_coin_overbook` and a `coin_overbook_reason` when that overbooks
+    someone.
     """
     if (
         target not in (INITIAL_TARGET, PLAYOFF_TARGET)
@@ -438,6 +498,11 @@ def generate_from_seeding(
 
     try:
         tournament_repository.lock_tournament_for_update(tournament_id)
+        before = (
+            _coin_snapshot_flush(tournament_id)
+            if target == PLAYOFF_TARGET
+            else {}
+        )
         result = _generate_locked(
             tournament_id,
             target,
@@ -454,6 +519,17 @@ def generate_from_seeding(
         if outcome.unchanged:
             tournament_repository.rollback_session()
             return Ok(GENERATION_UNCHANGED)
+
+        gate = _coin_gate_flush(
+            tournament_id,
+            before,
+            ack_coin_overbook=ack_coin_overbook,
+            coin_overbook_reason=coin_overbook_reason,
+            initiator_id=initiator_id,
+        )
+        if gate.is_err():
+            tournament_repository.rollback_session()
+            return Err(gate.unwrap_err())
 
         tournament_repository.commit_session()
     except Exception:

@@ -62,6 +62,7 @@ COUNT_KEYS = (
     'max_teams',
     'min_players_in_team',
     'max_players_in_team',
+    'coin_cost',
     'advancement_count',
     'group_size_min',
     'group_size_max',
@@ -160,6 +161,8 @@ ROUND_TRIP_INPUTS = [
         _input(start_time=datetime(2026, 10, 9, 18, 0, 0, 123456)),
         id='microseconds',
     ),
+    pytest.param(_input(coin_cost=25), id='coin-cost'),
+    pytest.param(_input(coin_cost=0), id='free'),
 ]
 # fmt: on
 
@@ -198,6 +201,13 @@ def test_serialized_document_shape():
     assert parsed['tournament']['description'] is None
 
 
+def test_serialize_writes_the_coin_cost():
+    tournament = json.loads(serialize(_input(coin_cost=25)))['tournament']
+
+    assert tournament['coin_cost'] == 25
+    assert json.loads(serialize(_input()))['tournament']['coin_cost'] is None
+
+
 def test_serialize_writes_text_as_is():
     raw = serialize(_input(name='Zürich 😀'))
 
@@ -229,6 +239,26 @@ def test_parse_missing_optional_keys_default():
     result = parse_document(_doc({'name': 'Cup', 'category': 'MAIN'}))
 
     assert result.unwrap() == TournamentConfigInput(name='Cup', category='MAIN')
+
+
+@pytest.mark.parametrize(
+    ('raw', 'expected'),
+    [(25, 25), (0, 0), (10_000, 10_000), (None, None)],
+)
+def test_parse_reads_the_coin_cost(raw, expected):
+    result = parse_document(_with(coin_cost=raw))
+
+    assert result.unwrap().coin_cost == expected
+
+
+def test_parse_leaves_an_absent_coin_cost_unset():
+    assert parse_document(_with()).unwrap().coin_cost is None
+
+
+def test_coin_cost_is_an_optional_whole_number_key():
+    assert document._KEY_TYPES['coin_cost'] == document._COUNT
+    assert 'coin_cost' in TOURNAMENT_KEYS
+    assert 'coin_cost' not in document.REQUIRED_KEYS
 
 
 @pytest.mark.parametrize('key', FLAG_KEYS)

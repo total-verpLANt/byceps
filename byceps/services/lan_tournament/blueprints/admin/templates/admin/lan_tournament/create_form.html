@@ -307,7 +307,7 @@
             <legend><span class="lt-wiz-legend-js">{{ _('Solo · players') }}</span><span class="lt-wiz-legend-nojs">{{ _('3 · Participants – only for Solo') }}</span></legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
               {{ wiz_field(form.min_players, optional=True, caption=_('Displayed on the tournament page.'), placeholder='–', locked=('min_players' in locked_names), **numeric) }}
-              {{ wiz_field(form.max_players, optional=True, caption=_('Leave empty for no limit. Then registration is full.'), placeholder=_('no limit'), locked=('max_players' in locked_names), **numeric) }}
+              {{ wiz_field(form.max_players, optional=True, caption=_('Leave empty for no limit. Then registration is full.') ~ ' ' ~ form.max_players.description, placeholder=_('no limit'), locked=('max_players' in locked_names), **numeric) }}
             </div>
             <div class="form-caption lt-wiz-capline" data-wiz-capacity>
               {%- if capacity is not none %}{{ _('No limit: up to %(seats)s party seats.', seats=capacity) }}{% endif -%}
@@ -332,6 +332,17 @@
               {%- if capacity is not none %}{{ _('Without max. teams and max. players per team there is no limit (party: %(seats)s seats).', seats=capacity) }}{% endif -%}
             </div>
           </fieldset>
+
+          {#- Outside the solo and team scopes: the cost applies to both, and
+              a scope the script hides would also disable the input. -#}
+          {%- if wizard.get('coins_enabled') %}
+          <fieldset class="lt-wiz-scope">
+            <legend>{{ _('Coins') }}</legend>
+            <div class="lt-wiz-row lt-wiz-row--keep">
+              {{ wiz_field(form.coin_cost, optional=True, caption=_('0 means free. Changing it later affects new sign-ups only.'), placeholder='0', **numeric) }}
+            </div>
+          </fieldset>
+          {%- endif %}
         </fieldset>
 
         <fieldset class="lt-wiz-step box" data-wiz-step="3">

@@ -33,6 +33,10 @@ class DbTournamentParticipant(db.Model):
             'tournament_id',
             postgresql_where=text('removed_at IS NULL'),
         ),
+        db.CheckConstraint(
+            'coin_cost_bound >= 0',
+            name='ck_lan_tournament_participants_coin_cost_bound',
+        ),
     )
 
     id: Mapped[TournamentParticipantID] = mapped_column(
@@ -43,7 +47,7 @@ class DbTournamentParticipant(db.Model):
         db.ForeignKey('users.id'),
         index=True,
     )
-    user: Mapped[DbUser] = relationship(DbUser)
+    user: Mapped[DbUser] = relationship(DbUser, foreign_keys=[user_id])
     tournament_id: Mapped[TournamentID] = mapped_column(
         db.Uuid,
         db.ForeignKey('lan_tournaments.id'),
@@ -62,6 +66,19 @@ class DbTournamentParticipant(db.Model):
     removed_at: Mapped[datetime | None] = mapped_column(
         db.DateTime(timezone=True), default=None
     )
+    coin_cost_bound: Mapped[int] = mapped_column(
+        db.Integer, nullable=False, default=0, server_default='0'
+    )
+    coin_overbooked_at: Mapped[datetime | None] = mapped_column(
+        db.DateTime(timezone=True), default=None
+    )
+    coin_overbooked_by: Mapped[UserID | None] = mapped_column(
+        db.Uuid,
+        db.ForeignKey(
+            'users.id', name='fk_lan_tournament_participants_coin_overbooked_by'
+        ),
+    )
+    coin_overbook_reason: Mapped[str | None] = mapped_column(db.UnicodeText)
 
     def __init__(
         self,
@@ -72,6 +89,10 @@ class DbTournamentParticipant(db.Model):
         *,
         substitute_player: bool = False,
         team_id: TournamentTeamID | None = None,
+        coin_cost_bound: int = 0,
+        coin_overbooked_at: datetime | None = None,
+        coin_overbooked_by: UserID | None = None,
+        coin_overbook_reason: str | None = None,
     ) -> None:
         self.id = participant_id
         self.user_id = user_id
@@ -79,6 +100,10 @@ class DbTournamentParticipant(db.Model):
         self.created_at = created_at
         self.substitute_player = substitute_player
         self.team_id = team_id
+        self.coin_cost_bound = coin_cost_bound
+        self.coin_overbooked_at = coin_overbooked_at
+        self.coin_overbooked_by = coin_overbooked_by
+        self.coin_overbook_reason = coin_overbook_reason
 
     def __repr__(self) -> str:
         return (

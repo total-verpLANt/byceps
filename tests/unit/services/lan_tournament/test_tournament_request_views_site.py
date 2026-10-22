@@ -81,6 +81,19 @@ def app():
     return a
 
 
+@pytest.fixture(autouse=True)
+def _no_waitlist_reads():
+    with patch(f'{_V}.tournament_waitlist_repository') as repo:
+        repo.count_open_entries_for_tournaments.return_value = {}
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_coin_reads():
+    with patch(f'{_V}.tournament_coin_service.is_enabled', return_value=False):
+        yield
+
+
 def _make_user(user_id, *, authenticated=True):
     u = MagicMock()
     u.id = user_id
@@ -509,6 +522,8 @@ def test_request_visibility_excludes_requests_from_site_index(app):
             'team_counts',
             'own_entries_by_tournament_id',
             'winner_names_by_tournament_id',
+            'waitlist_counts',
+            'coins_enabled',
         }
         assert mock_request_svc.method_calls == []
 

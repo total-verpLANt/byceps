@@ -4,6 +4,7 @@ import json
 import pathlib
 import re
 from typing import Any
+from unittest.mock import patch
 from uuid import uuid4
 
 from flask import Flask
@@ -124,6 +125,15 @@ def app():
 @pytest.fixture
 def ctx(app):
     with app.app_context(), app.test_request_context('/'):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
         yield
 
 

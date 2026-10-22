@@ -95,6 +95,58 @@ class OrgaMatchUnconfirmForm(LocalizedForm):
     )
 
 
+class OrgaWaitlistActionForm(LocalizedForm):
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        [InputRequired(), Length(min=1, max=2000), storable_text],
+    )
+
+
+class SubstituteRequestForm(LocalizedForm):
+    """Name the member to replace and the substitute by screen name."""
+
+    outgoing_participant_id = StringField(
+        lazy_gettext('Player to replace'), [InputRequired()]
+    )
+    screen_name = StringField(
+        lazy_gettext('Screen name'),
+        [InputRequired(), Length(max=80), storable_text],
+    )
+    note = TextAreaField(
+        lazy_gettext('Note'), [Optional(), Length(max=500), storable_text]
+    )
+
+
+class SubstituteInsertForm(LocalizedForm):
+    """Name the member to replace and the substitute, with a reason."""
+
+    outgoing_participant_id = StringField(
+        lazy_gettext('Player to replace'), [InputRequired()]
+    )
+    screen_name = StringField(
+        lazy_gettext('Screen name'),
+        [InputRequired(), Length(max=80), storable_text],
+    )
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        [InputRequired(), Length(min=1, max=2000), storable_text],
+    )
+
+
+class SubstituteReasonForm(LocalizedForm):
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        [InputRequired(), Length(min=1, max=2000), storable_text],
+    )
+
+
+class SubstituteOptionalReasonForm(LocalizedForm):
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        [Optional(), Length(max=2000), storable_text],
+    )
+
+
 class OrgaMatchCorrectionForm(LocalizedForm):
     """Validate the reason and acknowledgement of a result correction."""
 

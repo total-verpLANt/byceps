@@ -100,6 +100,10 @@
         <input type="hidden" name="back" value="{{ back_page }}">
         <input type="hidden" name="action" value="withdraw">
         {%- for cid in tie.withdraw_ids %}<input type="hidden" name="order" value="{{ cid }}">{% endfor %}
+        {%- if coin_stake|default(none) is not none %}
+        {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+        {{ ack_coin_overbook(coin_stake, 'withdraw:' ~ tie.withdraw_ids|join(','), coin_ack_form, 'coin-ack-' ~ wd_id) }}
+        {%- endif %}
         {%- call reason_field('reason-' ~ wd_id, _('Reason for withdrawing'), _('Withdraw decision'), submit_class='color-danger') %}
         <button type="button" class="button is-compact" data-lt-hide="{{ wd_id }}" data-js-only hidden>{{ _('Cancel') }}</button>
         {%- endcall %}
@@ -131,6 +135,10 @@
         <input type="hidden" name="back" value="{{ back_page }}">
         <input type="hidden" name="action" value="withdraw">
         {%- for cid in tie.withdraw_ids %}<input type="hidden" name="order" value="{{ cid }}">{% endfor %}
+        {%- if coin_stake|default(none) is not none %}
+        {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+        {{ ack_coin_overbook(coin_stake, 'withdraw:' ~ tie.withdraw_ids|join(','), coin_ack_form, 'coin-ack-' ~ wd_id) }}
+        {%- endif %}
         {%- call reason_field('reason-' ~ wd_id, _('Reason for withdrawing'), _('Withdraw decision'), submit_class='color-danger') %}
         <button type="button" class="button is-compact" data-lt-hide="{{ wd_id }}" data-js-only hidden>{{ _('Cancel') }}</button>
         {%- endcall %}

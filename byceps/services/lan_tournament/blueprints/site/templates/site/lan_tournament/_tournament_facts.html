@@ -1,4 +1,5 @@
-{% from 'site/lan_tournament/_overview_icons.html' import render_overview_icon %}
+{% from 'site/lan_tournament/_overview_icons.html' import render_coin_icon, render_overview_icon %}
+{%- set coin_cost = tournament.coin_cost if coins_enabled|default(false) else 0 %}
   {# Tournament facts #}
   {%- if tournament.start_time or tournament.game_format or tournament.contestant_type or orgas %}
   <div class="ov-facts block">
@@ -31,6 +32,16 @@
       <div>
         <span class="ov-label">{{ _('Type') }}</span>
         <p>{{ tournament.contestant_type.name|title }}</p>
+      </div>
+    </div>
+    {%- endif %}
+
+    {%- if coin_cost %}
+    <div class="ov-fact">
+      {{ render_coin_icon() }}
+      <div>
+        <span class="ov-label">{{ _('Coin cost') }}</span>
+        <p>{{ coin_cost }}</p>
       </div>
     </div>
     {%- endif %}

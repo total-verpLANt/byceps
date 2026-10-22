@@ -66,6 +66,12 @@ def make_env():
                     ).read_text()
                     for name in ('head', 'podium', 'players')
                 },
+                **{
+                    f'site/lan_tournament/{name}.html': (
+                        SITE_TEMPLATES / f'site/lan_tournament/{name}.html'
+                    ).read_text()
+                    for name in ('_participant_notices', '_waitlist')
+                },
                 'macros/seating.html': (
                     SEATING_MACROS / 'seating.html'
                 ).read_text(),
@@ -82,7 +88,7 @@ def make_env():
                 'site/lan_tournament/orga_actions.html': (
                     '{% macro render_orga_tournament_status_actions('
                     't, may_administrate, start_gate, grand_final, '
-                    'winner_tie) %}{% endmacro %}'
+                    'winner_tie, start_layout_changed) %}{% endmacro %}'
                 ),
             }
         ),

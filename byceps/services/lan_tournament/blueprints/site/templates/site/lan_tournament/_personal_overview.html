@@ -21,7 +21,7 @@
 
 {% macro state_symbol(state) %}<span class="personal-state-symbol" aria-hidden="true">{{ {'open': '●', 'waiting': '⌛', 'confirmed': '✓', 'notice': 'ⓘ', 'neutral': '—'}[state] }}</span>{% endmacro %}
 
-{% macro tournament_header(tournament, personal_status=none, personal_state='neutral') %}
+{% macro tournament_header(tournament, personal_status=none, personal_state='neutral', waitlist_place=none) %}
 <div class="personal-identity">
   <div class="tournament-icon">
     {% if tournament.image_url %}<div class="tournament-media"><img src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}" loading="lazy"></div>
@@ -31,13 +31,37 @@
     <h3 class="tournament-name">{% if tournament.tournament_status and tournament.tournament_status.name != 'DRAFT' %}<a class="disguised" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ tournament.name }}</a>{% else %}{{ tournament.name }}{% endif %}</h3>
     {% if tournament.game %}<div class="tournament-game">{{ tournament.game }}</div>{% endif %}
     {{ render_tag(tournament.category.label) }}
-    {% if personal_status %}
+    {% if waitlist_place %}<span class="ov-stamp ov-stamp--info personal-waitlist-stamp">{{ _('Waitlist') }} #{{ waitlist_place }}</span>
+    {% elif personal_status %}
     {% set status_label %}{{ state_symbol(personal_state) }}{{ personal_status }}{% endset %}
     {{ render_tag(status_label, class='personal-status personal-status--' ~ personal_state) }}
     {% else %}{% include 'site/lan_tournament/_tournament_status.html' %}{% endif %}
   </div>
   {% if overview_mode == 'supervised' %}<div class="tournament-participants">{{ _('Registrations') }}: {{ team_counts.get(tournament.id, 0) if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' else participant_counts.get(tournament.id, 0) }}</div>{% endif %}
 </div>
+{% endmacro %}
+
+{% macro waitlist_section(rows) %}
+{% if rows %}
+<section class="block" data-personal-group="waitlist">
+  <h2>{{ _('Waitlist') }} <small>({{ rows|length }})</small></h2>
+  <div class="tournament-list personal-list">
+  {% for row in rows %}
+    {% set tournament = row.tournament %}
+    <article class="tournament-card personal-card personal-card--waitlist" data-personal-waitlist="{{ tournament.id }}">
+      <div class="personal-card-body">
+        <div>{{ tournament_header(tournament, waitlist_place=row.position) }}</div>
+        <div class="personal-compact-actions">
+          <p>{{ _('You will be registered automatically when a place becomes free.') }}</p>
+          <a class="button is-outlined" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ _('Overview') }}</a>
+        </div>
+      </div>
+      {{ contact_footer(tournament) }}
+    </article>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endmacro %}
 
 {% macro format_link(tournament, leaderboard_only=false) %}
@@ -85,6 +109,9 @@
 {% endmacro %}
 
 {% if overview_mode == 'personal' %}
+  {% if coin_balance|default(none) %}
+  {% include 'site/lan_tournament/_coin_standing.html' %}
+  {% endif %}
   {% include 'site/lan_tournament/_personal_groups.html' %}
 {% else %}
   {% for category, category_tournaments in tournament_groups.items() %}

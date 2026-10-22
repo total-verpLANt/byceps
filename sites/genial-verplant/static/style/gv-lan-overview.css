@@ -312,6 +312,99 @@
   margin: 0;
 }
 
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 0 0 18px;
+  padding: 14px 19px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: 4px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-icon {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--gv-orange) 16%, transparent);
+  color: var(--gv-orange);
+  place-items: center;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-icon svg {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins .gv-coins-text h2 {
+  margin: 0;
+  font-family: var(--gv-heading);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins p {
+  margin: 0;
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-stand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-stand b {
+  color: var(--gv-ink);
+  font-size: 20px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-stand small {
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins .gv-coins-over {
+  color: var(--gv-err);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-pips i {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--gv-orange);
+  border-radius: 50%;
+  background: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins-pips i.is-bound {
+  border-color: var(--gv-line-ui);
+  background: transparent;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-coins .gv-fill {
+  margin: 0;
+}
+
 :where(.gv-bp-lan_tournament) .gv-copy .gv-podium {
   display: grid;
   grid-template-columns: minmax(0, 175px) minmax(0, 210px) minmax(0, 175px);

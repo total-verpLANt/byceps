@@ -10,15 +10,21 @@ from byceps.services.party import party_service
 from .models.tournament_status import TournamentStatus
 from .signals import (
     match_ready,
+    participant_promoted,
+    substitution_activated,
+    substitution_requested,
+    substitution_returned,
     tournament_request_accepted,
     tournament_request_rejected,
     tournament_status_changed,
+    waitlist_promotion_skipped,
 )
 from . import (
     tournament_invitation_service,
     tournament_lobby_mail_service,
     tournament_notification_service,
     tournament_request_repository,
+    tournament_waitlist_service,
 )
 
 log = structlog.get_logger()
@@ -125,11 +131,63 @@ def _on_tournament_request_rejected(sender, *, event=None) -> None:
         )
 
 
+def _on_participant_promoted(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_notification_service.send_waitlist_promoted_email(
+        event.tournament_id, event.user_id
+    )
+
+
+def _on_waitlist_promotion_skipped(sender, *, event=None) -> None:
+    """Mail the skip reason, unless the reason is one nobody is told."""
+    if event is None:
+        return
+    if event.reason in tournament_waitlist_service._INTERNAL_SKIP_REASONS:
+        return
+    tournament_notification_service.send_waitlist_skipped_email(
+        event.tournament_id, event.user_id, event.reason
+    )
+
+
+def _on_substitution_requested(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_notification_service.send_substitute_requested_email(
+        event.tournament_id, event.substitution_id
+    )
+
+
+def _on_substitution_activated(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_notification_service.send_substitute_activated_email(
+        event.tournament_id, event.substitution_id
+    )
+
+
+def _on_substitution_returned(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_notification_service.send_substitute_returned_email(
+        event.tournament_id, event.substitution_id
+    )
+
+
 def enable_match_notifications() -> None:
-    """Register signal handlers for match notifications and for
-    tournament-request accept/reject decisions.
+    """Register signal handlers for match notifications, for
+    tournament-request accept/reject decisions, for waitlist promotions
+    and for substitutions.
+
+    A declined, rejected or cancelled substitution has no signal and
+    sends no mail.
     """
     match_ready.connect(_on_match_ready)
     tournament_status_changed.connect(_on_tournament_status_changed)
     tournament_request_accepted.connect(_on_tournament_request_accepted)
     tournament_request_rejected.connect(_on_tournament_request_rejected)
+    participant_promoted.connect(_on_participant_promoted)
+    waitlist_promotion_skipped.connect(_on_waitlist_promotion_skipped)
+    substitution_requested.connect(_on_substitution_requested)
+    substitution_activated.connect(_on_substitution_activated)
+    substitution_returned.connect(_on_substitution_returned)

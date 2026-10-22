@@ -27,6 +27,12 @@
       <dd>{% if tournament.min_players_in_team and tournament.min_players_in_team != tournament.max_players_in_team %}{{ tournament.min_players_in_team }}–{% endif %}{{ tournament.max_players_in_team }} pro Seite</dd>
     </div>
     {%- endif %}
+    {%- if coins_enabled|default(false) and tournament.coin_cost %}
+    <div>
+      <dt>{{ _('Coin cost') }}</dt>
+      <dd>{{ tournament.coin_cost }}</dd>
+    </div>
+    {%- endif %}
     {%- if orgas %}
     {%- set gv_orga_seats = orga_seats_by_user_id|default({}) %}
     <div>

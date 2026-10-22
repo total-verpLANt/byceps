@@ -1,0 +1,60 @@
+  {# --- Substitutes: request form and history --- #}
+  {%- if substitution_outgoing_options|default([]) or substitution_rows|default([]) %}
+  <section class="block lt-substitute" id="substitutes">
+    <h2 class="title">{{ _('Substitutes') }}</h2>
+
+    {%- if substitution_outgoing_options|default([]) %}
+    <form action="{{ url_for('.substitution_request', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="box block">
+      <h3 class="title">{{ _('Request a substitute') }}</h3>
+      <p class="dimmed">{{ _('The player has to accept first. An orga then reviews the request before the swap.') }}</p>
+      <div class="form-group">
+        <label for="substitute_outgoing">{{ _('Player to replace') }}</label>
+        <select class="form-control is-wide" name="outgoing_participant_id" id="substitute_outgoing" required>
+          {%- for participant_id, name in substitution_outgoing_options %}
+          <option value="{{ participant_id }}">{{ name }}</option>
+          {%- endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="substitute_screen_name">{{ _('Substitute') }}</label>
+        <input class="form-control" type="text" name="screen_name" id="substitute_screen_name" maxlength="80" autocomplete="off" placeholder="{{ _('Screen name') }}" required>
+      </div>
+      <div class="form-group">
+        <label for="substitute_note">{{ _('Note') }}</label>
+        <textarea class="form-control" name="note" id="substitute_note" rows="2" maxlength="500"></textarea>
+      </div>
+      <div class="button-row">
+        <button type="submit" class="button color-info">{{ _('Request a substitute') }}</button>
+      </div>
+    </form>
+    {%- endif %}
+
+    {%- if substitution_rows|default([]) %}
+    <div class="box block">
+      <h3 class="title">{{ _('Substitution history') }}</h3>
+      <ul class="lt-substitute-list">
+        {%- for row in substitution_rows %}
+        <li class="lt-substitute-item">
+          <p class="lt-substitute-head">
+            <span>{{ row.outgoing }} &rarr; {{ row.candidate }}</span>
+            <span class="ov-stamp ov-stamp--{{ row.status_tone }}">{{ row.status_text }}</span>
+            <span class="dimmed">{{ row.requested }}</span>
+          </p>
+          {%- if row.note %}
+          <p class="text-pre-wrap"><span class="dimmed">{{ _('Note') }}:</span> {{ row.note }}</p>
+          {%- endif %}
+          {%- if row.reason %}
+          <p class="text-pre-wrap"><span class="dimmed">{{ _('Reason') }}:</span> {{ row.reason }}</p>
+          {%- endif %}
+          {%- if row.can_cancel %}
+          <form action="{{ url_for('.substitution_cancel', tournament_id=tournament.id, substitution_id=row.substitution.id) }}" method="post">
+            <button type="submit" class="button is-compact color-warning">{{ _('Cancel request') }}</button>
+          </form>
+          {%- endif %}
+        </li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- endif %}
+  </section>
+  {%- endif %}

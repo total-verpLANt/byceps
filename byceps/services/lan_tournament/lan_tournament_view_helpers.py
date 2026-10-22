@@ -19,6 +19,7 @@ from flask_babel import (
 from wtforms import Form
 
 from byceps.services.lan_tournament import (
+    tournament_coin_service,
     tournament_log_service,
     seed_code,
     tournament_match_service,
@@ -27,6 +28,7 @@ from byceps.services.lan_tournament import (
     tournament_repository,
     tournament_seeding_domain_service as seeding_domain,
     tournament_service,
+    tournament_substitute_service,
     tournament_team_service,
 )
 from byceps.services.lan_tournament.models.bracket import Bracket
@@ -1096,6 +1098,7 @@ CREATE_WIZARD_STEP_FIELDS: tuple[tuple[str, ...], ...] = (
         'req_map',
         'min_players',
         'max_players',
+        'coin_cost',
         'min_teams',
         'max_teams',
         'min_players_in_team',
@@ -1350,6 +1353,7 @@ def build_create_wizard_context(
     source_values = (
         _request_field_values(source_request) if source_request else None
     )
+    coins_enabled = tournament_coin_service.is_enabled(party.id)
 
     config = {
         'sessionKey': (
@@ -1403,6 +1407,7 @@ def build_create_wizard_context(
             name: [str(error) for error in errors]
             for name, errors in form.errors.items()
         },
+        'coinsEnabled': coins_enabled,
         'strings': build_create_wizard_strings(),
     }
 
@@ -1418,6 +1423,7 @@ def build_create_wizard_context(
         'server_banner': step is not None and step < _REVIEW_STEP,
         'refusal': refusal,
         'source_values': source_values,
+        'coins_enabled': coins_enabled,
     }
 
     if mode == 'edit':
@@ -2151,6 +2157,7 @@ def build_create_wizard_strings() -> dict[str, str]:
         ),
         'Min. players': gettext('Min. players'),
         'Max. players': gettext('Max. players'),
+        'Coin cost': gettext('Coin cost'),
         'Min. teams': gettext('Min. teams'),
         'Max. teams': gettext('Max. teams'),
         'Min. players per team': gettext('Min. players per team'),
@@ -2673,6 +2680,7 @@ def separation_message(
 
 
 START_CONFIRM_FIELD = 'confirm_generated_layout'
+START_COIN_ACK_FIELD = 'ack_coin_conflicts'
 
 START_NOT_GENERATED_ERROR = (
     'Cannot start tournament without generated brackets. '
@@ -2685,14 +2693,18 @@ class StartGate:
     """What the start button of a tournament offers.
 
     `state` is `open` (a plain start), `confirm` (the board changed after
-    the generation, so the start needs a confirmation) or `blocked` (the
-    start is refused, `reason` is a msgid). `notices` are translated
-    warnings shown beside the button; they never change the state.
+    the generation, or participants have bound more coins than they own,
+    so the start needs a confirmation) or `blocked` (the start is
+    refused, `reason` is a msgid). `notices` are translated warnings
+    shown beside the button; they never change the state.
+    `coin_conflicts` are the screen names of the participants in a coin
+    conflict; the start needs `START_COIN_ACK_FIELD` while it is set.
     """
 
     state: str
     reason: str | None = None
     notices: tuple[str, ...] = ()
+    coin_conflicts: tuple[str, ...] = ()
 
 
 _START_OPEN = StartGate('open')
@@ -2703,7 +2715,9 @@ def start_gate(tournament: Tournament) -> StartGate:
 
     Formats without a seeding board keep the plain start, and so does a
     tournament without a draft (generated before the seeding existed). The
-    gate only peeks: it never draws a draft.
+    gate only peeks: it never draws a draft. With coins enabled, a start
+    that is not blocked asks for a confirmation while a participant is in
+    a coin conflict.
     """
     notices = tuple(
         gettext(msgid, **params)
@@ -2711,7 +2725,34 @@ def start_gate(tournament: Tournament) -> StartGate:
             tournament
         )
     )
-    return replace(_start_gate_state(tournament), notices=notices)
+    gate = _start_gate_state(tournament)
+    coin_conflicts: tuple[str, ...] = ()
+    if (
+        gate.state != 'blocked'
+        and tournament.tournament_status is TournamentStatus.REGISTRATION_CLOSED
+    ):
+        coin_conflicts = _coin_conflict_names(tournament)
+        if coin_conflicts:
+            gate = replace(gate, state='confirm')
+    return replace(gate, notices=notices, coin_conflicts=coin_conflicts)
+
+
+def _coin_conflict_names(tournament: Tournament) -> tuple[str, ...]:
+    """Return the sorted screen names of the participants in a coin conflict."""
+    user_ids = tournament_coin_service.has_conflicts(tournament)
+    if not user_ids:
+        return ()
+
+    users = user_service.get_users_indexed_by_id(set(user_ids))
+    names = []
+    for user_id in user_ids:
+        user = users.get(user_id)
+        names.append(
+            user.screen_name
+            if user is not None and user.screen_name
+            else str(user_id)
+        )
+    return tuple(sorted(names))
 
 
 def _start_gate_state(tournament: Tournament) -> StartGate:
@@ -2973,6 +3014,8 @@ def seeding_js_strings() -> dict[str, str]:
     }
 
 
+_COIN_OVERBOOKED_EVENT = 'participant-coin-overbooked'
+
 _SEEDING_EVENT_LABELS: dict[str, Callable[[], str]] = {
     'seeding-drawn': lambda: gettext('Drawn'),
     'seeding-swapped': lambda: gettext('Swapped'),
@@ -3007,6 +3050,28 @@ _SEEDING_EVENT_LABELS: dict[str, Callable[[], str]] = {
     'participant-left': lambda: gettext('Left'),
     'participant-removed': lambda: gettext('Removed'),
     'participant-replacement-added': lambda: gettext('Replacement added'),
+    'participant-waitlisted': lambda: gettext('Joined the waitlist'),
+    'participant-waitlist-left': lambda: gettext('Left the waitlist'),
+    'participant-waitlist-prioritized': lambda: gettext(
+        'Moved to the head of the waitlist'
+    ),
+    'participant-waitlist-removed': lambda: gettext(
+        'Removed from the waitlist'
+    ),
+    'participant-waitlist-expired': lambda: gettext('Waitlist ended'),
+    'participant-promoted': lambda: gettext('Moved up from the waitlist'),
+    'participant-promotion-skipped': lambda: gettext('Promotion skipped'),
+    'participant-substitute-requested': lambda: gettext('Substitute requested'),
+    'participant-substitute-accepted': lambda: gettext('Substitute accepted'),
+    'participant-substitute-declined': lambda: gettext('Substitute declined'),
+    'participant-substitute-cancelled': lambda: gettext(
+        'Substitute request cancelled'
+    ),
+    'participant-substitute-rejected': lambda: gettext('Substitution rejected'),
+    'participant-substitute-approved': lambda: gettext('Substitution approved'),
+    'participant-substitute-inserted': lambda: gettext('Substitute inserted'),
+    'participant-substitute-returned': lambda: gettext('Original returned'),
+    _COIN_OVERBOOKED_EVENT: lambda: gettext('Coin overbooking'),
     'tournament-restarted': lambda: gettext('Tournament restarted'),
 }
 
@@ -3341,7 +3406,161 @@ def _restart_event_details(data: Mapping[str, Any]) -> str:
     return ' \u00b7 '.join(parts)
 
 
-def _participant_event_details(data: Mapping[str, Any]) -> str:
+_WAITLIST_USER_EVENTS = frozenset(
+    {
+        'participant-waitlisted',
+        'participant-waitlist-left',
+        'participant-waitlist-prioritized',
+        'participant-waitlist-removed',
+        'participant-promoted',
+        'participant-promotion-skipped',
+    }
+)
+
+
+def _audit_user_id(
+    data: Mapping[str, Any], key: str = 'user_id'
+) -> UserID | None:
+    raw = data.get(key)
+    if not isinstance(raw, str):
+        return None
+    try:
+        return UserID(UUID(raw))
+    except ValueError:
+        return None
+
+
+def _waitlist_user_ids(entries: Sequence[Any]) -> set[UserID]:
+    """Return the users the waitlist entries of the audit log are about."""
+    ids = (
+        _audit_user_id(entry.data)
+        for entry in entries
+        if entry.event_type in _WAITLIST_USER_EVENTS
+    )
+    return {user_id for user_id in ids if user_id is not None}
+
+
+def _waitlist_event_details(
+    event_type: str,
+    data: Mapping[str, Any],
+    users_by_id: Mapping[UserID, User],
+) -> str:
+    parts: list[str] = []
+    user_id = _audit_user_id(data)
+    user = users_by_id.get(user_id) if user_id is not None else None
+    if user is not None and user.screen_name:
+        parts.append(user.screen_name)
+    reason = _audit_reason(data)
+    if reason is not None:
+        if event_type == 'participant-promotion-skipped':
+            reason = gettext(reason)
+        parts.append(f'{gettext("Reason")}: {reason}')
+    return ' \u00b7 '.join(parts)
+
+
+def _coin_user_ids(entries: Sequence[Any]) -> set[UserID]:
+    """Return the users the coin overbooking entries of the audit log name."""
+    ids = (
+        _audit_user_id(entry.data)
+        for entry in entries
+        if entry.event_type == _COIN_OVERBOOKED_EVENT
+    )
+    return {user_id for user_id in ids if user_id is not None}
+
+
+def _coin_overbooked_details(
+    data: Mapping[str, Any], users_by_id: Mapping[UserID, User]
+) -> str:
+    """Return the user, their free coins before and after, and the reason."""
+    parts: list[str] = []
+    user_id = _audit_user_id(data)
+    user = users_by_id.get(user_id) if user_id is not None else None
+    if user is not None and user.screen_name:
+        parts.append(user.screen_name)
+    before = data.get('free_before')
+    after = data.get('free_after')
+    if _is_count(before) and _is_count(after):
+        parts.append(
+            gettext(
+                'Free coins %(before)s \u2192 %(after)s',
+                before=before,
+                after=after,
+            )
+        )
+    reason = _audit_reason(data)
+    if reason is not None:
+        parts.append(f'{gettext("Reason")}: {reason}')
+    return ' \u00b7 '.join(parts)
+
+
+_SUBSTITUTE_USER_KEYS = ('outgoing_user_id', 'candidate_user_id')
+
+
+def _substitute_user_ids(entries: Sequence[Any]) -> set[UserID]:
+    """Return the players the substitution entries of the audit log name."""
+    ids = (
+        _audit_user_id(entry.data, key)
+        for entry in entries
+        if entry.event_type.startswith('participant-substitute-')
+        for key in _SUBSTITUTE_USER_KEYS
+    )
+    return {user_id for user_id in ids if user_id is not None}
+
+
+def _substitute_event_details(
+    event_type: str,
+    data: Mapping[str, Any],
+    users_by_id: Mapping[UserID, User],
+) -> str:
+    """Return `original -> substitute` and the reason or note, if any."""
+    parts: list[str] = []
+    names = []
+    for key in _SUBSTITUTE_USER_KEYS:
+        user_id = _audit_user_id(data, key)
+        user = users_by_id.get(user_id) if user_id is not None else None
+        names.append(user.screen_name if user is not None else None)
+    if any(names):
+        parts.append(
+            ' \u2192 '.join(name or gettext('Unknown') for name in names)
+        )
+    if event_type == 'participant-substitute-requested':
+        text = _audit_reason(data, 'note')
+        label = (
+            gettext('Reason')
+            if data.get('source') == 'admin_direct'
+            else gettext('Note')
+        )
+    else:
+        text = _audit_reason(data)
+        label = gettext('Reason')
+    if text == tournament_substitute_service.SUBSTITUTE_TEAM_REMOVED_REASON:
+        text = gettext(text)
+    if text is not None:
+        parts.append(f'{label}: {text}')
+    return ' \u00b7 '.join(parts)
+
+
+def _participant_event_details(
+    event_type: str,
+    data: Mapping[str, Any],
+    users_by_id: Mapping[UserID, User],
+) -> str:
+    if event_type in _WAITLIST_USER_EVENTS:
+        return _waitlist_event_details(event_type, data, users_by_id)
+    if event_type.startswith('participant-substitute-'):
+        return _substitute_event_details(event_type, data, users_by_id)
+    if event_type == _COIN_OVERBOOKED_EVENT:
+        return _coin_overbooked_details(data, users_by_id)
+    if event_type == 'participant-waitlist-expired':
+        count = data.get('count')
+        if not (_is_count(count) and count > 0):
+            return ''
+        return ngettext(
+            '%(n)s waitlist entry closed',
+            '%(n)s waitlist entries closed',
+            count,
+            n=count,
+        )
     before = data.get('roster_before')
     after = data.get('roster_after')
     if not (_is_count(before) and _is_count(after)):
@@ -3356,13 +3575,14 @@ def _seeding_event_details(
     data: Mapping[str, Any],
     names: Mapping[str, str] | None = None,
     release_code: str | None = None,
+    users_by_id: Mapping[UserID, User] | None = None,
 ) -> str:
     if event_type.startswith(('qualification-', 'playoffs-')):
         return _qualification_event_details(
             event_type, data, names or {}, release_code
         )
     if event_type.startswith('participant-'):
-        return _participant_event_details(data)
+        return _participant_event_details(event_type, data, users_by_id or {})
     if event_type == 'tournament-restarted':
         return _restart_event_details(data)
     if event_type.startswith('seeding-'):
@@ -3443,6 +3663,9 @@ def seeding_audit_context(
     entries = entries[:SEEDING_AUDIT_LIMIT]
     users = user_service.get_users_indexed_by_id(
         {entry.initiator_id for entry in entries if entry.initiator_id}
+        | _waitlist_user_ids(entries)
+        | _substitute_user_ids(entries)
+        | _coin_user_ids(entries)
     )
     return {
         'audit_rows': seeding_audit_rows(entries, users, names),
@@ -3582,7 +3805,11 @@ def seeding_audit_rows(
             'initiator_id': entry.initiator_id,
             'label': label(entry),
             'details': _seeding_event_details(
-                entry.event_type, entry.data, names, release_codes.get(index)
+                entry.event_type,
+                entry.data,
+                names,
+                release_codes.get(index),
+                users_by_id,
             ),
             'children': [],
         }

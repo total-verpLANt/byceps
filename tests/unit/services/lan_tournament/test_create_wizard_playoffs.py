@@ -114,6 +114,15 @@ def app():
     return a
 
 
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
 def _create_form(data: dict) -> TournamentCreateForm:
     form = TournamentCreateForm(MultiDict(data))
     form.set_contestant_type_choices()

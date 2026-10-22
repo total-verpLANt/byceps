@@ -22,6 +22,11 @@
       {{ form_field(form.screen_name, autofocus='autofocus') }}
     </div>
 
+    {%- if coin_stake|default(none) is not none %}
+    {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+    {{ ack_coin_overbook(coin_stake, 'add', coin_ack_form, 'coin-ack-add-participant') }}
+    {%- endif %}
+
     {{ form_buttons(_('Add'), cancel_url=url_for('.participants_for_tournament', tournament_id=tournament.id)) }}
   </form>
 

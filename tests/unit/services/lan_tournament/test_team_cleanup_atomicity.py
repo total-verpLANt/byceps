@@ -10,9 +10,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from byceps.services.lan_tournament import (
+    tournament_coin_service,
     tournament_match_service,
     tournament_participant_service,
     tournament_readiness_service,
+    tournament_substitute_repository,
     tournament_team_service,
 )
 from byceps.services.lan_tournament.models.tournament import (
@@ -191,6 +193,9 @@ class _World:
             tournament_participant_service, 'tournament_repository', repo
         )
         monkeypatch.setattr(
+            tournament_coin_service, 'is_enabled', lambda party_id: False
+        )
+        monkeypatch.setattr(
             tournament_match_service,
             '_audit_engine_pairing_change_flush',
             manager.audit,
@@ -319,6 +324,16 @@ OPERATIONS = {
     ),
 }
 # fmt: on
+
+
+@pytest.fixture(autouse=True)
+def no_substitutions(monkeypatch):
+    """Give the team removal paths no substitution to close."""
+    monkeypatch.setattr(
+        tournament_substitute_repository,
+        'get_substitutions_for_team',
+        lambda team_id, **kwargs: [],
+    )
 
 
 @pytest.fixture

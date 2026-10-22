@@ -1,5 +1,7 @@
-  {% set ns = namespace(shown=0) %}
+  {% set waitlist_rows = waitlist_entries|default([]) %}
+  {% set ns = namespace(shown=waitlist_rows|length, waitlist_done=false) %}
   {% for group, group_entries in personal_groups.items() %}
+  {% if group.value == 'finished' and not ns.waitlist_done %}{% set ns.waitlist_done = true %}{{ waitlist_section(waitlist_rows) }}{% endif %}
   {% if group_entries %}
   <section class="block" data-personal-group="{{ group.value }}">
     <h2>{{ group.label }} <small>({{ group_entries|length }})</small></h2>
@@ -48,6 +50,7 @@
   </section>
   {% endif %}
   {% endfor %}
+  {% if not ns.waitlist_done %}{{ waitlist_section(waitlist_rows) }}{% endif %}
   {% if not ns.shown %}
     {% if total_count %}{% include 'lan_tournament/_category_empty.html' %}
     {% else %}<p class="no-data-message">{{ _('You are not participating in any tournaments at this party.') }}</p>{% endif %}

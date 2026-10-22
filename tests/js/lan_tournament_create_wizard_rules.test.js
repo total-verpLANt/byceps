@@ -174,6 +174,56 @@ test('count ceiling', () => {
   assert.strictEqual(errorsOf({max_teams: '9'.repeat(400)}).max_teams.msgid, 'At most %(max)s.');
 });
 
+test('coin cost is a count from 0 to 10000', async (t) => {
+  const coin = (raw, ctx) => errorsOf({coin_cost: raw}, ctx).coin_cost;
+
+  await t.test('both ends of the range pass', () => {
+    for (const ok of ['0', '10000', ' 25 ']) {
+      assert.strictEqual(coin(ok), undefined, ok);
+    }
+  });
+
+  await t.test('10001 is over the ceiling, which is not the count ceiling', () => {
+    const e = coin('10001');
+    assert.strictEqual(e.msgid, 'At most %(max)s.');
+    assert.deepStrictEqual(e.params, {max: 10000});
+    assert.strictEqual(CTX.limits.countMax, 1024);
+    assert.strictEqual(coin('1025'), undefined);
+  });
+
+  await t.test('a negative or non-numeric value is refused', () => {
+    for (const bad of ['-1', 'abc', '2.5', '1e2', '١٢']) {
+      const e = coin(bad);
+      assert.strictEqual(e && e.msgid, 'Whole numbers from 1 only.', bad);
+    }
+  });
+
+  await t.test('a blank or absent field is no value', () => {
+    for (const none of ['', '   ', undefined, null]) {
+      assert.strictEqual(coin(none), undefined, String(none));
+    }
+    assert.strictEqual(errorsOf({}).coin_cost, undefined);
+  });
+
+  await t.test('a served ceiling replaces the default', () => {
+    const ctx = {limits: {coinCostMax: 50}};
+    assert.strictEqual(coin('50', ctx), undefined);
+    assert.deepStrictEqual(coin('51', ctx).params, {max: 50});
+  });
+});
+
+test('coin cost sits in the participants step right after max players', () => {
+  const step = rules.STEP_FIELDS[2];
+  assert.strictEqual(step.indexOf('coin_cost'), step.indexOf('max_players') + 1);
+  assert.strictEqual(rules.STEP_FIELDS.flat().filter((f) => f === 'coin_cost').length, 1);
+  for (const values of [{}, {game_format: 'HIGHSCORE'}, {game_format: 'FREE_FOR_ALL'}]) {
+    assert.strictEqual(rules.stepOf('coin_cost', values), 2);
+  }
+  const visited = {step: 0, visited: {2: true}, values: {}};
+  assert.strictEqual(rules.stepStatus(2, visited, {}), 'done');
+  assert.strictEqual(rules.stepStatus(2, visited, {coin_cost: {msgid: 'x'}}), 'err');
+});
+
 test('dependent change notices', async (t) => {
   await t.test('FFA to 1v1 warns about the dropped FFA settings and undoes', () => {
     const prev = {

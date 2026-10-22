@@ -191,6 +191,10 @@
             data-confirm-title="{{ _('Undo the release?') }}"
             data-confirm-body="{{ _('Deletes the playoff matches, unlocks the group results and keeps the draft.') }}"
             data-confirm-ok="{{ _('Undo release') }}" data-confirm-danger="1">
+        {%- if coin_stake|default(none) is not none %}
+        {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+        {{ ack_coin_overbook(coin_stake, 'unrelease', coin_ack_form, 'coin-ack-unrelease') }}
+        {%- endif %}
         {%- call reason_field('unrelease-reason', _('Reason'), _('Undo release'), submit_class='color-danger') %}
         <button type="button" class="button is-compact" data-lt-hide="unrelease" data-js-only hidden>{{ _('Cancel') }}</button>
         {%- endcall %}
@@ -273,6 +277,10 @@
         <input type="hidden" name="scope" value="{{ decision.scope }}">
         <input type="hidden" name="action" value="withdraw">
         {%- for cid in decision.withdraw_ids %}<input type="hidden" name="order" value="{{ cid }}">{% endfor %}
+        {%- if coin_stake|default(none) is not none %}
+        {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+        {{ ack_coin_overbook(coin_stake, 'withdraw:' ~ decision.withdraw_ids|join(','), coin_ack_form, 'coin-ack-' ~ wd_id) }}
+        {%- endif %}
         {%- call reason_field('reason-' ~ wd_id, _('Reason for withdrawing'), _('Withdraw decision'), submit_class='color-danger') %}
         <button type="button" class="button is-compact" data-lt-hide="{{ wd_id }}" data-js-only hidden>{{ _('Cancel') }}</button>
         {%- endcall %}

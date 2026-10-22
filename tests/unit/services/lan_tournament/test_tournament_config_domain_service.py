@@ -20,6 +20,7 @@ from byceps.services.lan_tournament import (
     tournament_request_domain_service,
     tournament_service,
 )
+from byceps.services.lan_tournament.dbmodels.tournament import DbTournament
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
@@ -138,6 +139,7 @@ def _config(settings: TournamentSettings, **overrides) -> TournamentConfig:
         'ruleset': None,
         'start_time': None,
         'points_carry_to_losers': None,
+        'coin_cost': 0,
     }
     return TournamentConfig(**values | overrides, settings=settings)
 
@@ -741,6 +743,8 @@ _COUNT_AND_PAIR_ERRORS = [
         for field, below, cap in _COUNT_CASES
         for label, value in (('below', 0), ('above', cap + 1))
     ],
+    pytest.param(SOLO_FFA | {'coin_cost': -1}, id='coin_cost_below'),
+    pytest.param(SOLO_FFA | {'coin_cost': 10_001}, id='coin_cost_above'),
     pytest.param(
         SOLO_SE | {'min_teams': 8, 'max_teams': 2},
         id='pair_min_teams_above_max_teams',
@@ -807,6 +811,48 @@ def test_normalize_config_runs_domain_rules_for_in_range_counts(
 
     validate.assert_called_once()
     derive.assert_called_once()
+
+
+_COIN_COST_BELOW = ValidationMessage(NUMBER_AT_LEAST_ERROR, (('min', 0),))
+_COIN_COST_ABOVE = ValidationMessage(AT_MOST_ERROR, (('max', 10_000),))
+
+
+@pytest.mark.parametrize('value', [-1, -10_000, -(10**9), -(2**1100)])
+def test_normalize_config_refuses_a_negative_coin_cost(value):
+    assert _errors(**SOLO_SE, coin_cost=value) == {
+        'coin_cost': _COIN_COST_BELOW
+    }
+
+
+@pytest.mark.parametrize('value', [10_001, 10**9, 10**19, 10**400])
+def test_normalize_config_refuses_a_coin_cost_above_the_cap(value):
+    assert _errors(**SOLO_SE, coin_cost=value) == {
+        'coin_cost': _COIN_COST_ABOVE
+    }
+
+
+@pytest.mark.parametrize('value', [0, 1, 25, 10_000])
+def test_normalize_config_keeps_an_in_range_coin_cost(value):
+    assert _config_of(**SOLO_SE, coin_cost=value).coin_cost == value
+
+
+@pytest.mark.parametrize('raw', [None, 0])
+def test_normalize_config_treats_no_coin_cost_as_free(raw):
+    assert _config_of(**SOLO_SE, coin_cost=raw).coin_cost == 0
+    assert _config_of(**SOLO_SE).coin_cost == 0
+
+
+def test_normalize_config_coin_cost_cap_is_the_database_bound():
+    constraint = next(
+        c
+        for c in DbTournament.__table__.constraints
+        if c.name == 'ck_lan_tournaments_coin_cost_range'
+    )
+
+    assert config_service.MAX_COIN_COST == 10_000
+    assert str(constraint.sqltext) == (
+        f'coin_cost BETWEEN 0 AND {config_service.MAX_COIN_COST}'
+    )
 
 
 def test_tournament_category_names_equal_values():
@@ -1084,6 +1130,10 @@ def _tournament(**overrides) -> Tournament:
             id='solo_single_elimination',
         ),
         pytest.param(
+            _tournament(min_players=4, max_players=16, coin_cost=25),
+            id='solo_with_coin_cost',
+        ),
+        pytest.param(
             _tournament(
                 contestant_type=ContestantType.TEAM,
                 elimination_mode=EliminationMode.DOUBLE_ELIMINATION,
@@ -1182,6 +1232,25 @@ def test_config_input_of_round_trips(tournament):
     assert config.ruleset == tournament.ruleset
     assert config.start_time == tournament.start_time
     assert config.points_carry_to_losers == tournament.points_carry_to_losers
+    assert config.coin_cost == tournament.coin_cost
+
+
+def test_domain_create_tournament_carries_the_coin_cost():
+    free, _ = tournament_domain_service.create_tournament('party-1', 'Cup')
+    priced, _ = tournament_domain_service.create_tournament(
+        'party-1', 'Cup', coin_cost=25
+    )
+
+    assert free.coin_cost == 0
+    assert priced.coin_cost == 25
+
+
+def test_config_input_of_exports_the_coin_cost():
+    assert config_service.config_input_of(_tournament()).coin_cost == 0
+    assert (
+        config_service.config_input_of(_tournament(coin_cost=25)).coin_cost
+        == 25
+    )
 
 
 def test_config_input_of_exports_names_and_naive_utc_start_time():

@@ -608,6 +608,10 @@
               {%- if not why %} data-confirm-title="{{ _('Regenerate from this code?') }}" data-confirm-body="{{ _('The bracket is generated again from %(code)s. The previous code %(old)s stays in the audit trail. Until you regenerate, a start uses the generated state.', code=board.code_short, old=board.generated_code_short) }}" data-confirm-ok="{{ _('Regenerate') }}"{% endif %}>
           <input type="hidden" name="target" value="{{ board.target }}">
           <input type="hidden" name="version" value="{{ board.version }}">
+          {%- if board.target == 'playoff' and coin_stake|default(none) is not none %}
+          {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+          {{ ack_coin_overbook(coin_stake, 'regenerate', coin_ack_form, 'coin-ack-regenerate') }}
+          {%- endif %}
           <div class="lt-seed-row">
             <span class="lt-seed-bw">
               <button type="submit" class="button color-primary"{% if why %} disabled{% endif %}>{{ _('Regenerate from this code') }}</button>

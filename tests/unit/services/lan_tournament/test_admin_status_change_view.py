@@ -67,6 +67,9 @@ def _call_change_status(app, service_error: str):
             patch(f'{_V}.flash_error') as mock_flash_error,
             patch(f'{_V}.redirect_to'),
             patch(f'{_V}.tournament_service') as mock_service,
+            patch(
+                f'{_V}.tournament_coin_service.is_enabled', return_value=False
+            ),
             patch(f'{_V}._get_tournament_or_404') as mock_get_tournament,
         ):
             mock_get_tournament.return_value = tournament

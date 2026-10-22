@@ -11,7 +11,7 @@
 {% endmacro %}
 
 
-{% macro render_orga_tournament_status_actions(tournament, may_administrate, start_gate=none, grand_final=none, winner_tie=none) %}
+{% macro render_orga_tournament_status_actions(tournament, may_administrate, start_gate=none, grand_final=none, winner_tie=none, start_layout_changed=true) %}
 {%- if may_administrate and tournament.tournament_status %}
 {%- set _status = tournament.tournament_status.name %}
 {%- if _status in ('REGISTRATION_CLOSED', 'ONGOING', 'PAUSED') %}
@@ -36,12 +36,22 @@
     </span>
     {%- elif start_gate and start_gate.state == 'confirm' %}
     <form method="post" action="{{ url_for('.orga_change_tournament_status', tournament_id=tournament.id, action='start') }}" class="lt-start-gate" data-lt-start-gate="confirm">
+      {%- if start_layout_changed %}
       <p class="lt-start-gate__why">{{ _('The seeding was changed after the bracket was generated. Starting uses the generated layout; later seeding changes are dropped.') }}
         <a href="{{ url_for('.orga_seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a></p>
+      {%- endif %}
+      {%- if start_gate.coin_conflicts %}
+      <p class="lt-start-gate__why">{{ _('These participants have more coins bound than they own:') }} {{ start_gate.coin_conflicts|join(', ') }}</p>
+      {%- endif %}
       {%- for text in (start_gate.notices if start_gate else ()) %}
       <p class="lt-start-gate__why">{{ text }}</p>
       {%- endfor %}
+      {%- if start_layout_changed %}
       <label class="lt-start-gate__confirm"><input type="checkbox" name="confirm_generated_layout" value="1" required> {{ _('Start with the generated layout') }}</label>
+      {%- endif %}
+      {%- if start_gate.coin_conflicts %}
+      <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_coin_conflicts" value="1" required> {{ _('Start despite the coin conflicts') }}</label>
+      {%- endif %}
       <button type="submit" class="button color-success">{{ render_icon('success') }} {{ _('Start tournament') }}</button>
     </form>
     {%- else %}
@@ -108,6 +118,144 @@
   {%- endif %}
 </div>
 {%- endif %}
+{%- endif %}
+{% endmacro %}
+
+
+{% macro render_orga_waitlist_panel(tournament, waitlist_panel=none) %}
+{%- if waitlist_panel %}
+<div class="box block lt-orga-panel" id="orga-waitlist">
+  <h2 class="title">{{ _('Waitlist') }}</h2>
+  {%- for row in waitlist_panel %}
+  <form method="post" action="{{ url_for('.orga_prioritize_waitlist_entry', tournament_id=tournament.id, entry_id=row.entry.id) }}" class="block">
+    <p>
+      <strong>{{ loop.index }}. {{ row.name }}</strong>
+      <span class="dimmed">{{ row.joined }}</span>
+      {%- if row.entry.prioritized_at %}
+      <span class="ov-stamp ov-stamp--info">{{ _('Prioritized') }}</span>
+      {%- endif %}
+    </p>
+    <div class="form-group">
+      <label for="orga_waitlist_reason_{{ row.entry.id }}">{{ _('Reason') }}</label>
+      <textarea class="form-control" name="reason" id="orga_waitlist_reason_{{ row.entry.id }}" rows="2" required maxlength="2000"></textarea>
+    </div>
+    <div class="button-row">
+      <button type="submit" class="button color-info">{{ render_icon('arrow-up') }} {{ _('Move to head') }}</button>
+      <button type="submit" class="button color-danger" formaction="{{ url_for('.orga_remove_waitlist_entry', tournament_id=tournament.id, entry_id=row.entry.id) }}"
+              onclick="return confirm('{{ _('Remove this entry from the waitlist?') }}');">{{ render_icon('delete') }} {{ _('Remove') }}</button>
+    </div>
+  </form>
+  {%- endfor %}
+</div>
+{%- endif %}
+{% endmacro %}
+
+
+{% macro render_orga_substitution_panel(tournament, substitution_panel=none) %}
+{%- if substitution_panel %}
+<div class="box block lt-orga-panel lt-substitute" id="orga-substitutions">
+  <h2 class="title">{{ _('Substitutions') }}</h2>
+  {%- if substitution_panel.rows %}
+  <p class="dimmed">{{ substitution_panel.summary }}</p>
+  {%- endif %}
+  {%- for row in substitution_panel.rows %}
+  {%- set _substitution = row.substitution %}
+  {%- set _status = _substitution.status.name %}
+  <form method="post" action="{{ url_for('.orga_return_original' if _status == 'ACTIVE' else '.orga_reject_substitution', tournament_id=tournament.id, substitution_id=_substitution.id) }}" class="block lt-substitute-item">
+    <p class="lt-substitute-head">
+      <strong>{{ row.team_name }}</strong>
+      <span>{{ row.outgoing }} &rarr; {{ row.candidate }}</span>
+      <span class="ov-stamp ov-stamp--{{ row.status_tone }}">{{ row.status_text }}</span>
+      <span class="dimmed">{{ row.requested }}</span>
+    </p>
+    {%- if row.note %}
+    <p class="text-pre-wrap"><span class="dimmed">{{ _('Note') }}:</span> {{ row.note }}</p>
+    {%- endif %}
+    <div class="form-group">
+      <label for="orga_substitution_reason_{{ _substitution.id }}">{{ _('Reason') }}</label>
+      <textarea class="form-control" name="reason" id="orga_substitution_reason_{{ _substitution.id }}" rows="2" maxlength="2000"{% if _status != 'ACCEPTED' %} required{% endif %}></textarea>
+    </div>
+    <div class="button-row">
+      {%- if _status == 'ACCEPTED' %}
+      <button type="submit" class="button color-success" formaction="{{ url_for('.orga_approve_substitution', tournament_id=tournament.id, substitution_id=_substitution.id) }}">{{ render_icon('success') }} {{ _('Approve') }}</button>
+      {%- elif _status == 'REQUESTED' %}
+      <button type="button" class="button color-success" disabled title="{{ _('The candidate has not answered yet.') }}">{{ render_icon('success') }} {{ _('Approve') }}</button>
+      {%- endif %}
+      {%- if _status in ('REQUESTED', 'ACCEPTED') %}
+      <button type="submit" class="button color-danger" formaction="{{ url_for('.orga_reject_substitution', tournament_id=tournament.id, substitution_id=_substitution.id) }}">{{ render_icon('delete') }} {{ _('Reject') }}</button>
+      {%- elif _status == 'ACTIVE' %}
+      <button type="submit" class="button color-warning" formaction="{{ url_for('.orga_return_original', tournament_id=tournament.id, substitution_id=_substitution.id) }}"
+              onclick="return confirm('{{ _('Bring the original player back and remove the substitute from the team?') }}');">{{ render_icon('warning') }} {{ _('Return the original player') }}</button>
+      {%- endif %}
+    </div>
+  </form>
+  {%- endfor %}
+  {%- if substitution_panel.running and substitution_panel.insert_groups %}
+  <form method="post" action="{{ url_for('.orga_insert_substitute', tournament_id=tournament.id) }}" class="block lt-substitute-insert">
+    <h3 class="title">{{ _('Insert a substitute') }}</h3>
+    <p class="dimmed">{{ _('The player receives an offer and has to accept it first.') }}</p>
+    <div class="form-group">
+      <label for="orga_substitute_outgoing">{{ _('Player to replace') }}</label>
+      <select class="form-control is-wide" name="outgoing_participant_id" id="orga_substitute_outgoing" required>
+        {%- for team_name, members in substitution_panel.insert_groups %}
+        <optgroup label="{{ team_name }}">
+          {%- for participant_id, name in members %}
+          <option value="{{ participant_id }}">{{ name }}</option>
+          {%- endfor %}
+        </optgroup>
+        {%- endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="orga_substitute_screen_name">{{ _('Screen name') }}</label>
+      <input class="form-control" type="text" name="screen_name" id="orga_substitute_screen_name" maxlength="80" autocomplete="off" required>
+    </div>
+    <div class="form-group">
+      <label for="orga_substitute_reason">{{ _('Reason') }}</label>
+      <textarea class="form-control" name="reason" id="orga_substitute_reason" rows="2" required maxlength="2000"></textarea>
+    </div>
+    <div class="button-row">
+      <button type="submit" class="button color-info">{{ render_icon('add') }} {{ _('Insert a substitute') }}</button>
+    </div>
+  </form>
+  {%- endif %}
+</div>
+{%- endif %}
+{% endmacro %}
+
+
+{% macro render_orga_coin_conflicts(tournament, coin_conflicts=none) %}
+{%- if coin_conflicts %}
+<div class="box block lt-orga-panel" id="orga-coins">
+  <h2 class="title">{{ _('Coins') }}</h2>
+  <p class="dimmed">{{ _('Participants who hold more coins than they own, and participants whose overbooking an admin confirmed.') }}</p>
+  <table class="itemlist is-vcentered is-wide">
+    <thead>
+      <tr>
+        <th scope="col">{{ _('Participant') }}</th>
+        <th scope="col" class="number">{{ _('Total') }}</th>
+        <th scope="col" class="number">{{ _('Bound') }}</th>
+        <th scope="col" class="number">{{ _('Free') }}</th>
+        <th scope="col"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for row in coin_conflicts %}
+      <tr>
+        <td>{{ row.name }}</td>
+        <td class="number">{{ row.total }}</td>
+        <td class="number">{{ row.bound }}</td>
+        <td class="number">{{ row.free }}</td>
+        <td>
+          {%- if row.overbooked %}
+          <span class="ov-stamp ov-stamp--danger">{{ _('Overbooked') }}</span>
+          {%- endif %}
+        </td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
 {%- endif %}
 {% endmacro %}
 

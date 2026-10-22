@@ -156,6 +156,16 @@ def _confirmed_event() -> MatchConfirmedEvent:
     )
 
 
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    """Keep the coin gates of the engine away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
 @dataclass
 class _World:
     """A mocked repository and a trace of every ordered step."""

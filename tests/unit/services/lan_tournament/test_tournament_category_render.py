@@ -26,6 +26,21 @@ from .test_tournament_request_index_nav import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _no_waitlist_reads():
+    with patch.object(views, 'tournament_waitlist_repository') as repo:
+        repo.count_open_entries_for_tournaments.return_value = {}
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_coin_reads():
+    with patch.object(
+        views.tournament_coin_service, 'is_enabled', return_value=False
+    ):
+        yield
+
+
 def _tournament(name, category, position, **kwargs):
     return tournament_domain_service.create_tournament(
         'party',

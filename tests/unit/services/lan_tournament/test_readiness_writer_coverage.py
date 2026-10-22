@@ -170,6 +170,14 @@ def test_current_roster_and_generation_adapters_are_covered():
                 'admin_remove_participant', 'remove_participants_without_tickets',
             },
         },
+        'tournament_substitute_service.py': {
+            'tournament_participant_service._refresh_roster_matches_flush': {
+                '_activate_flush', 'return_original',
+            },
+            'tournament_participant_service._dispatch_roster_invitations_after_signals': {
+                '_announce',
+            },
+        },
         'tournament_team_service.py': {
             '_refresh_roster_matches_flush': {
                 'delete_team', 'join_team', 'leave_team', 'transfer_captain',
@@ -349,6 +357,7 @@ HANDLERS = PACKAGE + 'notification_handlers.py'
 LIFECYCLE = PACKAGE + 'tournament_service.py'
 PARTICIPANT = PACKAGE + 'tournament_participant_service.py'
 TEAM = PACKAGE + 'tournament_team_service.py'
+SUBSTITUTE = PACKAGE + 'tournament_substitute_service.py'
 SEEDING = PACKAGE + 'tournament_seeding_service.py'
 QUALIFICATION = PACKAGE + 'tournament_qualification_service.py'
 ORGA = PACKAGE + 'tournament_orga_service.py'
@@ -942,6 +951,9 @@ OWNER_PATHS = [
         (TEAM, name, '_refresh_roster_matches_flush', '_dispatch_roster_invitations_after_signals')
         for name in sorted(ROSTER_OWNERS[TEAM])
     ),
+    (SUBSTITUTE, 'accept_substitution', '_activate_flush', '_announce_activated'),
+    (SUBSTITUTE, 'approve_substitution', '_activate_flush', '_announce_activated'),
+    (SUBSTITUTE, 'return_original', '_refresh_roster_matches_flush', '_announce'),
 ]
 # fmt: on
 
@@ -1048,6 +1060,13 @@ def test_signal_handlers_are_not_the_only_intent_creators():
         'match_ready.connect', 'tournament_status_changed.connect',
         'tournament_request_accepted.connect',
         'tournament_request_rejected.connect',
+        # The waitlist handlers only send mail; they collect no intent.
+        'participant_promoted.connect',
+        'waitlist_promotion_skipped.connect',
+        # The substitution handlers only send mail; they collect no intent.
+        'substitution_requested.connect',
+        'substitution_activated.connect',
+        'substitution_returned.connect',
     }
     # The readiness operations create their intents in their own transaction.
     for name in ('claim_ready_flush', 'revoke_ready_flush', '_refresh_or_reset'):

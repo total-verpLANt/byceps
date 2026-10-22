@@ -60,6 +60,15 @@ def app():
 
 
 @pytest.fixture(autouse=True)
+def coins_disabled():
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _stub_create_wizard_context():
     """Keep `create_form` off `url_for` and the real party model.
 
@@ -1866,6 +1875,7 @@ def test_admin_update_blank_type_with_team_size_two_clears_solo_fields(app):
     tournament = SimpleNamespace(
         id='44444444-4444-4444-4444-444444444444',
         name='Blank Type Team Update',
+        party_id='p1',
         tournament_status=TournamentStatus.DRAFT,
         min_players=None,
         max_players=None,
@@ -1923,6 +1933,7 @@ def test_admin_update_blank_type_with_team_size_one_clears_team_fields(app):
     tournament = SimpleNamespace(
         id='66666666-6666-6666-6666-666666666666',
         name='Blank Type Solo Update',
+        party_id='p1',
         tournament_status=TournamentStatus.DRAFT,
         min_players=None,
         max_players=None,

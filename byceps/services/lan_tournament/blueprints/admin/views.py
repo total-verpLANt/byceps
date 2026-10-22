@@ -62,10 +62,13 @@ from byceps.util.views import (
 )
 
 from byceps.services.lan_tournament import (
+    tournament_coin_repository,
+    tournament_coin_service,
     tournament_config_document,
     tournament_config_domain_service,
     tournament_config_service,
     tournament_domain_service,
+    tournament_elimination_service,
     tournament_image_repository,
     tournament_image_service,
     tournament_maintenance_service,
@@ -85,7 +88,11 @@ from byceps.services.lan_tournament import (
     tournament_seeding_service,
     tournament_service,
     tournament_stats_service,
+    tournament_substitute_repository,
+    tournament_substitute_service,
     tournament_team_service,
+    tournament_waitlist_repository,
+    tournament_waitlist_service,
 )
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
@@ -113,12 +120,20 @@ from byceps.services.lan_tournament.models.tournament_request import (
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
+from byceps.services.lan_tournament.models.substitution import (
+    Substitution,
+    SubstitutionID,
+    SubstitutionStatus,
+)
 from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipantID,
 )
 from byceps.services.lan_tournament.models.tournament_team import (
     TournamentTeam,
     TournamentTeamID,
+)
+from byceps.services.lan_tournament.models.waitlist_entry import (
+    WaitlistEntryID,
 )
 from byceps.services.lan_tournament.models.tournament_match import (
     TournamentMatch,
@@ -145,6 +160,9 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.lan_tournament.models.ffa_de_pool_data import (
     FfaDePoolData,
+)
+from byceps.services.lan_tournament.tournament_elimination_domain_service import (
+    OutReason,
 )
 from byceps.services.lan_tournament.tournament_match_service import (
     acknowledgement_match_ids,
@@ -200,6 +218,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     generation_flash,
     seeding_audit_context,
     start_gate,
+    START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
     tournament_form_data,
     seeding_board_payload,
@@ -281,9 +300,12 @@ from byceps.services.lan_tournament.tournament_overview_filters import (
 from .forms import (
     AddParticipantForm,
     AddTeamMemberForm,
+    CoinOverbookForm,
     HighscoreSubmitForm,
+    InsertSubstituteForm,
     MatchCorrectionForm,
     MatchUnconfirmForm,
+    SubstitutionActionForm,
     TeamCreateForm,
     TeamCreateRestartForm,
     TeamUpdateForm,
@@ -294,6 +316,7 @@ from .forms import (
     TournamentRequestRejectForm,
     TournamentRequestUpdateForm,
     TournamentUpdateForm,
+    WaitlistActionForm,
     _REQUEST_ELIMINATION_MODE_LABELS,
     min_above_max_error,
 )
@@ -513,6 +536,28 @@ def view(tournament_id):
         offer = ffa_grand_final_offer(tournament)
         ffa_gf_eligible = offer is not None and offer['state'] == 'ready'
 
+    gate = start_gate(tournament)
+    # A coin conflict makes the gate `confirm` as well: the layout
+    # paragraph needs its own test.
+    layout_changed = (
+        gate.state == 'confirm'
+        and tournament_seeding_service.peek_initial_generation_status(
+            tournament.id
+        )
+        is tournament_seeding_service.GenerationStatus.DIFFERS
+    )
+
+    # A reopen binds the coins of everybody again.
+    coin_stake = None
+    if (
+        tournament.tournament_status is TournamentStatus.COMPLETED
+        and g.user.has_permission('lan_tournament.administrate')
+    ):
+        coin_stake = _coin_stake(
+            party.id,
+            lambda: {'reopen': {p.user_id for p in _coin_roster(tournament)}},
+        )
+
     return {
         'party': party,
         'tournament': tournament,
@@ -526,7 +571,9 @@ def view(tournament_id):
         'teams_by_id': teams_by_id,
         'participants_by_id': participants_by_id,
         'requires_bracket': tournament.game_format.requires_bracket_generation if tournament.game_format else False,
-        'start_gate': start_gate(tournament),
+        'start_gate': gate,
+        'layout_changed': layout_changed,
+        **_coin_context(coin_stake),
         'can_delete': tournament_service.can_delete_tournament(tournament),
         'is_team_tournament': is_team_tournament,
         'participant_count': participant_count,
@@ -711,6 +758,7 @@ class _CreateSubmission:
     start_time: datetime | None
     settings: tournament_domain_service.TournamentSettings
     points_carry_to_losers: bool | None
+    coin_cost: int
     source_request: TournamentRequest | None
     image_id: TournamentImageID | None
     image_alt_text: str | None
@@ -806,6 +854,7 @@ def create(party_id):
         playoff_qualifiers_per_group=settings.playoff_qualifiers_per_group,
         playoff_qualifier_count=settings.playoff_qualifier_count,
         playoff_release_mode=settings.playoff_release_mode,
+        coin_cost=sub.coin_cost,
         created_from_request_id=(
             sub.source_request.id if sub.source_request else None
         ),
@@ -1421,6 +1470,12 @@ def _parse_create_submission(
         if start_time_local and not form.start_time.errors
         else None
     )
+    # Without coins the field is not on the page: a posted value is dropped.
+    coin_cost = (
+        form.coin_cost.data
+        if tournament_coin_service.is_enabled(party.id)
+        else None
+    )
     config_input = tournament_config_domain_service.TournamentConfigInput(
         name=form.name.data or '',
         category=form.category.data or None,
@@ -1438,6 +1493,7 @@ def _parse_create_submission(
         max_teams=form.max_teams.data,
         min_players_in_team=form.min_players_in_team.data,
         max_players_in_team=form.max_players_in_team.data,
+        coin_cost=coin_cost,
         point_table=form.point_table.data or None,
         advancement_count=form.advancement_count.data,
         group_size_min=form.group_size_min.data,
@@ -1540,6 +1596,7 @@ def _parse_create_submission(
         start_time=config.start_time,
         settings=config.settings,
         points_carry_to_losers=config.points_carry_to_losers,
+        coin_cost=config.coin_cost,
         source_request=source_request,
         image_id=image_id,
         image_alt_text=image_alt_text,
@@ -2574,6 +2631,7 @@ class _UpdateSubmission:
     group_size_max: int | None
     points_carry_to_losers: bool | None
     playoff: dict
+    coin_cost: int | None
     image_id: TournamentImageID | None
     image_alt_text: str | None
 
@@ -2774,6 +2832,14 @@ def _parse_update_submission(
                 return None
             image_id = image.id
 
+    # `None` keeps the stored cost: without coins the field is not on the
+    # page, so an edit must not reset it.
+    coin_cost = (
+        form.coin_cost.data or 0
+        if tournament_coin_service.is_enabled(tournament.party_id)
+        else None
+    )
+
     return _UpdateSubmission(
         name=name,
         category=TournamentCategory(form.category.data),
@@ -2798,6 +2864,7 @@ def _parse_update_submission(
         group_size_max=group_size_max,
         points_carry_to_losers=points_carry_to_losers,
         playoff=playoff,
+        coin_cost=coin_cost,
         image_id=image_id,
         image_alt_text=form.image_alt_text.data or None,
     )
@@ -2870,6 +2937,7 @@ def update(tournament_id):
         group_size_max=sub.group_size_max,
         points_carry_to_losers=sub.points_carry_to_losers,
         **sub.playoff,
+        **({} if sub.coin_cost is None else {'coin_cost': sub.coin_cost}),
         image_id=image_id,
         image_alt_text=sub.image_alt_text,
         initiator_id=g.user.id,
@@ -3024,12 +3092,21 @@ def _change_status(
     """Change the tournament status."""
     tournament = _get_tournament_or_404(tournament_id)
 
+    # Only a start or a reopen binds coins.
+    coin_ack = (
+        _coin_ack(tournament.party_id)
+        if new_status is TournamentStatus.ONGOING
+        else _CoinAck()
+    )
     match tournament_service.change_status(
         tournament.id,
         new_status,
         g.user.id,
         confirm_generated_layout=bool(request.form.get(START_CONFIRM_FIELD)),
         allow_completed_reopen=allow_completed_reopen,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
+        ack_coin_conflicts=coin_ack.conflicts,
     ):
         case Ok((_, _event)):
             flash_success(
@@ -3082,10 +3159,17 @@ def seeding(tournament_id):
         case Ok(board):
             pass
 
+    coin_stake = (
+        _coin_stake(party.id, lambda: _left_out_boxes(tournament))
+        if target == tournament_seeding_service.PLAYOFF_TARGET
+        else None
+    )
+
     return {
         'party': party,
         'tournament': tournament,
         'board': seeding_board_payload(board) if board is not None else None,
+        **_coin_context(coin_stake),
         **seeding_audit_context(tournament.id, contestant_names(tournament.id)),
     }
 
@@ -3149,11 +3233,19 @@ def seeding_generate(tournament_id):
             '.seeding', tournament_id=tournament.id, target=target
         )
 
+    # Only a playoff rebuild can bring a contestant back.
+    coin_ack = (
+        _coin_ack(tournament.party_id)
+        if target == tournament_seeding_service.PLAYOFF_TARGET
+        else _CoinAck()
+    )
     match tournament_seeding_service.generate_from_seeding(
         tournament.id,
         target,
         expected_version=version,
         initiator_id=g.user.id,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     ):
         case Ok('completed'):
             flash_success(gettext('The tournament is complete. The lone survivor wins.'))
@@ -3211,11 +3303,21 @@ def qualification(tournament_id):
 
     names = contestant_names(tournament.id)
     board = playoff_board(state)
+    payload = _qualification_payload(tournament, state, names)
 
     return {
         'party': party,
         'tournament': tournament,
-        'qualification': _qualification_payload(tournament, state, names),
+        'qualification': payload,
+        **_coin_context(
+            _coin_stake(
+                party.id,
+                lambda: {
+                    **_withdraw_boxes(tournament, payload['decisions']),
+                    **_left_out_boxes(tournament),
+                },
+            )
+        ),
         'playoff_version': (
             board.version
             if board is not None and playoff_release_open(tournament, state)
@@ -3345,12 +3447,15 @@ def qualification_decide(tournament_id):
         )
         message = gettext('Orga decision saved.')
     elif action == 'withdraw':
+        coin_ack = _coin_ack(tournament.party_id)
         result = tournament_qualification_service.withdraw_decision(
             tournament.id,
             scope,
             contestant_ids=request.form.getlist('order'),
             reason=request.form.get('reason', ''),
             initiator_id=g.user.id,
+            ack_coin_overbook=coin_ack.acknowledged,
+            coin_overbook_reason=coin_ack.reason,
         )
         message = gettext('Decision withdrawn.')
     else:
@@ -3411,10 +3516,13 @@ def qualification_unrelease(tournament_id):
     """Take the release of the playoffs back, with a reason."""
     tournament = _get_tournament_or_404(tournament_id)
 
+    coin_ack = _coin_ack(tournament.party_id)
     result = tournament_qualification_service.unrelease_playoffs(
         tournament.id,
         reason=request.form.get('reason', ''),
         initiator_id=g.user.id,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     )
 
     return _qualification_outcome(
@@ -3499,8 +3607,12 @@ def setup_email_templates_for_party(party_id):
 @blueprint.get('/tournaments/<tournament_id>/teams')
 @permission_required('lan_tournament.view')
 @templated
-def teams_for_tournament(tournament_id):
-    """List teams for that tournament."""
+def teams_for_tournament(tournament_id, coin_team_id=None):
+    """List teams for that tournament.
+
+    `coin_team_id` names the team whose deletion was refused for its coin
+    overbooking; its box opens with the entered values.
+    """
     tournament = _get_tournament_or_404(tournament_id)
 
     if tournament.contestant_type != ContestantType.TEAM:
@@ -3513,19 +3625,33 @@ def teams_for_tournament(tournament_id):
         tournament.id
     )
 
+    coin_stake = None
+    if g.user.has_permission('lan_tournament.administrate'):
+        coin_stake = _coin_stake(
+            party.id, lambda: _delete_team_boxes(tournament, teams)
+        )
+
     return {
         'party': party,
         'tournament': tournament,
         'teams': teams,
         'member_counts': member_counts,
+        **_coin_context(coin_stake),
+        'coin_team_id': coin_team_id,
     }
 
 
 @blueprint.get('/teams/<team_id>')
 @permission_required('lan_tournament.view')
 @templated
-def view_team(team_id):
-    """Show team detail with member management."""
+def view_team(team_id, erroneous_form=None, coin_member_user_id=None):
+    """Show team detail with member management.
+
+    `erroneous_form` is the refused add-member form: it keeps its values
+    and lists the user it names among the coins at stake.
+    `coin_member_user_id` names the member whose removal was refused for
+    its coin overbooking; its box opens with the entered values.
+    """
     team = _get_team_or_404(team_id)
     tournament = _get_tournament_or_404(team.tournament_id)
     party = party_service.get_party(tournament.party_id)
@@ -3542,6 +3668,41 @@ def view_team(team_id):
         team, members, users_by_id
     )
 
+    # Newest first, like every other history on these pages.
+    substitutions = list(
+        reversed(
+            tournament_substitute_repository.get_substitutions_for_team(team.id)
+        )
+    )
+    users_by_id = {
+        **users_by_id,
+        **user_service.get_users_indexed_by_id(
+            _substitution_user_ids(substitutions) - users_by_id.keys()
+        ),
+    }
+    insert_substitute_form = InsertSubstituteForm()
+    insert_substitute_form.outgoing_participant_id.choices = (
+        _build_outgoing_choices(members, users_by_id)
+    )
+
+    add_member_form = erroneous_form or AddTeamMemberForm()
+    added_user = getattr(add_member_form, 'user', None)
+    coin_stake = (
+        _coin_stake(
+            party.id,
+            lambda: {
+                'add': [added_user.id] if added_user is not None else [],
+                **(
+                    _removal_boxes(tournament, 'remove:' + coin_member_user_id)
+                    if coin_member_user_id is not None
+                    else {}
+                ),
+            },
+        )
+        if g.user.has_permission('lan_tournament.administrate')
+        else None
+    )
+
     return {
         'party': party,
         'tournament': tournament,
@@ -3550,7 +3711,20 @@ def view_team(team_id):
         'users_by_id': users_by_id,
         'seats_by_user_id': seats_by_user_id,
         'transfer_form': transfer_form,
-        'add_member_form': AddTeamMemberForm(),
+        'add_member_form': add_member_form,
+        **_coin_context(coin_stake),
+        'coin_member_user_id': coin_member_user_id,
+        'substitutions': substitutions,
+        'awaiting_candidate_count': sum(
+            s.status is SubstitutionStatus.REQUESTED for s in substitutions
+        ),
+        'awaiting_review_count': sum(
+            s.status is SubstitutionStatus.ACCEPTED for s in substitutions
+        ),
+        'substitutions_running': tournament.tournament_status
+        in _SUBSTITUTION_RUNNING_STATUSES,
+        'substitution_form': SubstitutionActionForm(),
+        'insert_substitute_form': insert_substitute_form,
     }
 
 
@@ -3612,11 +3786,24 @@ def admin_add_team_member(team_id):
             team.tournament_id
         )
     )
+    tournament = _get_tournament_or_404(team.tournament_id)
+    coin_ack = _coin_ack(tournament.party_id)
     if any(p.user_id == user.id for p in participants):
-        result = tournament_team_service.admin_add_member(team.id, user.id)
+        result = tournament_team_service.admin_add_member(
+            team.id,
+            user.id,
+            initiator_id=g.user.id,
+            ack_coin_overbook=coin_ack.acknowledged,
+            coin_overbook_reason=coin_ack.reason,
+        )
     else:
         result = tournament_participant_service.admin_add_participant(
-            team.tournament_id, user.id, team_id=team.id, initiator=g.user
+            team.tournament_id,
+            user.id,
+            team_id=team.id,
+            initiator=g.user,
+            ack_coin_overbook=coin_ack.acknowledged,
+            coin_overbook_reason=coin_ack.reason,
         )
     match result:
         case Ok(_):
@@ -3628,6 +3815,8 @@ def admin_add_team_member(team_id):
             )
         case Err(error):
             flash_error(gettext(error))
+            if error in _COIN_REFUSALS:
+                return view_team(team.id, erroneous_form=form)
 
     return redirect_to('.view_team', team_id=team.id)
 
@@ -3643,16 +3832,223 @@ def admin_remove_team_member(team_id, user_id):
     except ValueError:
         abort(404)
 
+    tournament = _get_tournament_or_404(team.tournament_id)
+    coin_ack = _coin_ack(tournament.party_id)
     result = tournament_team_service.remove_team_member(
-        team.id, member_user_id, initiator_id=g.user.id
+        team.id,
+        member_user_id,
+        initiator_id=g.user.id,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     )
     match result:
         case Ok(_):
             flash_success(gettext('Member removed from the team.'))
         case Err(error):
             flash_error(gettext(error))
+            if error in _COIN_REFUSALS:
+                return view_team(
+                    team.id, coin_member_user_id=str(member_user_id)
+                )
 
     return redirect_to('.view_team', team_id=team.id)
+
+
+_SUBSTITUTION_RUNNING_STATUSES = frozenset(
+    {TournamentStatus.ONGOING, TournamentStatus.PAUSED}
+)
+
+
+@blueprint.post('/teams/<team_id>/substitutions/insert')
+@permission_required('lan_tournament.administrate')
+def admin_insert_substitute(team_id):
+    """Admin: offer a player the place of a team member."""
+    team = _get_team_or_404(team_id)
+
+    members, users_by_id = _get_team_members(team.id)
+    form = InsertSubstituteForm(request.form)
+    form.outgoing_participant_id.choices = _build_outgoing_choices(
+        members, users_by_id
+    )
+    if not form.validate():
+        flash_error(str(next(iter(form.errors.values()))[0]))
+        return redirect_to('.view_team', team_id=team.id)
+
+    candidate = form.user
+
+    match tournament_substitute_service.admin_insert_substitute(
+        team.tournament_id,
+        outgoing_participant_id=TournamentParticipantID(
+            UUID(form.outgoing_participant_id.data)
+        ),
+        candidate_user_id=candidate.id,
+        initiator=g.user,
+        reason=form.reason.data,
+    ):
+        case Ok(_):
+            flash_success(
+                gettext(
+                    '%(name)s has been offered the place.',
+                    name=candidate.screen_name,
+                )
+            )
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not insert a substitute: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    return redirect_to('.view_team', team_id=team.id)
+
+
+@blueprint.post('/teams/<team_id>/substitutions/<substitution_id>/approve')
+@permission_required('lan_tournament.administrate')
+def admin_approve_substitution(team_id, substitution_id):
+    """Admin: let the substitute take the place, once they accepted."""
+    team = _get_team_or_404(team_id)
+    substitution = _get_team_substitution_or_404(team, substitution_id)
+
+    reason = _substitution_reason_or_flash(SubstitutionActionForm(request.form))
+    if reason is None:
+        return redirect_to('.view_team', team_id=team.id)
+
+    match tournament_substitute_service.approve_substitution(
+        team.tournament_id,
+        substitution.id,
+        reviewer=g.user,
+        reason=reason or None,
+    ):
+        case Ok(_):
+            flash_success(gettext('The substitution has been approved.'))
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not approve the substitution: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    return redirect_to('.view_team', team_id=team.id)
+
+
+@blueprint.post('/teams/<team_id>/substitutions/<substitution_id>/reject')
+@permission_required('lan_tournament.administrate')
+def admin_reject_substitution(team_id, substitution_id):
+    """Admin: close a substitution that is not decided yet."""
+    team = _get_team_or_404(team_id)
+    substitution = _get_team_substitution_or_404(team, substitution_id)
+
+    reason = _substitution_reason_or_flash(SubstitutionActionForm(request.form))
+    if reason is None:
+        return redirect_to('.view_team', team_id=team.id)
+
+    match tournament_substitute_service.reject_substitution(
+        team.tournament_id,
+        substitution.id,
+        reviewer=g.user,
+        reason=reason,
+    ):
+        case Ok(_):
+            flash_success(gettext('The substitution has been rejected.'))
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not reject the substitution: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    return redirect_to('.view_team', team_id=team.id)
+
+
+@blueprint.post('/teams/<team_id>/substitutions/<substitution_id>/return')
+@permission_required('lan_tournament.administrate')
+def admin_return_original(team_id, substitution_id):
+    """Admin: take the original player back and drop the substitute."""
+    team = _get_team_or_404(team_id)
+    substitution = _get_team_substitution_or_404(team, substitution_id)
+
+    reason = _substitution_reason_or_flash(SubstitutionActionForm(request.form))
+    if reason is None:
+        return redirect_to('.view_team', team_id=team.id)
+
+    match tournament_substitute_service.return_original(
+        team.tournament_id,
+        substitution.id,
+        initiator=g.user,
+        reason=reason,
+    ):
+        case Ok(_):
+            flash_success(gettext('The original player is back in the team.'))
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not return the original player: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    return redirect_to('.view_team', team_id=team.id)
+
+
+def _get_team_substitution_or_404(team, substitution_id) -> Substitution:
+    """Return the substitution of that team, or abort with 404.
+
+    A row of another tournament or another team is not found.
+    """
+    try:
+        substitution_uuid = SubstitutionID(UUID(str(substitution_id)))
+    except ValueError:
+        abort(404)
+
+    substitution = tournament_substitute_repository.find_substitution(
+        team.tournament_id, substitution_uuid
+    )
+    if substitution is None or str(substitution.team_id) != str(team.id):
+        abort(404)
+
+    return substitution
+
+
+def _substitution_reason_or_flash(form: SubstitutionActionForm) -> str | None:
+    """Return the reason, or flash the form error.
+
+    The reason may be empty: the service decides which action needs one.
+    """
+    if not form.validate():
+        flash_error(str(form.reason.errors[0]))
+        return None
+
+    return form.reason.data or ''
+
+
+def _substitution_user_ids(
+    substitutions: list[Substitution],
+) -> set[UserID]:
+    """Return everyone the substitutions of a team name."""
+    return {
+        user_id
+        for s in substitutions
+        for user_id in (
+            s.outgoing_user_id,
+            s.candidate_user_id,
+            s.requested_by,
+            s.reviewed_by,
+            s.returned_by,
+        )
+        if user_id is not None
+    }
+
+
+def _build_outgoing_choices(members, users_by_id):
+    """Build SelectField choices of the members a substitute can replace."""
+    return [
+        (str(m.id), u.screen_name)
+        for m in members
+        if (u := users_by_id.get(m.user_id)) and u.screen_name
+    ]
 
 
 @blueprint.get('/tournaments/<tournament_id>/teams/create')
@@ -3681,12 +4077,27 @@ def create_team_form(tournament_id, erroneous_form=None):
     else:
         form = TeamCreateForm()
 
+    # The restart binds the roster's coins again, the captain's included.
+    captain = getattr(form, 'captain_user', None)
+    coin_stake = (
+        _coin_stake(
+            party.id,
+            lambda: {
+                'restart': {p.user_id for p in _coin_roster(tournament)}
+                | ({captain.id} if captain is not None else set())
+            },
+        )
+        if restart_required
+        else None
+    )
+
     return {
         'party': party,
         'tournament': tournament,
         'form': form,
         'restart_required': restart_required,
         'restart_impact': restart_impact,
+        **_coin_context(coin_stake),
     }
 
 
@@ -3723,6 +4134,7 @@ def create_team(tournament_id):
     captain_user_id = form.captain_user.id
 
     if restart_required:
+        coin_ack = _coin_ack(tournament.party_id)
         match tournament_restart_service.create_team_with_restart(
             tournament.id,
             name,
@@ -3734,6 +4146,8 @@ def create_team(tournament_id):
             description=description,
             image_url=image_url,
             join_code=join_code,
+            ack_coin_overbook=coin_ack.acknowledged,
+            coin_overbook_reason=coin_ack.reason,
         ):
             case Ok((team, _event)):
                 flash_success(
@@ -3854,9 +4268,17 @@ def update_team(team_id):
 def delete_team(team_id):
     """Delete a team."""
     team = _get_team_or_404(team_id)
-    tournament_id = team.tournament_id
+    tournament = _get_tournament_or_404(team.tournament_id)
 
-    match tournament_team_service.delete_team(team.id):
+    # The right to delete is no right to overbook coins.
+    may_overbook = g.user.has_permission('lan_tournament.administrate')
+    coin_ack = _coin_ack(tournament.party_id) if may_overbook else _CoinAck()
+    match tournament_team_service.delete_team(
+        team.id,
+        initiator_id=g.user.id,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
+    ):
         case Ok(_event):
             flash_success(
                 gettext(
@@ -3865,14 +4287,26 @@ def delete_team(team_id):
                 )
             )
         case Err(error_message):
+            if (
+                error_message
+                == tournament_coin_service.COIN_OVERBOOK_ACK_REQUIRED_ERROR
+                and not may_overbook
+            ):
+                error_message = (
+                    tournament_coin_service.COIN_OVERBOOK_ADMIN_REQUIRED_ERROR
+                )
             flash_error(
                 gettext(
                     'Team deletion failed: %(error)s',
                     error=gettext(error_message),
                 )
             )
+            if may_overbook and error_message in _COIN_REFUSALS:
+                return teams_for_tournament(
+                    tournament.id, coin_team_id=str(team.id)
+                )
 
-    return redirect_to('.teams_for_tournament', tournament_id=tournament_id)
+    return redirect_to('.teams_for_tournament', tournament_id=tournament.id)
 
 
 # -------------------------------------------------------------------- #
@@ -3882,8 +4316,16 @@ def delete_team(team_id):
 @blueprint.get('/tournaments/<tournament_id>/participants')
 @permission_required('lan_tournament.view')
 @templated
-def participants_for_tournament(tournament_id):
-    """List participants for that tournament."""
+def participants_for_tournament(
+    tournament_id, coin_participant_id=None, coin_purge=False
+):
+    """List participants for that tournament.
+
+    `coin_participant_id` names the participant whose removal was refused
+    for its coin overbooking, `coin_purge` the removal of all participants
+    without a ticket; the box of that one target opens with the entered
+    values.
+    """
     tournament = _get_tournament_or_404(tournament_id)
     party = party_service.get_party(tournament.party_id)
 
@@ -3905,8 +4347,14 @@ def participants_for_tournament(tournament_id):
 
     is_team_tournament = tournament.contestant_type == ContestantType.TEAM
 
+    # Open waitlist entries come in queue order: the displayed rank.
+    waitlist_entries = tournament_waitlist_repository.get_open_entries(
+        tournament.id
+    )
+
     # Resolve user names
     user_ids = {p.user_id for p in participants}
+    user_ids.update(entry.user_id for entry in waitlist_entries)
     users_by_id = user_service.get_users_indexed_by_id(user_ids)
 
     # Resolve team names
@@ -3931,10 +4379,29 @@ def participants_for_tournament(tournament_id):
             seats_by_user_id,
         )
 
+    coin_box = (
+        'remove:' + coin_participant_id
+        if coin_participant_id is not None
+        else 'purge'
+        if coin_purge
+        else None
+    )
+    coin_stake = (
+        _coin_stake(party.id, lambda: _removal_boxes(tournament, coin_box))
+        if coin_box is not None
+        else None
+    )
+
     return {
         'party': party,
         'tournament': tournament,
         'participants': participants,
+        'waitlist_entries': waitlist_entries,
+        'waitlist_form': WaitlistActionForm(),
+        'coins_enabled': tournament_coin_service.is_enabled(party.id),
+        **_coin_context(coin_stake),
+        'coin_participant_id': coin_participant_id,
+        'coin_purge': coin_purge,
         'users_by_id': users_by_id,
         'teams_by_id': teams_by_id,
         'users_with_tickets': users_with_tickets,
@@ -3954,11 +4421,20 @@ def add_participant_form(tournament_id, erroneous_form=None):
     party = party_service.get_party(tournament.party_id)
 
     form = erroneous_form if erroneous_form else AddParticipantForm()
+    added_user = getattr(form, 'user', None)
 
     return {
         'party': party,
         'tournament': tournament,
         'form': form,
+        **_coin_context(
+            _coin_stake(
+                party.id,
+                lambda: {
+                    'add': [added_user.id] if added_user is not None else []
+                },
+            )
+        ),
     }
 
 
@@ -3975,8 +4451,13 @@ def add_participant(tournament_id):
 
     user = form.user
 
+    coin_ack = _coin_ack(tournament.party_id)
     match tournament_participant_service.admin_add_participant(
-        tournament.id, user.id, initiator=g.user
+        tournament.id,
+        user.id,
+        initiator=g.user,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     ):
         case Ok((_, _event)):
             flash_success(
@@ -4012,8 +4493,13 @@ def remove_participant(tournament_id, participant_id):
     except ValueError:
         abort(404)
 
+    coin_ack = _coin_ack(tournament.party_id)
     result = tournament_participant_service.admin_remove_participant(
-        tournament.id, participant_uuid, initiator=g.user
+        tournament.id,
+        participant_uuid,
+        initiator=g.user,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     )
 
     match result:
@@ -4026,6 +4512,10 @@ def remove_participant(tournament_id, participant_id):
                     error=gettext(error_message),
                 )
             )
+            if error_message in _COIN_REFUSALS:
+                return participants_for_tournament(
+                    tournament.id, coin_participant_id=str(participant_uuid)
+                )
 
     return redirect_to(
         '.participants_for_tournament',
@@ -4042,9 +4532,12 @@ def remove_participants_without_tickets(tournament_id):
     tournament = _get_tournament_or_404(tournament_id)
     party = party_service.get_party(tournament.party_id)
 
+    coin_ack = _coin_ack(tournament.party_id)
     result = tournament_participant_service.remove_participants_without_tickets(
         tournament.id, party.id,
         initiator_id=g.user.id,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     )
 
     match result:
@@ -4080,10 +4573,111 @@ def remove_participants_without_tickets(tournament_id):
                     error=gettext(error_message),
                 )
             )
+            if error_message in _COIN_REFUSALS:
+                return participants_for_tournament(
+                    tournament.id, coin_purge=True
+                )
 
     return redirect_to(
         '.participants_for_tournament', tournament_id=tournament.id
     )
+
+
+@blueprint.post('/tournaments/<tournament_id>/waitlist/<entry_id>/prioritize')
+@permission_required('lan_tournament.administrate')
+def admin_prioritize_waitlist_entry(tournament_id, entry_id):
+    """Move a waitlist entry to the head of the queue."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    try:
+        entry_uuid = WaitlistEntryID(UUID(entry_id))
+    except ValueError:
+        abort(404)
+
+    form = WaitlistActionForm(request.form)
+    reason = _waitlist_reason_or_flash(form)
+    if reason is None:
+        return redirect_to(
+            '.participants_for_tournament', tournament_id=tournament.id
+        )
+
+    match tournament_waitlist_service.admin_prioritize_entry(
+        tournament.id, entry_uuid, reason=reason, initiator=g.user
+    ):
+        case Ok(entry) if entry.closed_at is not None:
+            flash_success(
+                gettext(
+                    'Waitlist entry has been moved to the head of the queue'
+                    ' and took a free place.'
+                )
+            )
+        case Ok(_):
+            flash_success(
+                gettext(
+                    'Waitlist entry has been moved to the head of the queue.'
+                )
+            )
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not move the waitlist entry: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    return redirect_to(
+        '.participants_for_tournament', tournament_id=tournament.id
+    )
+
+
+@blueprint.post('/tournaments/<tournament_id>/waitlist/<entry_id>/remove')
+@permission_required('lan_tournament.administrate')
+def admin_remove_waitlist_entry(tournament_id, entry_id):
+    """Remove a waitlist entry from the queue."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    try:
+        entry_uuid = WaitlistEntryID(UUID(entry_id))
+    except ValueError:
+        abort(404)
+
+    form = WaitlistActionForm(request.form)
+    reason = _waitlist_reason_or_flash(form)
+    if reason is None:
+        return redirect_to(
+            '.participants_for_tournament', tournament_id=tournament.id
+        )
+
+    match tournament_waitlist_service.admin_remove_entry(
+        tournament.id, entry_uuid, reason=reason, initiator=g.user
+    ):
+        case Ok(_):
+            flash_success(gettext('Waitlist entry has been removed.'))
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not remove the waitlist entry: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    return redirect_to(
+        '.participants_for_tournament', tournament_id=tournament.id
+    )
+
+
+def _waitlist_reason_or_flash(form: WaitlistActionForm) -> str | None:
+    """Return the stripped reason, or flash the form error."""
+    if form.validate():
+        return form.reason.data.strip()
+
+    if not (form.reason.data or '').strip():
+        flash_error(
+            gettext(tournament_waitlist_service.WAITLIST_REASON_REQUIRED_ERROR)
+        )
+    else:
+        flash_error(str(form.reason.errors[0]))
+    return None
 
 
 @blueprint.get('/tournaments/<tournament_id>/orgas')
@@ -4869,6 +5463,660 @@ def _get_match_or_404(match_id) -> TournamentMatch:
 
 
 # -------------------------------------------------------------------- #
+# coins
+
+
+@dataclasses.dataclass(frozen=True)
+class _CoinAck:
+    """What an admin form acknowledged about the coins."""
+
+    acknowledged: bool = False
+    reason: str | None = None
+    conflicts: bool = False
+
+
+def _coin_ack(party_id: PartyID) -> _CoinAck:
+    """Read the coin acknowledgements of the submitted form.
+
+    Nothing is read while the party runs no coins, so a forged field
+    changes nothing. A reason the form refuses counts as missing.
+    """
+    if not tournament_coin_service.is_enabled(party_id):
+        return _CoinAck()
+
+    form = CoinOverbookForm(request.form)
+    valid = form.validate()
+    return _CoinAck(
+        acknowledged=bool(form.ack_coin_overbook.data),
+        reason=(form.coin_overbook_reason.data or None) if valid else None,
+        conflicts=bool(request.form.get(START_COIN_ACK_FIELD)),
+    )
+
+
+def _coin_stake(party_id: PartyID, collect) -> dict[str, list[dict]] | None:
+    """Return the balances behind each acknowledgement box of a page.
+
+    `collect` maps a box key to the users that box puts at stake. It runs
+    only while the party runs coins; without coins the result is `None`
+    and no box renders. A key without users still renders its box.
+    """
+    if not tournament_coin_service.is_enabled(party_id):
+        return None
+
+    user_ids_by_box = collect()
+    user_ids = {u for ids in user_ids_by_box.values() for u in ids}
+    balances = (
+        tournament_coin_service.get_balances(party_id, user_ids)
+        if user_ids
+        else {}
+    )
+    users = user_service.get_users_indexed_by_id(user_ids)
+
+    def row(user_id):
+        user = users.get(user_id)
+        name = user.screen_name if user is not None else None
+        return {'name': name or str(user_id), 'balance': balances[user_id]}
+
+    return {
+        box: sorted(
+            (row(user_id) for user_id in ids),
+            key=lambda r: (r['balance'].free, r['name'].casefold()),
+        )
+        for box, ids in user_ids_by_box.items()
+    }
+
+
+def _coin_context(coin_stake) -> dict:
+    """Return the template keys of the acknowledgement boxes of a page.
+
+    The form carries the submitted values back into a refused page.
+    """
+    return {
+        'coin_stake': coin_stake,
+        'coin_ack_form': (
+            CoinOverbookForm(request.form) if coin_stake is not None else None
+        ),
+    }
+
+
+def _coin_roster(tournament: Tournament) -> list:
+    """Return the participant rows whose coins an admin action can rebind."""
+    return tournament_repository.get_participants_for_tournament(tournament.id)
+
+
+def _contestant_user_ids(participants, contestant_ids) -> set[UserID]:
+    """Return the users behind contestants: team IDs, else participant IDs."""
+    wanted = {str(contestant_id) for contestant_id in contestant_ids}
+    return {
+        p.user_id
+        for p in participants
+        if str(p.id) in wanted
+        or (p.team_id is not None and str(p.team_id) in wanted)
+    }
+
+
+def _match_contestant_ids(contestants_lists) -> set[str]:
+    """Return the contestant IDs on the sides of the matches."""
+    return {
+        tournament_domain_service.contestant_id(c)
+        for contestants in contestants_lists
+        for c in contestants
+        if c.team_id or c.participant_id
+    }
+
+
+def _not_qualified_ids(tournament: Tournament) -> list[str]:
+    """Return the contestants a release left out of the playoffs."""
+    return [
+        contestant_id
+        for contestant_id, reason in (
+            tournament_elimination_service.get_out_states(tournament.id).items()
+        )
+        if reason is OutReason.NOT_QUALIFIED
+    ]
+
+
+_COIN_REFUSALS = frozenset(
+    {
+        tournament_coin_service.COIN_OVERBOOK_ACK_REQUIRED_ERROR,
+        tournament_coin_service.COIN_REASON_REQUIRED_ERROR,
+    }
+)
+
+_COIN_REBIND_STATUSES = frozenset(
+    {TournamentStatus.ONGOING, TournamentStatus.PAUSED}
+)
+
+
+def _delete_team_boxes(tournament: Tournament, teams) -> dict[str, set]:
+    """Return the opponents each team's deletion can bring back.
+
+    A deleted team loses its side of every match, so an opponent who was
+    out because of a match against it can come back.
+    """
+    if tournament.tournament_status not in _COIN_REBIND_STATUSES:
+        return {}
+
+    out_states = tournament_elimination_service.get_out_states(tournament.id)
+    opponents: dict[str, set[str]] = {}
+    for contestants in tournament_match_service.get_contestants_for_tournament(
+        tournament.id
+    ).values():
+        sides = _match_contestant_ids([contestants])
+        for side in sides:
+            opponents.setdefault(side, set()).update(
+                other
+                for other in sides
+                if other != side
+                and out_states.get(other, OutReason.NOT_OUT)
+                is not OutReason.NOT_OUT
+            )
+
+    participants = _coin_roster(tournament)
+    return {
+        'delete:' + str(team.id): _contestant_user_ids(
+            participants, opponents.get(str(team.id), ())
+        )
+        for team in teams
+    }
+
+
+def _removal_boxes(tournament: Tournament, box: str) -> dict[str, set]:
+    """Return the users a removal can bring back, under the key of its box.
+
+    A removed contestant stops counting in the cut of a lobby, so a
+    contestant who was out by the FFA cut can be back in.
+    """
+    if tournament.tournament_status not in _COIN_REBIND_STATUSES:
+        return {}
+
+    cut_ids = [
+        contestant_id
+        for contestant_id, reason in (
+            tournament_elimination_service.get_out_states(tournament.id).items()
+        )
+        if reason is OutReason.FFA_CUT
+    ]
+    return {box: _contestant_user_ids(_coin_roster(tournament), cut_ids)}
+
+
+def _retraction_boxes(tournament: Tournament, contestants_lists) -> dict:
+    """Return the users the retraction of a confirmed match can rebind.
+
+    That is the contestants of the match and of what it fed. A completed
+    tournament reopens, which binds the coins of the whole roster again.
+    """
+    participants = _coin_roster(tournament)
+    if tournament.tournament_status is TournamentStatus.COMPLETED:
+        return {'match': {p.user_id for p in participants}}
+    return {
+        'match': _contestant_user_ids(
+            participants, _match_contestant_ids(contestants_lists)
+        )
+    }
+
+
+def _withdraw_box(withdraw_ids) -> str:
+    """Return the key of the box of a decision to withdraw."""
+    return 'withdraw:' + ','.join(withdraw_ids)
+
+
+def _withdraw_boxes(tournament: Tournament, decisions) -> dict[str, set]:
+    """Return the users each decision to withdraw puts at stake."""
+    participants = _coin_roster(tournament)
+    return {
+        _withdraw_box(d['withdraw_ids']): _contestant_user_ids(
+            participants, d['withdraw_ids']
+        )
+        for d in decisions
+        if d['withdraw_ids']
+    }
+
+
+def _left_out_boxes(tournament: Tournament) -> dict[str, set]:
+    """Return the users a release left out, who a rebuild can bring back."""
+    if tournament.playoff_released_at is None:
+        return {}
+    left_out = _contestant_user_ids(
+        _coin_roster(tournament), _not_qualified_ids(tournament)
+    )
+    return {'unrelease': left_out, 'regenerate': left_out}
+
+
+# -------------------------------------------------------------------- #
+# coin party page
+
+_COIN_FIELD_LENGTH = 64
+_COIN_NUMBER_DIGITS = 6
+_COIN_REASON_LENGTH = 500
+_COIN_ADJUSTMENT_ROWS = 50
+_COIN_TERMINAL_STATUSES = frozenset(
+    {TournamentStatus.COMPLETED, TournamentStatus.CANCELLED}
+)
+
+
+@blueprint.get('/for_party/<party_id>/coins')
+@permission_required('lan_tournament.view')
+def coins_for_party(party_id):
+    """Show the coin settings, balances, conflicts and adjustments."""
+    party = _get_party_or_404(party_id)
+
+    return _coins_page(
+        party,
+        adjust_form=_coin_adjust_form(
+            party.id, request.args.get('user', '')[:_COIN_FIELD_LENGTH]
+        ),
+    )
+
+
+@blueprint.post('/for_party/<party_id>/coins/settings')
+@permission_required('lan_tournament.administrate')
+def update_coin_settings(party_id):
+    """Turn the coin budget of the party on or off, or change its default.
+
+    The party comes from the URL. Every field is untrusted, the hidden
+    revision included: one that does not parse is stale, never an error
+    page.
+    """
+    party = _get_party_or_404(party_id)
+    form = {
+        'enabled': 'enabled' in request.form,
+        'default_coins': request.form.get('default_coins', '')[
+            :_COIN_FIELD_LENGTH
+        ],
+        'revision': request.form.get('revision', '')[:_COIN_FIELD_LENGTH],
+        'confirm_overbook': 'confirm_overbook' in request.form,
+    }
+
+    if _coin_csrf_refused():
+        return _coins_page(party, status=403, settings_form=form)
+
+    default_coins = _parse_coin_number(form['default_coins'], signed=False)
+    if default_coins is None:
+        flash_error(gettext(tournament_coin_service.COIN_DEFAULT_RANGE_ERROR))
+        return _coins_page(party, status=422, settings_form=form)
+
+    try:
+        revision = parse_dashboard_revision(form['revision'])
+    except ValueError:
+        flash_error(gettext(tournament_coin_service.COIN_SETTINGS_STALE_ERROR))
+        return _coins_page(party, status=409)
+
+    match tournament_coin_service.set_party_coin_settings(
+        party.id,
+        enabled=form['enabled'],
+        default_coins=default_coins,
+        expected_revision=revision,
+        confirm_overbook=form['confirm_overbook'],
+        initiator=g.user,
+    ):
+        case Ok(_):
+            flash_success(gettext('The coin settings were saved.'))
+            return redirect(
+                url_for('.coins_for_party', party_id=party.id), code=303
+            )
+        case Err(error_message):
+            return _coin_settings_refusal(
+                party, form, error_message, default_coins
+            )
+
+
+def _coin_settings_refusal(party, form, error_message, default_coins):
+    """Answer a settings change the service refused."""
+    if error_message == tournament_coin_service.COIN_SETTINGS_STALE_ERROR:
+        flash_error(gettext(error_message))
+        return _coins_page(party, status=409)
+
+    if (
+        error_message
+        == tournament_coin_service.COIN_ENABLE_CONFIRM_REQUIRED_ERROR
+    ):
+        count = tournament_coin_service.preview_overbooked_count(
+            party.id, enabled=form['enabled'], default_coins=default_coins
+        )
+        flash_error(gettext(error_message, count=count))
+    else:
+        flash_error(gettext(error_message))
+
+    return _coins_page(party, status=422, settings_form=form)
+
+
+@blueprint.post('/for_party/<party_id>/coins/adjust')
+@permission_required('lan_tournament.administrate')
+def adjust_coins(party_id):
+    """Add or remove coins of one user and record why.
+
+    The party comes from the URL and the user is resolved here. Every
+    field is untrusted: the hidden adjustment is the one the form was
+    rendered with, so a double submit applies once.
+    """
+    party = _get_party_or_404(party_id)
+    reason = request.form.get('reason', '')
+    form = {
+        'user': request.form.get('user', '')[:_COIN_FIELD_LENGTH].strip(),
+        'delta': request.form.get('delta', '')[:_COIN_FIELD_LENGTH],
+        'reason': reason[:_COIN_REASON_LENGTH],
+        'confirm_overbook': 'confirm_overbook' in request.form,
+        'expected_adjustment': request.form.get('expected_adjustment', '')[
+            :_COIN_FIELD_LENGTH
+        ],
+    }
+
+    if _coin_csrf_refused():
+        return _coins_page(party, status=403, adjust_form=form)
+
+    user = _find_coin_user(form['user'])
+    if user is None:
+        flash_error(
+            gettext(
+                'Unknown username "%(screen_name)s".', screen_name=form['user']
+            )
+        )
+        return _coins_page(party, status=422, adjust_form=form)
+
+    delta = _parse_coin_number(form['delta'], signed=True)
+    if delta is None:
+        flash_error(
+            gettext(tournament_coin_service.COIN_ADJUSTMENT_RANGE_ERROR)
+        )
+        return _coins_page(party, status=422, adjust_form=form)
+
+    if len(reason) > _COIN_REASON_LENGTH or (
+        tournament_config_domain_service.has_unstorable_character(reason)
+    ):
+        flash_error(gettext('Invalid form data.'))
+        return _coins_page(party, status=422, adjust_form=form)
+
+    expected = _parse_coin_number(form['expected_adjustment'], signed=True)
+    if expected is None:
+        return _coin_adjustment_stale(party, form, user)
+
+    match tournament_coin_service.adjust_user_coins(
+        party.id,
+        user.id,
+        delta,
+        expected_adjustment=expected,
+        reason=reason,
+        confirm_overbook=form['confirm_overbook'],
+        initiator=g.user,
+    ):
+        case Ok(balance):
+            flash_success(
+                gettext(
+                    'Adjusted the coins of %(name)s by %(delta)s.'
+                    ' Free coins now: %(free)s.',
+                    name=user.screen_name,
+                    delta=f'{delta:+d}',
+                    free=balance.free,
+                )
+            )
+            return redirect(
+                url_for('.coins_for_party', party_id=party.id), code=303
+            )
+        case Err(error_message):
+            if (
+                error_message
+                == tournament_coin_service.COIN_ADJUSTMENT_STALE_ERROR
+            ):
+                return _coin_adjustment_stale(party, form, user)
+
+            flash_error(gettext(error_message))
+            return _coins_page(party, status=422, adjust_form=form)
+
+
+def _coin_adjustment_stale(party, form, user):
+    """Answer an adjustment of an account that changed since the form."""
+    flash_error(gettext(tournament_coin_service.COIN_ADJUSTMENT_STALE_ERROR))
+    return _coins_page(
+        party,
+        status=409,
+        adjust_form=_coin_adjust_form(
+            party.id,
+            form['user'],
+            delta=form['delta'],
+            reason=form['reason'],
+            confirm_overbook=form['confirm_overbook'],
+        ),
+    )
+
+
+def _coin_csrf_refused() -> bool:
+    """Check the form token of a coin write, flashing why it failed."""
+    if validate_dashboard_csrf(
+        g.user, _single_form_value('csrf_token')
+    ).is_ok():
+        return False
+
+    flash_error(str(CSRF_INVALID_NOTICE))
+    return True
+
+
+def _parse_coin_number(raw: str | None, *, signed: bool) -> int | None:
+    """Accept only a short run of ASCII digits, with a sign if allowed."""
+    text = (raw or '').strip()
+    sign = 1
+    if signed and text.startswith(('+', '-')):
+        sign = -1 if text[0] == '-' else 1
+        text = text[1:]
+
+    if (
+        1 <= len(text) <= _COIN_NUMBER_DIGITS
+        and text.isascii()
+        and text.isdigit()
+    ):
+        return sign * int(text)
+
+    return None
+
+
+def _find_coin_user(text: str):
+    """Return the user a screen name or ID names, or `None`."""
+    if not text or tournament_config_domain_service.has_unstorable_character(
+        text
+    ):
+        return None
+
+    try:
+        user = user_service.find_user(UserID(UUID(text)))
+    except ValueError:
+        user = user_service.find_user_by_screen_name(text)
+
+    if user is None or user.deleted:
+        return None
+
+    return user
+
+
+def _coin_adjust_form(
+    party_id: PartyID,
+    user_text: str,
+    *,
+    delta: str = '',
+    reason: str = '',
+    confirm_overbook: bool = False,
+) -> dict:
+    """Return the values of the adjust form for the user it names.
+
+    The hidden adjustment is the one the account holds now.
+    """
+    user = _find_coin_user(user_text)
+    account = (
+        None
+        if user is None
+        else tournament_coin_repository.get_accounts(party_id).get(user.id)
+    )
+    return {
+        'user': user_text,
+        'delta': delta,
+        'reason': reason,
+        'confirm_overbook': confirm_overbook,
+        'expected_adjustment': str(
+            0 if account is None else account.adjustment
+        ),
+    }
+
+
+def _coins_page(
+    party: Party,
+    *,
+    status: int = 200,
+    settings_form: dict | None = None,
+    adjust_form: dict | None = None,
+):
+    """Render the coin page, with what a refused form sent."""
+    settings = tournament_coin_repository.find_settings(party.id)
+    enabled = settings is not None and settings.enabled
+    settings_form = settings_form or {
+        'enabled': enabled,
+        'default_coins': str(0 if settings is None else settings.default_coins),
+        'revision': str(0 if settings is None else settings.revision),
+        'confirm_overbook': False,
+    }
+    context = {
+        'party': party,
+        'csrf_token': get_dashboard_csrf_token(g.user),
+        'coins_enabled': enabled,
+        'settings_form': settings_form,
+        'settings_line': _coin_settings_line(settings),
+        'settings_preview': _coin_settings_preview(
+            party.id, settings, settings_form
+        ),
+        'adjust_form': adjust_form or _coin_adjust_form(party.id, ''),
+    }
+    if enabled:
+        context.update(_coin_tables(party))
+
+    return make_response(
+        render_template('admin/lan_tournament/coins.html', **context), status
+    )
+
+
+def _coin_settings_line(settings) -> str | None:
+    """Return who set the coin settings last, and when."""
+    if settings is None:
+        return None
+
+    actor = (
+        user_service.find_user(settings.updated_by)
+        if settings.updated_by is not None
+        else None
+    )
+    return gettext(
+        'Set for this party by %(actor)s on %(date)s',
+        actor=(actor.screen_name if actor else None) or gettext('Deleted orga'),
+        date=format_date(settings.updated_at, format='medium'),
+    )
+
+
+def _coin_settings_preview(party_id: PartyID, settings, form) -> str | None:
+    """Tell how many users the values of the form would put over budget.
+
+    A form that keeps coins on without lowering the default cannot put
+    anybody over budget, so nothing is counted for it.
+    """
+    default_coins = _parse_coin_number(form['default_coins'], signed=False)
+    if default_coins is None or not form['enabled']:
+        return None
+
+    if (
+        settings is not None
+        and settings.enabled
+        and default_coins >= settings.default_coins
+    ):
+        return None
+
+    count = tournament_coin_service.preview_overbooked_count(
+        party_id, enabled=True, default_coins=default_coins
+    )
+    if not count:
+        return None
+
+    return gettext(
+        'Users who would be over their coin budget with these values:'
+        ' %(count)s',
+        count=count,
+    )
+
+
+def _coin_tables(party: Party) -> dict:
+    """Return the balances, conflicts and recent adjustments of the party."""
+    balances = tournament_coin_service.get_balances(party.id)
+    conflicts = tournament_coin_service.get_conflicts(party.id)
+    marked = [
+        (participant, tournament_name)
+        for participant, status, tournament_name in (
+            tournament_coin_repository.get_participation_rows(party.id, None)
+        )
+        if participant.coin_overbooked_at is not None
+        and status not in _COIN_TERMINAL_STATUSES
+    ]
+    adjustments = tournament_coin_repository.get_adjustments(party.id)
+    adjustments = adjustments[-_COIN_ADJUSTMENT_ROWS:][::-1]
+
+    user_ids = {*balances, *(c.user_id for c in conflicts)}
+    for participant, _ in marked:
+        user_ids.add(participant.user_id)
+        if participant.coin_overbooked_by is not None:
+            user_ids.add(participant.coin_overbooked_by)
+    for adjustment in adjustments:
+        user_ids.update((adjustment.user_id, adjustment.initiator_id))
+    users = user_service.get_users_indexed_by_id(user_ids)
+
+    def name(user_id) -> str:
+        user = users.get(user_id)
+        return (user.screen_name if user else None) or str(user_id)
+
+    conflict_ids = {c.user_id for c in conflicts}
+
+    def balance_row(balance) -> dict:
+        return {
+            'user_id': balance.user_id,
+            'name': name(balance.user_id),
+            'total': balance.total,
+            'bound': balance.bound,
+            'free': balance.free,
+            'bindings': balance.bindings,
+            'is_conflict': balance.user_id in conflict_ids,
+        }
+
+    return {
+        'balance_rows': sorted(
+            (balance_row(b) for b in balances.values()),
+            key=lambda row: (row['name'].casefold(), str(row['user_id'])),
+        ),
+        'conflict_rows': sorted(
+            (balance_row(c) for c in conflicts),
+            key=lambda row: (row['free'], row['name'].casefold()),
+        ),
+        'marked_rows': [
+            {
+                'name': name(participant.user_id),
+                'tournament_id': participant.tournament_id,
+                'tournament_name': tournament_name,
+                'by': (
+                    None
+                    if participant.coin_overbooked_by is None
+                    else name(participant.coin_overbooked_by)
+                ),
+                'at': participant.coin_overbooked_at,
+                'reason': participant.coin_overbook_reason,
+            }
+            for participant, tournament_name in marked
+        ],
+        'adjustment_rows': [
+            {
+                'name': name(a.user_id),
+                'delta': a.delta,
+                'reason': a.reason,
+                'by': name(a.initiator_id),
+                'at': a.created_at,
+            }
+            for a in adjustments
+        ],
+    }
+
+
+# -------------------------------------------------------------------- #
 # matches
 
 
@@ -5065,6 +6313,19 @@ def view_match(match_id):
                 if side is not None:
                     readiness_contestants_by_side[side] = contestant
 
+    # The retraction can bring the loser, and everyone downstream, back.
+    coin_stake = None
+    if match.confirmed_by is not None and g.user.has_permission(
+        'lan_tournament.administrate'
+    ):
+        coin_stake = _coin_stake(
+            party.id,
+            lambda: _retraction_boxes(
+                tournament,
+                [contestants, *downstream_contestants_by_match_id.values()],
+            ),
+        )
+
     return {
         'party': party,
         'tournament': tournament,
@@ -5089,6 +6350,7 @@ def view_match(match_id):
         'affected_downstream_matches': affected_downstream_matches,
         'readiness': readiness,
         'readiness_contestants_by_side': readiness_contestants_by_side,
+        **_coin_context(coin_stake),
         'dashboard_back': _dashboard_back_link(tournament, match),
     }
 
@@ -5153,6 +6415,7 @@ def correct_match_result(match_id):
 
     corrected_scores = parse_result.unwrap() or None
 
+    coin_ack = _coin_ack(tournament.party_id)
     result = tournament_match_service.correct_match_result(
         match.id,
         g.user.id,
@@ -5160,6 +6423,8 @@ def correct_match_result(match_id):
         corrected_scores=corrected_scores,
         ack_critical=ack_critical,
         acknowledged_match_ids=acknowledged_match_ids,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     )
 
     match result:
@@ -5256,8 +6521,13 @@ def unconfirm_match(match_id):
         flash_error(gettext('Reason cannot be empty.'))
         return redirect_to('.view_match', match_id=match_id)
 
+    coin_ack = _coin_ack(tournament.party_id)
     match tournament_match_service.unconfirm_match(
-        match_id_obj, g.user.id, reason=reason
+        match_id_obj,
+        g.user.id,
+        reason=reason,
+        ack_coin_overbook=coin_ack.acknowledged,
+        coin_overbook_reason=coin_ack.reason,
     ):
         case Ok(_):
             flash_success(gettext('Match has been unconfirmed.'))
@@ -5303,11 +6573,18 @@ def add_match_comment(match_id):
 def _ffa_cut_tie_context(tournament):
     """Return the cut ties and script texts for the FFA pages, orgas only."""
     may_decide = g.user.has_permission('lan_tournament.administrate')
+    cut_ties = ffa_cut_ties_payload(tournament.id) if may_decide else []
     return {
-        'ffa_cut_ties': (
-            ffa_cut_ties_payload(tournament.id) if may_decide else []
-        ),
+        'ffa_cut_ties': cut_ties,
         'js_strings': qualification_js_strings(),
+        **_coin_context(
+            _coin_stake(
+                tournament.party_id,
+                lambda: _withdraw_boxes(tournament, cut_ties),
+            )
+            if cut_ties
+            else None
+        ),
     }
 
 

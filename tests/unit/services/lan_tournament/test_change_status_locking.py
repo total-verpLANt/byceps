@@ -66,6 +66,9 @@ def _create_tournament(status: TournamentStatus) -> Tournament:
 def repository():
     with (
         patch(f'{_S}.tournament_repository') as repository,
+        patch(f'{_S}.tournament_waitlist_service'),
+        patch(f'{_S}.tournament_coin_service.is_enabled', return_value=False),
+        patch(f'{_S}.tournament_coin_service.has_conflicts', return_value=()),
         patch(f'{_S}.signals'),
         patch(f'{_S}.create_log_entry'),
     ):

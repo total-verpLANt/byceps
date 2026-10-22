@@ -57,6 +57,15 @@ def app():
     return a
 
 
+@pytest.fixture(autouse=True)
+def coins_disabled():
+    with patch(
+        'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
+        return_value=False,
+    ):
+        yield
+
+
 def _make_tournament(
     status: TournamentStatus = TournamentStatus.ONGOING,
 ) -> Tournament:

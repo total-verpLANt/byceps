@@ -3,7 +3,7 @@ byceps.services.lan_tournament.tournament_qualification_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, UTC
 from typing import Any, NamedTuple
@@ -437,17 +437,89 @@ def try_auto_release(
     return Ok(True)
 
 
+def _coin_snapshot_flush(
+    tournament: Tournament, contestant_ids: Collection[str] | None = None
+) -> dict[UserID, int]:
+    """Lock the coin accounts of the users, return their free coins.
+
+    Take it under the tournament lock, before a change that can put a
+    contestant back in. The users are those of `contestant_ids` (a team
+    or a participant each), or of the whole tournament. Return `{}` and
+    lock nothing while the party runs no coins.
+    """
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    if not tournament_coin_service.is_enabled(tournament.party_id):
+        return {}
+
+    wanted = (
+        None if contestant_ids is None else {str(c) for c in contestant_ids}
+    )
+    participants = tournament_repository.get_participants_for_tournament(
+        tournament.id, include_removed=True
+    )
+    return tournament_coin_service.snapshot_free_flush(
+        tournament.party_id,
+        {
+            p.user_id
+            for p in participants
+            if wanted is None
+            or str(p.id) in wanted
+            or (p.team_id is not None and str(p.team_id) in wanted)
+        },
+    )
+
+
+def _coin_gate_flush(
+    tournament: Tournament,
+    before: Mapping[UserID, int],
+    *,
+    ack_coin_overbook: bool,
+    coin_overbook_reason: str | None,
+    initiator_id: UserID,
+    trigger: str,
+) -> Result[None, str]:
+    """Refuse the flushed change if it overbooks coins and is not acknowledged.
+
+    The caller rolls back on `Err`.
+    """
+    if not before:
+        return Ok(None)
+
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    gate = tournament_coin_service.require_overbook_ack_flush(
+        tournament,
+        before,
+        acknowledged=ack_coin_overbook,
+        initiator_id=initiator_id,
+        reason=coin_overbook_reason,
+        trigger=trigger,
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
+    return Ok(None)
+
+
 def unrelease_playoffs(
     tournament_id: TournamentID,
     *,
     reason: str,
     initiator_id: UserID,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[None, str]:
     """Take the release back and delete the phase-2 matches.
 
     Refused once a phase-2 match has a result. After an automatic
     release, the automatic release is suspended. On `Err`, the session
     has been rolled back.
+
+    The contestants who did not qualify come back in and bind their
+    coins again. That needs `ack_coin_overbook` and a
+    `coin_overbook_reason` when it overbooks someone.
     """
     match validate_reason(reason, missing=UNRELEASE_REASON_MISSING_ERROR):
         case Err(e):
@@ -457,7 +529,13 @@ def unrelease_playoffs(
 
     try:
         tournament_repository.lock_tournament_for_update(tournament_id)
-        result = _unrelease_locked(tournament_id, clean_reason, initiator_id)
+        result = _unrelease_locked(
+            tournament_id,
+            clean_reason,
+            initiator_id,
+            ack_coin_overbook=ack_coin_overbook,
+            coin_overbook_reason=coin_overbook_reason,
+        )
         if result.is_err():
             tournament_repository.rollback_session()
             return Err(result.unwrap_err())
@@ -505,13 +583,24 @@ def withdraw_decision(
     contestant_ids: Sequence[str],
     reason: str,
     initiator_id: UserID,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[None, str]:
     """Remove the one decision block of a scope that orders `contestant_ids`.
 
-    On `Err`, the session has been rolled back.
+    On `Err`, the session has been rolled back. Withdrawing the decision
+    of a cut tie puts the cut contestant back in, so it needs
+    `ack_coin_overbook` and a `coin_overbook_reason` when that overbooks
+    someone.
     """
     result = _withdraw_decision_impl(
-        tournament_id, scope, contestant_ids, reason, initiator_id
+        tournament_id,
+        scope,
+        contestant_ids,
+        reason,
+        initiator_id,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
     )
     if result.is_err():
         tournament_repository.rollback_session()
@@ -643,6 +732,9 @@ def _withdraw_decision_impl(
     contestant_ids: Sequence[str],
     reason: str,
     initiator_id: UserID,
+    *,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[None, str]:
     match validate_reason(reason):
         case Err(e):
@@ -679,6 +771,7 @@ def _withdraw_decision_impl(
     if block is None:
         return Err('There is no decision to withdraw.')
 
+    before = _coin_snapshot_flush(tournament, block.contestant_ids)
     places = _block_places(tournament, scope, block)
     remaining = tuple(b for b in decision.blocks if b is not block)
     if remaining:
@@ -698,6 +791,16 @@ def _withdraw_decision_impl(
         tournament_qualification_repository.delete_decision(
             tournament_id, scope
         )
+    gate = _coin_gate_flush(
+        tournament,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger='withdraw_decision',
+    )
+    if gate.is_err():
+        return gate
     withdrawn: dict[str, Any] = {
         'scope': scope,
         'contestant_ids': list(block.contestant_ids),
@@ -949,7 +1052,12 @@ def _find_locked_tournament(tournament_id: TournamentID) -> Tournament | None:
 
 
 def _unrelease_locked(
-    tournament_id: TournamentID, reason: str, initiator_id: UserID
+    tournament_id: TournamentID,
+    reason: str,
+    initiator_id: UserID,
+    *,
+    ack_coin_overbook: bool = False,
+    coin_overbook_reason: str | None = None,
 ) -> Result[list[MatchDeletedEvent], str]:
     tournament = _find_locked_tournament(tournament_id)
     if tournament is None:
@@ -973,6 +1081,8 @@ def _unrelease_locked(
     changed_at = tournament_match_service._operation_time_of(tournament)
     if changed_at is not None:
         _retire_phase_two_flush(tournament_id, changed_at)
+    # Before the bracket goes: without phase-2 matches nobody is out.
+    before = _coin_snapshot_flush(tournament)
     deleted_events = tournament_match_service.clear_bracket(
         tournament_id,
         phase=2,
@@ -982,6 +1092,16 @@ def _unrelease_locked(
     tournament_repository.clear_playoff_release(
         tournament_id, suspend_auto=suspend_auto
     )
+    gate = _coin_gate_flush(
+        tournament,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger='unrelease_playoffs',
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
     tournament_log_service.create_log_entry(
         'playoffs-unreleased',
         tournament_id,

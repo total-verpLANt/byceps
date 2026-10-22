@@ -82,6 +82,7 @@ _KEY_TYPES: dict[str, str] = {
     'max_teams': _COUNT,
     'min_players_in_team': _COUNT,
     'max_players_in_team': _COUNT,
+    'coin_cost': _COUNT,
     'point_table': _NUMBERS,
     'advancement_count': _COUNT,
     'group_size_min': _COUNT,

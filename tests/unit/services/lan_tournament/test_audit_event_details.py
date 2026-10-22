@@ -9,6 +9,7 @@ the audit tables show the orga's reason text escaped.
 from datetime import datetime, UTC
 import json
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 
@@ -20,6 +21,14 @@ from byceps.services.lan_tournament import (
 NAMES = {'a': 'Alice', 'b': 'Bob', 'c': 'Carol'}
 USERS = {'u1': SimpleNamespace(screen_name='Ohrwurm')}
 WHEN = datetime(2026, 9, 30, 16, 42, tzinfo=UTC)
+WAITLISTED_ID = '0190c2a0-7b1e-7a3c-8d2f-4e5a6b7c8d01'
+UNKNOWN_ID = '0190c2a0-7b1e-7a3c-8d2f-4e5a6b7c8d02'
+NAMELESS_ID = '0190c2a0-7b1e-7a3c-8d2f-4e5a6b7c8d03'
+WAITLIST_USERS = {
+    **USERS,
+    UUID(WAITLISTED_ID): SimpleNamespace(screen_name='Bob'),
+    UUID(NAMELESS_ID): SimpleNamespace(screen_name=None),
+}
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +52,14 @@ def _row(event_type, data, names=NAMES):
         occurred_at=WHEN, event_type=event_type, initiator_id='u1', data=data
     )
     [row] = helpers.seeding_audit_rows([entry], USERS, names=names)
+    return row
+
+
+def _waitlist_row(event_type, data):
+    entry = SimpleNamespace(
+        occurred_at=WHEN, event_type=event_type, initiator_id='u1', data=data
+    )
+    [row] = helpers.seeding_audit_rows([entry], WAITLIST_USERS, names=NAMES)
     return row
 
 
@@ -186,6 +203,222 @@ def test_tournament_restarted_belongs_on_the_seeding_audit_log():
     assert helpers.is_seeding_audit_entry(entry)
 
 
+# fmt: off
+@pytest.mark.parametrize(
+    'event_type, data, label',
+    [
+        ('participant-waitlisted', {}, 'Joined the waitlist'),
+        ('participant-waitlist-left', {}, 'Left the waitlist'),
+        (
+            'participant-waitlist-prioritized',
+            {'entry_id': 'e1', 'user_id': 'u2', 'reason': 'Late'},
+            'Moved to the head of the waitlist',
+        ),
+        (
+            'participant-waitlist-removed',
+            {'entry_id': 'e1', 'user_id': 'u2', 'reason': 'No show'},
+            'Removed from the waitlist',
+        ),
+        ('participant-waitlist-expired', {'count': 3}, 'Waitlist ended'),
+        (
+            'participant-promoted',
+            {'entry_id': 'e1', 'user_id': 'u2', 'participant_id': 'p1'},
+            'Moved up from the waitlist',
+        ),
+        (
+            'participant-promotion-skipped',
+            {'entry_id': 'e1', 'user_id': 'u2', 'reason': 'No ticket'},
+            'Promotion skipped',
+        ),
+    ],
+)
+# fmt: on
+def test_waitlist_events_have_a_label_and_stay_on_the_audit_log(
+    event_type, data, label
+):
+    row = _row(event_type, data)
+
+    assert row['label'] == label
+    assert helpers.is_seeding_audit_entry(
+        SimpleNamespace(event_type=event_type, data=data)
+    )
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'event_type, data, details',
+    [
+        (
+            'participant-waitlisted',
+            {'entry_id': 'e1', 'user_id': WAITLISTED_ID},
+            'Bob',
+        ),
+        (
+            'participant-waitlist-left',
+            {'entry_id': 'e1', 'user_id': WAITLISTED_ID},
+            'Bob',
+        ),
+        (
+            'participant-waitlist-prioritized',
+            {'entry_id': 'e1', 'user_id': WAITLISTED_ID, 'reason': 'Late'},
+            'Bob · Reason: Late',
+        ),
+        (
+            'participant-waitlist-removed',
+            {'entry_id': 'e1', 'user_id': WAITLISTED_ID, 'reason': 'No show'},
+            'Bob · Reason: No show',
+        ),
+        (
+            'participant-waitlist-expired',
+            {'count': 3},
+            '3 waitlist entries closed',
+        ),
+        (
+            'participant-waitlist-expired',
+            {'count': 1},
+            '1 waitlist entry closed',
+        ),
+        (
+            'participant-promoted',
+            {'entry_id': 'e1', 'user_id': WAITLISTED_ID, 'participant_id': 'p1'},
+            'Bob',
+        ),
+        (
+            'participant-promotion-skipped',
+            {'entry_id': 'e1', 'user_id': WAITLISTED_ID, 'reason': 'No ticket'},
+            'Bob · Reason: No ticket',
+        ),
+    ],
+)
+# fmt: on
+def test_waitlist_events_show_the_affected_user_and_the_reason(
+    event_type, data, details
+):
+    assert _waitlist_row(event_type, data)['details'] == details
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'event_type',
+    [
+        'participant-waitlisted',
+        'participant-waitlist-left',
+        'participant-waitlist-prioritized',
+        'participant-waitlist-removed',
+        'participant-waitlist-expired',
+        'participant-promoted',
+        'participant-promotion-skipped',
+    ],
+)
+@pytest.mark.parametrize(
+    'data, details',
+    [
+        ({}, ''),
+        ({'user_id': 7, 'reason': ['x'], 'count': 'many'}, ''),
+        ({'user_id': 'not-a-uuid', 'count': True}, ''),
+        ({'user_id': UNKNOWN_ID, 'count': 0}, ''),
+        ({'user_id': NAMELESS_ID, 'count': -2}, ''),
+        ({'reason': ''}, ''),
+    ],
+)
+# fmt: on
+def test_waitlist_events_with_missing_or_malformed_keys_do_not_raise(
+    event_type, data, details
+):
+    assert _waitlist_row(event_type, data)['details'] == details
+
+
+def test_waitlist_event_keeps_the_reason_when_the_user_is_unknown():
+    row = _waitlist_row(
+        'participant-waitlist-removed',
+        {'user_id': UNKNOWN_ID, 'reason': 'No show'},
+    )
+
+    assert row['details'] == 'Reason: No show'
+
+
+def test_waitlist_event_without_a_reason_shows_only_the_user():
+    row = _waitlist_row(
+        'participant-promotion-skipped', {'user_id': WAITLISTED_ID}
+    )
+
+    assert row['details'] == 'Bob'
+
+
+def test_the_skip_reason_is_translated_but_the_orga_reason_is_not(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        helpers,
+        'gettext',
+        lambda message, **params: {'No ticket': 'Kein Ticket'}.get(
+            message, message
+        ),
+    )
+    data = {'user_id': WAITLISTED_ID, 'reason': 'No ticket'}
+
+    skipped = _waitlist_row('participant-promotion-skipped', data)
+    removed = _waitlist_row('participant-waitlist-removed', data)
+
+    assert skipped['details'] == 'Bob · Reason: Kein Ticket'
+    assert removed['details'] == 'Bob · Reason: No ticket'
+
+
+def test_the_audit_context_looks_up_the_affected_users_in_one_call(
+    monkeypatch,
+):
+    requested = []
+
+    def fetch_users(user_ids):
+        requested.append(set(user_ids))
+        return {i: u for i, u in WAITLIST_USERS.items() if i in user_ids}
+
+    entries = [
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='participant-waitlist-removed',
+            initiator_id='u1',
+            data={'user_id': WAITLISTED_ID, 'reason': 'No show'},
+        ),
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='participant-promoted',
+            initiator_id=None,
+            data={'user_id': WAITLISTED_ID, 'participant_id': 'p1'},
+        ),
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='participant-waitlist-expired',
+            initiator_id=None,
+            data={'count': 2},
+        ),
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='seeding-drawn',
+            initiator_id='u1',
+            data={'user_id': UNKNOWN_ID},
+        ),
+    ]
+    monkeypatch.setattr(
+        helpers.tournament_log_service,
+        'get_recent_entries_for_tournament',
+        lambda *args, **kwargs: entries,
+    )
+    monkeypatch.setattr(
+        helpers.user_service, 'get_users_indexed_by_id', fetch_users
+    )
+
+    context = helpers.seeding_audit_context('tournament', NAMES)
+
+    assert requested == [{'u1', UUID(WAITLISTED_ID)}]
+    assert [row['details'] for row in context['audit_rows']] == [
+        'Bob · Reason: No show',
+        'Bob',
+        '2 waitlist entries closed',
+        '',
+    ]
+
+
 def test_leaderboard_closed_names_the_leaderboard():
     row = _row('qualification-leaderboard-closed', {})
 
@@ -242,7 +475,10 @@ def test_unknown_contestant_falls_back_to_its_id():
 def test_seeding_audit_context_flags_a_cut_log(monkeypatch, count):
     from unittest.mock import Mock
 
-    entries = [SimpleNamespace(initiator_id='u1') for _ in range(count)]
+    entries = [
+        SimpleNamespace(initiator_id='u1', event_type='seeding-drawn', data={})
+        for _ in range(count)
+    ]
     fetch = Mock(return_value=entries)
     monkeypatch.setattr(
         helpers.tournament_log_service,
@@ -266,3 +502,366 @@ def test_seeding_audit_context_flags_a_cut_log(monkeypatch, count):
     )
     users.assert_called_once_with({'u1'} if count else set())
     assert rows.call_args.args[2] is NAMES
+
+
+OUTGOING_ID = '0190c2a0-7b1e-7a3c-8d2f-4e5a6b7c8d11'
+CANDIDATE_ID = '0190c2a0-7b1e-7a3c-8d2f-4e5a6b7c8d12'
+SUBSTITUTE_USERS = {
+    **USERS,
+    UUID(OUTGOING_ID): SimpleNamespace(screen_name='Dora'),
+    UUID(CANDIDATE_ID): SimpleNamespace(screen_name='Eli'),
+    UUID(NAMELESS_ID): SimpleNamespace(screen_name=None),
+}
+SUBSTITUTE_DATA = {
+    'substitution_id': 's1',
+    'team_id': 't1',
+    'outgoing_participant_id': 'p1',
+    'outgoing_user_id': OUTGOING_ID,
+    'candidate_user_id': CANDIDATE_ID,
+}
+SUBSTITUTE_EVENT_TYPES = [
+    'participant-substitute-requested',
+    'participant-substitute-accepted',
+    'participant-substitute-declined',
+    'participant-substitute-cancelled',
+    'participant-substitute-rejected',
+    'participant-substitute-approved',
+    'participant-substitute-inserted',
+    'participant-substitute-returned',
+]
+
+
+def _substitute_row(event_type, extra=None, users=SUBSTITUTE_USERS):
+    entry = SimpleNamespace(
+        occurred_at=WHEN,
+        event_type=event_type,
+        initiator_id='u1',
+        data={**SUBSTITUTE_DATA, **(extra or {})},
+    )
+    [row] = helpers.seeding_audit_rows([entry], users, names=NAMES)
+    return row
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'event_type, extra, label, details',
+    [
+        (
+            'participant-substitute-requested',
+            {'source': 'request', 'note': 'Sick'},
+            'Substitute requested',
+            'Dora → Eli · Note: Sick',
+        ),
+        (
+            'participant-substitute-requested',
+            {'source': 'request'},
+            'Substitute requested',
+            'Dora → Eli',
+        ),
+        (
+            'participant-substitute-requested',
+            {'source': 'admin_direct', 'note': 'Captain asked'},
+            'Substitute requested',
+            'Dora → Eli · Reason: Captain asked',
+        ),
+        (
+            'participant-substitute-accepted',
+            {},
+            'Substitute accepted',
+            'Dora → Eli',
+        ),
+        (
+            'participant-substitute-declined',
+            {'reason': 'No time'},
+            'Substitute declined',
+            'Dora → Eli · Reason: No time',
+        ),
+        (
+            'participant-substitute-declined',
+            {},
+            'Substitute declined',
+            'Dora → Eli',
+        ),
+        (
+            'participant-substitute-cancelled',
+            {},
+            'Substitute request cancelled',
+            'Dora → Eli',
+        ),
+        (
+            'participant-substitute-rejected',
+            {'reason': 'Too strong'},
+            'Substitution rejected',
+            'Dora → Eli · Reason: Too strong',
+        ),
+        (
+            'participant-substitute-approved',
+            {'reason': 'Fine'},
+            'Substitution approved',
+            'Dora → Eli · Reason: Fine',
+        ),
+        (
+            'participant-substitute-approved',
+            {},
+            'Substitution approved',
+            'Dora → Eli',
+        ),
+        (
+            'participant-substitute-inserted',
+            {},
+            'Substitute inserted',
+            'Dora → Eli',
+        ),
+        (
+            'participant-substitute-returned',
+            {'reason': 'Back from the doctor'},
+            'Original returned',
+            'Dora → Eli · Reason: Back from the doctor',
+        ),
+    ],
+)
+# fmt: on
+def test_substitute_events_show_the_pair_and_the_reason(
+    event_type, extra, label, details
+):
+    row = _substitute_row(event_type, extra)
+
+    assert row['label'] == label
+    assert row['details'] == details
+
+
+@pytest.mark.parametrize('event_type', SUBSTITUTE_EVENT_TYPES)
+def test_substitute_events_stay_on_the_audit_log(event_type):
+    entry = SimpleNamespace(event_type=event_type, data=SUBSTITUTE_DATA)
+
+    assert helpers.is_seeding_audit_entry(entry)
+
+
+# fmt: off
+@pytest.mark.parametrize('event_type', SUBSTITUTE_EVENT_TYPES)
+@pytest.mark.parametrize(
+    'data',
+    [
+        {},
+        {
+            'outgoing_user_id': 7,
+            'candidate_user_id': ['x'],
+            'reason': ['x'],
+            'note': 3,
+        },
+        {'outgoing_user_id': 'not-a-uuid', 'candidate_user_id': None},
+        {'outgoing_user_id': UNKNOWN_ID, 'candidate_user_id': UNKNOWN_ID},
+        {'outgoing_user_id': NAMELESS_ID, 'candidate_user_id': NAMELESS_ID},
+        {'reason': '', 'note': ''},
+    ],
+)
+# fmt: on
+def test_substitute_events_with_missing_or_malformed_keys_do_not_raise(
+    event_type, data
+):
+    entry = SimpleNamespace(
+        occurred_at=WHEN, event_type=event_type, initiator_id='u1', data=data
+    )
+
+    [row] = helpers.seeding_audit_rows(
+        [entry], SUBSTITUTE_USERS, names=NAMES
+    )
+
+    assert row['details'] == ''
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'extra, details',
+    [
+        ({'outgoing_user_id': UNKNOWN_ID}, 'Unknown → Eli · Reason: R'),
+        ({'candidate_user_id': UNKNOWN_ID}, 'Dora → Unknown · Reason: R'),
+        ({'candidate_user_id': NAMELESS_ID}, 'Dora → Unknown · Reason: R'),
+        ({'outgoing_user_id': 7, 'candidate_user_id': 7}, 'Reason: R'),
+    ],
+)
+# fmt: on
+def test_substitute_event_names_an_unknown_player_and_keeps_the_reason(
+    extra, details
+):
+    row = _substitute_row(
+        'participant-substitute-returned', {**extra, 'reason': 'R'}
+    )
+
+    assert row['details'] == details
+
+
+def test_the_substitute_reason_is_not_translated(monkeypatch):
+    monkeypatch.setattr(
+        helpers,
+        'gettext',
+        lambda message, **params: {'Reason': 'Grund', 'R': 'X'}.get(
+            message, message
+        ),
+    )
+
+    row = _substitute_row('participant-substitute-returned', {'reason': 'R'})
+
+    assert row['details'] == 'Dora → Eli · Grund: R'
+
+
+def test_the_audit_context_looks_up_the_substitute_players_in_one_call(
+    monkeypatch,
+):
+    requested = []
+
+    def fetch_users(user_ids):
+        requested.append(set(user_ids))
+        return {
+            i: u
+            for i, u in {**WAITLIST_USERS, **SUBSTITUTE_USERS}.items()
+            if i in user_ids
+        }
+
+    entries = [
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='participant-substitute-approved',
+            initiator_id='u1',
+            data={**SUBSTITUTE_DATA, 'reason': 'Fine'},
+        ),
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='participant-waitlist-removed',
+            initiator_id='u1',
+            data={'user_id': WAITLISTED_ID, 'reason': 'No show'},
+        ),
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='seeding-drawn',
+            initiator_id='u1',
+            data={
+                'outgoing_user_id': UNKNOWN_ID,
+                'candidate_user_id': UNKNOWN_ID,
+            },
+        ),
+    ]
+    monkeypatch.setattr(
+        helpers.tournament_log_service,
+        'get_recent_entries_for_tournament',
+        lambda *args, **kwargs: entries,
+    )
+    monkeypatch.setattr(
+        helpers.user_service, 'get_users_indexed_by_id', fetch_users
+    )
+
+    context = helpers.seeding_audit_context('tournament', NAMES)
+
+    assert requested == [
+        {
+            'u1',
+            UUID(WAITLISTED_ID),
+            UUID(OUTGOING_ID),
+            UUID(CANDIDATE_ID),
+        }
+    ]
+    assert [row['details'] for row in context['audit_rows']] == [
+        'Dora → Eli · Reason: Fine',
+        'Bob · Reason: No show',
+        '',
+    ]
+
+
+COIN_EVENT = 'participant-coin-overbooked'
+COIN_DATA = {
+    'participant_id': 'p1',
+    'user_id': WAITLISTED_ID,
+    'free_before': 3,
+    'free_after': -2,
+    'trigger': 'unconfirm_match',
+    'reason': 'Orga decision',
+}
+
+
+def _coin_row(data, users=WAITLIST_USERS):
+    entry = SimpleNamespace(
+        occurred_at=WHEN, event_type=COIN_EVENT, initiator_id='u1', data=data
+    )
+    [row] = helpers.seeding_audit_rows([entry], users, names=NAMES)
+    return row
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'extra, details',
+    [
+        ({}, 'Bob · Free coins 3 → -2 · Reason: Orga decision'),
+        ({'reason': ''}, 'Bob · Free coins 3 → -2'),
+        ({'free_before': None}, 'Bob · Reason: Orga decision'),
+        ({'free_after': True}, 'Bob · Reason: Orga decision'),
+        ({'free_before': '3', 'free_after': 'x'}, 'Bob · Reason: Orga decision'),
+        ({'user_id': UNKNOWN_ID}, 'Free coins 3 → -2 · Reason: Orga decision'),
+        ({'user_id': NAMELESS_ID}, 'Free coins 3 → -2 · Reason: Orga decision'),
+        ({'user_id': 7}, 'Free coins 3 → -2 · Reason: Orga decision'),
+        ({'reason': ['x']}, 'Bob · Free coins 3 → -2'),
+    ],
+)
+# fmt: on
+def test_coin_overbooking_shows_the_user_the_free_coins_and_the_reason(
+    extra, details
+):
+    row = _coin_row({**COIN_DATA, **extra})
+
+    assert row['label'] == 'Coin overbooking'
+    assert row['details'] == details
+
+
+def test_coin_overbooking_without_any_data_has_no_details():
+    assert _coin_row({})['details'] == ''
+
+
+def test_the_coin_overbooking_trigger_is_not_shown():
+    row = _coin_row(COIN_DATA)
+
+    assert 'unconfirm_match' not in row['details']
+
+
+def test_coin_overbooking_stays_on_the_audit_log():
+    entry = SimpleNamespace(event_type=COIN_EVENT, data=COIN_DATA)
+
+    assert helpers.is_seeding_audit_entry(entry)
+
+
+def test_the_audit_context_looks_up_the_overbooked_user_in_the_one_call(
+    monkeypatch,
+):
+    requested = []
+
+    def fetch_users(user_ids):
+        requested.append(set(user_ids))
+        return {i: u for i, u in WAITLIST_USERS.items() if i in user_ids}
+
+    entries = [
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type=COIN_EVENT,
+            initiator_id='u1',
+            data=COIN_DATA,
+        ),
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type='seeding-drawn',
+            initiator_id='u1',
+            data={'user_id': UNKNOWN_ID},
+        ),
+    ]
+    monkeypatch.setattr(
+        helpers.tournament_log_service,
+        'get_recent_entries_for_tournament',
+        lambda *args, **kwargs: entries,
+    )
+    monkeypatch.setattr(
+        helpers.user_service, 'get_users_indexed_by_id', fetch_users
+    )
+
+    context = helpers.seeding_audit_context('tournament', NAMES)
+
+    assert requested == [{'u1', UUID(WAITLISTED_ID)}]
+    assert context['audit_rows'][0]['details'] == (
+        'Bob · Free coins 3 → -2 · Reason: Orga decision'
+    )

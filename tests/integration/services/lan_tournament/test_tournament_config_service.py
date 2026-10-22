@@ -706,6 +706,15 @@ _REFUSED = [
     pytest.param(
         _document(max_players=2000), {'max_players'}, id='count_above_cap'
     ),
+    pytest.param(
+        _document(coin_cost=-1), {'coin_cost'}, id='coin_cost_below_zero'
+    ),
+    pytest.param(
+        _document(coin_cost=10_001), {'coin_cost'}, id='coin_cost_above_cap'
+    ),
+    pytest.param(
+        _document(coin_cost=10**400), {'coin_cost'}, id='coin_cost_hostile'
+    ),
     *[
         pytest.param(
             _document(HIGHSCORE_FFA_PLAYOFFS_INPUT, **overrides),
@@ -734,6 +743,118 @@ def test_refused_import_writes_nothing(raw, locations):
     assert {p.location for p in problems} == locations
     commit_session.assert_not_called()
     assert _counts() == (tournaments_before, log_entries_before)
+
+
+# -- coin_cost through create, update, export and import --
+
+_SOLO_SE_KWARGS: dict[str, Any] = {
+    'contestant_type': ContestantType.SOLO,
+    'game_format': GameFormat.ONE_V_ONE,
+    'elimination_mode': EliminationMode.SINGLE_ELIMINATION,
+    'min_players': 4,
+    'max_players': 16,
+}
+
+
+def _stored_coin_cost(tournament) -> int:
+    return _committed_columns(tournament.id, 'coin_cost')[0]
+
+
+def _update(tournament, **kwargs):
+    return tournament_service.update_tournament(
+        tournament.id, **{'name': tournament.name} | _SOLO_SE_KWARGS | kwargs
+    )
+
+
+def test_create_stores_the_coin_cost_and_defaults_to_free(party_a, admin):
+    priced = _create(
+        party_a, 'Priced Cup', admin, coin_cost=25, **_SOLO_SE_KWARGS
+    )
+    free = _create(party_a, 'Free Cup', admin, **_SOLO_SE_KWARGS)
+
+    assert priced.coin_cost == 25
+    assert _stored_coin_cost(priced) == 25
+    assert free.coin_cost == 0
+    assert _stored_coin_cost(free) == 0
+
+
+@pytest.mark.parametrize('coin_cost', [0, 25, 10_000])
+def test_round_trip_export_import_keeps_the_coin_cost(
+    party_a, party_b, admin, coin_cost
+):
+    source = _create(
+        party_a, 'Coin Cost Cup', admin, coin_cost=coin_cost, **_SOLO_SE_KWARGS
+    )
+
+    raw = _export(source, admin)
+    imported = _import(party_b, raw, admin)
+
+    assert json.loads(raw)['tournament']['coin_cost'] == coin_cost
+    assert _stored_coin_cost(imported) == coin_cost
+    assert _stored_input(imported).coin_cost == coin_cost
+
+
+@pytest.mark.parametrize('how', ['absent', 'null'])
+def test_document_without_a_coin_cost_imports_free(party_b, admin, how):
+    document = json.loads(_document())
+    if how == 'absent':
+        del document['tournament']['coin_cost']
+    else:
+        document['tournament']['coin_cost'] = None
+
+    imported = _import(party_b, json.dumps(document).encode(), admin)
+
+    assert _stored_coin_cost(imported) == 0
+
+
+def test_update_keeps_the_stored_coin_cost_when_none_is_passed(party_a, admin):
+    source = _create(
+        party_a, 'Keep Cost Cup', admin, coin_cost=40, **_SOLO_SE_KWARGS
+    )
+
+    result = _update(source, name='Keep Cost Cup, renamed')
+
+    assert result.is_ok(), result.unwrap_err()
+    assert result.unwrap().coin_cost == 40
+    assert _stored_coin_cost(source) == 40
+
+
+@pytest.mark.parametrize('new_cost', [75, 0])
+def test_update_with_a_coin_cost_changes_it(party_a, admin, new_cost):
+    source = _create(
+        party_a, 'Change Cost Cup', admin, coin_cost=40, **_SOLO_SE_KWARGS
+    )
+
+    result = _update(source, coin_cost=new_cost)
+
+    assert result.is_ok(), result.unwrap_err()
+    assert result.unwrap().coin_cost == new_cost
+    assert _stored_coin_cost(source) == new_cost
+
+
+def test_update_changes_the_coin_cost_of_a_running_tournament(party_a, admin):
+    source = _create(
+        party_a,
+        'Running Cost Cup',
+        admin,
+        coin_cost=10,
+        tournament_status=TournamentStatus.ONGOING,
+        **_SOLO_SE_KWARGS,
+    )
+
+    renamed = _update(source, name='Renamed while running', coin_cost=30)
+
+    assert renamed.is_err()
+    error = renamed.unwrap_err()
+    assert error.msgid == tournament_service.LOCKED_FIELDS_ERROR
+    assert dict(error.params)['fields'] == 'name'
+    assert _stored_coin_cost(source) == 10
+
+    changed = _update(source, coin_cost=30)
+
+    assert changed.is_ok(), changed.unwrap_err()
+    assert changed.unwrap().coin_cost == 30
+    assert _stored_coin_cost(source) == 30
 
 
 def test_import_duplicate_token_returns_duplicate_error(party_b, admin):

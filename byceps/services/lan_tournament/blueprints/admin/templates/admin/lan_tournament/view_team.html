@@ -1,9 +1,31 @@
 {% extends 'layout/admin/lan_tournament.html' %}
 {% from 'admin/lan_tournament/_subnav.html' import render_admin_subnav %}
+{% from 'macros/admin.html' import render_extra_in_heading %}
+{% from 'macros/forms.html' import form_field %}
 {% from 'macros/icons.html' import render_icon %}
 {% set current_page_party = party %}
 {% set current_tab = 'tournaments' %}
 {% set page_title = [_('LAN'), party.title, _('Tournaments'), tournament.name, _('Teams'), team.name] %}
+
+{% block head %}
+  <style>
+    .substitution-list .column-player {
+      width: 14%;
+    }
+    .substitution-list .column-status {
+      width: 14%;
+    }
+    .substitution-list .column-details {
+      width: 28%;
+    }
+    .substitution-list .column-actions {
+      width: 30%;
+    }
+    .substitution-list textarea {
+      margin-bottom: 0.25rem;
+    }
+  </style>
+{%- endblock %}
 
 {% block body %}
 
@@ -99,7 +121,7 @@
           {%- if g.user.has_permission('lan_tournament.administrate') %}
           <div class="button-row is-compact is-right-aligned">
             {%- if member.user_id != team.captain_user_id %}
-            <form action="{{ url_for('.admin_remove_team_member', team_id=team.id, user_id=member.user_id) }}" method="post" class="inline">
+            <form action="{{ url_for('.admin_remove_team_member', team_id=team.id, user_id=member.user_id) }}" method="post" class="inline" id="remove-member-{{ member.user_id }}">
               <button type="submit" class="button is-compact" title="{{ _('Remove') }}" onclick="return confirm('{{ _('Remove this member from the team?') }}');">{{ render_icon('delete') }}</button>
             </form>
             {%- endif %}
@@ -107,6 +129,15 @@
           {%- endif %}
         </td>
       </tr>
+      {#- The box joins the remove form by its id; it renders after a refusal only. #}
+      {%- if coin_member_user_id|default(none) == member.user_id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ member.user_id) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      <tr>
+        <td colspan="4" class="bared">
+          {{ ack_coin_overbook(coin_stake, 'remove:' ~ member.user_id, coin_ack_form|default(none), 'coin-ack-remove-member', 'remove-member-' ~ member.user_id) }}
+        </td>
+      </tr>
+      {%- endif %}
       {%- endfor %}
     </tbody>
   </table>
@@ -130,6 +161,10 @@
           <button type="submit" class="button">{{ render_icon('add') }} {{ _('Add') }}</button>
         </div>
       </div>
+      {%- if coin_stake|default(none) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      {{ ack_coin_overbook(coin_stake, 'add', coin_ack_form if coin_member_user_id|default(none) is none else none, 'coin-ack-add-member') }}
+      {%- endif %}
     </form>
   </div>
   {%- endif %}
@@ -150,6 +185,135 @@
       </div>
     </form>
   </div>
+  {%- endif %}
+
+  {# Substitutions #}
+  {%- set can_administrate = g.user.has_permission('lan_tournament.administrate') %}
+  {%- macro substitution_user(user_id) -%}
+    {%- set _user = users_by_id.get(user_id) -%}
+    {{ _user.screen_name if _user else _('Unknown') }}
+  {%- endmacro %}
+  <h2>{{ _('Substitutions') }} {{ render_extra_in_heading(substitutions|length) }}</h2>
+
+  {%- if awaiting_candidate_count or awaiting_review_count %}
+  <p class="dimmed">
+    {{ _('%(n)s awaiting the candidate', n=awaiting_candidate_count) }}
+    &middot;
+    {{ _('%(n)s awaiting review', n=awaiting_review_count) }}
+  </p>
+  {%- endif %}
+
+  {%- if substitutions %}
+  <table class="itemlist is-vcentered is-wide substitution-list">
+    <thead>
+      <tr>
+        <th class="column-player">{{ _('Original') }}</th>
+        <th class="column-player">{{ _('Substitute') }}</th>
+        <th class="column-status">{{ _('Status') }}</th>
+        <th class="column-details">{{ _('Details') }}</th>
+        <th class="column-actions"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for substitution in substitutions %}
+      {%- set status = substitution.status.name %}
+      {%- set admin_offer = substitution.source.name == 'ADMIN_DIRECT' %}
+      <tr>
+        <td class="column-player">{{ substitution_user(substitution.outgoing_user_id) }}</td>
+        <td class="column-player">{{ substitution_user(substitution.candidate_user_id) }}</td>
+        <td class="column-status">
+          {%- if status == 'REQUESTED' %}
+            <span class="tag color-info">{{ _('Awaiting candidate') }}</span>
+          {%- elif status == 'ACCEPTED' %}
+            <span class="tag color-info">{{ _('Awaiting review') }}</span>
+          {%- elif status == 'ACTIVE' %}
+            <span class="tag color-success">{{ _('Active') }}</span>
+          {%- elif status == 'RETURNED' %}
+            <span class="tag color-success">{{ _('Returned') }}</span>
+          {%- elif status == 'DECLINED' %}
+            <span class="tag color-danger">{{ _('Declined') }}</span>
+          {%- elif status == 'REJECTED' %}
+            <span class="tag color-danger">{{ _('Rejected') }}</span>
+          {%- else %}
+            <span class="tag color-disabled">{{ _('Cancelled') }}</span>
+          {%- endif %}
+        </td>
+        <td class="column-details">
+          <div>
+            <span class="dimmed">{{ _('Offered by') if admin_offer else _('Requested by') }}</span>
+            {{ substitution_user(substitution.requested_by) }}, {{ substitution.requested_at|dateformat }}, {{ substitution.requested_at|timeformat('short') }}
+          </div>
+          {%- if substitution.note %}
+          <div><span class="dimmed">{{ _('Reason') if admin_offer else _('Note') }}:</span> {{ substitution.note }}</div>
+          {%- endif %}
+          {%- if substitution.decline_reason %}
+          <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.decline_reason }}</div>
+          {%- endif %}
+          {%- if substitution.reviewed_by %}
+          <div>
+            <span class="dimmed">{{ _('Reviewed by') }}</span>
+            {{ substitution_user(substitution.reviewed_by) }}
+            {%- if substitution.reviewed_at %}, {{ substitution.reviewed_at|dateformat }}, {{ substitution.reviewed_at|timeformat('short') }}{% endif %}
+          </div>
+          {%- if substitution.review_reason %}
+          <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.review_reason }}</div>
+          {%- endif %}
+          {%- endif %}
+          {%- if substitution.returned_by %}
+          <div>
+            <span class="dimmed">{{ _('Returned by') }}</span>
+            {{ substitution_user(substitution.returned_by) }}
+            {%- if substitution.returned_at %}, {{ substitution.returned_at|dateformat }}, {{ substitution.returned_at|timeformat('short') }}{% endif %}
+          </div>
+          {%- if substitution.return_reason %}
+          <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.return_reason }}</div>
+          {%- endif %}
+          {%- endif %}
+        </td>
+        <td class="column-actions bared">
+          {%- if can_administrate and (status in ('REQUESTED', 'ACCEPTED') or (status == 'ACTIVE' and substitutions_running)) %}
+          <form action="{{ url_for('.admin_return_original' if status == 'ACTIVE' else '.admin_reject_substitution', team_id=team.id, substitution_id=substitution.id) }}" method="post">
+            {{ substitution_form.reason(id='substitution-reason-' ~ substitution.id, class='form-control', rows='2', maxlength='2000', placeholder=_('Reason (required to reject)') if status == 'ACCEPTED' else _('Reason (required)'), aria_label=_('Reason')) }}
+            <div class="button-row is-compact is-right-aligned">
+              {%- if status == 'ACCEPTED' and substitutions_running %}
+              <button type="submit" class="button is-compact" formaction="{{ url_for('.admin_approve_substitution', team_id=team.id, substitution_id=substitution.id) }}">{{ render_icon('success') }} {{ _('Approve') }}</button>
+              {%- endif %}
+              {%- if status == 'ACTIVE' %}
+              <button type="submit" class="button is-compact is-danger" onclick="return confirm('{{ _('Return the original player and remove the substitute?') }}');">{{ _('Return original') }}</button>
+              {%- else %}
+              <button type="submit" class="button is-compact is-danger" onclick="return confirm('{{ _('Reject this substitution?') }}');">{{ render_icon('delete') }} {{ _('Reject') }}</button>
+              {%- endif %}
+            </div>
+          </form>
+          {%- endif %}
+        </td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+  {%- else %}
+  <div class="box">
+    <div class="dimmed">{{ _('No substitutions yet.') }}</div>
+  </div>
+  {%- endif %}
+
+  {%- if can_administrate %}
+  {%- if substitutions_running %}
+  {%- if insert_substitute_form.outgoing_participant_id.choices %}
+  <h2>{{ _('Insert a substitute') }}</h2>
+  <form action="{{ url_for('.admin_insert_substitute', team_id=team.id) }}" method="post">
+    <div class="box block">
+      <p class="dimmed">{{ _('The player gets an offer and takes the place only after accepting it.') }}</p>
+      {{ form_field(insert_substitute_form.outgoing_participant_id) }}
+      {{ form_field(insert_substitute_form.screen_name) }}
+      {{ form_field(insert_substitute_form.reason, rows='3', maxlength='2000', required='required') }}
+      <button type="submit" class="button">{{ render_icon('add') }} {{ _('Send offer') }}</button>
+    </div>
+  </form>
+  {%- endif %}
+  {%- else %}
+  <p class="dimmed">{{ _('Substitutions are possible only while the tournament is running.') }}</p>
+  {%- endif %}
   {%- endif %}
 
 {%- endblock %}

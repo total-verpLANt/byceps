@@ -17,6 +17,9 @@ QUALIFICATION = 'tournament_qualification_service.py'
 PARTICIPANT = 'tournament_participant_service.py'
 TEAM = 'tournament_team_service.py'
 RESTART = 'tournament_restart_service.py'
+WAITLIST = 'tournament_waitlist_service.py'
+SUBSTITUTE = 'tournament_substitute_service.py'
+COIN = 'tournament_coin_service.py'
 REPOSITORY = 'tournament_repository.py'
 DASHBOARD_REPOSITORY = 'tournament_dashboard_repository.py'
 COORDINATION = 'tournament_dashboard_coordination_service.py'
@@ -215,6 +218,7 @@ WRITER_KINDS = {
         'delete_participants_by_ids', 'delete_participants_for_tournament_flush',
         'remove_team_from_participants_flush', 'soft_delete_participants_by_ids',
         'soft_delete_team_flush', 'reactivate_participant',
+        'rebind_live_participations_flush', 'set_participant_coin_overbooked_flush',
     },
     # Leaderboard submissions and the audit purge touch no match.
     'unrelated': {
@@ -412,6 +416,21 @@ NO_TIMING = {
     ('tournament_request_service.py', 'accept_request'): 'tournament requests',
     ('tournament_request_service.py', 'reject_request'): 'tournament requests',
     (SITE_VIEWS, '_mutate_readiness'): 'Ready: the repository setters stamp, see `test_the_ready_owner_commits_after_the_stamping_services`',
+    (WAITLIST, 'join_waitlist'): 'a waitlist entry is no roster row and no match fact',
+    (WAITLIST, 'leave_waitlist'): 'a waitlist entry is no roster row and no match fact',
+    (WAITLIST, 'admin_remove_entry'): 'a waitlist entry is no roster row and no match fact',
+    (WAITLIST, 'admin_prioritize_entry'): 'membership only; the engine promotes only while registration is open or closed',
+    (WAITLIST, 'promote_pending'): 'membership only; the engine promotes only while registration is open or closed',
+    (SUBSTITUTE, 'request_substitute'): 'a substitution row is no roster row and no match fact',
+    (SUBSTITUTE, 'admin_insert_substitute'): 'a substitution row is no roster row and no match fact',
+    (SUBSTITUTE, 'decline_substitution'): 'a substitution row is no roster row and no match fact',
+    (SUBSTITUTE, 'cancel_substitution_request'): 'a substitution row is no roster row and no match fact',
+    (SUBSTITUTE, 'reject_substitution'): 'a substitution row is no roster row and no match fact',
+    (SUBSTITUTE, 'accept_substitution'): 'membership only: the swap stays inside one team, no match entry or defwin; the roster refresh follows',
+    (SUBSTITUTE, 'approve_substitution'): 'membership only: the swap stays inside one team, no match entry or defwin; the roster refresh follows',
+    (SUBSTITUTE, 'return_original'): 'membership only: the swap stays inside one team, no match entry or defwin; the roster refresh follows',
+    (COIN, 'set_party_coin_settings'): 'party settings and the coin snapshot of live participations; no roster membership, no match fact',
+    (COIN, 'adjust_user_coins'): 'a coin account and its history; no roster row, no match fact',
 }
 # fmt: on
 
