@@ -232,8 +232,10 @@
 
 /* ---------- sponsors ---------- */
 /* the logo tile is dark in every look but LAN '99, which hides the logos and keeps its own button.
-   The one logo drawn in plain black on a transparent ground (is-mono) is redrawn as a white
-   silhouette so it stays visible on the dark ground. */
+   In the Owly light scheme the tile follows the page and turns light again: the logos drawn in
+   a single light ink (is-ink) become black silhouettes, and the two colour logos that need a
+   dark ground (is-dark-tile) keep a dark tile. Inter-Tech (is-mono) is black ink that is
+   redrawn white on the dark tile only. */
 .sponsors { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem; list-style: none; margin: 0; padding: 0; }
 .sponsor {
   display: grid; align-content: center; justify-items: center; gap: .25rem; height: 100%; min-height: 4rem;
@@ -250,6 +252,13 @@
 :root:not([data-era="3"]) .sponsor { background: color-mix(in srgb, black 88%, var(--accent)); color: white; }
 :root:not([data-era="3"]) .sponsor span { color: color-mix(in srgb, white 72%, black); }
 .sponsor.is-mono img { filter: brightness(0) invert(1); }
+/* Owly light: [data-era="1"][data-theme="light"] outranks the dark-tile rules above */
+:root[data-era="1"][data-theme="light"] .sponsor { background: color-mix(in srgb, white 92%, var(--accent)); color: black; }
+:root[data-era="1"][data-theme="light"] .sponsor span { color: color-mix(in srgb, black 72%, white); }
+:root[data-era="1"][data-theme="light"] .sponsor.is-mono img { filter: none; }
+:root[data-era="1"][data-theme="light"] .sponsor.is-ink img { filter: brightness(0); }
+:root[data-era="1"][data-theme="light"] .sponsor.is-dark-tile { background: color-mix(in srgb, black 88%, var(--accent)); color: white; }
+:root[data-era="1"][data-theme="light"] .sponsor.is-dark-tile span { color: color-mix(in srgb, white 72%, black); }
 :root[data-era="3"] .sponsors { grid-template-columns: repeat(auto-fill, 88px); gap: 6px; justify-content: center; }
 :root[data-era="3"] .sponsor {
   width: 88px; height: 31px; min-height: 0; padding: 0 4px; border-radius: 0; gap: 0;

@@ -5,8 +5,8 @@
    page head of "my tournaments".
 
    The pages extend the tournament layout, so the body carries
-   the dark class and the bridge keeps them Owly dark in every
-   look and colour scheme. Colours are the site tokens only. The
+   the module class and the bridge maps the module tokens onto the
+   Owly dark or light values. Colours are the site tokens only. The
    module stylesheet and the look chrome both define a few of the
    same class names (.seg, .seg-option, .opt, .opts, .facts,
    .dimmed); every rule below is scoped under .request-page so it

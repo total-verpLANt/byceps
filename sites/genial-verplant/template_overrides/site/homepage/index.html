@@ -181,14 +181,14 @@
       {'name': 'DEPA-Event',             'base': 'depa',                  'href': 'https://www.depa-event.de/',        'line': 'Fotobox, Licht- und Musiktechnik'},
       {'name': 'Fahrrad Gruss',          'base': 'fahrrad_gruss',         'href': 'https://www.fahrradgruss.de/',      'line': 'Zweirad-Spezialist'},
       {'name': 'Freundeskreis Zwiesel',  'base': 'Freundeskreis_Zwiesel', 'href': 'https://freundeskreis-zwiesel.de/', 'line': 'Aus dem Bayerischen Wald'},
-      {'name': 'HiScore',                'base': 'hiscore',               'href': 'https://hi-score.org/',             'line': 'Arcade- und Gaming-Events'},
+      {'name': 'HiScore',                'base': 'hiscore',               'href': 'https://hi-score.org/',             'line': 'Arcade- und Gaming-Events', 'ink': True},
       {'name': 'Inter-Tech',             'base': 'Inter-tech',            'href': 'https://www.inter-tech.de/',        'line': 'PC-Komponenten und Gehäuse', 'mono': True},
       {'name': 'Landbäckerei zur Horst', 'base': 'horst',                 'href': 'https://torbenzurhorst.de/',        'line': 'Brötchen für lange Nächte'},
-      {'name': 'Senchii',                'base': 'senchii',               'href': 'https://senchii.de/',               'line': 'Gaming-Drinks'},
-      {'name': 'Thermal Grizzly',        'base': 'thermalgrizzly',        'href': 'https://www.thermal-grizzly.com/',  'line': 'Wärmeleitpasten'},
+      {'name': 'Senchii',                'base': 'senchii',               'href': 'https://senchii.de/',               'line': 'Gaming-Drinks', 'ink': True},
+      {'name': 'Thermal Grizzly',        'base': 'thermalgrizzly',        'href': 'https://www.thermal-grizzly.com/',  'line': 'Wärmeleitpasten', 'dark': True},
       {'name': 'Virtual Lounge',         'base': 'virtualounge',          'href': 'https://virtual-lounge.de/',        'line': 'VR-Erlebnisse in Bremen'},
-      {'name': 'Volt Cola',              'base': 'voltcola',              'href': 'https://voltcola.de/',              'line': 'Brennstoff für LAN-Nächte'},
-      {'name': 'Noctua',                 'base': 'noctua',                'href': 'https://noctua.at/',                'line': 'Lüfter und Kühler'}
+      {'name': 'Volt Cola',              'base': 'voltcola',              'href': 'https://voltcola.de/',              'line': 'Brennstoff für LAN-Nächte', 'dark': True},
+      {'name': 'Noctua',                 'base': 'noctua',                'href': 'https://noctua.at/',                'line': 'Lüfter und Kühler', 'ink': True}
     ] %}
     <section class="band" id="sponsoren" aria-labelledby="sponsors-title">
       <div class="band-head">
@@ -197,7 +197,7 @@
       <ul class="sponsors">
         {%- for s in sponsors %}
         <li>
-          <a class="sponsor{{ ' is-mono' if s.get('mono') else '' }}" href="{{ s.href }}" target="_blank" rel="noopener">
+          <a class="sponsor{{ ' is-mono' if s.get('mono') else '' }}{{ ' is-ink' if s.get('ink') else '' }}{{ ' is-dark-tile' if s.get('dark') else '' }}" href="{{ s.href }}" target="_blank" rel="noopener">
             <picture>
               <source type="image/webp"
                 srcset="{{ url_for_site_file('style/sponsoren/' ~ s.base ~ '_167.webp') }} 167w,

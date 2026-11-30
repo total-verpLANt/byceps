@@ -1,8 +1,8 @@
 {# LAN Tournament site layout for genial verpLANt.
    Same blocks as the module layout. The bridge stylesheet loads after the
-   module stylesheets and maps the module tokens onto the Owly dark values,
-   so the tournament pages stay dark in every look and theme. The body
-   carries the dark class from the server, so the page needs no script. #}
+   module stylesheets and maps the module tokens onto the Owly dark or light
+   values, so the tournament pages follow the colour scheme. The body
+   carries the module class from the server, so the page needs no script. #}
 {% extends 'layout/base.html' %}
 
 {% block body_class %}lt-dark{% endblock %}

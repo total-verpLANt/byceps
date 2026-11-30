@@ -163,3 +163,43 @@ def test_lan_tournament_bridge_declares_exactly_the_module_tokens():
     assert set(declared) == expected
     for token, literal in BRIDGE_UNMAPPED_TOKENS.items():
         assert _normalise(declared[token]) == literal
+
+
+LIGHT_BRIDGE_SELECTOR = ':root[data-era="1"][data-theme="light"] body.lt-dark'
+# The geometry tokens have no light value of their own and stay with the dark block.
+LIGHT_BRIDGE_TWINS = [
+    (token, owly)
+    for token, owly in BRIDGE_TOKEN_TWINS
+    if token not in ('--lt-radius', '--lt-radius-sm')
+]
+
+
+def _light_bridge_declarations():
+    blocks = parse_blocks(
+        strip_comments(BRIDGE_CSS.read_text(encoding='utf-8'))
+    )
+    declarations = find_block(blocks, LIGHT_BRIDGE_SELECTOR)
+    return {
+        name: value
+        for name, value in declarations.items()
+        if name.startswith('--lt-')
+    }
+
+
+@pytest.mark.parametrize(('bridge_token', 'owly_token'), LIGHT_BRIDGE_TWINS)
+def test_lan_tournament_bridge_light_literals_match_owly_light(
+    bridge_token, owly_token
+):
+    bridge = _light_bridge_declarations()
+    owly_light = TOKEN_SETS['owly-light']
+
+    assert bridge_token in bridge
+    assert _normalise(bridge[bridge_token]) == _normalise(
+        owly_light[owly_token]
+    ), f'{bridge_token} must equal the Owly light {owly_token}'
+
+
+def test_lan_tournament_bridge_light_block_declares_exactly_the_colour_tokens():
+    declared = _light_bridge_declarations()
+
+    assert set(declared) == {token for token, _ in LIGHT_BRIDGE_TWINS}

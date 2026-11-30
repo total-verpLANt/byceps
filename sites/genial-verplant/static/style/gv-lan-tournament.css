@@ -3,9 +3,10 @@
    The tournament module reads its own custom properties (--lt-*
    in the module stylesheet, --ltd-* in the orga dashboard, --ls-*
    in the seeding board, --personal-* in the personal overview).
-   This file points them at the Owly dark values. Tournament pages
-   stay dark in every look and every colour scheme, so the --lt-*
-   values are literals and never follow the theme tokens.
+   This file points them at the Owly values. The --lt-* values are
+   literals, never var() references: the dark set is the default and
+   the Owly light set (section 1b) replaces it after the colour scheme
+   toggle. Clan 2003 and LAN '99 are dark looks and keep the dark set.
 
    Every selector starts with :root[data-era] body.lt-dark. That
    outranks the module rules (.lt-dark, .lt-dashboard.is-site,
@@ -14,7 +15,7 @@
    one.
    ============================================================ */
 
-/* ---------- 1. Module tokens (literal Owly dark values) ---------- */
+/* ---------- 1. Module tokens (literal Owly dark values, the default) ---------- */
 
 :root[data-era] body.lt-dark {
   /* Brand */
@@ -47,6 +48,49 @@
   --lt-shadow: none;
 
   font-family: var(--font-body);
+}
+
+/* ---------- 1b. Module tokens, Owly light ----------
+   Same names, the values of :root[data-theme="light"] in gv-tokens.css.
+   One more attribute than the dark block above, so it wins. The module
+   tints with --lt-white at a few percent, which on a light page is a
+   faint shade of the ink colour. --lt-ink is the text on a filled
+   state (success, danger, current filter), so it stays the page
+   colour. */
+
+:root[data-era="1"][data-theme="light"] body.lt-dark {
+  --lt-brand-blue: #2259b3;
+  --lt-brand-orange: #f39200;
+  --lt-brand-success: #1a7442;
+  --lt-brand-warning: #875600;
+  --lt-brand-danger: #bb2f27;
+
+  --lt-bg: #f6f6f4;
+  --lt-bg-2: #ffffff;
+  --lt-panel: #ffffff;
+  --lt-card: #e9e9e6;
+  --lt-white: #1a140c;
+
+  --lt-border: #d8d4cc;
+  --lt-line: #d8d4cc;
+  --lt-line-strong: #857560;
+
+  --lt-text: #1a140c;
+  --lt-muted: #5c4f40;
+  --lt-ink: #f6f6f4;
+}
+
+/* ---------- 1c. Page background ----------
+   The module paints .lt-dark with orange and blue glows over a gradient.
+   Every other page of the site sits on the flat page colour, plus the
+   background image a look may set, so tournament pages take exactly
+   that and no longer change the ground when a visitor moves between
+   them (gv-base.css, body). */
+
+:root[data-era] body.lt-dark {
+  background-color: var(--bg);
+  background-image: var(--body-image, none);
+  background-size: var(--body-image-size, auto);
 }
 
 /* ---------- 2. Fonts ---------- */
@@ -156,34 +200,4 @@
   --personal-confirmed: var(--lt-brand-success);
   --personal-notice: var(--lt-muted);
   --personal-radius: var(--lt-radius);
-}
-
-/* ---------- 6. Owly light: keep the whole page dark ----------
-   Header, footer and the core components outside the module markup
-   read the site tokens. With the light scheme those would sit on
-   the dark tournament background, so the tokens of the light block
-   are set back to their dark values while a tournament page is
-   shown. Clan 2003 and LAN '99 are dark looks already. */
-
-:root[data-era="1"][data-theme="light"]:has(body.lt-dark) {
-  --bg: #050403;
-  --s1: #0e0b08;
-  --s2: #17120c;
-  --fg: #f2e6d6;
-  --muted: #b09a80;
-  --line: #2b2219;
-  --ctl: #7a6650;
-  --accent-text: #ffb000;
-  --on-accent: #050403;
-  --ok: #5bd68f;
-  --warn: #ffcf5a;
-  --bad: #ff7b72;
-  --info: #7fb6ff;
-  --owl-outline: #f3eee6;
-  --glow: 0 0 8px rgba(255, 176, 0, .38);
-  --glow-strong: 0 0 14px rgba(255, 176, 0, .45), 0 0 2px rgba(255, 176, 0, .6);
-  --led-filter: drop-shadow(0 0 4px rgba(255, 176, 0, .5));
-  --led-glow: 0 0 6px currentColor;
-  --tp-text: var(--tp-on-dark);
-  color-scheme: dark;
 }
