@@ -420,3 +420,11 @@ html:not(.js) .look { display: none; }
   .egg-year::after { content: ""; position: absolute; inset: -14px -8px; }
   .con-line { align-items: center; min-height: 2.75rem; }
 }
+
+/* ---------- narrow windows: 44 px targets without touch emulation ---------- */
+/* the head keys sit at 2.5rem and the footer links at about 38 px; a 360 px window has no coarse pointer */
+@media (pointer: coarse), (max-width: 48rem) {
+  .head-row .btn, .acct > summary { min-height: 2.75rem; }
+  .look-btn { width: 2.75rem; min-height: 2.75rem; }
+  .site-foot li a, .more { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}

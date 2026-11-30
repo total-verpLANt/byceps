@@ -182,7 +182,7 @@
       {'name': 'Fahrrad Gruss',          'base': 'fahrrad_gruss',         'href': 'https://www.fahrradgruss.de/',      'line': 'Zweirad-Spezialist'},
       {'name': 'Freundeskreis Zwiesel',  'base': 'Freundeskreis_Zwiesel', 'href': 'https://freundeskreis-zwiesel.de/', 'line': 'Aus dem Bayerischen Wald'},
       {'name': 'HiScore',                'base': 'hiscore',               'href': 'https://hi-score.org/',             'line': 'Arcade- und Gaming-Events'},
-      {'name': 'Inter-Tech',             'base': 'Inter-tech',            'href': 'https://www.inter-tech.de/',        'line': 'PC-Komponenten und Gehäuse'},
+      {'name': 'Inter-Tech',             'base': 'Inter-tech',            'href': 'https://www.inter-tech.de/',        'line': 'PC-Komponenten und Gehäuse', 'mono': True},
       {'name': 'Landbäckerei zur Horst', 'base': 'horst',                 'href': 'https://torbenzurhorst.de/',        'line': 'Brötchen für lange Nächte'},
       {'name': 'Senchii',                'base': 'senchii',               'href': 'https://senchii.de/',               'line': 'Gaming-Drinks'},
       {'name': 'Thermal Grizzly',        'base': 'thermalgrizzly',        'href': 'https://www.thermal-grizzly.com/',  'line': 'Wärmeleitpasten'},
@@ -197,7 +197,7 @@
       <ul class="sponsors">
         {%- for s in sponsors %}
         <li>
-          <a class="sponsor" href="{{ s.href }}" target="_blank" rel="noopener">
+          <a class="sponsor{{ ' is-mono' if s.get('mono') else '' }}" href="{{ s.href }}" target="_blank" rel="noopener">
             <picture>
               <source type="image/webp"
                 srcset="{{ url_for_site_file('style/sponsoren/' ~ s.base ~ '_167.webp') }} 167w,

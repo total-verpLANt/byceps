@@ -1,0 +1,114 @@
+/* Tournament bridge, match: the match page boxes and the seeding board skin. */
+
+/* ---------- 1. Comment form and orga panel ----------
+   common.css pins every textarea.form-control to 20rem, and the module
+   paints the field with its own page tokens. A comment box is a few
+   lines on the site surface with the site line. */
+
+:root[data-era] body.lt-dark .comment-form textarea {
+  height: auto;
+  min-height: 6rem;
+  max-height: 14rem;
+  background: var(--s1);
+  border-color: var(--line);
+}
+
+/* The border colour above outranks the module focus rule, so the focus
+   state sets its own and drops the module glow. */
+:root[data-era] body.lt-dark .comment-form textarea:focus-visible {
+  border-color: var(--accent-text);
+  box-shadow: none;
+  outline: 2px solid var(--accent-text);
+}
+
+/* The clipped confirm twin shares the type, so it is left out. */
+:root[data-era] body.lt-dark .comment-form button[type="submit"]:not(.lt-default-submit) {
+  margin-block: .75rem 1.5rem;
+}
+
+:root[data-era] body.lt-dark .lt-orga-panel {
+  margin-top: 1.5rem;
+}
+
+/* ---------- 2. Readiness card ----------
+   The module border is the page text colour: a white frame. */
+
+:root[data-era] body.lt-dark .readiness-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--s1);
+}
+
+/* ---------- 3. Submit-results box ----------
+   Replaces the navy gradient and the soft drop shadow with the site
+   surface. The hairline on top of the card goes. */
+
+:root[data-era] body.lt-dark .score-submit-card {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+:root[data-era] body.lt-dark .score-submit-card::before {
+  display: none;
+}
+
+:root[data-era] body.lt-dark .score-submit-side {
+  border-color: var(--line);
+}
+
+/* Keeps a hover cue: the base rule above outranks the module hover. */
+:root[data-era] body.lt-dark .score-submit-side:hover {
+  border-color: var(--ctl);
+}
+
+:root[data-era] body.lt-dark .score-submit-input {
+  background: var(--bg);
+  border-color: var(--ctl);
+}
+
+:root[data-era] body.lt-dark .score-submit-input:focus-visible {
+  border-color: var(--accent-text);
+  box-shadow: none;
+  outline: 2px solid var(--accent-text);
+}
+
+/* ---------- 4. Seeding board ----------
+   The bridge never sets the inverse pair, so the module falls back to
+   the page text colour and the bars come out cream. Re-pointing the
+   tokens re-skins every bar, tag and active segment at once. */
+
+:root[data-era] body.lt-dark .lt-seed-site {
+  --ls-inv-bg: var(--s2);
+  --ls-inv-fg: var(--accent-text);
+  --ls-soft: var(--muted);
+  --ls-fill: var(--s1);
+  --ls-info: var(--info);
+}
+
+/* The module draws a hard offset shadow under panels, selected chips and
+   the dialog. The skin uses a hairline frame and no shadow. */
+:root[data-era] body.lt-dark .lt-seed-site .lt-seed-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+/* The header runs edge to edge inside the frame, so its top corners
+   follow the frame radius minus the border width. */
+:root[data-era] body.lt-dark .lt-seed-site .lt-seed-ph {
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+:root[data-era] body.lt-dark .lt-seed-site .lt-seed-chip.is-sel,
+:root[data-era] body.lt-dark .lt-seed-site .lt-seed-tchip.is-sel {
+  box-shadow: none;
+}
+
+:root[data-era] body.lt-dark .lt-seed-site .lt-seed-dlg {
+  box-shadow: none;
+}
