@@ -328,6 +328,17 @@ body .managed-ticket-code {
 
 /* guest servers */
 
+/* the head row (title and register button) does not wrap in core and its
+   button keeps one line, so at 360 px the row ran out of the screen */
+body.page-guest_server .content-wrapper > .row.row--space-between.block {
+  flex-wrap: wrap;
+  row-gap: 0.75rem;
+}
+
+body.page-guest_server .row.row--space-between.block .button-row.is-right-aligned .button {
+  white-space: normal;
+}
+
 body .server-addresses {
   row-gap: 0.25rem;
 }
@@ -1730,6 +1741,19 @@ body.tv-beamer {
   }
 
   body :is(.pizza-claim-input, .pizza-claim-button) {
+    min-height: 44px;
+  }
+
+}
+
+/* A 360 px window has no coarse pointer, so the dashboard card link gets the
+   same target below 48rem. The anchor is the target: the wrapper stays a block
+   and keeps its right alignment. */
+@media (pointer: coarse), (max-width: 48rem) { /* 768px / 16px */
+
+  body .dashboard-item .continuative-link a {
+    align-items: center;
+    display: inline-flex;
     min-height: 44px;
   }
 

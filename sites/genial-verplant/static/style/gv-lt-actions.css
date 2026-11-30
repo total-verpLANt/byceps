@@ -1,0 +1,93 @@
+/* Tournament bridge, actions: primary buttons, status chips, icon gap and touch targets on tournament pages. */
+
+/* ---------- 1. Primary key and current tab ----------
+   The module paints .button.color-primary light blue with white text
+   (.lt-dark .button.color-primary, 0,3,0) and the current sub-navigation
+   tab with a blue ring (.subnav .button--current). The shared prefix
+   below outranks both whatever the load order, so every look gets the
+   accent pair. --lt-brand-blue itself stays as it is: the contrast
+   test pins it to --info.
+
+   A disabled primary key (the disabled attribute or .is-disabled) is left
+   out of the primary, personal-match and hover rules below with
+   :not(:disabled):not(.is-disabled), so the module keeps its own hollow,
+   dashed, muted look for it, as on the seeding board. The current tab is
+   never disabled and needs no exclusion. */
+
+:root[data-era] body.lt-dark .button.color-primary:not(:disabled):not(.is-disabled),
+:root[data-era] body.lt-dark .subnav .button--current {
+  background-color: var(--accent);
+  background-image: none;
+  border-color: var(--accent);
+  box-shadow: none;
+  color: var(--on-accent);
+}
+
+/* The module paints the open-match button of the personal overview with
+   --personal-open and white or ink text. Pin the accent pair here. This
+   selector is longer than the hover rule below, so the personal hover
+   selectors are repeated there. */
+:root[data-era] body.lt-dark .personal-tournaments .personal-match-actions .button.color-primary:not(:disabled):not(.is-disabled) {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The module lifts the hover state with filter: brightness(1.15). The
+   accent mix replaces it, and the current tab gets the same hover as a
+   primary key so the gv .button:hover fill never lands under dark text. */
+:root[data-era] body.lt-dark .button.color-primary:not(:disabled):not(.is-disabled):hover,
+:root[data-era] body.lt-dark .button.color-primary:not(:disabled):not(.is-disabled):focus-visible,
+:root[data-era] body.lt-dark .subnav .button--current:hover,
+:root[data-era] body.lt-dark .subnav .button--current:focus-visible,
+:root[data-era] body.lt-dark .personal-tournaments .personal-match-actions .button.color-primary:not(:disabled):not(.is-disabled):hover,
+:root[data-era] body.lt-dark .personal-tournaments .personal-match-actions .button.color-primary:not(:disabled):not(.is-disabled):focus-visible {
+  background-color: color-mix(in srgb, var(--accent) 88%, var(--fg));
+  filter: none;
+}
+
+/* ---------- 2. Status chips ----------
+   The module fills every chip with a tinted pill. Outline chips in mono
+   caps match the gv .tag. The fill and the border follow the text colour,
+   so each variant only sets its colour. */
+
+:root[data-era] body.lt-dark .tag {
+  background-color: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+}
+
+:root[data-era] body.lt-dark .tag.color-success { color: var(--ok); }
+:root[data-era] body.lt-dark .tag.color-warning { color: var(--warn); }
+:root[data-era] body.lt-dark .tag.color-info { color: var(--info); }
+:root[data-era] body.lt-dark .tag.color-danger { color: var(--bad); }
+:root[data-era] body.lt-dark .tag.color-disabled { color: var(--muted); }
+
+/* The withdrawn state shares a list with the rejected one and is told
+   apart by its dashed border, which the shorthand above would reset. */
+:root[data-era] body.lt-dark .tag.color-neutral {
+  border-style: dashed;
+}
+
+/* ---------- 3. Icon gap ----------
+   The module writes the label after the icon as a bare text node, so the
+   core margin on .icon:not(:last-child) never applies. */
+
+:root[data-era] body.lt-dark .button:has(> .icon) {
+  align-items: center;
+  gap: .5rem;
+}
+
+/* ---------- 4. Touch targets ----------
+   The module sizes some buttons below 44 px. The list names them because
+   the score-submit rule sets min-height: 2.15rem. */
+
+@media (pointer: coarse), (max-width: 48rem) {
+  :root[data-era] body.lt-dark .button,
+  :root[data-era] body.lt-dark .score-submit-actions .button,
+  :root[data-era] body.lt-dark .comment-form button[type="submit"],
+  :root[data-era] body.lt-dark .tournament-overview-toolbar .button {
+    min-height: 2.75rem;
+  }
+}

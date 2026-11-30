@@ -151,7 +151,7 @@
   --personal-divider: var(--lt-line-strong);
   --personal-surface: color-mix(in srgb, var(--lt-white) 4%, transparent);
   --personal-accent: var(--lt-brand-orange);
-  --personal-open: var(--lt-brand-danger);
+  --personal-open: var(--accent-text);
   --personal-waiting: var(--lt-brand-warning);
   --personal-confirmed: var(--lt-brand-success);
   --personal-notice: var(--lt-muted);

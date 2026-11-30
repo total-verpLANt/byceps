@@ -1,0 +1,105 @@
+/* Tournament bridge, layout: page seam, narrow-screen overflow and headings on tournament pages. */
+
+/* ------------------------------------------------------------
+   Seam
+   The module paints the page gradient on the body. On a short page the
+   body ends with its content, so the gradient restarts below it and the
+   footer floats mid-screen. A full-height flex column keeps the gradient
+   whole and the footer at the bottom. The module's overflow-x: clip on
+   the same element stays, and the fixed overlays stay out of the flow.
+   ------------------------------------------------------------ */
+
+:root[data-era] body.lt-dark {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+:root[data-era] body.lt-dark > main.main-content {
+  flex: 1 0 auto;
+}
+
+
+/* ------------------------------------------------------------
+   Overflow at 360 px
+   A grid track or a flex column sizes to the widest table inside it.
+   Letting the items shrink moves the scrolling into the table wrapper.
+   ------------------------------------------------------------ */
+
+:root[data-era] body.lt-dark :is(
+  .table-scroll-wrap,
+  .content-wrapper .grid > .column,
+  .team-detail-shell,
+  .team-detail-shell > *,
+  .box
+) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+:root[data-era] body.lt-dark .table-scroll-wrap {
+  overflow-x: auto;
+}
+
+:root[data-era] body.lt-dark :is(.data-label, .data-value) {
+  overflow-wrap: anywhere;
+}
+
+/* The round-robin and highscore macros print their table without a
+   scroll wrapper. On a narrow screen the table becomes its own scroll
+   container, so the page keeps its width. */
+@media (max-width: 40rem) {
+  :root[data-era] body.lt-dark table:is(.rr-standings, .hs-leaderboard):not(.table-scroll-wrap *) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+
+/* ------------------------------------------------------------
+   Headings
+   The amber rule under the page title, as on the core content pages.
+   ------------------------------------------------------------ */
+
+:root[data-era] body.lt-dark .content-wrapper h1.title,
+:root[data-era] body.lt-dark .content-wrapper header.head > h1.title,
+:root[data-era] body.lt-dark .gv-pagehead h1,
+:root[data-era] body.lt-dark .match-header h1 {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .6rem;
+  position: relative;
+  text-shadow: var(--glow);
+}
+
+:root[data-era] body.lt-dark .content-wrapper h1.title::after,
+:root[data-era] body.lt-dark .content-wrapper header.head > h1.title::after,
+:root[data-era] body.lt-dark .gv-pagehead h1::after,
+:root[data-era] body.lt-dark .match-header h1::after {
+  background: var(--accent);
+  bottom: -2px;
+  box-shadow: var(--glow);
+  content: "";
+  height: 3px;
+  left: 0;
+  position: absolute;
+  width: 3.5rem;
+}
+
+/* The match title sits in a flex row beside its status tag. It takes the
+   free width so the rule runs up to the tag. */
+:root[data-era] body.lt-dark .match-header h1 {
+  flex: 1 1 auto;
+}
+
+/* The subtitle under the title inherits the display heading style from
+   .head. It reads as body text. */
+:root[data-era] body.lt-dark header.head .dimmed {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-transform: none;
+}

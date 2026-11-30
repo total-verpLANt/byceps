@@ -11,8 +11,12 @@ body:not(.page-home) .content-wrapper {
   padding-top: clamp(1.25rem, 3vw, 2.25rem);
 }
 
-/* The title a database page gets from the page view. */
-body[class*="page-"] .content-wrapper > h1.title {
+/* The title a database page gets from the page view. Core pages that set no
+   current_page, such as the stock tourney index, have no page- class on the
+   body. The second selector gives them the same title. The tournament pages
+   (lt-dark) get it from gv-lt-layout.css, so they stay out of this rule. */
+body[class*="page-"] .content-wrapper > h1.title,
+body:not([class*="page-"]):not(.lt-dark) .content-wrapper > h1.title {
   border-bottom: 1px solid var(--line);
   font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
   line-height: 1;
@@ -22,7 +26,35 @@ body[class*="page-"] .content-wrapper > h1.title {
   text-shadow: var(--glow);
 }
 
-body[class*="page-"] .content-wrapper > h1.title::after {
+/* Core nests some titles one level down: the login box and the head rows of
+   the user group and guest server lists. They get the same title; the head
+   rows keep the margin of core, where the title is the only child. */
+body[class*="page-"] .content-wrapper > .login-component > h1.title,
+body[class*="page-"] .content-wrapper > .row.row--space-between > div > h1.title {
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  line-height: 1;
+  padding-bottom: .6rem;
+  position: relative;
+  text-shadow: var(--glow);
+}
+
+/* The news item and the profile header keep their own type size: the title
+   is part of a card there, so only the rule and the bar are added. */
+body[class*="page-"] .content-wrapper > nav.breadcrumbs + .news-item > h1.title,
+body[class*="page-"] .user-profile .screenname > h1.title {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .6rem;
+  position: relative;
+  text-shadow: var(--glow);
+}
+
+body[class*="page-"] .content-wrapper > h1.title::after,
+body:not([class*="page-"]):not(.lt-dark) .content-wrapper > h1.title::after,
+body[class*="page-"] .content-wrapper > .login-component > h1.title::after,
+body[class*="page-"] .content-wrapper > .row.row--space-between > div > h1.title::after,
+body[class*="page-"] .content-wrapper > nav.breadcrumbs + .news-item > h1.title::after,
+body[class*="page-"] .user-profile .screenname > h1.title::after {
   background: var(--accent);
   bottom: -2px;
   box-shadow: var(--glow);
@@ -44,7 +76,10 @@ body[class*="page-"] .content-wrapper > h1.title::after {
   .err-title,
   .kolophon .co-title
 ),
-body[class*="page-"] .content-wrapper > h1.title {
+body[class*="page-"] .content-wrapper > h1.title,
+body:not([class*="page-"]):not(.lt-dark) .content-wrapper > h1.title,
+body[class*="page-"] .content-wrapper > .login-component > h1.title,
+body[class*="page-"] .content-wrapper > .row.row--space-between > div > h1.title {
   hyphens: auto;
   overflow-wrap: anywhere;
 }
@@ -277,6 +312,20 @@ body[class*="page-"] .content-wrapper > h1.title {
   text-align: right;
   width: 4rem;
 }
+
+/* ---------- quotes ---------- */
+/* Every quote in the content area gets the bar of the pull quote at body size.
+   The pull quote below comes later and keeps its own box. Core sets the box of
+   the user comment quote with a heavier selector, so only its text colour
+   follows this rule. */
+
+.content-wrapper blockquote {
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+  margin-inline: 0;
+  padding: .25rem 0 .25rem 1rem;
+}
+
 
 /* ---------- article columns and pull quote ---------- */
 
