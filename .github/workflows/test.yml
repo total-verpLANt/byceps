@@ -29,6 +29,7 @@ jobs:
         image: postgres@sha256:52e6ffd11fddd081ae63880b635b2a61c14008c17fc98cdc7ce5472265516dd0
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: byceps_test
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -59,6 +60,8 @@ jobs:
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       with:
         persist-credentials: false
+        # Some tests compare against older commits.
+        fetch-depth: 0
 
     - name: Install uv and Python
       uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -70,15 +73,25 @@ jobs:
     - name: Install project
       run: uv sync --frozen --only-group test
 
-    - name: Test with pytest and coverage
+    # Unit and integration tests need separate processes: the integration
+    # session leaves an application context pushed, which breaks unit tests.
+    - name: Run unit tests with pytest and coverage
+      env:
+        PYTEST_ADDOPTS: "--color=yes"
+      run: |
+        uv run coverage run --source=byceps -m pytest tests/unit
+
+    - name: Run integration tests with pytest and coverage
+      # Report integration failures even if unit tests failed.
+      if: ${{ !cancelled() }}
       env:
         POSTGRES_HOST: localhost
         POSTGRES_USER: postgres
         POSTGRES_PASSWORD: password
-        POSTGRES_DB: postgres
+        POSTGRES_DB: byceps_test
         PYTEST_ADDOPTS: "--color=yes"
       run: |
-        uv run coverage run --source=byceps -m pytest tests
+        uv run coverage run --append --source=byceps -m pytest tests/integration
 
     - name: Generate XML output from test coverage
       if: github.repository == 'byceps/byceps' && github.ref_name == 'main'

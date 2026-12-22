@@ -104,10 +104,8 @@ def assert_sibling_untouched(connection, schema):
 @pytest.fixture
 def migration_db(database_config):
     # Deliberately does NOT request the destructive inherited database fixture.
-    # Fail closed unless the approved private preflight identity is selected.
-    assert database_config.host == '127.0.0.1'
-    assert database_config.port == 55484
-    assert database_config.database == 'byceps_test_prd_fixes'
+    # Fail closed on anything but a `byceps_test*` database.
+    assert database_config.database.startswith('byceps_test')
     engine = create_engine(assemble_database_uri(database_config))
     prefix = f'f04_issue3_{uuid4().hex}'
     schemas = [prefix, f'{prefix}_orm', f'{prefix}_unrelated']
@@ -119,7 +117,6 @@ def migration_db(database_config):
             conn.scalar(text('SELECT current_database()'))
             == database_config.database
         )
-        assert conn.scalar(text('SELECT inet_server_port()')) == 55484
         try:
             for schema in schemas:
                 conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')

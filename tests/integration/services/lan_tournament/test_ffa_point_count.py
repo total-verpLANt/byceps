@@ -7,6 +7,7 @@ the admin's language, before the service is reached.
 """
 
 from pathlib import Path
+import re
 
 from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po
@@ -118,6 +119,15 @@ def _table(places: int, *, last: int = 1) -> str:
     return ', '.join(['1'] * (places - 1) + [str(last)])
 
 
+def _point_table_errors(html: str) -> list[str]:
+    """Return the messages shown at the point table field."""
+    field = re.search(
+        r'data-wiz-err-for="point_table">(.*?)</div>', html, re.S
+    )
+    assert field is not None
+    return re.findall(r'<span>(.*?)</span>', field.group(1), re.S)
+
+
 def test_update_with_too_many_places_says_so_in_german(client, party):
     tournament = _make_ffa_tournament('Too many places', [10, 6, 3, 1])
 
@@ -125,7 +135,7 @@ def test_update_with_too_many_places_says_so_in_german(client, party):
 
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert html.count(GERMAN_MESSAGE) == 1
+    assert _point_table_errors(html) == [GERMAN_MESSAGE]
     assert ENGLISH_MESSAGE not in html
 
 
@@ -145,8 +155,7 @@ def test_update_reports_the_place_count_before_the_values(client, party):
     response = _update(client, tournament, _table(MAX_PLACES + 1, last=10**12))
 
     html = response.get_data(as_text=True)
-    assert GERMAN_MESSAGE in html
-    assert 'Punkte pro Platz' not in html
+    assert _point_table_errors(html) == [GERMAN_MESSAGE]
 
 
 def test_update_with_the_highest_allowed_place_count_is_stored(client, party):

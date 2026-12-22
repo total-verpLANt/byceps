@@ -144,9 +144,10 @@ def test_site_view_names_the_mode_by_its_label(site_app, party, mode, label):
 
     assert response.status_code == 200
     value = re.search(
-        r'>Mode</div>\s*<div class="data-value">(.*?)</div>',
+        r'>Mode</span>\s*<p>(.*?)</p>\s*<small>(.*?)</small>',
         response.get_data(as_text=True),
         re.S,
     )
     assert value is not None
-    assert _squash(value.group(1)) == f'1v1 / {label}'
+    assert _squash(value.group(1)) == '1v1'
+    assert _squash(value.group(2)) == label

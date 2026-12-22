@@ -7,7 +7,6 @@ which a serialized contender cannot reach. Every worker owns its app context.
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, UTC
-import os
 import threading
 import time
 from uuid import uuid4
@@ -47,24 +46,17 @@ from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import http_client, log_in_user
-from tests.integration import conftest as inherited
 
 
-DATABASE = 'byceps_test_prd_fixes'
 DENIED = 'A completed tournament can only be reopened by an administrator.'
 QUOTA = 'Too many open tournament requests.'
 _local = threading.local()
 
 
-def _verify_database_at_collection():
-    """Refuse BEFORE any inherited fixture can drop/create tables.
-
-    Do not override `database`: a second fixture would recreate the schema
-    halfway through the full suite and invalidate its session-scoped data.
-    """
-    database_config = inherited.database_config.__wrapped__()
-    assert os.environ.get('POSTGRES_DB') == DATABASE
-    assert database_config.database == DATABASE
+@pytest.fixture(scope='module', autouse=True)
+def _verify_database(database_config):
+    """Refuse to run against anything but a `byceps_test*` database."""
+    assert database_config.database.startswith('byceps_test')
     engine = create_engine(
         assemble_database_uri(database_config),
         connect_args={'connect_timeout': 5},
@@ -72,7 +64,8 @@ def _verify_database_at_collection():
     try:
         with engine.connect() as connection:
             assert (
-                connection.scalar(text('SELECT current_database()')) == DATABASE
+                connection.scalar(text('SELECT current_database()'))
+                == database_config.database
             )
             assert (
                 connection.scalar(text('SHOW transaction_isolation'))
@@ -82,15 +75,14 @@ def _verify_database_at_collection():
         engine.dispose()
 
 
-_verify_database_at_collection()
-
-
 def _limits():
     # Transaction-local settings disappear after rollback; acquisition hooks
     # call this again for every retry, not just at worker startup.
     db.session.execute(text("SET LOCAL lock_timeout = '8s'"))
     db.session.execute(text("SET LOCAL statement_timeout = '12s'"))
-    assert db.session.scalar(text('SELECT current_database()')) == DATABASE
+    assert db.session.scalar(text('SELECT current_database()')).startswith(
+        'byceps_test'
+    )
     assert (
         db.session.scalar(text('SHOW transaction_isolation'))
         == 'read committed'
@@ -580,8 +572,11 @@ def test_ffa_submission_cannot_confirm_peer_placements(
                 orga,
                 f'/lan-tournaments/orga/matches/{match.id}/submit_ffa_result',
                 {
-                    f'placement_{cid}': str(place)
-                    for cid, place in submitted.items()
+                    'comment': 'Results checked by the orga.',
+                    **{
+                        f'placement_{cid}': str(place)
+                        for cid, place in submitted.items()
+                    },
                 },
             ),
             release,
@@ -949,6 +944,7 @@ def test_invalid_date_precheck_returns_field_errors(
                 f'/lan-tournaments/for_party/{party.id}/create/validate',
                 data={
                     'name': f'Invalid date {uuid4()}',
+                    'category': 'FUN',
                     'contestant_type': 'SOLO',
                     'game_format': 'ONE_V_ONE',
                     'elimination_mode': 'SINGLE_ELIMINATION',
