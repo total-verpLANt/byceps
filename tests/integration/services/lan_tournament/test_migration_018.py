@@ -105,7 +105,9 @@ def _constraint_names(
         text(
             'SELECT conname FROM pg_constraint '
             'WHERE conrelid = CAST(:table_name AS regclass) '
-            'AND conname LIKE :name_pattern'
+            'AND conname LIKE :name_pattern '
+            # PostgreSQL 18 lists NOT NULL constraints here, too.
+            "AND contype <> 'n'"
         ),
         {'table_name': table_name, 'name_pattern': name_pattern},
     ).all()

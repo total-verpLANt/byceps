@@ -728,6 +728,16 @@ def row_ids(panel: str) -> list[str]:
     )
 
 
+def row_ids_of_all_pages(surface: Surface, query: str) -> set[str]:
+    found: set[str] = set()
+    for number in count(1):
+        page = surface.page(f'{query}&page={number}')
+        ids = row_ids(panel_of(page.get_data(as_text=True)))
+        if not ids:
+            return found
+        found.update(ids)
+
+
 def rows_of(panel: str) -> dict[str, str]:
     """Return the markup of each row by match ID, in page order."""
     found = re.findall(
@@ -2575,16 +2585,16 @@ def test_category_transport_preserves_filters_and_authorization(
 
     # The administrator's own `all` reads the party, by category: the
     # hidden tournaments of the category are there, the far ones never.
-    # Other worlds of this module share the party, so the rows are compared
-    # as sets that must contain ours, and must hold none of the other
-    # categories' or of the far ones.
+    # Other worlds share the party and can fill more than one page, so the
+    # rows of all pages are compared as sets that must contain ours, and must
+    # hold none of the other categories' or of the far ones.
     admin = surfaces('admin', cast.power)
     for category in CATEGORIES:
         query = f'scope=all&view=all&category={category.value}'
         panel, page, poll = read_both('admin all', admin, query, scoped=False)
         root = dom_of(panel)
         where = f'scope=all {category}'
-        rows = set(row_ids(panel))
+        rows = row_ids_of_all_pages(admin, query)
         mine = world.match_ids(category, 'all') | {
             str(world.hidden_due[category])
         }

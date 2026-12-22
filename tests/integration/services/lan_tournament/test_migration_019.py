@@ -87,6 +87,8 @@ def _schema_signature(connection) -> dict[str, object]:
             'SELECT conname, contype, pg_get_constraintdef(oid) '
             'FROM pg_constraint '
             'WHERE conrelid = CAST(:table_name AS regclass) '
+            # PostgreSQL 18 lists NOT NULL constraints here, too.
+            "AND contype <> 'n' "
             'ORDER BY conname'
         ),
         {'table_name': TABLE},

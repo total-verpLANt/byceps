@@ -278,26 +278,23 @@ def test_resume_hands_over_to_the_owner_and_delivers_each_invitation_once(
     monkeypatch.setattr(
         service, 'reconcile_match_invitations_flush', reconciled
     )
-    signals.tournament_status_changed.connect(
-        handlers._on_tournament_status_changed
+    # The application connects the handler. Do not disconnect it here: later
+    # tests need it.
+    assert handlers._on_tournament_status_changed in (
+        signals.tournament_status_changed.receivers_for(None)
     )
-    try:
-        # The pairing rows the engine would have written when the matches were set.
-        for match_id in match_ids:
-            repo.get_tournament_for_update(tournament_id)
-            repo.get_match_for_update(match_id)
-            assert repo.refresh_match_pairing_flush(
-                match_id, occurred_at=now
-            ).is_ok()
-        db.session.commit()
-        result = lifecycle.change_status(
-            tournament_id, TournamentStatus.ONGOING
-        )
-        assert result.is_ok(), result
-    finally:
-        signals.tournament_status_changed.disconnect(
-            handlers._on_tournament_status_changed
-        )
+    # The pairing rows the engine would have written when the matches were set.
+    for match_id in match_ids:
+        repo.get_tournament_for_update(tournament_id)
+        repo.get_match_for_update(match_id)
+        assert repo.refresh_match_pairing_flush(
+            match_id, occurred_at=now
+        ).is_ok()
+    db.session.commit()
+    result = lifecycle.change_status(
+        tournament_id, TournamentStatus.ONGOING
+    )
+    assert result.is_ok(), result
     # Only the owner's lifecycle reconcile ran: one per match, none from the handler.
     assert [c.args[0] for c in reconciled.call_args_list] == sorted(
         match_ids, key=str
