@@ -1,0 +1,5 @@
+/* Seat size on the hall plan; also read by the admin seat planner. */
+.area .seat {
+  height: 26px;
+  width: 26px;
+}

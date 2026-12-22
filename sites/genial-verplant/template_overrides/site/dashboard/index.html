@@ -1,0 +1,55 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% set current_page = 'dashboard' %}
+{% set page_title = _('Dashboard') %}
+
+{% block body %}
+
+  <h1 class="title">{{ _('Dashboard') }}</h1>
+
+{%- set chair_ticket_ids = get_pending_chair_ticket_ids() if get_pending_chair_ticket_ids is defined else [] %}
+{%- set stats = ticket_sale_stats if ticket_sale_stats is defined and ticket_sale_stats.tickets_max else none %}
+{%- if chair_ticket_ids %}
+  <aside class="gv-prompt" aria-label="{{ _('Chair information') }}">
+    <p><strong>{{ _('Chair information') }}</strong><span>{{ _('Not specified yet') }}{% if chair_ticket_ids|length > 1 %} ({{ chair_ticket_ids|length }} Tickets){% endif %}</span></p>
+    <a class="gv-btn gv-primary" href="{{ url_for('ticketing.index_mine', _anchor='ticket-' ~ chair_ticket_ids[0]) }}">{{ icon('chair') }} {{ _('Make selection') }}</a>
+  </aside>
+{%- elif not tickets and g.party and stats and stats.tickets_sold < stats.tickets_max %}
+  {%- set seats_left = stats.tickets_max - stats.tickets_sold %}
+  <aside class="gv-prompt" aria-label="Ticket">
+    <p><strong>Du hast noch kein Ticket.</strong><span>{% if seats_left == 1 %}1 Platz frei{% else %}{{ seats_left }} Plätze frei{% endif %}</span></p>
+    <a class="gv-btn gv-primary" href="{{ url_for('shop_order.order_form') }}">{{ icon('ticket') }} Tickets kaufen</a>
+  </aside>
+{%- endif %}
+
+  <div class="dashboard-items">
+
+    <div class="dashboard-item">
+{% include 'site/dashboard/_orders.html' %}
+    </div>
+
+    <div class="dashboard-item">
+{% include 'site/dashboard/_tickets.html' %}
+    </div>
+
+{%- if news_headlines is not none %}
+    <div class="dashboard-item">
+{% include 'site/dashboard/_news.html' %}
+    </div>
+{%- endif %}
+
+{%- if board_topics is not none %}
+    <div class="dashboard-item">
+{% include 'site/dashboard/_board.html' %}
+    </div>
+{%- endif %}
+
+{%- if guest_servers is not none %}
+    <div class="dashboard-item">
+{% include 'site/dashboard/_guest_servers.html' %}
+    </div>
+{%- endif %}
+
+  </div>
+
+{%- endblock %}

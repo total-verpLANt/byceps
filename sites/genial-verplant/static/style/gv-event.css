@@ -1,0 +1,369 @@
+/* Seating plan, tickets, orders and dashboard. */
+
+:root {
+  --gv-seat-free: #464744;
+}
+
+
+/* prompt */
+
+.gv-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 0 0 24px;
+  padding: 18px 20px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-left: 3px solid var(--gv-orange);
+  border-radius: var(--gv-radius);
+}
+
+.gv-copy .gv-prompt p {
+  margin: 0;
+}
+
+.gv-prompt strong {
+  display: block;
+  color: var(--gv-ink);
+  font-size: 1.12rem;
+}
+
+.gv-prompt a.gv-btn:hover {
+  color: var(--gv-on-orange);
+}
+
+
+/* hall plan */
+
+:where(.gv-bp-seating) .gv-copy {
+  max-width: none;
+}
+
+.gv-hall {
+  container-type: inline-size;
+}
+
+.gv-hall-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: clamp(24px, 4%, 64px);
+  align-items: start;
+}
+
+.gv-hall-info,
+.gv-hall-plan {
+  min-width: 0;
+}
+
+.gv-hall-info > * {
+  margin: 0 0 22px;
+}
+
+.gv-hall-info .gv-prompt {
+  margin-bottom: 22px;
+}
+
+.gv-lookup label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.gv-lookup > div {
+  display: flex;
+  gap: 9px;
+}
+
+.gv-lookup input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+}
+
+.gv-lookup .button,
+.gv-lookup .gv-btn {
+  flex: none;
+  min-width: 48px;
+}
+
+.gv-copy .gv-lookup .gv-btn {
+  min-height: 48px;
+}
+
+.gv-copy .gv-together p {
+  margin: 0 0 17px;
+}
+
+.gv-copy .gv-lookup p {
+  margin: 10px 0 0;
+  color: var(--gv-ink);
+  overflow-wrap: anywhere;
+}
+
+.gv-copy .gv-lookup p:empty {
+  margin: 0;
+}
+
+.gv-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.gv-zoom .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.gv-zoom-level {
+  min-width: 4.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-pan {
+  max-height: 85svh;
+  overflow: auto;
+  padding: 112px 16px 16px;
+  overscroll-behavior-x: contain;
+  background: var(--gv-paper);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+}
+
+.gv-pan .area {
+  margin: 0 auto;
+}
+
+@container (max-width: 720px) {
+  .gv-hall-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* seats */
+
+.seat {
+  background-color: var(--gv-seat-free);
+  box-shadow: 0 0 0 1px var(--gv-line-ui);
+  border-radius: 2px;
+}
+
+.seat:hover {
+  background-color: var(--gv-ink);
+}
+
+.seat--occupied {
+  background-color: var(--gv-orange);
+  box-shadow: 0 0 0 1px var(--gv-orange-hi);
+}
+
+.seat--managed {
+  background-color: var(--gv-info);
+  box-shadow: 0 0 0 1px var(--gv-info);
+}
+
+.seat--managed-current,
+.seat-with-tooltip:target .seat,
+.seat-with-tooltip.gv-found .seat {
+  background-color: var(--gv-ink) !important;
+}
+
+.seat-with-tooltip:target .seat,
+.seat-with-tooltip.gv-found .seat {
+  outline: 3px solid var(--gv-focus);
+  outline-offset: 2px;
+}
+
+.seat-with-tooltip:hover,
+.seat-with-tooltip.gv-found {
+  z-index: 2;
+}
+
+.seat-tooltip {
+  --bg-color: var(--gv-raise);
+  color: var(--gv-ink);
+  border-color: var(--gv-line-ui);
+  box-shadow: 0 12px 24px rgb(0 0 0 / 40%);
+  font-size: 0.85rem;
+  pointer-events: none;
+  zoom: calc(1 / var(--gv-zoom, 1));
+}
+
+.seat-tooltip .dimmed {
+  color: var(--gv-sub);
+}
+
+.seats-legend {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.seats-legend li {
+  gap: 9px;
+}
+
+.seats-legend .seat {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+
+/* managed tickets */
+
+.ticket-selector.button {
+  justify-content: space-between;
+  padding: 4px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.ticket,
+.ticket:hover {
+  border-color: transparent;
+  border-left-color: var(--gv-info);
+}
+
+.ticket:hover {
+  background: var(--gv-panel);
+}
+
+.ticket.ticket--current {
+  border-left-color: var(--gv-orange);
+}
+
+.gv-hall-tickets .ticket {
+  flex-direction: column;
+}
+
+.gv-hall-tickets .ticket > span {
+  width: auto;
+  margin: 0;
+  padding: 2px 0 0;
+}
+
+
+/* ticket cards */
+
+.ticket-grid {
+  margin: 0;
+}
+
+.ticket-grid > li {
+  width: 100%;
+  padding: 0 0 18px;
+  scroll-margin-top: 24px;
+}
+
+.ticket-grid > li:target .ticket-card {
+  border-color: var(--gv-orange);
+}
+
+.ticket-card {
+  width: 100%;
+  min-width: 0;
+}
+
+.ticket-card-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-code {
+  color: var(--gv-orange);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.ticket-icon {
+  color: var(--gv-sub);
+}
+
+@media (min-width: 641px) and (max-width: 980px) {
+  .ticket-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ticket-card .ticket-card-cell {
+    width: auto;
+    justify-content: flex-start;
+  }
+
+  .ticket-card .ticket-card-cell:nth-child(2n + 1) {
+    border-left-width: 0;
+  }
+
+  .ticket-card .ticket-card-cell:nth-child(n + 3) {
+    border-top-width: 1px;
+  }
+}
+
+
+/* orders */
+
+.gv-copy .product-image {
+  background-color: var(--gv-raise);
+  border-radius: var(--gv-radius);
+  max-width: 100%;
+}
+
+:where(.gv-bp-shop_order, .gv-bp-shop_orders) .gv-copy td .form-control {
+  width: 6em;
+  min-width: 4.5em;
+}
+
+:where(.gv-bp-shop_orders) .gv-copy .main-body-box {
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-shop_order, .gv-bp-shop_orders) .gv-copy :is(th, td).number {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+:where(.gv-bp-shop_orders) .gv-copy .row--space-between {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+
+/* dashboard */
+
+.dashboard-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 32px 48px;
+}
+
+.dashboard-item {
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--gv-line);
+}
+
+.gv-copy .dashboard-item h2 {
+  margin: 0 0 12px;
+  font-size: 1.45rem;
+}
+
+.dashboard-item-meta {
+  color: var(--gv-sub);
+  font-size: 0.8rem;
+}
+
+
+/* profile */
+
+.gv-chairs a {
+  color: var(--gv-orange);
+}

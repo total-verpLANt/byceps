@@ -1,0 +1,49 @@
+{%- macro icon(name) -%}
+<svg aria-hidden="true" class="gv-i"><use href="#gv-i-{{ name }}"/></svg>
+{%- endmacro -%}
+
+{#- zero-sized instead of hidden: filters in a display:none SVG do not apply -#}
+<svg class="gv-sprite" width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="gv-i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+<symbol id="gv-i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="gv-i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="gv-i-menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+<symbol id="gv-i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+<symbol id="gv-i-user" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21c0-9 15-9 15 0"/></symbol>
+<symbol id="gv-i-discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5 4.5Q7 3.5 9 3l.7 1.6q2.3-.4 4.6 0L15 3q2 .5 4 1.5c2.8 3.9 4.1 8 4 12.2a19 19 0 0 1-6.1 3.1l-1.3-2.1 2.2-1.2-.5-.4q-5.3 2.4-10.6 0l-.5.4 2.2 1.2-1.3 2.1Q3.5 18.8 1 16.7C.9 12.5 2.2 8.4 5 4.5ZM6.5 12a2 2.35 0 1 0 4 0 2 2.35 0 1 0-4 0m7 0a2 2.35 0 1 0 4 0 2 2.35 0 1 0-4 0"/></symbol>
+<symbol id="gv-i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h.15m3.85 0h.15m3.85 0h.15M8 17.5h.15m3.85 0h.15"/></symbol>
+<symbol id="gv-i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+<symbol id="gv-i-ticket" viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 0 1 1 1v3.5a2.5 2.5 0 0 0 0 5V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3.5a2.5 2.5 0 0 0 0-5V6a1 1 0 0 1 1-1Z"/><path d="M15 5v2m0 4v2m0 4v2"/></symbol>
+<symbol id="gv-i-plan" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h.1M11 8h6M7 12h.1M11 12h6M7 16h.1M11 16h4"/></symbol>
+<symbol id="gv-i-enter" viewBox="0 0 24 24"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7M3 12h12m-5-5 5 5-5 5"/></symbol>
+<symbol id="gv-i-flag" viewBox="0 0 24 24"><path d="M4 22V4c6-5 10 4 17-1v12c-7 5-11-4-17 1"/></symbol>
+<symbol id="gv-i-chair" viewBox="0 0 24 24"><path d="M5.5 10V6A3 3 0 0 1 8.5 3h7a3 3 0 0 1 3 3v4M4 18v3m16-3v3M6 14v-2a2 2 0 0 0-4 0v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-4 0v2Z"/></symbol>
+<symbol id="gv-i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8.5"/><path d="M10 2h4M12 2v3m6.3 2.5L20 5.7M12 9v5l3 2"/></symbol>
+<symbol id="gv-i-save" viewBox="0 0 24 24"><path d="M3 16v4h18v-4m-9-13v12m-5-5 5 5 5-5"/></symbol>
+<symbol id="gv-i-pause" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+<symbol id="gv-i-play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M6 3l15 9L6 21z"/></symbol>
+<symbol id="gv-i-replay" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.6 7.5"/></symbol>
+<symbol id="gv-i-adjust" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="gv-i-gamepad" viewBox="0 0 24 24">
+<path fill-rule="evenodd" d="M3 5h6v1h6V5h6v2h1v3h1v4h1v5h-2v1h-3v-1h-2v-2h-2v-1H9v1H7v2H5v1H2v-1H0v-5h1v-4h1V7h1zM5 8v2H3v2h2v2h2v-2h2v-2H7V8zm11 3h2v2h-2zm3-3h2v2h-2zm-6 2h-2v2h2z"/></symbol>
+<symbol id="gv-i-cup" viewBox="0 0 24 24">
+<path fill-rule="evenodd" d="M5 2h14v2h4v6h-2v2h-3v1h-2v2h-2v3h3v2h2v2H5v-2h2v-2h3v-3H8v-2H6v-1H3v-2H1V4h4zM3 6v3h2V6zm16 0v3h2V6zM8 5v5h2V5z"/></symbol>
+<symbol id="gv-i-cocktail" viewBox="0 0 24 24">
+<path fill-rule="evenodd" d="M1 5h12V3h2V1h4v2h2v2h2v3h-2v2h-3v2h-2v2h-2v2h-2v4h4v2H6v-2h4v-4H8v-2H6v-2H4v-2H2V7H1zm4 2v1h1v1h10V8h1V7zm11-4v2h3V3z"/></symbol>
+<symbol id="gv-i-stage" viewBox="0 0 24 24">
+<path fill-rule="evenodd" d="M12 1h7v1h2v2h1v2h1v5h-2v2h-2v2h-5v-1h-2v2h-2v2H8v2H6v2H2v-1H1v-4h2v-2h2v-2h2v-2h2V6h1V3h2zm-1 6v2h2v2h2v2h3v-2h-2V9h-2V7zm2-3v2h2v2h2v2h2V8h-2V6h-2V4z"/></symbol>
+<symbol id="gv-i-paddle" viewBox="0 0 24 24">
+<path fill-rule="evenodd" d="M4 3h2V2h7v1h2v2h2v3h1v4h-1v3h1v1h2v2h2v1h1v2h-2v2h-2v-1h-1v-2h-2v-2h-2v-1H8v-1H5v-2H3v-2H2v-2H1V6h1V5h2zm3 10v2h2v-2h2v-2h2V9h2V7h-2v2h-2v2H9v2zM1 18h1v-1h3v1h1v3H5v1H2v-1H1z"/></symbol>
+<symbol id="gv-i-die" viewBox="0 0 24 24">
+<path fill-rule="evenodd" d="M4 2h16v2h2v16h-2v2H4v-2H2V4h2zm2 4v3h3V6zm9 0v3h3V6zm-5 4v4h4v-4zm-4 5v3h3v-3zm9 0v3h3v-3z"/></symbol>
+<symbol id="gv-i-pc" viewBox="0 0 24 24">
+<path fill-rule="evenodd" d="M2 2h20v2h1v12h-2v1h-7v2h5v2H5v-2h5v-2H3v-1H1V4h1zm2 3v9h16V5zM6 7v2h2v2H6v1h3v-2h2V9H9V7zm6 4v1h5v-1z"/></symbol>
+<filter id="gv-decal" x="-25%" y="-25%" width="150%" height="150%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="4" result="edge"/>
+<feFlood flood-color="#f8f6e8" result="paper"/><feComposite in="paper" in2="edge" operator="in" result="outline"/>
+<feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="gv-brush"><feTurbulence type="fractalNoise" baseFrequency=".17" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.3" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="gv-grain" x="0%" y="0%" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".48 .62" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -7 0 0 2.38"/></filter>
+</defs>
+</svg>

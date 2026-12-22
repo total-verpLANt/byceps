@@ -1,0 +1,83 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/subnav.html' import render_subnav_for_menu_id %}
+{% from 'macros/user.html' import render_user_avatar, render_user_screen_name %}
+{% set current_page = 'orga_team' %}
+{% set page_title = _('Team') %}
+
+{% block subnav %}
+  {%- if subnav_menu_id|default %}
+{{ render_subnav_for_menu_id(subnav_menu_id, current_page) }}
+  {%- endif %}
+{% endblock %}
+
+{% block body %}
+
+  <h1 class="title">{{ page_title }}</h1>
+
+{{ render_snippet('orga_team_intro', ignore_if_unknown=True)|safe }}
+
+  {#- People in several teams arrive merged, their team names joined by ", ". #}
+  {%- set priority = ['Projektleitung', 'Catering', 'Cocktailbar', 'Sicherheit und Ordnung', 'Turniere', 'Technik', 'PR'] %}
+
+  {%- set all_orgas = [] %}
+  {%- for team_name, orgas in teams %}
+    {%- for orga in orgas %}{% set gv_added = all_orgas.append(orga) %}{% endfor %}
+  {%- endfor %}
+
+  {%- set seen = [] %}
+  {%- for orga in all_orgas %}
+    {%- for name in orga.team_name.split(', ') %}
+      {%- if name not in seen %}{% set gv_added = seen.append(name) %}{% endif %}
+    {%- endfor %}
+  {%- endfor %}
+
+  {%- set departments = [] %}
+  {%- for name in priority %}
+    {%- if name in seen %}{% set gv_added = departments.append(name) %}{% endif %}
+  {%- endfor %}
+  {%- for name in seen|sort %}
+    {%- if name not in priority %}{% set gv_added = departments.append(name) %}{% endif %}
+  {%- endfor %}
+
+  {%- for department in departments %}
+    {%- set members = [] %}
+    {%- for orga in all_orgas %}
+      {%- if department in orga.team_name.split(', ') %}{% set gv_added = members.append(orga) %}{% endif %}
+    {%- endfor %}
+
+  <div class="gv-crew-head">
+    <h2>{{ department }}</h2>
+    <span class="gv-crew-count">{{ ngettext('%(num)d Mitglied', '%(num)d Mitglieder', members|length) }}</span>
+  </div>
+  <ul class="gv-crew">
+    {%- for orga in members %}
+      {#- Duties are joined over non-empty values only, so they match the teams
+          by position just when both counts agree. #}
+      {%- set names = orga.team_name.split(', ') %}
+      {%- set duties = orga.duties.split(', ') if orga.duties else [] %}
+      {%- if names|length == 1 %}
+        {%- set duty = orga.duties %}
+      {%- elif duties|length == names|length %}
+        {%- set duty = duties[names.index(department)] %}
+      {%- else %}
+        {%- set duty = none %}
+      {%- endif %}
+    <li class="gv-crew-card">
+      <div class="gv-crew-portrait">{{ render_user_avatar(orga.user, size=96, orga=True) }}</div>
+      <div>
+        <span class="gv-crew-name">{{ render_user_screen_name(orga.user) }}</span>
+        {%- if orga.full_name %}
+        <span class="gv-crew-realname">{{ orga.full_name }}</span>
+        {%- endif %}
+        {%- if duty %}
+        <span class="gv-crew-duty">{{ duty }}</span>
+        {%- endif %}
+      </div>
+    </li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="dimmed">Noch keine Orgas eingetragen.</p>
+  {%- endfor %}
+
+{%- endblock %}

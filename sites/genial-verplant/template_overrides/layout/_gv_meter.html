@@ -1,0 +1,25 @@
+{#- Seat meter: 240 lights show the share of taken places. Rendered in its final
+    state, so it needs no script. -#}
+{%- macro meter(taken, total, label) -%}
+{%- set cells = 240 -%}
+{%- set share = taken / total if total > 0 else 0 -%}
+{%- set lit = (share * cells)|round|int -%}
+{%- if taken > 0 and lit == 0 -%}{%- set lit = 1 -%}{%- endif -%}
+{%- if taken < total and lit == cells -%}{%- set lit = cells - 1 -%}{%- endif -%}
+{%- set free = [total - taken, 0]|max -%}
+{%- set percent = ('%.1f'|format(taken * 100 / total if total > 0 else 0)).replace('.0', '').replace('.', ',') -%}
+<div class="gv-availability" data-gv-meter data-gv-taken="{{ taken }}" data-gv-total="{{ total }}">
+  <p class="gv-stat-head">
+    <span class="gv-occupied"><strong class="gv-filled">{{ taken }}</strong><span class="gv-of">/</span><strong>{{ total }}</strong><span class="gv-word">{{ label }}</span></span>
+  </p>
+  <div class="gv-matrix" role="meter" aria-label="{{ label }}" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ [taken, total]|min }}" aria-valuetext="{{ taken }} von {{ total }} {{ label }}">
+    {%- for bank in range(10) %}
+    <div class="gv-bank" aria-hidden="true">{% for led in range(24) %}<i{% if bank * 24 + led < lit %} class="gv-on"{% endif %}></i>{% endfor %}</div>
+    {%- endfor %}
+  </div>
+  <p class="gv-key">
+    <span class="gv-remaining">{% if free == 0 %}Kein Platz frei{% elif free == 1 %}1 Platz frei{% else %}{{ free }} Plätze frei{% endif %}</span>
+    <span class="gv-percent">{{ percent }} %</span>
+  </p>
+</div>
+{%- endmacro -%}

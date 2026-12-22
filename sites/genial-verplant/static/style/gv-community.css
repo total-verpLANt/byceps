@@ -1,0 +1,462 @@
+/* Community pages: forum, news, galleries, profiles, badges, attendees, team. */
+
+
+/* page headings and narrow forms */
+
+:is(.page-user, .page-user_profile-view) .gv-copy h2 {
+  margin-bottom: 12px;
+  font-size: 1.5rem;
+}
+
+:is(
+  .page-authn_password_request_reset,
+  .page-authn_password_update,
+  .page-board,
+  .page-guest_server,
+  .page-user,
+  .page-user-create,
+  .page-user_message
+)
+  .gv-copy
+  form[method='post']:not(.board-posting-create-form-inline) {
+  max-width: 46rem;
+}
+
+
+/* forum */
+
+.board-index-item-link {
+  color: var(--gv-ink);
+}
+
+.board-index-item-link:hover .board-index-item-title strong {
+  color: var(--gv-orange);
+}
+
+.board-index-item-title strong {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.board-index-item-meta {
+  color: var(--gv-sub);
+  font-size: 0.9rem;
+}
+
+.board-category-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+
+/* comments */
+
+.user-comment-main header {
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.user-comment-main .body {
+  background: var(--gv-paper);
+  overflow-wrap: anywhere;
+}
+
+.user-comment-meta-top a.user-comment-permalink {
+  color: var(--gv-sub);
+}
+
+.user-comment-actions .dropdown-toggle {
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.user-comment :is(blockquote, pre code) {
+  margin-left: 0;
+  border-width: 0 0 0 3px;
+  border-left-color: var(--gv-orange);
+}
+
+.user-comment pre code {
+  overflow-x: auto;
+}
+
+.user-comment .quote-intro {
+  color: var(--gv-sub);
+}
+
+.user-comment footer {
+  font-size: 0.8rem;
+}
+
+.button--reaction {
+  border-radius: var(--gv-radius);
+}
+
+.button--reaction[data-count='0'] {
+  opacity: 0.75;
+}
+
+.board-posting-create-form-inline textarea {
+  width: 100%;
+}
+
+
+/* news */
+
+.news-item {
+  max-width: 870px;
+  overflow-wrap: break-word;
+}
+
+.news-item h1.title {
+  margin: 0;
+  font-size: clamp(1.9rem, 3vw, 2.8rem);
+}
+
+.news-item h1.title a {
+  color: var(--gv-ink);
+}
+
+.news-item h1.title a:hover {
+  color: var(--gv-orange);
+}
+
+.news-item .meta {
+  margin-block: 0.6rem 1rem;
+  color: var(--gv-orange);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 1;
+}
+
+.news-item img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--gv-radius);
+}
+
+
+/* galleries */
+
+.gallery-covers {
+  --column-min-width: min(260px, 100%);
+}
+
+.gallery-images {
+  --column-min-width: 160px;
+  gap: 8px;
+}
+
+.gallery-cover {
+  overflow: hidden;
+  padding-bottom: 14px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  color: var(--gv-ink);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.gallery-cover:hover {
+  border-color: var(--gv-orange);
+}
+
+.gallery-cover-image,
+.gallery-cover-text {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+
+.gallery-cover-image img,
+.gallery-images img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s;
+}
+
+.gallery-images a {
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--gv-panel);
+  border-radius: var(--gv-radius);
+}
+
+.gallery-images img.framed,
+.gallery-cover-image img.framed {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+:is(.gallery-cover, .gallery-images a):hover img {
+  transform: scale(1.04);
+}
+
+
+/* avatars and badges */
+
+.avatar {
+  background: var(--gv-raise);
+}
+
+.user-badge {
+  background: var(--gv-panel);
+  border-radius: var(--gv-radius);
+}
+
+a.user-badge:hover {
+  border-color: var(--gv-orange);
+}
+
+.badge-title {
+  font-size: 1.1rem;
+}
+
+a.awardee:hover .avatar {
+  outline: 2px solid var(--gv-orange);
+}
+
+
+/* user profile */
+
+.user-profile {
+  gap: 0;
+  padding: 24px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+}
+
+.user-profile::before {
+  display: none;
+}
+
+.user-profile > .row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+}
+
+.user-profile-header-column {
+  justify-content: center;
+}
+
+.user-profile-header-cell-top:not(:has(*)) {
+  display: none;
+}
+
+.user-profile-header-cell-top.stats {
+  display: none;
+}
+
+.user-profile-header-cell-bottom {
+  height: auto;
+  padding: 0;
+  color: var(--gv-sub);
+  opacity: 1;
+}
+
+.user-profile .orgateam {
+  font-size: 1rem;
+}
+
+.user-profile .stats {
+  color: var(--gv-orange);
+  font: 400 2rem/1.1 var(--gv-heading);
+}
+
+.user-profile .stats-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.user-profile-detail-blocks > .block:not(:has(*)) {
+  display: none;
+}
+
+@media (min-width: 36rem) {
+
+  .user-profile-header-cell-top.stats {
+    display: block;
+  }
+
+}
+
+
+/* attendees */
+
+.attendee {
+  gap: 0.25rem;
+}
+
+.attendee-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.page-attendees .gv-copy form input[type='search'] {
+  max-width: 100%;
+}
+
+
+/* party history */
+
+.page-party_history .main-body-box h2.title {
+  margin-bottom: 8px;
+}
+
+.page-party_history h2.title a:hover {
+  color: var(--gv-orange);
+}
+
+.page-party_history .attendees {
+  margin: 0;
+  padding: 0;
+  line-height: 2;
+}
+
+
+/* guest servers */
+
+.page-guest_server .data-value {
+  overflow-wrap: anywhere;
+}
+
+
+/* team */
+
+.gv-crew-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 38px 0 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-crew-head h2 {
+  margin: 0;
+}
+
+.gv-crew-count {
+  color: var(--gv-sub);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.gv-crew {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gv-crew-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  overflow-wrap: anywhere;
+}
+
+.gv-crew-card > div {
+  min-width: 0;
+}
+
+.gv-crew-card .gv-crew-portrait {
+  flex: none;
+}
+
+.gv-crew-name {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.gv-crew-realname,
+.gv-crew-duty {
+  display: block;
+  color: var(--gv-sub);
+  font-size: 0.92rem;
+}
+
+.gv-crew-duty {
+  color: var(--gv-orange);
+  font-weight: 600;
+}
+
+
+/* narrow screens */
+
+@media (max-width: 980px) {
+
+  /* these tables fit the screen, so they keep their full-width layout */
+  :is(
+    .page-attendees,
+    .page-board,
+    .page-guest_server,
+    .page-news,
+    .page-user_badge
+  )
+    table.itemlist {
+    display: table;
+    overflow: visible;
+  }
+
+  :is(
+    .page-attendees,
+    .page-board,
+    .page-guest_server,
+    .page-news,
+    .page-user_badge
+  )
+    table.itemlist
+    :is(td, th) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+}
+
+@media (max-width: 770px) {
+
+  .gallery-images {
+    --column-min-width: 130px;
+  }
+
+  .user-profile {
+    padding: 16px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .gallery-cover-image img,
+  .gallery-images img {
+    transition: none;
+  }
+
+  :is(.gallery-cover, .gallery-images a):hover img {
+    transform: none;
+  }
+
+}

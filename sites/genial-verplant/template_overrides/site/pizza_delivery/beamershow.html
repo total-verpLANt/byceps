@@ -1,0 +1,55 @@
+{#- Standalone headband, embedded above the beamer show: one line, no site layout. -#}
+{%- set cap = 12 -%}
+{%- set more = [delivered_total - cap, 0]|max -%}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="10">
+  <title>{{ _('Pizza Delivery') }}</title>
+  <link rel="stylesheet" href="{{ url_for_site_file('style/gv-fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for_site_file('style/gv-base.css') }}">
+  <link rel="stylesheet" href="{{ url_for_site_file('style/gv-pizza.css') }}">
+  <link rel="icon" href="{{ url_for_site_file('style/favicon.ico') }}">
+</head>
+<body class="gv-pz-beamer">
+<div class="gv-pz-hb"><div class="gv-pz-hb-band">
+  <div class="gv-pz-hb-label">
+    <b>{{ _('Pizza') }}</b>
+    <span>{{ _('Ready for pickup') }} · {{ _('newest first') }}</span>
+  </div>
+  {%- if not entries %}
+  <p class="gv-pz-hb-empty"><span>{{ _('No deliveries have been called yet.') }}</span><span>{{ _('The first pizza is on its way.') }}</span></p>
+  {%- else %}
+  <ol class="gv-pz-hb-row">
+    {%- for entry in entries[:cap] %}
+    {%- set fresh = entry.id in fresh_ids %}
+    <li{% if fresh %} class="gv-pz-hb-fresh"{% endif %}><b>{{ entry.number }}</b>{% if fresh %}<i>{{ _('fresh') }}</i>{% endif %}</li>
+    {%- endfor %}
+  </ol>
+  <div class="gv-pz-hb-more" data-more="{{ more }}"{% if not more %} hidden{% endif %}>
+    <b>+{{ more }}</b>
+    <span><span>{{ _('more numbers') }}</span><span>{{ url_for('.board')[:-1] }}</span></span>
+  </div>
+  {%- endif %}
+</div></div>
+<script>
+  // Numbers that wrapped out of the band count towards the plate.
+  document.fonts.ready.then(function () {
+    var row = document.querySelector('.gv-pz-hb-row');
+    var plate = document.querySelector('.gv-pz-hb-more');
+    if (!row || !plate) { return; }
+    var base = Number(plate.dataset.more);
+    plate.hidden = false;
+    var top = row.firstElementChild.offsetTop;
+    var cut = Array.from(row.children).filter(function (li) { return li.offsetTop > top; }).length;
+    if (base + cut > 0) {
+      plate.querySelector('b').textContent = '+' + (base + cut);
+    } else {
+      plate.hidden = true;
+    }
+  });
+</script>
+</body>
+</html>
