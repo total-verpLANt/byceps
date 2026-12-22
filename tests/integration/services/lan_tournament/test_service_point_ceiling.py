@@ -27,6 +27,9 @@ from byceps.services.lan_tournament.models import (
     GameFormat,
     TournamentStatus,
 )
+from byceps.services.lan_tournament.models.validation_message import (
+    ValidationMessage,
+)
 from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
 
@@ -36,8 +39,15 @@ PARTY_ID = PartyID('lan-party-service-point-ceiling')
 CEILING = tournament_domain_service.MAX_POINTS_PER_PLACE
 MAX_PLACES = tournament_domain_service.MAX_POINT_TABLE_PLACES
 
-TOO_HIGH = f'Points may be at most {CEILING}.'
-TOO_LOW = f'Points may be at least {-CEILING}.'
+TOO_HIGH = ValidationMessage(
+    'Points may be at most %(max)s.', (('max', CEILING),)
+)
+TOO_LOW = ValidationMessage(
+    'Points may be at least %(min)s.', (('min', -CEILING),)
+)
+TOO_MANY_PLACES = ValidationMessage(
+    'At most %(max)s places.', (('max', MAX_PLACES),)
+)
 
 # fmt: off
 OUT_OF_RANGE_TABLES = [
@@ -173,7 +183,7 @@ def test_create_rejects_a_point_table_with_too_many_places(party, places):
     result = _create('Too long on create', [1] * places, creation_token=token)
 
     assert result.is_err()
-    assert result.unwrap_err() == f'At most {MAX_PLACES} places.'
+    assert result.unwrap_err() == TOO_MANY_PLACES
     assert tournament_service.find_tournament_by_creation_token(token) is None
     assert len(tournament_service.get_tournaments_for_party(PARTY_ID)) == before
 
@@ -186,7 +196,7 @@ def test_update_rejects_a_point_table_with_too_many_places(party, places):
     result = _update(tournament, [1] * places, name='Renamed by a bad update')
 
     assert result.is_err()
-    assert result.unwrap_err() == f'At most {MAX_PLACES} places.'
+    assert result.unwrap_err() == TOO_MANY_PLACES
     assert tournament_service.get_tournament(tournament.id) == before
     assert before.point_table == [10, 6, 3, 1]
     assert before.name == 'Too long on update'
@@ -287,7 +297,7 @@ def test_update_rejects_a_changed_legacy_table_above_the_place_limit(party):
     result = _update(tournament, [*legacy[:-1], 99])
 
     assert result.is_err()
-    assert result.unwrap_err() == f'At most {MAX_PLACES} places.'
+    assert result.unwrap_err() == TOO_MANY_PLACES
     assert tournament_service.get_tournament(tournament.id).point_table == (
         legacy
     )
