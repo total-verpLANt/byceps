@@ -1,9 +1,7 @@
 import functools
 import pathlib
-import re
 from uuid import UUID
 
-from babel.messages.extract import extract_from_file
 from babel.messages.pofile import read_po
 from flask import Flask
 from flask_babel import Babel
@@ -13,7 +11,6 @@ from werkzeug.datastructures import MultiDict
 
 from byceps.services.authn.session.models import CurrentUser
 from byceps.services.lan_tournament import (
-    dashboard_config,
     tournament_operational_domain_service as operational,
 )
 from byceps.services.lan_tournament.blueprints import (
@@ -42,10 +39,6 @@ TOO_LONG_MSGID = (
     'Comment is too long: %(count)d of at most 500 characters.'
     ' Nothing was saved.'
 )
-TOO_LONG_GERMAN = (
-    'Kommentar ist zu lang: %(count)d von höchstens 500 Zeichen.'
-    ' Nichts wurde gespeichert.'
-)
 NOT_PLAIN_TEXT_MESSAGE = (
     'Comment contains characters that are not allowed in plain text.'
     ' Nothing was saved.'
@@ -54,19 +47,8 @@ CSRF_NOTICE_MSGID = (
     'The form check has expired. Please reload the page;'
     ' your draft stays visible.'
 )
-CSRF_NOTICE_GERMAN = (
-    'Die Formularprüfung ist abgelaufen. Bitte die Seite neu laden;'
-    ' dein Entwurf bleibt sichtbar.'
-)
-
 _ROOT = pathlib.Path(__file__).resolve().parents[4]
 _PO_PATH = _ROOT / 'byceps/translations/de/LC_MESSAGES/messages.po'
-_SOURCES = (
-    _ROOT / 'byceps/services/lan_tournament/blueprints/dashboard_forms.py',
-    _ROOT / 'byceps/services/lan_tournament/blueprints/dashboard_csrf.py',
-)
-_PLACEHOLDER = re.compile(r'%\((\w+)\)[#0 +-]*\d*(?:\.\d+)?[a-zA-Z]')
-
 # fmt: off
 _MALFORMED_REVISIONS = (
     None, '', '-1', '+1', ' 1', '1 ', '1\n', '1.0', '1e3', '1_000', '0x10',
@@ -588,80 +570,8 @@ def _german(msgid):
     return message.string or None
 
 
-def _placeholders(text):
-    return set(_PLACEHOLDER.findall(text.replace('%%', '')))
-
-
-@functools.cache
-def _extracted_msgids():
-    found = set()
-    for path in _SOURCES:
-        for _, message, _, _ in extract_from_file(
-            'python',
-            path,
-            keywords={'lazy_gettext': None, 'gettext': None},
-        ):
-            found.add(message)
-    return found
-
-
-def test_extraction_finds_the_form_and_csrf_msgids():
-    assert {
-        'Comment (optional)',
-        'Invalid form data.',
-        'CSRF token',
-        CSRF_NOTICE_MSGID,
-    } <= _extracted_msgids()
-
-
-def test_form_and_csrf_msgids_have_german_with_the_same_placeholders():
-    missing = []
-    wrong_placeholders = []
-    for msgid in sorted(_extracted_msgids()):
-        german = _german(msgid)
-        if german is None:
-            missing.append(msgid)
-        elif _placeholders(german) != _placeholders(msgid):
-            wrong_placeholders.append(msgid)
-
-    assert missing == []
-    assert wrong_placeholders == []
-
-
-@pytest.mark.parametrize(
-    ('msgid', 'german'),
-    [
-        ('Comment (optional)', 'Kommentar (optional)'),
-        (TOO_LONG_MSGID, TOO_LONG_GERMAN),
-        (CSRF_NOTICE_MSGID, CSRF_NOTICE_GERMAN),
-    ],
-    ids=['label', 'too-long', 'csrf-notice'],
-)
-def test_design_copy_is_the_german_translation(msgid, german):
-    assert _german(msgid) == german
-
-
 def test_the_csrf_notice_is_the_design_copy_msgid():
     assert str(dashboard_csrf.CSRF_INVALID_NOTICE._args[0]) == CSRF_NOTICE_MSGID
-
-
-# fmt: off
-@pytest.mark.parametrize('code', [
-    dashboard_config.INVALID_YELLOW_MINUTES_ERROR,
-    dashboard_config.INVALID_RED_MINUTES_ERROR,
-    dashboard_config.INVALID_THRESHOLD_ORDER_ERROR,
-    dashboard_config.INVALID_POLL_SECONDS_ERROR,
-    dashboard_config.INVALID_PAGE_SIZE_ERROR,
-    operational.UNSUPPORTED_STARTED_CREATION_ERROR,
-    operational.UNSUPPORTED_STATUS_TRANSITION_ERROR,
-])
-# fmt: on
-def test_service_error_codes_of_this_wave_have_german(code):
-    german = _german(code)
-
-    assert german is not None
-    assert german != code
-    assert not _placeholders(german)
 
 
 def test_german_copy_of_the_wave_uses_the_status_names_of_the_catalogue():

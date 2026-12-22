@@ -1018,6 +1018,7 @@ def test_a_deleted_match_is_not_found(duel):
     'status, confirmed',
     [
         (ONGOING, True),
+        (TournamentStatus.PAUSED, True),
         (TournamentStatus.COMPLETED, False),
         (TournamentStatus.CANCELLED, False),
         (TournamentStatus.COMPLETED, True),

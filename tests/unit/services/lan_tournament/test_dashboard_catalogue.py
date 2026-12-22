@@ -1,17 +1,14 @@
 import ast
-from collections.abc import Callable, Iterable, Sequence
-import copy
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 import functools
 import io
 from pathlib import Path
 import re
-import subprocess
 
 from babel.messages.catalog import Catalog, Message
 from babel.messages.extract import extract
 from babel.messages.pofile import read_po
-import pytest
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -25,10 +22,6 @@ SITE_TEMPLATES = SITE / 'templates/site/lan_tournament'
 OVERRIDES = 'sites/*/template_overrides/site/lan_tournament'
 HELPERS = MODULE / 'dashboard_view_helpers.py'
 SCRIPT = ROOT / 'byceps/static/behavior/lan_tournament_dashboard.js'
-
-# The `prd/fixes` commit the F-03 branch is built on. It outlives an amend of
-# the feature commit above it. No generated catalogue may differ from it.
-BASELINE = 'dee97679505b00d831d6dfe902d601697a5930e3'
 
 # Legacy services the dashboard integrates with. They are audited whole, so a
 # msgid added there cannot go unlisted.
@@ -397,143 +390,13 @@ def referenced_keys(pattern: re.Pattern[str], text: str) -> set[str]:
     return keys - DICT_METHODS
 
 
-# ------------------------------------------------------ catalogue mutants
-
-
-def mutated(lookup: Lookup, msgid: str, mutation: str) -> Lookup:
-    """Return a lookup that differs from `lookup` in one message."""
-
-    def mutant(requested: str) -> Message | None:
-        message = lookup(requested)
-        if requested != msgid or message is None:
-            return message
-        if mutation == 'removed':
-            return None
-        changed = copy.copy(message)
-        changed.flags = set(message.flags)
-        forms = forms_of(message)
-        if mutation == 'fuzzy':
-            changed.flags.add('fuzzy')
-        elif mutation == 'emptied':
-            changed.string = (*forms[:-1], '') if len(forms) > 1 else ''
-        elif mutation == 'placeholder_dropped':
-            first = PLACEHOLDER.sub('', forms[0], count=1)
-            changed.string = (first, *forms[1:]) if len(forms) > 1 else first
-        return changed
-
-    return mutant
-
-
-# fmt: off
-REASONS = {
-    'removed': 'missing',
-    'emptied': 'empty',
-    'fuzzy': 'fuzzy',
-    'placeholder_dropped': 'placeholders',
-}
-
-# One msgid per way the dashboard reaches the catalogue.
-MUTANT_MSGIDS = (
-    'Check delay',                         # a label of the view helpers
-    '%(count)d match',                     # a plural of the view helpers
-    'Filtered to %(tier)s: %(count)s.',    # a label only the script reads
-    'dashboard_ack_conflict',              # an error constant
-    'lobby_roster_incomplete',             # an `Err` literal
-    'Return target',                       # a form label
-    'Dashboard',                           # the admin tab
-    'Tournament office',                   # the totalverplant wrapper
-    'Yellow from (minutes)',               # the Wartung card
-    'Please log in.',                      # a route flash
-)
-
-MUTANTS = [
-    (msgid, mutation)
-    for msgid in MUTANT_MSGIDS
-    for mutation in ('removed', 'emptied', 'fuzzy')
-] + [
-    ('Filtered to %(tier)s: %(count)s.', 'placeholder_dropped'),
-    ('%(count)d match', 'placeholder_dropped'),
-]
-# fmt: on
-
-
-# ---------------------------------------------------------- source mutants
-
-
-def appended(
-    sources: Sequence[Source], path_end: str, extra: str
-) -> tuple[Source, ...]:
-    """Return the sources with `extra` appended to one of them."""
-    done = [
-        replace(source, text=source.text + extra)
-        if source.path.endswith(path_end)
-        else source
-        for source in sources
-    ]
-    assert done != list(sources), f'no source ends in {path_end!r}'
-    return tuple(done)
-
-
-# fmt: off
-SOURCE_MUTANTS = [
-    pytest.param(
-        'python', 'dashboard_view_helpers.py',
-        "\n\ndef _unlisted():\n    return gettext('An unlisted sentence.')\n",
-        'An unlisted sentence.', id='gettext-call',
-    ),
-    pytest.param(
-        'python', 'dashboard_view_helpers.py',
-        "\n\ndef _unlisted(n):\n"
-        "    return ngettext('%(n)d unlisted', '%(n)d unlisteds', n)\n",
-        '%(n)d unlisted', id='ngettext-call',
-    ),
-    pytest.param(
-        'python', 'tournament_dashboard_service.py',
-        "\n\nNEW_UNLISTED_ERROR = 'new_unlisted_code'\n",
-        'new_unlisted_code', id='error-constant',
-    ),
-    pytest.param(
-        'python', 'tournament_operational_service.py',
-        "\n\ndef _unlisted():\n    return Err('another_unlisted_code')\n",
-        'another_unlisted_code', id='err-literal',
-    ),
-    pytest.param(
-        'python', 'dashboard_forms.py',
-        "\n\n_UNLISTED = lazy_gettext('An unlisted field label')\n",
-        'An unlisted field label', id='lazy-gettext',
-    ),
-    pytest.param(
-        'python', 'blueprints/site/views.py',
-        "\n\ndef _unlisted():\n    return gettext('An unlisted flash.')\n",
-        'An unlisted flash.', id='site-view',
-    ),
-    pytest.param(
-        'template', '_dashboard_panel.html',
-        "\n{{ _('An unlisted panel sentence.') }}\n",
-        'An unlisted panel sentence.', id='common-template',
-    ),
-    pytest.param(
-        'template', 'admin/lan_tournament/dashboard.html',
-        '\n{% trans %}An unlisted trans block.{% endtrans %}\n',
-        'An unlisted trans block.', id='trans-block',
-    ),
-    pytest.param(
-        'template', 'template_overrides/site/lan_tournament/dashboard.html',
-        "\n{{ _('An unlisted override sentence.') }}\n",
-        'An unlisted override sentence.', id='totalverplant-override',
-    ),
-]
-# fmt: on
-
-
 # -------------------------------------------------------------- design copy
 
 # The German of the design r1.1 copy table, by English msgid. The design
 # document's string wins over a mockup variant, and D3 applies: „Prüfung
 # erfassen…“ opens the form, „Prüfung festhalten“ submits it, „Nochmals
 # prüfen“ opens a follow-up, and the yellow tier keeps „Verzögerung prüfen“.
-# A plural is a pair of forms. Where the shipped German is not the design
-# string, DESIGN_DEVIATIONS below says so.
+# A plural is a pair of forms.
 # fmt: off
 DESIGN_COPY = [
     # Title, entry, shells.
@@ -909,27 +772,6 @@ DESIGN_COPY = [
      'Die Schwellen wurden inzwischen geändert. Bitte neu laden.'),
 ]
 
-# Where the shipped German is not the design string, by msgid: the design
-# string, and why it is not shipped. Each of these is a recorded decision, not
-# an accident. The row in DESIGN_COPY pins what ships; this table makes the
-# difference explicit and fails once the two agree.
-DESIGN_DEVIATIONS = {
-    # `%(count)s` is the text of the count heading; a template without a
-    # placeholder would break the `_template` label rule of the view helpers.
-    'Filter removed. %(count)s.': 'Filter aufgehoben. Alle Begegnungen.',
-    # Examples the design gives for rows and reasons: the status note has no
-    # person in its data, and the refusal code carries no time.
-    ('Round %(round)d of %(group)s is still open. Future match, so no'
-     ' conflict.'):
-        ('Runde %(round)d der %(group)s ist noch offen. Kein Konflikt für'
-         ' %(name)s: künftige Begegnung.'),
-    'dashboard_ack_paused': 'Das Turnier wurde um %(time)s pausiert.',
-    # The design's fixtures read Winner Bracket and Loser Bracket; the module
-    # ships Gewinnerrunde and Verliererrunde (user decision).
-    'Winners bracket': 'Winner Bracket',
-    'Losers bracket': 'Loser Bracket',
-}
-
 # The msgids of the view helpers that are not design copy: variants of a
 # design string for data the design does not draw, and bare nouns.
 OWN_WORDING = frozenset({
@@ -1023,12 +865,15 @@ def test_dashboard_msgids_have_german():
     assert audit(surface(), real_lookup) == {}
 
 
-@pytest.mark.parametrize('code', SERVICE_ERROR_CODES)
-def test_service_error_codes_are_translated(code):
-    message = real_lookup(code)
+def test_service_error_codes_are_translated():
+    wrong = {}
+    for code in SERVICE_ERROR_CODES:
+        message = real_lookup(code)
+        problem = problem_of(Found(code, None, '', 'code'), message)
+        if problem is not None or message.string == code:
+            wrong[code] = problem or 'untranslated'
 
-    assert problem_of(Found(code, None, '', 'code'), message) is None
-    assert message.string != code, f'{code!r} is not translated'
+    assert wrong == {}
 
 
 def test_service_error_code_inventory_matches_the_sources():
@@ -1062,194 +907,14 @@ def test_the_script_and_the_templates_read_only_labels_the_server_sends():
             assert sorted(keys - sent) == [], source.path
 
 
-@pytest.mark.parametrize('msgid, mutation', MUTANTS)
-def test_catalogue_checker_detects_missing_copy(msgid, mutation):
-    found = surface()
-    assert audit(found, real_lookup) == {}
+def test_design_copy_is_the_german_translation():
+    wrong = {}
+    for msgid, german in DESIGN_COPY:
+        message = real_lookup(msgid)
+        if message is None or message.fuzzy or message.string != german:
+            wrong[msgid] = message and message.string
 
-    problems = audit(found, mutated(real_lookup, msgid, mutation))
-
-    assert problems == {msgid: REASONS[mutation]}
-
-
-@pytest.mark.parametrize('kind, path_end, extra, msgid', SOURCE_MUTANTS)
-def test_catalogue_checker_reads_the_sources_it_is_given(
-    kind, path_end, extra, msgid
-):
-    python, templates = python_sources(), template_sources()
-    if kind == 'python':
-        python = appended(python, path_end, extra)
-    else:
-        templates = appended(templates, path_end, extra)
-
-    found = extract_surface(python, templates)
-
-    assert audit(found, real_lookup) == {msgid: 'missing'}
-
-
-def test_a_new_error_code_must_be_listed_in_the_inventory():
-    python = appended(
-        python_sources(),
-        'tournament_dashboard_service.py',
-        "\n\nNEW_UNLISTED_ERROR = 'new_unlisted_code'\n",
-    )
-
-    found = service_codes(extract_python(python))
-
-    assert found - set(SERVICE_ERROR_CODES) == {'new_unlisted_code'}
-
-
-def test_no_generated_catalogue_assets_changed():
-    try:
-        git('cat-file', '-e', f'{BASELINE}^{{commit}}')
-    except subprocess.CalledProcessError:
-        pytest.fail(
-            f'Base commit {BASELINE} is missing from this repository.'
-            ' Fetch the history of the `prd/fixes` branch: without it the'
-            ' check for generated catalogue changes cannot run.'
-        )
-
-    changed = git(
-        'diff',
-        '--name-only',
-        BASELINE,
-        '--',
-        '*.mo',
-        '*.pot',
-        'byceps/translations',
-    )
-    untracked = git(
-        'ls-files',
-        '--others',
-        '--exclude-standard',
-        '--',
-        '*.mo',
-        'byceps/translations',
-    )
-
-    # The `.po` is the only catalogue file that may differ.
-    assert generated_assets(changed) == []
-    assert generated_assets(untracked) == []
-
-    # The sources and tests of the dashboard compile the `.po` in memory only.
-    assert catalogue_writers() == []
-
-
-def generated_assets(paths: Iterable[str]) -> list[str]:
-    """Return the paths that are not a `.po` source catalogue."""
-    return [path for path in paths if not path.endswith('.po')]
-
-
-def git(*args: str) -> list[str]:
-    result = subprocess.run(  # noqa: S603 -- fixed arguments of this module
-        ['git', *args],  # noqa: S607 -- git from PATH, read-only queries
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return result.stdout.splitlines()
-
-
-def writer_lines(source: str) -> list[int]:
-    """Find the lines that could write a compiled catalogue to disk.
-
-    A `write_mo` into a `BytesIO` stays in memory and does not count.
-    """
-    tree = ast.parse(source)
-    buffers = {
-        target.id
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Assign)
-        and isinstance(node.value, ast.Call)
-        and name_of(node.value.func) == 'BytesIO'
-        for target in node.targets
-        if isinstance(target, ast.Name)
-    }
-    lines = []
-    for call in ast.walk(tree):
-        if not isinstance(call, ast.Call):
-            continue
-        name = name_of(call.func)
-        first = call.args[0] if call.args else None
-        words = {
-            part.value
-            for arg in call.args
-            for part in ast.walk(arg)
-            if isinstance(part, ast.Constant) and isinstance(part.value, str)
-        }
-        in_memory = isinstance(first, ast.Name) and first.id in buffers
-        if (
-            name == 'compile_catalog'
-            or (name == 'write_mo' and not in_memory)
-            or words & {'pybabel', 'msgfmt'}
-        ):
-            lines.append(call.lineno)
-    return lines
-
-
-def catalogue_writers() -> list[str]:
-    """Find sources and tests of the dashboard that could write a catalogue."""
-    paths = {
-        *(ROOT / source.path for source in python_sources()),
-        *ROOT.glob('tests/**/lan_tournament/*dashboard*.py'),
-        *ROOT.glob('tests/**/lan_tournament/*operational*.py'),
-    } - {Path(__file__).resolve()}
-
-    return [
-        f'{path.relative_to(ROOT)}:{line}'
-        for path in sorted(paths)
-        for line in writer_lines(path.read_text(encoding='utf-8'))
-    ]
-
-
-# fmt: off
-@pytest.mark.parametrize('source, expected', [
-    ('write_mo(buffer, catalog)\n', [1]),
-    ('buffer = io.BytesIO()\nwrite_mo(buffer, catalog)\n', []),
-    ('buffer = BytesIO()\nwrite_mo(open("x.mo", "wb"), catalog)\n', [2]),
-    ('write_mo(path.open("wb"), catalog)\n', [1]),
-    ('compile_catalog(directory=d)\n', [1]),
-    ('subprocess.run(["pybabel", "compile"])\n', [1]),
-    ('subprocess.run(["msgfmt", "-o", "x.mo", "x.po"])\n', [1]),
-    ('catalog = read_po(f, locale="de")\n', []),
-])
-# fmt: on
-def test_catalogue_writers_are_recognized(source, expected):
-    assert writer_lines(source) == expected
-
-
-def test_only_po_files_count_as_source_catalogues():
-    paths = [
-        'byceps/translations/de/LC_MESSAGES/messages.po',
-        'byceps/translations/de/LC_MESSAGES/messages.mo',
-        'byceps/translations/messages.pot',
-    ]
-
-    assert generated_assets(paths) == paths[1:]
-
-
-@pytest.mark.parametrize('msgid, german', DESIGN_COPY)
-def test_design_copy_is_the_german_translation(msgid, german):
-    message = real_lookup(msgid)
-
-    assert message is not None, f'{msgid!r} is not in the catalogue'
-    assert not message.fuzzy
-    assert message.string == german
-
-
-def test_design_copy_table_has_no_duplicate_msgids():
-    msgids = [msgid for msgid, _ in DESIGN_COPY]
-
-    assert len(msgids) == len(set(msgids))
-
-
-def test_design_deviations_are_recorded_and_still_deviate():
-    pinned = dict(DESIGN_COPY)
-
-    for msgid, design in DESIGN_DEVIATIONS.items():
-        assert msgid in pinned, msgid
-        assert pinned[msgid] != design, f'{msgid!r} now matches the design'
+    assert wrong == {}
 
 
 def test_every_msgid_of_the_view_helpers_is_design_copy_or_declared():

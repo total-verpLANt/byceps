@@ -252,10 +252,10 @@ KIND_TESTS = {
     ],
     'acks': [
         ('unit', 'test_operational_repository.py', 'test_acks_are_episode_revision_unique'),
-        ('unit', 'test_dashboard_acknowledgement.py', 'test_ack_audit_failure_rolls_back_every_fact'),
+        ('integration', 'test_dashboard_acknowledgement.py', 'test_ack_audit_failure_rolls_back_every_fact'),
     ],
     'pins': [
-        ('unit', 'test_dashboard_pins.py', 'test_pin_cannot_change_match_clock_or_last_change'),
+        ('integration', 'test_dashboard_pins.py', 'test_pin_cannot_change_match_clock_or_last_change'),
     ],
     'thresholds': [
         ('unit', 'test_operational_repository.py', 'test_party_threshold_row_checks_and_cas'),

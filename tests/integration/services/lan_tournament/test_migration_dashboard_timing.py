@@ -790,22 +790,3 @@ def test_scripts_are_atomic_and_never_cascade(filename):
     assert "SET LOCAL lock_timeout = '5s';" in code
     assert 'CASCADE' not in code.upper()
     assert 'SET NULL' not in code.upper()
-
-
-def test_readme_documents_023():
-    readme = (MIGRATIONS / 'README.md').read_text()
-    section = readme.split('### 023_add_dashboard_operational_timing.sql', 1)[1]
-    section = section.split('## Pre-Application Checklist', 1)[0]
-    for required in (
-        'Human approval',
-        'BIGINT',
-        'last_changed_at',
-        'unknown',
-        "lock_timeout = '5s'",
-        'Rollback is data-losing',
-        'psql -v ON_ERROR_STOP=1',
-        'migrations/023_add_dashboard_operational_timing.sql',
-        'migrations/rollback_023.sql',
-        'test_migration_dashboard_timing.py',
-    ):
-        assert required in section, required

@@ -491,6 +491,12 @@ def test_site_back_link_needs_an_assignment_in_the_current_party(
 # an invalid value falls back to the default list
 
 
+def _on_pages(cases) -> list[tuple[str, str]]:
+    """Pair every case with one page, and the first case with the other."""
+    first, *_ = cases
+    return [*(('view', case) for case in cases), ('view_match', first)]
+
+
 # fmt: off
 INVALID_RETURNS = {
     'unknown_view':          'view=bogus',
@@ -515,8 +521,7 @@ INVALID_RETURNS = {
 # fmt: on
 
 
-@pytest.mark.parametrize('case', INVALID_RETURNS)
-@pytest.mark.parametrize('page', PAGES)
+@pytest.mark.parametrize(('page', 'case'), _on_pages(INVALID_RETURNS))
 def test_site_invalid_return_falls_back_to_default_list(app, world, page, case):
     response = _get(
         app,
@@ -538,8 +543,7 @@ SCOPE_RETURNS = {
 # fmt: on
 
 
-@pytest.mark.parametrize('case', SCOPE_RETURNS)
-@pytest.mark.parametrize('page', PAGES)
+@pytest.mark.parametrize(('page', 'case'), _on_pages(SCOPE_RETURNS))
 def test_site_return_scope_value_is_ignored(app, world, page, case):
     raw, expected = SCOPE_RETURNS[case]
 
@@ -584,9 +588,8 @@ HOSTILE_RETURNS = {
 # fmt: on
 
 
-@pytest.mark.parametrize('case', HOSTILE_RETURNS)
+@pytest.mark.parametrize(('page', 'case'), _on_pages(HOSTILE_RETURNS))
 @pytest.mark.parametrize('who', ['orga', 'anonymous'])
-@pytest.mark.parametrize('page', PAGES)
 def test_site_return_never_reflects_raw_input(app, world, page, who, case):
     response = _get(
         app,

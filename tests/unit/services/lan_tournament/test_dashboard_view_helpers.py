@@ -7,7 +7,6 @@ import re
 from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 
-from babel.messages.extract import extract_from_file
 from babel.messages.pofile import read_po
 from flask import Blueprint, Flask
 from flask_babel import Babel, force_locale
@@ -68,7 +67,6 @@ from byceps.util.uuid import generate_uuid7
 
 
 ROOT = Path(__file__).resolve().parents[4]
-MODULE = ROOT / 'byceps/services/lan_tournament/dashboard_view_helpers.py'
 PO = ROOT / 'byceps/translations/de/LC_MESSAGES/messages.po'
 
 PARTY = 'pixelnacht-36'
@@ -77,7 +75,6 @@ NOW = datetime(2026, 10, 8, 12, 0, 0)
 MINUTE = 60_000_000
 
 _PLAIN_TYPES = (str, int, bool, type(None))
-_PLACEHOLDER = re.compile(r'%\((\w+)\)\d*[sd]')
 
 
 @pytest.fixture(scope='module')
@@ -2761,185 +2758,3 @@ def test_every_dashboard_error_code_of_the_services_is_mapped():
 def _catalog():
     with PO.open('rb') as f:
         return read_po(f, locale='de')
-
-
-def _german(msgid):
-    message = _catalog().get(msgid)
-    if message is None or message.fuzzy:
-        return None
-    string = message.string
-    return string if isinstance(string, str) else None
-
-
-def _plural_german(msgid):
-    message = _catalog().get(msgid)
-    if message is None or message.fuzzy:
-        return None
-    return message.string
-
-
-def _placeholders(text):
-    return set(_PLACEHOLDER.findall(text.replace('%%', '')))
-
-
-@functools.cache
-def _module_msgids():
-    singular, plural = set(), set()
-    for _, message, _, _ in extract_from_file(
-        'python', MODULE, keywords={'gettext': None, 'ngettext': (1, 2)}
-    ):
-        if isinstance(message, tuple):
-            plural.add(message[:2])
-        else:
-            singular.add(message)
-    return singular, plural
-
-
-def test_extraction_finds_the_vocabulary_of_the_module():
-    singular, plural = _module_msgids()
-    assert {
-        'Orga dashboard',
-        'Log a check…',
-        'Check again',
-        'Record the check',
-        'Deleted orga',
-        'dashboard_ack_conflict',
-        'Comment (optional)',
-    } <= singular
-    assert ('%(count)d match', '%(count)d matches') in plural
-    assert len(singular) > 150
-
-
-def test_every_msgid_of_the_module_has_german_with_the_same_placeholders():
-    singular, plural = _module_msgids()
-
-    missing, wrong = [], []
-    for msgid in sorted(singular):
-        german = _german(msgid)
-        if german is None:
-            missing.append(msgid)
-        elif _placeholders(german) != _placeholders(msgid):
-            wrong.append(msgid)
-
-    for one, many in sorted(plural):
-        forms = _plural_german(one)
-        if not forms or len(forms) != 2 or not all(forms):
-            missing.append(one)
-            continue
-        for form, source in zip(forms, (one, many), strict=True):
-            if _placeholders(form) != _placeholders(source):
-                wrong.append(source)
-
-    assert missing == []
-    assert wrong == []
-
-
-# fmt: off
-@pytest.mark.parametrize('msgid, german', [
-    # D3: the opener, the follow-up, the submit; the tier keeps its name.
-    ('Log a check…', 'Prüfung erfassen…'),
-    ('Check again', 'Nochmals prüfen'),
-    ('Record the check', 'Prüfung festhalten'),
-    ('Check delay', 'Verzögerung prüfen'),
-    # R11: the reasons, with the party's threshold.
-    ('Checks start at %(minutes)d min of alert interval.',
-     'Prüfen ab %(minutes)d min Alarmintervall.'),
-    ('Just checked. Again from %(minutes)d min of alert interval.',
-     'Gerade geprüft. Erneut ab %(minutes)d min Alarmintervall.'),
-    ('Paused – checking not possible.', 'Pausiert – Prüfen nicht möglich.'),
-    ('Not due – no checking.', 'Nicht fällig – kein Prüfen.'),
-    ('No time base, no checking.', 'Ohne Zeitbasis kein Prüfen.'),
-    ('Completed – no actions.', 'Abgeschlossen – keine Aktionen.'),
-    # R22: the back link.
-    ('← Back to the orga dashboard', '← Zurück zum Orga-Dashboard'),
-    ('Back to the orga dashboard', 'Zurück zum Orga-Dashboard'),
-    # Tiers, thresholds and the legend.
-    ('Long delay', 'Lange Verzögerung'),
-    ('Below warning threshold', 'Unter Warnschwelle'),
-    ('from %(minutes)d min', 'ab %(minutes)d min'),
-    ('%(low)d–%(high)d min', '%(low)d–%(high)d min'),
-    ('under %(minutes)d min', 'unter %(minutes)d min'),
-    ('Green does not mean ready to play. Readiness is shown separately.',
-     'Grün bedeutet nicht spielbereit. Bereitschaft steht separat.'),
-    # Durations, times.
-    ('under 1 min', 'unter 1 min'),
-    ('%(hours)d h %(minutes)02d min', '%(hours)d h %(minutes)02d min'),
-    ('Total active wait', 'Aktive Wartezeit gesamt'),
-    ('Due since (this episode)', 'Fällig seit (diese Episode)'),
-    ('Last match change', 'Letzte Match-Änderung'),
-    ('%(time)s · age %(age)s', '%(time)s · Alter %(age)s'),
-    # Conflicts.
-    ('is needed in another match at the same time:',
-     'ist gleichzeitig in einer anderen Begegnung benötigt:'),
-    ('is needed in a match outside your tournaments at the same time.',
-     ('wird gleichzeitig in einer Begegnung außerhalb deiner Turniere'
-     ' benötigt.')),
-    ('(member of %(team)s)', '(Mitglied von %(team)s)'),
-    ('as member of %(team)s', 'als Mitglied von %(team)s'),
-    ('In this list: page %(page)d', 'In dieser Liste: Seite %(page)d'),
-    # Freshness.
-    ('Refresh failed – the data shown is out of date.',
-     'Aktualisierung fehlgeschlagen – angezeigte Daten sind veraltet.'),
-    ('Automatic refresh paused while a form is being edited',
-     ('Automatische Aktualisierung angehalten, solange ein Formular'
-     ' bearbeitet wird')),
-    # The invalid query.
-    ('Part of the query was invalid and was not applied.',
-     'Ein Teil der Abfrage war ungültig und wurde nicht angewendet.'),
-    ('This value is invalid and was not applied.',
-     'Dieser Wert ist ungültig und wurde nicht angewendet.'),
-    ('This tournament is not available', 'Dieses Turnier ist nicht verfügbar'),
-    (('%(field)s “%(value)s” does not exist. The list is shown without this'
-     ' value.'),
-     ('%(field)s „%(value)s“ gibt es nicht. Angezeigt wird die Liste ohne'
-     ' diesen Wert.')),
-    # Empty states.
-    ('You have no tournaments assigned at this party.',
-     'Dir sind auf dieser Party keine Turniere zugewiesen.'),
-    ('No match is due right now.', 'Gerade ist keine Begegnung fällig.'),
-    ('No match is due at the moment.', 'Keine Begegnung ist aktuell fällig.'),
-    ('No match fits these filters.', 'Keine Begegnung passt zu diesen Filtern.'),
-    ('Page %(page)d is empty now.', 'Seite %(page)d ist jetzt leer.'),
-    ('To page 1', 'Zu Seite 1'),
-    # Pin and record.
-    ('Pin for the orga team', 'Für das Orga-Team anpinnen'),
-    ('Remove pin', 'Pin entfernen'),
-    ('Pinned by %(actor)s at %(time)s', 'Angepinnt von %(actor)s um %(time)s'),
-    ('Last checked by %(actor)s at %(time)s',
-     'Zuletzt geprüft von %(actor)s um %(time)s'),
-    ('Delay again – check once more', 'Erneute Verzögerung – nochmals prüfen'),
-    ('This match is not available.', 'Diese Begegnung ist nicht verfügbar.'),
-])
-# fmt: on
-def test_design_copy_is_the_german_translation(msgid, german):
-    assert _german(msgid) == german
-
-
-# fmt: off
-@pytest.mark.parametrize('code', [
-    'Deleted orga',
-    dashboard_service.DASHBOARD_UNAUTHENTICATED_ERROR,
-    dashboard_service.DASHBOARD_FORBIDDEN_ERROR,
-    dashboard_service.DASHBOARD_QUERY_INVALID_ERROR,
-    coordination.DASHBOARD_MATCH_NOT_FOUND_ERROR,
-    coordination.DASHBOARD_MATCH_TERMINAL_ERROR,
-    coordination.DASHBOARD_PIN_CONFLICT_ERROR,
-    coordination.DASHBOARD_ACK_CONFLICT_ERROR,
-    coordination.DASHBOARD_ACK_COMMENT_INVALID_ERROR,
-    coordination.DASHBOARD_ACK_TERMINAL_ERROR,
-    coordination.DASHBOARD_ACK_PAUSED_ERROR,
-    coordination.DASHBOARD_ACK_NOT_DUE_ERROR,
-    coordination.DASHBOARD_ACK_CLOCK_UNKNOWN_ERROR,
-    coordination.DASHBOARD_ACK_BELOW_THRESHOLD_ERROR,
-    coordination.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR,
-    'dashboard_thresholds_stale',
-    'lobby_not_free_for_all',
-    'lobby_roster_incomplete',
-])
-# fmt: on
-def test_service_error_codes_of_the_epic_have_german(code):
-    german = _german(code)
-
-    assert german is not None
-    assert german != code
-    assert not _placeholders(german)

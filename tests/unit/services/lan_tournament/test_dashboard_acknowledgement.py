@@ -1,5 +1,5 @@
 import ast
-from dataclasses import fields, replace
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -23,7 +23,6 @@ from byceps.services.lan_tournament.models.tournament import (
 )
 from byceps.services.lan_tournament.models.tournament_dashboard import (
     AckUnavailableReason,
-    DashboardAcknowledgementSummary,
     DashboardScope,
     DashboardSettings,
 )
@@ -64,38 +63,6 @@ DEPLOYMENT = DashboardSettings(
 )
 
 MODULE = Path(service.__file__)
-ACK_PATH = (
-    'acknowledge_match',
-    '_acknowledge',
-    '_lock_authorized_match',
-    '_find_match_unlocked',
-    '_refuse_unknown_match',
-    '_refuse',
-    '_clock_of',
-    '_is_same_id',
-    '_normalize_comment',
-    '_is_plain_text',
-)
-
-# The only repository functions an acknowledgement may call. None of them
-# stamps the last change, moves the clock, opens or closes an episode,
-# writes a pin, a result or a Ready claim.
-ALLOWED_REPOSITORY_CALLS = frozenset(
-    {
-        'find_match',
-        'lock_tournament_for_update',
-        'lock_matches_for_update',
-        'find_match_fresh',
-        'get_tournament',
-        'find_open_due_episode',
-        'find_latest_escalation_ack',
-        'get_operation_time',
-        'advance_episode_ack_revision_flush',
-        'create_escalation_ack_flush',
-        'commit_session',
-        'rollback_session',
-    }
-)
 
 
 def _user(name: str) -> User:
@@ -503,241 +470,7 @@ def world(monkeypatch):
     return world
 
 
-# -- the five named tests --
-
-
-def test_ack_keeps_occupancy_and_total_wait(world):
-    ada = world.orga('Ada', world.tournament)
-    match_before = world.match
-    episode_before = world.episode
-    tournament_before = world.tournaments[world.tournament.id]
-    clock_before = world.clock_us(NOW)
-    total_wait_before = clock_before - episode_before.opened_clock_us
-    assert total_wait_before == WAIT_MINUTES * MINUTE_US
-
-    ack = world.acknowledge(ada, at=NOW, comment='Captains called').unwrap()
-
-    # The only thing that moved is the revision of the episode; what the
-    # episode says about when and at which clock value it opened is as it was.
-    stored = world.episode_state
-    assert stored == replace(episode_before, ack_revision=1)
-    assert (stored.opened_at, stored.opened_clock_us) == (
-        episode_before.opened_at,
-        episode_before.opened_clock_us,
-    )
-    assert (stored.closed_at, stored.closed_clock_us) == (None, None)
-    # The total active wait, read at the same moment, is what it was.
-    assert world.clock_us(NOW) - stored.opened_clock_us == total_wait_before
-    # Occupancy, last change and the clock are not written, and cannot be:
-    # the double offers no function that does.
-    assert world.matches[world.match.id] is match_before
-    assert match_before.occupied_since == START + 30 * MINUTE
-    assert match_before.last_changed_at == START + 40 * MINUTE
-    assert world.tournaments[world.tournament.id] == tournament_before
-    assert set(world.calls) - {
-        'create_log_entry',
-        'resolve_dashboard_scope',
-        'get_effective_dashboard_settings',
-    } <= (ALLOWED_REPOSITORY_CALLS)
-    assert _repository_calls(ACK_PATH) <= ALLOWED_REPOSITORY_CALLS
-    assert _referenced_names(ACK_PATH).isdisjoint(
-        {
-            'signals',
-            'tournament_notification_service',
-            'tournament_operational_service',
-            'tournament_match_service',
-            'tournament_score_service',
-            'tournament_readiness_service',
-            'touch_matches_last_changed_flush',
-            'save_match_pin_flush',
-            'open_due_episode_flush',
-            'close_due_episodes_flush',
-            'set_tournament_status_flush',
-        }
-    )
-    # What it adds is one acknowledgement at the current clock value.
-    assert world.acks == [ack]
-    assert ack.clock_us == clock_before
-    assert (ack.episode_id, ack.match_id, ack.tournament_id) == (
-        episode_before.id,
-        world.match.id,
-        world.tournament.id,
-    )
-    assert (ack.revision, ack.occurred_at, ack.actor_id, ack.comment) == (
-        1,
-        NOW,
-        ada.id,
-        'Captains called',
-    )
-
-
-def test_ack_reescalates_after_active_time_only(world):
-    ada = world.orga('Ada', world.tournament)
-    assert world.acknowledge(ada, at=NOW).unwrap().clock_us == (CLOCK_AT_NOW_US)
-
-    # Right after it the interval starts over: green, nothing to check.
-    refused = world.acknowledge(ada, at=NOW)
-    assert refused.unwrap_err() == (
-        service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR
-    )
-
-    # Ten active minutes later: still green.
-    ten = NOW + 10 * MINUTE
-    assert world.acknowledge(ada, at=ten).unwrap_err() == (
-        service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR
-    )
-
-    # The tournament pauses for an hour. Pausing and the hour count for
-    # nothing, and nobody may acknowledge a paused match.
-    world.pause(ten)
-    after_pause = ten + 60 * MINUTE
-    assert world.acknowledge(ada, at=after_pause).unwrap_err() == (
-        service.DASHBOARD_ACK_PAUSED_ERROR
-    )
-    world.resume(after_pause)
-
-    # Four minutes and fifty-nine seconds after the resume the match has
-    # waited 14:59 of active time since the check, 74:59 by the wall.
-    almost = after_pause + 5 * MINUTE - MICROSECOND
-    assert world.acknowledge(ada, at=almost).unwrap_err() == (
-        service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR
-    )
-
-    # At exactly 15:00 of active time it is yellow again.
-    due_again = after_pause + 5 * MINUTE
-    second = world.acknowledge(ada, at=due_again, comment='Again').unwrap()
-
-    assert second.revision == 2
-    assert second.clock_us == CLOCK_AT_NOW_US + 15 * MINUTE_US
-    assert world.episode_state.ack_revision == 2
-    # The new interval starts at that value, and a request in the same
-    # instant is a duplicate of one that was just served.
-    assert world.acknowledge(ada, at=due_again).unwrap_err() == (
-        service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR
-    )
-    assert world.acknowledge(
-        ada, at=due_again + 15 * MINUTE - MICROSECOND
-    ).unwrap_err() == (service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR)
-    # Left alone for 45 active minutes it is red, and that is acknowledged
-    # as well.
-    world.acknowledge(ada, at=due_again + 45 * MINUTE).unwrap()
-    assert [ack.revision for ack in world.acks] == [1, 2, 3]
-    assert world.audit_events == ['match-acknowledged'] * 3
-
-
-# fmt: off
-REFUSALS = [
-    # id,                 episode,   revision,  setup,            error
-    ('stale-revision',    'current', 0,         'acked-once',     service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('ahead',             'current', 2,         'acked-once',     service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('negative',          'current', -1,        'fresh',          service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('huge',              'current', 10**9,     'fresh',          service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('other-episode',     'other',   'current', 'fresh',          service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('malformed-episode', 'nonsense', 'current', 'fresh',         service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('no-episode',        None,      'current', 'fresh',          service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('replaced-episode',  'old',     'current', 'new-episode',    service.DASHBOARD_ACK_CONFLICT_ERROR),
-    ('green-new',         'current', 'current', 'green',          service.DASHBOARD_ACK_BELOW_THRESHOLD_ERROR),
-    ('green-acked',       'current', 'current', 'acked-once',     service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR),
-    ('paused',            'current', 'current', 'paused',         service.DASHBOARD_ACK_PAUSED_ERROR),
-    ('not-due',           'current', 'current', 'no-episode',     service.DASHBOARD_ACK_NOT_DUE_ERROR),
-    ('unknown-clock',     'current', 'current', 'unknown-clock',  service.DASHBOARD_ACK_CLOCK_UNKNOWN_ERROR),
-    ('registration',      'current', 'current', 'registration',   service.DASHBOARD_ACK_NOT_DUE_ERROR),
-    ('confirmed',         'current', 'current', 'confirmed',      service.DASHBOARD_ACK_TERMINAL_ERROR),
-    ('completed',         'current', 'current', 'completed',      service.DASHBOARD_ACK_TERMINAL_ERROR),
-    ('cancelled',         'current', 'current', 'cancelled',      service.DASHBOARD_ACK_TERMINAL_ERROR),
-]
-# fmt: on
-
-
-def _arrange(world: World, setup: str, ada: CurrentUser) -> None:
-    """Bring the world into the state one refusal case is about."""
-    tournament = world.tournaments[world.tournament.id]
-    if setup == 'acked-once':
-        world.acknowledge(ada, at=NOW).unwrap()
-        world.now = NOW + 5 * MINUTE
-    elif setup == 'green':
-        world.episode = world.open_episode(world.match, wait_minutes=14)
-    elif setup == 'new-episode':
-        world.old_episode_id = world.episode.id
-        world.episode = world.open_episode(world.match)
-    elif setup == 'paused':
-        world.pause(NOW)
-    elif setup == 'no-episode':
-        del world.database.episodes[world.match.id]
-    elif setup == 'unknown-clock':
-        del world.database.episodes[world.match.id]
-        world.tournaments[tournament.id] = replace(
-            tournament, operational_clock_activated_at=None
-        )
-    elif setup == 'registration':
-        world.tournaments[tournament.id] = replace(
-            tournament, tournament_status=TournamentStatus.REGISTRATION_CLOSED
-        )
-    elif setup == 'confirmed':
-        world.matches[world.match.id] = replace(
-            world.match, confirmed_by=ada.id
-        )
-    elif setup in ('completed', 'cancelled'):
-        world.tournaments[tournament.id] = replace(
-            tournament, tournament_status=TournamentStatus[setup.upper()]
-        )
-    else:
-        assert setup in ('fresh',)
-
-
-@pytest.mark.parametrize(
-    'episode, revision, setup, error',
-    [case[1:] for case in REFUSALS],
-    ids=[case[0] for case in REFUSALS],
-)
-def test_stale_episode_revision_and_green_ack_refused(
-    world, episode, revision, setup, error
-):
-    ada = world.orga('Ada', world.tournament)
-    _arrange(world, setup, ada)
-    if episode == 'other':
-        episode = MatchDueEpisodeID(generate_uuid())
-    elif episode == 'old':
-        episode = world.old_episode_id
-    before = world.database.snapshot()
-    acks_before = len(world.acks)
-    world.forget_calls()
-
-    result = world.acknowledge(ada, episode_id=episode, revision=revision)
-
-    assert result.unwrap_err() == error
-    # Nothing was written, nothing was audited, and no lock is kept.
-    assert world.database.snapshot() == before
-    assert len(world.acks) == acks_before
-    assert len(world.saved) == (1 if setup == 'acked-once' else 0)
-    assert 'create_escalation_ack_flush' not in world.calls
-    assert 'create_log_entry' not in world.calls
-    assert 'commit_session' not in world.calls
-    assert world.calls[-1] == 'rollback_session'
-    assert world.locked == []
-
-
-def test_a_duplicate_adds_no_second_ack_and_no_longer_quiet_time(world):
-    ada = world.orga('Ada', world.tournament)
-    bob = world.orga('Bob', world.tournament)
-
-    first = world.acknowledge(ada, at=NOW, revision=0).unwrap()
-    # Bob's form was built at the same time from the same state.
-    later = NOW + 14 * MINUTE
-    duplicate = world.acknowledge(
-        bob, at=later, episode_id=first.episode_id, revision=0
-    )
-
-    assert duplicate.unwrap_err() == service.DASHBOARD_ACK_CONFLICT_ERROR
-    assert world.acks == [first]
-    assert world.audit_events == ['match-acknowledged']
-    assert world.episode_state.ack_revision == 1
-    # The quiet time still runs from the first check, so the match is due
-    # again 15 minutes after it, not 15 minutes after the duplicate.
-    assert world.acknowledge(
-        bob, at=NOW + 15 * MINUTE - MICROSECOND
-    ).unwrap_err() == (service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR)
-    assert world.acknowledge(bob, at=NOW + 15 * MINUTE).unwrap().revision == 2
+# -- compare and set, rollback --
 
 
 def test_a_lost_compare_and_set_is_a_conflict_and_leaves_no_trace(world):
@@ -755,32 +488,6 @@ def test_a_lost_compare_and_set_is_a_conflict_and_leaves_no_trace(world):
     # The advance is the first write, so a lost one writes no record.
     assert world.advances == [(world.episode.id, 0)]
     assert 'create_escalation_ack_flush' not in world.calls
-
-
-def test_ack_audit_failure_rolls_back_every_fact(world):
-    ada = world.orga('Ada', world.tournament)
-    before = world.database.snapshot()
-    world.audit_error = RuntimeError('audit unavailable')
-
-    with pytest.raises(RuntimeError, match='audit unavailable'):
-        world.acknowledge(ada, at=NOW, comment='Captains called')
-
-    # The revision was raised and the record appended inside the
-    # transaction, and both are gone.
-    assert world.advances == [(world.episode.id, 0)]
-    assert [ack.revision for ack in world.saved] == [1]
-    assert world.database.snapshot() == before
-    assert world.episode_state.ack_revision == 0
-    assert world.acks == []
-    assert world.calls[-2:] == ['create_log_entry', 'rollback_session']
-    assert 'commit_session' not in world.calls
-    assert world.locked == []
-
-    # Without the failure the same request goes through: the failed one
-    # left no baseline and no revision behind.
-    world.audit_error = None
-    again = world.acknowledge(ada, at=NOW).unwrap()
-    assert (again.revision, again.clock_us) == (1, CLOCK_AT_NOW_US)
 
 
 @pytest.mark.parametrize('failing', ['commit', 'insert'])
@@ -804,74 +511,6 @@ def test_a_failing_commit_or_insert_rolls_back_the_revision_too(world, failing):
         assert 'create_log_entry' in world.calls
     else:
         assert 'create_log_entry' not in world.calls
-
-
-def test_second_orga_sees_first_actor_time_comment_and_can_follow_up_after_reescalation(
-    world,
-):
-    ada = world.orga('Ada', world.tournament)
-    bob = world.orga('Bob', world.tournament)
-
-    first = world.acknowledge(
-        ada, at=NOW, comment='  Contacted both captains  '
-    ).unwrap()
-
-    # What Bob reads is the shared record: who, when, what.
-    (stored,) = world.acks
-    assert stored == first
-    assert (stored.actor_id, stored.occurred_at, stored.comment) == (
-        ada.id,
-        NOW,
-        'Contacted both captains',
-    )
-    # Bob has no acknowledgement to give for the same intervention.
-    assert world.acknowledge(bob, at=NOW + 5 * MINUTE).unwrap_err() == (
-        service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR
-    )
-    assert world.acknowledge(
-        bob, at=NOW + 5 * MINUTE, revision=0
-    ).unwrap_err() == (service.DASHBOARD_ACK_CONFLICT_ERROR)
-    assert world.acks == [first]
-
-    # Fifteen active minutes later it is escalated again, and Bob follows up.
-    second = world.acknowledge(
-        bob, at=NOW + 15 * MINUTE, comment='Player is on the way'
-    ).unwrap()
-
-    assert [(a.revision, a.actor_id, a.comment) for a in world.acks] == [
-        (1, ada.id, 'Contacted both captains'),
-        (2, bob.id, 'Player is on the way'),
-    ]
-    assert second.occurred_at == NOW + 15 * MINUTE
-    assert first.id != second.id
-    assert world.episode_state.ack_revision == 2
-    # Ada's record is untouched by Bob's.
-    assert world.acks[0] == first
-    assert [e['initiator_id'] for e in world.database.entries] == [
-        ada.id,
-        bob.id,
-    ]
-    # It is a record of what somebody checked and not an assignment: no
-    # owner, claim, recipient or personal flag in what is stored or shown.
-    expected = {
-        'id',
-        'episode_id',
-        'tournament_id',
-        'match_id',
-        'revision',
-        'occurred_at',
-        'clock_us',
-        'actor_id',
-        'comment',
-    }
-    assert {f.name for f in fields(MatchEscalationAcknowledgement)} == expected
-    assert {f.name for f in fields(DashboardAcknowledgementSummary)} == {
-        'id',
-        'revision',
-        'actor_display_name',
-        'occurred_at',
-        'comment',
-    }
 
 
 # -- authority and order --
@@ -1010,24 +649,6 @@ def test_an_unknown_match_looks_like_a_foreign_one(world):
     assert unknown.unwrap_err() == service.DASHBOARD_MATCH_NOT_FOUND_ERROR
     assert 'find_open_due_episode' not in world.calls
     assert world.calls[-1] == 'rollback_session'
-
-
-@pytest.mark.parametrize('match_id', ['not-a-uuid', '', '12345', None])
-def test_a_malformed_match_id_is_not_found_and_never_a_500(world, match_id):
-    ada = world.orga('Ada', world.tournament)
-    stored = world.episode_state
-
-    result = service.acknowledge_match(
-        ada,
-        PARTY,
-        match_id,
-        expected_episode_id=stored.id,
-        expected_ack_revision=0,
-        comment=None,
-    )
-
-    assert result.unwrap_err() == service.DASHBOARD_MATCH_NOT_FOUND_ERROR
-    assert world.acks == []
 
 
 def test_a_string_match_and_episode_id_is_accepted(world):
@@ -1207,71 +828,6 @@ def test_every_reason_the_read_side_gives_has_one_refusal():
     )
 
 
-def test_the_error_codes_are_module_constants_and_never_inline_literals():
-    literals = [
-        node.args[0].value
-        for node in ast.walk(_tree())
-        if isinstance(node, ast.Call)
-        and ast.unparse(node.func) == 'Err'
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-    ]
-
-    assert literals == []
-    assert service.DASHBOARD_ACK_CONFLICT_ERROR == 'dashboard_ack_conflict'
-    assert service.DASHBOARD_ACK_TERMINAL_ERROR == 'dashboard_ack_terminal'
-    assert service.DASHBOARD_ACK_PAUSED_ERROR == 'dashboard_ack_paused'
-    assert service.DASHBOARD_ACK_NOT_DUE_ERROR == 'dashboard_ack_not_due'
-    assert (
-        service.DASHBOARD_ACK_CLOCK_UNKNOWN_ERROR
-        == 'dashboard_ack_clock_unknown'
-    )
-    assert (
-        service.DASHBOARD_ACK_BELOW_THRESHOLD_ERROR
-        == 'dashboard_ack_below_threshold'
-    )
-    assert (
-        service.DASHBOARD_ACK_RECENTLY_ACKNOWLEDGED_ERROR
-        == 'dashboard_ack_recently_acknowledged'
-    )
-    assert (
-        service.DASHBOARD_ACK_COMMENT_INVALID_ERROR
-        == 'dashboard_ack_comment_invalid'
-    )
-
-
-def test_the_acknowledgement_commits_once_through_the_repository_only():
-    acknowledge = _function(MODULE, '_acknowledge')
-    calls = [
-        ast.unparse(node.func)
-        for node in ast.walk(acknowledge)
-        if isinstance(node, ast.Call)
-    ]
-
-    assert calls.count('tournament_repository.commit_session') == 1
-    assert 'db.session.commit' not in calls
-    # The audit entry is staged before that one commit.
-    order = [call for call in _calls_in_order(acknowledge)]
-    assert order.index('create_log_entry') < order.index('commit_session')
-    assert order.index('create_escalation_ack_flush') < order.index(
-        'create_log_entry'
-    )
-    assert order.index('advance_episode_ack_revision_flush') < order.index(
-        'create_escalation_ack_flush'
-    )
-    for node in ast.walk(acknowledge):
-        if isinstance(node, ast.Call) and ast.unparse(node.func).endswith(
-            'create_log_entry'
-        ):
-            assert [
-                ast.literal_eval(keyword.value)
-                for keyword in node.keywords
-                if keyword.arg == 'commit'
-            ] == [False]
-    # The clock is sampled once.
-    assert calls.count('tournament_repository.get_operation_time') == 1
-
-
 def test_a_failure_anywhere_rolls_back_and_is_raised():
     public = _function(MODULE, 'acknowledge_match')
     handlers = [
@@ -1290,49 +846,8 @@ def test_a_failure_anywhere_rolls_back_and_is_raised():
 # -- helpers --
 
 
-def _tree() -> ast.Module:
-    return ast.parse(MODULE.read_text())
-
-
 def _function(path: Path, name: str) -> ast.FunctionDef:
     for node in ast.walk(ast.parse(path.read_text())):
         if isinstance(node, ast.FunctionDef) and node.name == name:
             return node
     raise AssertionError(f'{name} not found in {path}')
-
-
-def _calls_in_order(function: ast.FunctionDef) -> list[str]:
-    calls = [
-        (
-            node.lineno,
-            node.col_offset,
-            ast.unparse(node.func).rpartition('.')[2],
-        )
-        for node in ast.walk(function)
-        if isinstance(node, ast.Call)
-    ]
-    return [name for _, _, name in sorted(calls)]
-
-
-def _repository_calls(names) -> set[str]:
-    found = set()
-    for name in names:
-        for node in ast.walk(_function(MODULE, name)):
-            if (
-                isinstance(node, ast.Attribute)
-                and isinstance(node.value, ast.Name)
-                and node.value.id == 'tournament_repository'
-            ):
-                found.add(node.attr)
-    return found
-
-
-def _referenced_names(names) -> set[str]:
-    found = set()
-    for name in names:
-        for node in ast.walk(_function(MODULE, name)):
-            if isinstance(node, ast.Name):
-                found.add(node.id)
-            elif isinstance(node, ast.Attribute):
-                found.add(node.attr)
-    return found

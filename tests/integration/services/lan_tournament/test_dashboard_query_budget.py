@@ -18,6 +18,7 @@ from byceps.services.lan_tournament import (
     permissions as _permissions,  # noqa: F401 -- registers the permissions
     tournament_dashboard_service as dashboard_service,
     tournament_dashboard_settings_service as settings_service,
+    tournament_invitation_service,
     tournament_match_service as matches,
     tournament_repository as repo,
     tournament_service,
@@ -54,6 +55,7 @@ from byceps.services.party.models import PartyID
 from byceps.services.site import site_service
 from byceps.services.site.models import Site
 from byceps.services.user.models import User
+from byceps.util.result import Ok
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import log_in_user
@@ -242,7 +244,20 @@ def _backdate(tournament_ids, minutes: int) -> None:
 
 
 @pytest.fixture(scope='module')
-def fleet(make_party, brand, make_user, make_admin, admin_app) -> Fleet:
+def no_invitation_delivery() -> Iterator[None]:
+    """Skip the invitation jobs: they are slow, and no test here reads them."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in ('enqueue_invitation_dispatch', 'enqueue_tournament_sweep'):
+            patch.setattr(
+                tournament_invitation_service, name, lambda _: Ok(None)
+            )
+        yield
+
+
+@pytest.fixture(scope='module')
+def fleet(
+    make_party, brand, make_user, make_admin, admin_app, no_invitation_delivery
+) -> Fleet:
     """Build the representative fixture through the real services.
 
     Thirty round robins of ten players each give 1,350 generated fixtures.

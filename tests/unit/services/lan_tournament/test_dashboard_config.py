@@ -328,11 +328,10 @@ def test_invalid_settings_fail_explicitly(key, value, expected_error):
 @pytest.mark.parametrize(
     'key, value, expected_error',
     [
-        case
-        for case in INVALID_VALUE_CASES
-        # The order depends on the other threshold, which the environment
-        # sets here.
-        if case[2] != 'invalid_dashboard_threshold_order'
+        (YELLOW_MINUTES_KEY, 0, 'invalid_dashboard_yellow_minutes'),
+        (RED_MINUTES_KEY, 0, 'invalid_dashboard_red_minutes'),
+        (POLL_SECONDS_KEY, 0, 'invalid_dashboard_poll_seconds'),
+        (PAGE_SIZE_KEY, 0, 'invalid_dashboard_page_size'),
     ],
 )
 def test_invalid_app_value_is_not_rescued_by_a_valid_environment(

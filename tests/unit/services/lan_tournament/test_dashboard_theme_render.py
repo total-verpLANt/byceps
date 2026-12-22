@@ -642,13 +642,12 @@ DESIGN_VALUES = [
 # fmt: on
 
 
-@pytest.mark.parametrize(
-    ('theme', 'name', 'expected'),
-    DESIGN_VALUES,
-    ids=[f'{t}-{n}' for t, n, _ in DESIGN_VALUES],
-)
-def test_bote_tokens_are_the_design_values(theme, name, expected):
-    assert color(name, theme) == expected
+def test_bote_tokens_are_the_design_values():
+    expected = {(theme, name): value for theme, name, value in DESIGN_VALUES}
+
+    assert {
+        (theme, name): color(name, theme) for theme, name in expected
+    } == expected
 
 
 def test_bote_type_and_shape_follow_the_totalverplant_design():

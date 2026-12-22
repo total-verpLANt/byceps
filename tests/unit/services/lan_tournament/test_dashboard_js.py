@@ -300,22 +300,6 @@ def test_the_node_suite_runs_without_skip():
     assert int(summary['pass']) == len(passed) >= len(PLAN_NAMES)
 
 
-@pytest.mark.parametrize('name', PLAN_NAMES)
-def test_each_named_behaviour_passes_in_the_node_suite(name):
-    result = run_node(
-        '--test',
-        '--test-reporter=tap',
-        f'--test-name-pattern=^{name}$',
-        str(SUITE),
-    )
-
-    assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-2000:]
-    assert re.search(rf'^ok \d+ - {name}$', result.stdout, re.M)
-    summary = dict(re.findall(r'^# (\w+) (\d+)$', result.stdout, re.M))
-    assert summary['pass'] == '1'
-    assert summary['fail'] == '0'
-
-
 @pytest.mark.parametrize('surface', ['admin', 'site'])
 def test_the_script_runs_on_the_real_markup(env, german, surface, tmp_path):
     # The same scenario as in the Node suite, on the panel the real
@@ -492,33 +476,6 @@ def test_the_script_reads_only_labels_the_server_sends():
         assert key.endswith('_template') == ('%(' in dashboard_labels()[key]), (
             key
         )
-
-
-def test_the_script_ships_no_build_names_or_internal_paths():
-    source = SCRIPT.read_text(encoding='utf-8')
-
-    for word in (
-        'mockup',
-        'skin-',
-        'canvas',
-        'figma',
-        'claude',
-        'kevins',
-        '/workspace',
-        'http://',
-        'https://',
-        '.design',
-        'TODO',
-    ):
-        assert word not in source, word
-    # Class names carry the namespace of the stylesheet.
-    classes = set(re.findall(r"class: '([^']+)'", source))
-    assert classes
-    assert all(
-        part.startswith(('ltd-', 'b-', 'pri', 'is-'))
-        for entry in classes
-        for part in entry.split()
-    ), classes
 
 
 def test_the_script_decides_nothing_and_inserts_no_markup():

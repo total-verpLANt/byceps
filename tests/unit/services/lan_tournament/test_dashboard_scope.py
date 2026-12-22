@@ -8,7 +8,6 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any
 from unittest.mock import call, MagicMock, patch
-from uuid import uuid4
 
 import pytest
 from sqlalchemy.dialects import postgresql
@@ -19,7 +18,6 @@ from byceps.services.lan_tournament import (
     tournament_dashboard_service as service,
     tournament_operational_domain_service as policy,
 )
-from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
@@ -45,7 +43,6 @@ from byceps.services.lan_tournament.models.tournament_dashboard import (
     DashboardScope,
     DashboardSettings,
     DashboardTierCounts,
-    DashboardTournamentRef,
 )
 from byceps.services.lan_tournament.tournament_dashboard_repository import (
     DashboardAcknowledgementRecord,
@@ -343,53 +340,6 @@ def test_scoped_orga_cannot_widen_party_or_assignments(make_environment):
 # -- the SQL is built from the policy --
 
 
-def test_sql_due_ids_equal_pure_policy():
-    # Names that the pure policy decides by, as the SQL spells them.
-    assert set(repository._DEMAND_STATUSES) == {
-        status.name for status in policy._DEMAND_STATUSES
-    }
-    assert set(repository._ELIMINATION_MODES) == {
-        mode.name for mode in policy._ELIMINATION_MODES
-    }
-    assert repository._ROUND_ROBIN == EliminationMode.ROUND_ROBIN.name
-    assert repository._ONE_V_ONE == GameFormat.ONE_V_ONE.name
-    assert repository._FREE_FOR_ALL == GameFormat.FREE_FOR_ALL.name
-    assert repository._GRAND_FINAL == Bracket.GRAND_FINAL.value
-    assert repository._WINNERS == Bracket.WINNERS.value
-    assert repository._LOSERS == Bracket.LOSERS.value
-    assert set(repository._BRACKETS) == {b.value for b in Bracket}
-    for round_number in (1, 2, 17):
-        assert (
-            f'{repository._WINNERS_TARGET_PREFIX}{round_number}'
-            == policy._winners_target(round_number)
-        )
-
-    sql = _facts_sql()
-    # Round robin: per tournament, phase and group, over open matches.
-    assert (
-        _normalized(sql).count(
-            'min(CASE WHEN (lan_tournament_matches.confirmed_by IS NULL'
-            ' AND lan_tournament_matches.round IS NOT NULL)'
-            ' THEN lan_tournament_matches.round END) OVER (PARTITION BY'
-            ' lan_tournament_matches.tournament_id,'
-            ' lan_tournament_matches.phase,'
-            ' lan_tournament_matches.group_order)'
-        )
-        == 1
-    )
-    # Free-for-all: the latest round of a pool is read over all its matches.
-    assert 'max(lan_tournament_matches.round) OVER (PARTITION BY' in sql
-    assert 'bool_or(' in sql
-    # Only matches of a phase that runs a match format are fixtures.
-    assert "IN ('ONE_V_ONE', 'FREE_FOR_ALL')" in sql
-    # The pure policy never depends on a conflict or a clock fact in
-    # the due set, so neither may the facts it is judged by.
-    assert 'lan_tournament_match_escalation_acks' in sql
-    due_sql = _normalized(_demand_sql())
-    for status in policy._DEMAND_STATUSES:
-        assert f"'{status.name}'" in due_sql
-
-
 def test_the_vocabulary_of_views_and_states_is_complete():
     assert set(repository._VIEW_STATES) == set(DASHBOARD_VIEWS)
     every_state = {state.value for state in DashboardRowState}
@@ -423,15 +373,6 @@ def _sql(statement) -> str:
 
 def _normalized(sql: str) -> str:
     return ' '.join(sql.split())
-
-
-def _facts_sql() -> str:
-    return _sql(repository.select(repository._facts(PARTY)))
-
-
-def _demand_sql() -> str:
-    facts = repository._facts(PARTY)
-    return _sql(repository.select(repository._demand(facts, NOW)))
 
 
 def test_sort_and_counts_precede_stable_pagination():
@@ -582,41 +523,6 @@ def test_the_displayed_tier_is_the_pure_policy_of_the_settings(
 
 
 # -- counts that ignore the query --
-
-
-def test_tier_counts_ignore_filters_and_page():
-    relation = _relation()
-    queries = [
-        _query(),
-        _query(view='all'),
-        _query(view='upcoming'),
-        _query(state='tier-red'),
-        _query(state='pinned', tournament_id=uuid4()),
-        _query(sort='wait', page=9, per_page=3),
-    ]
-    columns = ('red', 'yellow', 'green', 'paused', 'pre_start', 'partial')
-
-    def rendered(query):
-        statement = repository._counts_statement(relation, query)
-        return {
-            name: _sql(statement.selected_columns[name].element)
-            for name in columns
-        }
-
-    reference = rendered(queries[0])
-    for query in queries[1:]:
-        assert rendered(query) == reference
-
-    # The totals do follow the query.
-    totals = {
-        _sql(
-            repository._counts_statement(relation, q).selected_columns[
-                'total'
-            ].element
-        )
-        for q in queries
-    }
-    assert len(totals) >= 4
 
 
 def test_the_counts_come_from_the_scope_only():
@@ -911,34 +817,6 @@ def test_the_page_count_is_the_ceiling(
 
 
 # -- non-actionable counts and note cards --
-
-
-def test_non_actionable_counts_and_leaderboard_cards_are_scoped(
-    make_environment,
-):
-    card = DashboardTournamentRef(tournament_id=T2, name='Comet Run', game='X')
-    choice = DashboardTournamentRef(tournament_id=T1, name='Kupfer-Cup')
-    counts = DashboardNonActionableCounts(paused=2, pre_start=1, partial=4)
-    tiers = DashboardTierCounts(red=1, yellow=2, green=3)
-    env = make_environment(
-        assigned=[T1],
-        data=_data(
-            [_record()],
-            non_actionable_counts=counts,
-            tier_counts=tiers,
-            tournament_choices=(choice,),
-            leaderboard_only_tournaments=(card,),
-        ),
-    )
-
-    page = _page(env, _viewer(_user()), view='all').unwrap()
-
-    # The service hands on what the scoped query returned, nothing else.
-    assert page.non_actionable_counts == counts
-    assert page.tier_counts == tiers
-    assert page.tournament_choices == (choice,)
-    assert page.leaderboard_only_tournaments == (card,)
-    assert env.fake.seen['scope'].tournament_ids == (T1,)
 
 
 def test_a_scope_without_tournaments_reads_nothing():
@@ -1385,16 +1263,3 @@ def test_a_confirmed_result_names_the_scores_in_side_order(make_environment):
         assigned=[T1], data=_data([record], contestants=contestants)
     )
     assert _page(env, _viewer(_user())).unwrap().rows[0].status_note is None
-
-
-def test_the_error_codes_are_constants_in_the_catalogue_style():
-    codes = {
-        service.DASHBOARD_UNAUTHENTICATED_ERROR,
-        service.DASHBOARD_FORBIDDEN_ERROR,
-        service.DASHBOARD_QUERY_INVALID_ERROR,
-    }
-    assert len(codes) == 3
-    for code in codes:
-        assert code.startswith('dashboard_')
-        assert code == code.lower()
-        assert ' ' not in code

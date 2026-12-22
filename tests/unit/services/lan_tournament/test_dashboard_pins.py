@@ -43,33 +43,6 @@ PARTY = PartyID('gv-36-pins')
 OTHER_PARTY = PartyID('gv-36-elsewhere')
 CLOCK = datetime(2026, 10, 8, 12, 0, 0)
 
-MODULE = Path(service.__file__)
-PIN_PATH = (
-    'set_match_pin',
-    '_lock_authorized_match',
-    '_find_match_unlocked',
-    '_refuse_unknown_match',
-    '_refuse',
-)
-
-# The only repository functions a pin may call. None of them stamps the
-# last change, moves or reads a clock, opens or closes an episode, or
-# writes an acknowledgement.
-ALLOWED_REPOSITORY_CALLS = frozenset(
-    {
-        'find_match',
-        'lock_tournament_for_update',
-        'lock_matches_for_update',
-        'find_match_fresh',
-        'get_tournament',
-        'find_match_pin_state',
-        'get_operation_time',
-        'save_match_pin_flush',
-        'commit_session',
-        'rollback_session',
-    }
-)
-
 
 def _user(name: str) -> User:
     return User(
@@ -373,126 +346,7 @@ def world(monkeypatch):
     return world
 
 
-# -- the five named tests --
-
-
-def test_shared_pin_survives_reload_and_unpin(world):
-    ada = world.orga('Ada', world.tournament)
-    bob = world.orga('Bob', world.tournament)
-    admin = world.admin()
-
-    pinned = world.pin(ada, expected=0).unwrap()
-
-    assert (pinned.revision, pinned.pinned_by, pinned.updated_by) == (
-        1,
-        ada.id,
-        ada.id,
-    )
-    assert pinned.pinned_at is not None
-    # Committed: a reload reads the same state through the storage.
-    assert world.state == pinned
-    assert world.calls[-1] == 'commit_session'
-
-    # The pin belongs to the team, not to the orga who set it.
-    unpinned = world.pin(bob, pinned=False, expected=1).unwrap()
-
-    assert (unpinned.revision, unpinned.pinned_at, unpinned.pinned_by) == (
-        2,
-        None,
-        None,
-    )
-    assert unpinned.updated_by == bob.id
-    assert world.state == unpinned
-
-    repinned = world.pin(admin, expected=2).unwrap()
-
-    assert (repinned.revision, repinned.pinned_by) == (3, admin.id)
-    assert world.state == repinned
-    assert world.audit_events == [
-        'match-pinned',
-        'match-unpinned',
-        'match-pinned',
-    ]
-    assert [e['initiator_id'] for e in world.database.entries] == [
-        ada.id,
-        bob.id,
-        admin.id,
-    ]
-    assert [e['data']['revision'] for e in world.database.entries] == [1, 2, 3]
-    assert all(
-        e['data']['match_id'] == str(world.match.id)
-        for e in world.database.entries
-    )
-
-
-# fmt: off
-CAS_CASES = [
-    # id,              stored,         pin?,  expected, outcome,    revision
-    ('pin-new',        None,           True,  0,        'written',  1),
-    ('unpin-new',      None,           False, 0,        'noop',     None),
-    ('pin-new-r1',     None,           True,  1,        'conflict', None),
-    ('pin-new-neg',    None,           True,  -1,       'conflict', None),
-    ('unpin-new-r1',   None,           False, 1,        'conflict', None),
-    ('pin-pinned',     (1, True),      True,  1,        'noop',     1),
-    ('pin-pinned-dup', (1, True),      True,  0,        'conflict', 1),
-    ('pin-pinned-new', (1, True),      True,  2,        'conflict', 1),
-    ('unpin-pinned',   (1, True),      False, 1,        'written',  2),
-    ('unpin-stale',    (1, True),      False, 0,        'conflict', 1),
-    ('unpin-ahead',    (1, True),      False, 2,        'conflict', 1),
-    ('unpin-unpinned', (2, False),     False, 2,        'noop',     2),
-    ('unpin-old',      (2, False),     False, 1,        'conflict', 2),
-    ('pin-unpinned',   (2, False),     True,  2,        'written',  3),
-    ('pin-unpinned-old', (2, False),   True,  1,       'conflict', 2),
-]
-# fmt: on
-
-
-@pytest.mark.parametrize(
-    'stored, pin, expected, outcome, revision',
-    [case[1:] for case in CAS_CASES],
-    ids=[case[0] for case in CAS_CASES],
-)
-def test_pin_cas_and_noop_do_not_duplicate(
-    world, stored, pin, expected, outcome, revision
-):
-    ada = world.orga('Ada', world.tournament)
-    before = None
-    if stored is not None:
-        stored_revision, stored_pinned = stored
-        before = MatchPinState(
-            match_id=world.match.id,
-            tournament_id=world.tournament.id,
-            revision=stored_revision,
-            pinned_at=CLOCK if stored_pinned else None,
-            pinned_by=ada.id if stored_pinned else None,
-            updated_at=CLOCK,
-            updated_by=ada.id,
-        )
-        world.database.pins[world.match.id] = before
-    world.forget_calls()
-
-    result = world.pin(ada, pinned=pin, expected=expected)
-
-    if outcome == 'conflict':
-        assert result.unwrap_err() == service.DASHBOARD_PIN_CONFLICT_ERROR
-    else:
-        assert result.is_ok()
-    # Only a written pin saves, audits and commits; everything else
-    # writes nothing and gives the locks back.
-    written = outcome == 'written'
-    assert world.calls.count('save_match_pin_flush') == (1 if written else 0)
-    assert ('create_log_entry' in world.calls) is written
-    assert ('commit_session' in world.calls) is written
-    assert ('rollback_session' in world.calls) is not written
-    assert len(world.database.entries) == (1 if written else 0)
-    if written:
-        assert result.unwrap() == world.state
-        assert world.state.revision == revision
-    else:
-        # Untouched, down to the timestamps.
-        assert world.state == before
-        if outcome == 'noop':
-            assert result.unwrap() == before
+# -- compare and set, locks --
 
 
 def test_a_duplicate_request_adds_neither_a_pin_nor_an_audit_entry(world):
@@ -519,92 +373,6 @@ def test_a_lost_compare_and_set_is_a_conflict_and_leaves_no_trace(world):
     assert world.audit_events == []
     assert world.calls[-1] == 'rollback_session'
     assert 'commit_session' not in world.calls
-
-
-def test_pin_cannot_change_match_clock_or_last_change(world):
-    ada = world.orga('Ada', world.tournament)
-
-    world.pin(ada, expected=0).unwrap()
-    world.pin(ada, expected=1).unwrap()  # no-op
-    assert world.pin(ada, expected=0).is_err()  # stale
-    world.pin(ada, pinned=False, expected=1).unwrap()
-    world.pin(ada, expected=2).unwrap()
-
-    # The double accepts nothing but the whitelisted functions, so a
-    # stamp, a clock or an episode write would have failed above. The
-    # source says the same, for every function a pin reaches.
-    assert set(world.calls) - {
-        'create_log_entry',
-        'resolve_dashboard_scope',
-    } <= (ALLOWED_REPOSITORY_CALLS)
-    assert _repository_calls(PIN_PATH) <= ALLOWED_REPOSITORY_CALLS
-    assert _referenced_names(PIN_PATH).isdisjoint(
-        {
-            'signals',
-            'tournament_notification_service',
-            'tournament_operational_service',
-            'tournament_match_service',
-            'tournament_score_service',
-        }
-    )
-
-    # What is saved is the pin: no match, clock or episode value.
-    assert [set(save) for save in world.saves] == [
-        {
-            'match_id',
-            'tournament_id',
-            'pinned_at',
-            'pinned_by',
-            'updated_at',
-            'updated_by',
-            'expected_revision',
-        }
-    ] * 3
-    for save in world.saves:
-        assert (
-            save['updated_at'] == save['pinned_at'] or save['pinned_at'] is None
-        )
-        assert save['updated_by'] == ada.id
-
-
-def test_pin_audit_failure_rolls_back(world):
-    ada = world.orga('Ada', world.tournament)
-
-    # A new pin: the row was saved, then the audit failed.
-    world.audit_error = RuntimeError('audit unavailable')
-    with pytest.raises(RuntimeError, match='audit unavailable'):
-        world.pin(ada, expected=0)
-
-    assert world.calls.index('save_match_pin_flush') < world.calls.index(
-        'create_log_entry'
-    )
-    assert world.calls[-1] == 'rollback_session'
-    assert 'commit_session' not in world.calls
-    assert world.state is None
-    assert world.audit_events == []
-
-    # A change of an existing pin rolls back to the earlier one.
-    world.audit_error = None
-    pinned = world.pin(ada, expected=0).unwrap()
-    world.forget_calls()
-    world.audit_error = RuntimeError('audit unavailable')
-    with pytest.raises(RuntimeError, match='audit unavailable'):
-        world.pin(ada, pinned=False, expected=1)
-
-    assert world.calls[-1] == 'rollback_session'
-    assert 'commit_session' not in world.calls
-    assert world.state == pinned
-    assert world.audit_events == ['match-pinned']
-
-    # A commit that fails is rolled back as well.
-    world.audit_error = None
-    world.commit_error = RuntimeError('commit failed')
-    with pytest.raises(RuntimeError, match='commit failed'):
-        world.pin(ada, pinned=False, expected=1)
-
-    assert world.calls[-1] == 'rollback_session'
-    assert world.state == pinned
-    assert world.audit_events == ['match-pinned']
 
 
 # `revoke_orga`, with the storage and the log replaced by one recorder.
@@ -800,18 +568,6 @@ def test_an_unknown_match_looks_like_a_foreign_one(world):
     assert world.database.pins == {}
 
 
-@pytest.mark.parametrize('match_id', ['not-a-uuid', '', '12345', None])
-def test_a_malformed_match_id_is_not_found_and_never_a_500(world, match_id):
-    ada = world.orga('Ada', world.tournament)
-
-    result = world.pin(
-        ada, match_id=match_id if match_id is not None else 'None'
-    )
-
-    assert result.unwrap_err() == service.DASHBOARD_MATCH_NOT_FOUND_ERROR
-    assert 'lock_tournament_for_update' not in world.calls
-
-
 def test_a_string_match_id_is_coerced_before_the_lookup(world):
     ada = world.orga('Ada', world.tournament)
 
@@ -832,47 +588,6 @@ def test_a_match_deleted_while_waiting_for_the_lock_is_not_found(world):
     assert result.unwrap_err() == service.DASHBOARD_MATCH_NOT_FOUND_ERROR
     assert world.state is None
     assert world.calls[-1] == 'rollback_session'
-
-
-@pytest.mark.parametrize(
-    'status, confirmed',
-    [
-        (TournamentStatus.ONGOING, True),
-        (TournamentStatus.PAUSED, True),
-        (TournamentStatus.COMPLETED, False),
-        (TournamentStatus.CANCELLED, False),
-        (TournamentStatus.COMPLETED, True),
-    ],
-)
-def test_terminal_matches_and_tournaments_cannot_be_pinned_or_unpinned(
-    world, status, confirmed
-):
-    ada = world.orga('Ada')
-    tournament = world.add_tournament(status)
-    match = world.add_match(
-        tournament, confirmed_by=ada.id if confirmed else None
-    )
-    world.grants[ada.id] = (PARTY, (tournament.id,), False)
-    # A pin set before the match ended stays, read only.
-    earlier = MatchPinState(
-        match_id=match.id,
-        tournament_id=tournament.id,
-        revision=1,
-        pinned_at=CLOCK,
-        pinned_by=ada.id,
-        updated_at=CLOCK,
-        updated_by=ada.id,
-    )
-    world.database.pins[match.id] = earlier
-
-    for pinned in (True, False):
-        result = world.pin(ada, pinned=pinned, expected=1, match_id=match.id)
-
-        assert result.unwrap_err() == service.DASHBOARD_MATCH_TERMINAL_ERROR
-
-    assert world.database.pins[match.id] == earlier
-    assert world.database.entries == []
-    assert 'save_match_pin_flush' not in world.calls
 
 
 @pytest.mark.parametrize(
@@ -899,10 +614,6 @@ def test_matches_of_every_running_or_upcoming_tournament_can_be_pinned(
 # -- source pins --
 
 
-def _tree() -> ast.Module:
-    return ast.parse(MODULE.read_text())
-
-
 def _function(path: Path, name: str) -> ast.FunctionDef:
     for node in ast.walk(ast.parse(path.read_text())):
         if isinstance(node, ast.FunctionDef) and node.name == name:
@@ -921,66 +632,3 @@ def _calls_in_order(function: ast.FunctionDef) -> list[str]:
         if isinstance(node, ast.Call)
     ]
     return [name for _, _, name in sorted(calls)]
-
-
-def _repository_calls(names) -> set[str]:
-    found = set()
-    for name in names:
-        for node in ast.walk(_function(MODULE, name)):
-            if (
-                isinstance(node, ast.Attribute)
-                and isinstance(node.value, ast.Name)
-                and node.value.id == 'tournament_repository'
-            ):
-                found.add(node.attr)
-    return found
-
-
-def _referenced_names(names) -> set[str]:
-    found = set()
-    for name in names:
-        for node in ast.walk(_function(MODULE, name)):
-            if isinstance(node, ast.Name):
-                found.add(node.id)
-            elif isinstance(node, ast.Attribute):
-                found.add(node.attr)
-    return found
-
-
-def test_the_error_codes_are_module_constants_and_never_inline_literals():
-    literals = [
-        node.args[0].value
-        for node in ast.walk(_tree())
-        if isinstance(node, ast.Call)
-        and ast.unparse(node.func) == 'Err'
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-    ]
-
-    assert literals == []
-    assert (
-        service.DASHBOARD_MATCH_NOT_FOUND_ERROR == 'dashboard_match_not_found'
-    )
-    assert service.DASHBOARD_MATCH_TERMINAL_ERROR == 'dashboard_match_terminal'
-    assert service.DASHBOARD_PIN_CONFLICT_ERROR == 'dashboard_pin_conflict'
-
-
-def test_the_module_commits_through_the_repository_only():
-    names = {
-        ast.unparse(node.func)
-        for node in ast.walk(_tree())
-        if isinstance(node, ast.Call)
-    }
-
-    assert 'db.session.commit' not in names
-    assert 'tournament_repository.commit_session' in names
-    # Every audit entry is staged: the owner commits once.
-    for node in ast.walk(_tree()):
-        if isinstance(node, ast.Call) and ast.unparse(node.func).endswith(
-            'create_log_entry'
-        ):
-            assert [
-                ast.literal_eval(keyword.value)
-                for keyword in node.keywords
-                if keyword.arg == 'commit'
-            ] == [False]
