@@ -1,24 +1,36 @@
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, UTC
 from math import ceil
+from typing import Literal, TYPE_CHECKING
+from uuid import UUID
 
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err, Ok, Result
 from byceps.util.uuid import generate_uuid7
 
+from . import seed_code
 from .events import (
     TournamentCreatedEvent,
     TournamentStatusChangedEvent,
 )
 from .models.contestant_type import ContestantType
 from .models.tournament import Tournament, TournamentID
+from .models.tournament_category import TournamentCategory
 from .models.score_ordering import ScoreOrdering
-from .models.game_format import GameFormat
+from .models.game_format import GameFormat, is_valid_combination
 from .models.elimination_mode import EliminationMode
+from .models.playoff import PlayoffReleaseMode
 from .models.round_robin_standing import RoundRobinStanding
 from .models.tournament_match_to_contestant import (
     TournamentMatchToContestant,
 )
 from .models.tournament_status import TournamentStatus
+from .models.validation_message import ValidationMessage
+
+if TYPE_CHECKING:
+    from .models.tournament_image import TournamentImageID
+    from .models.tournament_request import TournamentRequestID
 
 
 _VALID_STATUS_TRANSITIONS: dict[TournamentStatus, set[TournamentStatus]] = {
@@ -44,7 +56,20 @@ _VALID_STATUS_TRANSITIONS: dict[TournamentStatus, set[TournamentStatus]] = {
         TournamentStatus.ONGOING,
         TournamentStatus.CANCELLED,
     },
-    TournamentStatus.COMPLETED: set(),
+    # Reopening a completed tournament. COMPLETED used to be a dead
+    # end, which made a premature "Complete" unrecoverable: the only
+    # code that ever left the status was the retraction cascade's
+    # revert, and that fires only for a confirmed DECIDING match, so
+    # a round-robin or highscore tournament -- where
+    # is_deciding_match() is False by construction -- stayed frozen
+    # with no route, CLI or admin action able to move it.
+    #
+    # Reserved for global admins: the admin blueprint's `reopen`
+    # route is the only surface for it, and the site blueprint's
+    # orga status actions refuse a COMPLETED tournament explicitly
+    # so that its `resume` action cannot reach this edge.
+    # change_status() clears the recorded winner on the way out.
+    TournamentStatus.COMPLETED: {TournamentStatus.ONGOING},
     TournamentStatus.CANCELLED: set(),
 }
 
@@ -74,7 +99,18 @@ def create_tournament(
     group_size_min: int | None = None,
     group_size_max: int | None = None,
     points_carry_to_losers: bool | None = None,
+    playoff_game_format: GameFormat | None = None,
+    playoff_elimination_mode: EliminationMode | None = None,
+    playoff_group_count: int | None = None,
+    playoff_qualifiers_per_group: int | None = None,
+    playoff_qualifier_count: int | None = None,
+    playoff_release_mode: PlayoffReleaseMode | None = None,
     position: int = 0,
+    category: TournamentCategory = TournamentCategory.MAIN,
+    created_from_request_id: 'TournamentRequestID | None' = None,
+    image_id: 'TournamentImageID | None' = None,
+    image_alt_text: str | None = None,
+    creation_token: UUID | None = None,
 ) -> tuple[Tournament, TournamentCreatedEvent]:
     """Create a new tournament."""
     tournament_id = TournamentID(generate_uuid7())
@@ -106,7 +142,18 @@ def create_tournament(
         group_size_min=group_size_min,
         group_size_max=group_size_max,
         points_carry_to_losers=points_carry_to_losers,
+        playoff_game_format=playoff_game_format,
+        playoff_elimination_mode=playoff_elimination_mode,
+        playoff_group_count=playoff_group_count,
+        playoff_qualifiers_per_group=playoff_qualifiers_per_group,
+        playoff_qualifier_count=playoff_qualifier_count,
+        playoff_release_mode=playoff_release_mode,
         position=position,
+        category=category,
+        created_from_request_id=created_from_request_id,
+        image_id=image_id,
+        image_alt_text=image_alt_text,
+        creation_token=creation_token,
     )
 
     event = TournamentCreatedEvent(
@@ -116,6 +163,644 @@ def create_tournament(
     )
 
     return tournament, event
+
+
+def derive_contestant_type(
+    contestant_type: ContestantType | None,
+    max_players_in_team: int | None,
+    min_players_in_team: int | None,
+) -> ContestantType:
+    """Derive the contestant type from team size when not set explicitly.
+
+    An explicit `contestant_type` is returned unchanged. Otherwise, the
+    team size (`max_players_in_team`, falling back to
+    `min_players_in_team`) decides: bigger than 1 means TEAM; 1, or no
+    team size at all, means SOLO.
+    """
+    if contestant_type is not None:
+        return contestant_type
+
+    team_size = (
+        max_players_in_team
+        if max_players_in_team is not None
+        else min_players_in_team
+    )
+    if team_size is not None and team_size > 1:
+        return ContestantType.TEAM
+
+    return ContestantType.SOLO
+
+
+@dataclass(frozen=True, kw_only=True)
+class TournamentSettings:
+    contestant_type: ContestantType | None
+    game_format: GameFormat | None
+    elimination_mode: EliminationMode | None
+    score_ordering: ScoreOrdering | None
+    min_players: int | None
+    max_players: int | None
+    min_teams: int | None
+    max_teams: int | None
+    min_players_in_team: int | None
+    max_players_in_team: int | None
+    point_table: list[int] | None
+    group_size_min: int | None
+    group_size_max: int | None
+    advancement_count: int | None
+    playoff_game_format: GameFormat | None = None
+    playoff_elimination_mode: EliminationMode | None = None
+    playoff_group_count: int | None = None
+    playoff_qualifiers_per_group: int | None = None
+    playoff_qualifier_count: int | None = None
+    playoff_release_mode: PlayoffReleaseMode | None = None
+
+
+MAX_POINT_TABLE_PLACES = 64
+
+# Equals `tournament_match_service.MAX_MATCH_SCORE`. A placement's
+# points are stored in a 32-bit column when a group is confirmed.
+MAX_POINTS_PER_PLACE = 999_999_999
+
+# The seed code stores the parameter in 8 bits (`seed_code.MAX_PARAM`).
+MAX_PLAYOFF_GROUP_COUNT = seed_code.MAX_PARAM
+MAX_LOBBY_SIZE = seed_code.MAX_PARAM
+
+
+POINTS_TOO_HIGH_MSGID = 'Points may be at most %(max)s.'
+
+POINTS_TOO_LOW_MSGID = 'Points may be at least %(min)s.'
+
+TOO_MANY_PLACES_MSGID = 'At most %(max)s places.'
+
+
+def game_format_for_phase(
+    tournament: Tournament, phase: int
+) -> GameFormat | None:
+    """Return the game format that `phase` of the tournament runs."""
+    if phase == 1:
+        return tournament.game_format
+    if phase == 2:
+        return tournament.playoff_game_format
+    return None
+
+
+def elimination_mode_for_phase(
+    tournament: Tournament, phase: int
+) -> EliminationMode | None:
+    """Return the elimination mode that `phase` of the tournament runs."""
+    if phase == 1:
+        return tournament.elimination_mode
+    if phase == 2:
+        return tournament.playoff_elimination_mode
+    return None
+
+
+def check_point_count(point_table: list[int]) -> ValidationMessage | None:
+    """Return a message if the table has more places than allowed."""
+    if len(point_table) > MAX_POINT_TABLE_PLACES:
+        return ValidationMessage(
+            TOO_MANY_PLACES_MSGID, (('max', MAX_POINT_TABLE_PLACES),)
+        )
+    return None
+
+
+def check_point_values(point_table: list[int]) -> ValidationMessage | None:
+    """Return a message if a place is worth more or less than allowed."""
+    if any(points > MAX_POINTS_PER_PLACE for points in point_table):
+        return ValidationMessage(
+            POINTS_TOO_HIGH_MSGID, (('max', MAX_POINTS_PER_PLACE),)
+        )
+    if any(points < -MAX_POINTS_PER_PLACE for points in point_table):
+        return ValidationMessage(
+            POINTS_TOO_LOW_MSGID, (('min', -MAX_POINTS_PER_PLACE),)
+        )
+    return None
+
+
+def validate_tournament_settings(
+    settings: TournamentSettings, *, require_structure: bool
+) -> Result[None, dict[str, ValidationMessage]]:
+    """Check structural and cross-field tournament rules."""
+    errors: dict[str, ValidationMessage] = {}
+
+    def add(field: str, msgid: str, **params: str | int) -> None:
+        errors.setdefault(
+            field, ValidationMessage(msgid, tuple(params.items()))
+        )
+
+    def check_pair(min_field: str, max_field: str, min_label: str) -> None:
+        min_value = getattr(settings, min_field)
+        max_value = getattr(settings, max_field)
+        if (
+            min_value is not None
+            and max_value is not None
+            and min_value > max_value
+        ):
+            add(
+                max_field,
+                'Must be at least "%(other)s" (%(n)s).',
+                other=min_label,
+                n=min_value,
+            )
+
+    contestant_type = settings.contestant_type
+    game_format = settings.game_format
+    elimination_mode = settings.elimination_mode
+
+    if require_structure:
+        if contestant_type is None:
+            add(
+                'contestant_type',
+                'Please choose whether individuals or teams compete.',
+            )
+        if game_format is None:
+            add('game_format', 'Please choose a game format.')
+        if elimination_mode is None and game_format != GameFormat.HIGHSCORE:
+            add('elimination_mode', 'Please choose an elimination mode.')
+
+    if (
+        game_format is not None
+        and elimination_mode is not None
+        and not is_valid_combination(game_format, elimination_mode)
+    ):
+        add(
+            'elimination_mode',
+            'This combination of game format and elimination mode is not '
+            'supported.',
+        )
+
+    if contestant_type == ContestantType.SOLO:
+        check_pair('min_players', 'max_players', 'Min. players')
+    elif contestant_type == ContestantType.TEAM:
+        check_pair('min_teams', 'max_teams', 'Min. teams')
+        check_pair(
+            'min_players_in_team',
+            'max_players_in_team',
+            'Min. players per team',
+        )
+
+    if game_format == GameFormat.HIGHSCORE and settings.score_ordering is None:
+        add('score_ordering', 'Please choose which results are better.')
+
+    if game_format == GameFormat.FREE_FOR_ALL:
+        _check_free_for_all(settings, add)
+
+    _check_playoffs(settings, add)
+
+    if ffa_cut_missing(settings):
+        add('advancement_count', FFA_CUT_REQUIRED_MSGID)
+
+    if errors:
+        return Err(errors)
+    return Ok(None)
+
+
+def validate_playoff_settings(
+    settings: TournamentSettings,
+) -> Result[None, dict[str, ValidationMessage]]:
+    """Check the playoff rules alone, for callers without a form."""
+    errors: dict[str, ValidationMessage] = {}
+
+    def add(field: str, msgid: str, **params: str | int) -> None:
+        errors.setdefault(
+            field, ValidationMessage(msgid, tuple(params.items()))
+        )
+
+    _check_playoffs(settings, add)
+
+    if errors:
+        return Err(errors)
+    return Ok(None)
+
+
+NO_PLAYOFF_PHASE_MSGID = 'This format has no playoff phase.'
+
+_PLAYOFF_MODES = frozenset(
+    {EliminationMode.SINGLE_ELIMINATION, EliminationMode.DOUBLE_ELIMINATION}
+)
+
+
+def _check_playoffs(
+    settings: TournamentSettings, add: Callable[..., None]
+) -> None:
+    """Add the playoff rules of `validate_tournament_settings`."""
+    fields = (
+        settings.playoff_game_format,
+        settings.playoff_elimination_mode,
+        settings.playoff_group_count,
+        settings.playoff_qualifiers_per_group,
+        settings.playoff_qualifier_count,
+        settings.playoff_release_mode,
+    )
+    if all(value is None for value in fields):
+        return
+
+    is_round_robin = (
+        settings.game_format == GameFormat.ONE_V_ONE
+        and settings.elimination_mode == EliminationMode.ROUND_ROBIN
+    )
+    is_highscore = settings.game_format == GameFormat.HIGHSCORE
+    if not is_round_robin and not is_highscore:
+        add('playoff_game_format', NO_PLAYOFF_PHASE_MSGID)
+        return
+
+    if is_round_robin:
+        required_format = GameFormat.ONE_V_ONE
+        wrong_format = 'Round robin playoffs must be 1v1.'
+    else:
+        required_format = GameFormat.FREE_FOR_ALL
+        wrong_format = 'Highscore playoffs must be Free-for-All.'
+
+    playoff_format = settings.playoff_game_format
+    if playoff_format is None:
+        add('playoff_game_format', 'Please choose the playoff format.')
+    elif playoff_format != required_format:
+        add('playoff_game_format', wrong_format)
+
+    playoff_mode = settings.playoff_elimination_mode
+    if playoff_mode is None:
+        add(
+            'playoff_elimination_mode',
+            'Please choose a playoff elimination mode.',
+        )
+    elif playoff_mode not in _PLAYOFF_MODES:
+        add(
+            'playoff_elimination_mode',
+            'Playoffs must use single or double elimination.',
+        )
+
+    if settings.playoff_release_mode is None:
+        add(
+            'playoff_release_mode',
+            'Please choose how the playoffs are released.',
+        )
+
+    if is_round_robin:
+        _check_round_robin_playoffs(settings, add)
+    else:
+        _check_highscore_playoffs(settings, add)
+
+
+ROUND_ROBIN_GROUPS_EXCEED_MAX_TEAMS_MSGID = (
+    'With at most %(maximum)s teams, no more than %(fit)s groups of 2 can '
+    'form. Raise "Max. teams" or lower the number of groups.'
+)
+
+
+ROUND_ROBIN_GROUPS_EXCEED_MAX_PLAYERS_MSGID = (
+    'With at most %(maximum)s players, no more than %(fit)s groups of 2 can '
+    'form. Raise "Max. players" or lower the number of groups.'
+)
+
+
+def _check_round_robin_playoffs(
+    settings: TournamentSettings, add: Callable[..., None]
+) -> None:
+    """Add the group and qualifier rules for round robin playoffs."""
+    groups = settings.playoff_group_count
+    per_group = settings.playoff_qualifiers_per_group
+
+    if settings.playoff_qualifier_count is not None:
+        add(
+            'playoff_qualifier_count',
+            'Only used for highscore playoffs.',
+        )
+
+    if groups is None:
+        add('playoff_group_count', 'Please enter the number of groups.')
+    elif groups < 1:
+        add('playoff_group_count', 'At least one group is needed.')
+    elif groups > MAX_PLAYOFF_GROUP_COUNT:
+        add(
+            'playoff_group_count',
+            'At most %(max)s.',
+            max=MAX_PLAYOFF_GROUP_COUNT,
+        )
+
+    if per_group is None:
+        add(
+            'playoff_qualifiers_per_group',
+            'Please enter how many advance from each group.',
+        )
+    elif per_group < 1:
+        add(
+            'playoff_qualifiers_per_group',
+            'At least one contestant must advance from each group.',
+        )
+
+    if (
+        groups is None
+        or per_group is None
+        or groups < 1
+        or groups > MAX_PLAYOFF_GROUP_COUNT
+        or per_group < 1
+    ):
+        return
+
+    if settings.contestant_type == ContestantType.TEAM:
+        maximum = settings.max_teams
+    else:
+        maximum = settings.max_players
+    if maximum is not None and groups > maximum // 2:
+        if settings.contestant_type == ContestantType.TEAM:
+            msgid = ROUND_ROBIN_GROUPS_EXCEED_MAX_TEAMS_MSGID
+        else:
+            msgid = ROUND_ROBIN_GROUPS_EXCEED_MAX_PLAYERS_MSGID
+        add(
+            'playoff_group_count',
+            msgid,
+            maximum=maximum,
+            fit=maximum // 2,
+        )
+        return
+
+    if groups * per_group < 2:
+        add(
+            'playoff_qualifiers_per_group',
+            'Playoffs need at least 2 qualifiers in total.',
+        )
+
+
+QUALIFIERS_SPLIT_MSGID = (
+    'The qualifiers cannot be split into lobbies between the minimum '
+    'and maximum group size.'
+)
+
+
+FFA_CUT_REQUIRED_MSGID = 'Please enter how many advance per lobby.'
+
+
+def ffa_cut_missing(settings: TournamentSettings) -> bool:
+    """Tell whether an FFA phase needs a cut it does not have.
+
+    Double elimination always needs one. Single elimination needs one
+    when more than one lobby can form: no bound on the contestants, or
+    a bound above the largest lobby. The bound of highscore playoffs is
+    the qualifier count.
+    """
+    if (
+        settings.advancement_count is not None
+        or settings.group_size_max is None
+    ):
+        return False
+    if settings.game_format == GameFormat.FREE_FOR_ALL:
+        mode = settings.elimination_mode
+        bound = (
+            settings.max_teams
+            if settings.contestant_type == ContestantType.TEAM
+            else settings.max_players
+        )
+    elif (
+        settings.game_format == GameFormat.HIGHSCORE
+        and settings.playoff_game_format == GameFormat.FREE_FOR_ALL
+    ):
+        mode = settings.playoff_elimination_mode
+        bound = settings.playoff_qualifier_count
+    else:
+        return False
+    if mode == EliminationMode.DOUBLE_ELIMINATION:
+        return True
+    return bound is None or bound > settings.group_size_max
+
+
+def ffa_lobbies_fit(count: int, group_min: int, group_max: int) -> bool:
+    """Tell whether `count` contestants make lobbies of `group_min` to `group_max`.
+
+    As few lobbies as the maximum allows, sizes differing by at most one,
+    like `snake_seed_groups` and the seeding layout.
+    """
+    lobbies = ceil(count / group_max)
+    return count // lobbies >= group_min
+
+
+FFA_NO_PROGRESS_MSGID = (
+    'With %(count)s contestants, round %(round)s would send everyone on: '
+    'lobbies of %(sizes)s with %(cut)s advancing per lobby never shrink. '
+    'Lower the number advancing per lobby or raise the minimum lobby size.'
+)
+FFA_STALLS_MSGID = (
+    'With %(count)s contestants, round %(round)s would need lobbies of '
+    '%(sizes)s, below the minimum of %(minimum)s. Change the number '
+    'advancing per lobby or the lobby sizes.'
+)
+HIGHSCORE_FFA_NO_PROGRESS_MSGID = (
+    'With %(count)s qualifiers, round %(round)s would send everyone on: '
+    'lobbies of %(sizes)s with %(cut)s advancing per lobby never shrink. '
+    'Lower the number advancing per lobby, raise the minimum lobby size '
+    'or change the qualifiers.'
+)
+HIGHSCORE_FFA_STALLS_MSGID = (
+    'With %(count)s qualifiers, round %(round)s would need lobbies of '
+    '%(sizes)s, below the minimum of %(minimum)s. Change the number '
+    'advancing per lobby, the lobby sizes or the qualifiers.'
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class FfaDeadEnd:
+    reason: Literal['below_minimum', 'no_progress']
+    round_number: int  # 0-based round that cannot be formed or repeats
+    count: int
+    lobby_sizes: tuple[int, ...]  # descending
+    minimum: int
+
+
+def _ffa_lobby_split(count: int, group_max: int) -> tuple[int, ...]:
+    """Return lobby sizes as `snake_seed_groups` and the seeding layout cut them."""
+    lobbies = max(1, ceil(count / max(2, group_max)))
+    base, extra = divmod(count, lobbies)
+    return (base + 1,) * extra + (base,) * (lobbies - extra)
+
+
+def ffa_single_track_dead_end(
+    count: int, group_min: int | None, group_max: int, cut: int
+) -> FfaDeadEnd | None:
+    """Return the first later single-track round whose lobbies fall below the minimum."""
+    minimum = max(2, group_min or 2)
+    round_number = 0
+    while True:
+        sizes = _ffa_lobby_split(count, group_max)
+        if len(sizes) == 1:
+            return None
+        if round_number > 0 and sizes[-1] < minimum:
+            return FfaDeadEnd(
+                reason='below_minimum',
+                round_number=round_number,
+                count=count,
+                lobby_sizes=sizes,
+                minimum=minimum,
+            )
+        next_count = sum(min(cut, size) for size in sizes)
+        if next_count >= count:
+            return FfaDeadEnd(
+                reason='no_progress',
+                round_number=round_number + 1,
+                count=next_count,
+                lobby_sizes=_ffa_lobby_split(next_count, group_max),
+                minimum=minimum,
+            )
+        count, round_number = next_count, round_number + 1
+
+
+def _check_highscore_playoffs(
+    settings: TournamentSettings, add: Callable[..., None]
+) -> None:
+    """Add the qualifier rules for highscore playoffs."""
+    qualifiers = settings.playoff_qualifier_count
+
+    if (
+        settings.playoff_group_count is not None
+        or settings.playoff_qualifiers_per_group is not None
+    ):
+        add(
+            'playoff_group_count',
+            'Only used for round robin playoffs.',
+        )
+
+    if qualifiers is None:
+        add('playoff_qualifier_count', 'Please enter the number of qualifiers.')
+    elif qualifiers < 2:
+        add('playoff_qualifier_count', 'At least two qualifiers are needed.')
+    elif (
+        settings.group_size_min is not None
+        and qualifiers < settings.group_size_min
+    ):
+        add(
+            'playoff_qualifier_count',
+            'Qualifiers must be at least the minimum group size.',
+        )
+    elif (
+        settings.group_size_max is not None
+        and (settings.group_size_min or 2) <= settings.group_size_max
+        and not ffa_lobbies_fit(
+            qualifiers, settings.group_size_min or 2, settings.group_size_max
+        )
+    ):
+        add('playoff_qualifier_count', QUALIFIERS_SPLIT_MSGID)
+
+    if (
+        settings.playoff_elimination_mode is EliminationMode.SINGLE_ELIMINATION
+        and settings.advancement_count is not None
+        and settings.group_size_max is not None
+        and qualifiers is not None
+        and not (
+            qualifiers < 2
+            or (
+                settings.group_size_min is not None
+                and qualifiers < settings.group_size_min
+            )
+        )
+        and (
+            dead_end := ffa_single_track_dead_end(
+                qualifiers,
+                settings.group_size_min,
+                settings.group_size_max,
+                settings.advancement_count,
+            )
+        )
+    ):
+        add(
+            'playoff_qualifier_count',
+            HIGHSCORE_FFA_STALLS_MSGID
+            if dead_end.reason == 'below_minimum'
+            else HIGHSCORE_FFA_NO_PROGRESS_MSGID,
+            cut=settings.advancement_count,
+            count=dead_end.count,
+            round=dead_end.round_number + 1,
+            sizes=', '.join(map(str, dead_end.lobby_sizes)),
+            minimum=dead_end.minimum,
+        )
+
+    _check_free_for_all(settings, add)
+
+
+def _check_free_for_all(
+    settings: TournamentSettings, add: Callable[..., None]
+) -> None:
+    """Add the Free-for-All rules of `validate_tournament_settings`."""
+    is_team = settings.contestant_type == ContestantType.TEAM
+    point_table = settings.point_table
+    group_min = settings.group_size_min
+    group_max = settings.group_size_max
+    advancement = settings.advancement_count
+
+    if not point_table:
+        add('point_table', 'Add points for at least place 1.')
+    elif (too_many := check_point_count(point_table)) is not None:
+        add('point_table', too_many.msgid, **dict(too_many.params))
+    elif (out_of_range := check_point_values(point_table)) is not None:
+        add('point_table', out_of_range.msgid, **dict(out_of_range.params))
+
+    group_min_too_large = False
+    if group_max is None:
+        add('group_size_max', 'Required for Free-for-All.')
+    elif group_max > MAX_LOBBY_SIZE:
+        add('group_size_max', 'At most %(max)s.', max=MAX_LOBBY_SIZE)
+    elif group_min is not None and group_min > group_max:
+        group_min_too_large = True
+        add(
+            'group_size_min',
+            'Must not be larger than the max. group size (%(n)s).',
+            n=group_max,
+        )
+
+    max_contestants = settings.max_teams if is_team else settings.max_players
+    need = group_min if group_min is not None else 2
+    no_group_forms = (
+        not group_min_too_large
+        and max_contestants is not None
+        and max_contestants < need
+    )
+    if no_group_forms:
+        if is_team:
+            add(
+                'group_size_min',
+                'With at most %(n)s teams no group of at least %(min)s teams '
+                'can form. Lower the minimum to %(n)s or raise '
+                '"Max. teams" in step 3.',
+                n=max_contestants,
+                min=need,
+            )
+        else:
+            add(
+                'group_size_min',
+                'With at most %(n)s players no group of at least %(min)s '
+                'can form. Lower the minimum or raise "Max. players" in '
+                'step 3.',
+                n=max_contestants,
+                min=need,
+            )
+
+    if advancement is not None:
+        # A roster that fits one lobby is never split, so the minimum
+        # group size cannot make a smaller group.
+        one_lobby = (
+            not no_group_forms
+            and max_contestants is not None
+            and group_max is not None
+            and max_contestants <= group_max
+        )
+        use_group_min = (
+            group_min is not None
+            and not group_min_too_large
+            and not one_lobby
+        )
+        smallest = group_min if use_group_min else group_max
+        if smallest is not None and advancement >= smallest:
+            if is_team:
+                add(
+                    'advancement_count',
+                    'Fewer than %(n)s must advance from the smallest group '
+                    '(%(n)s teams).',
+                    n=smallest,
+                )
+            else:
+                add(
+                    'advancement_count',
+                    'Fewer than %(n)s must advance from the smallest group '
+                    '(%(n)s players).',
+                    n=smallest,
+                )
 
 
 def validate_status_transition(
@@ -261,9 +946,11 @@ def compute_round_robin_standings(
 ) -> list[RoundRobinStanding]:
     """Compute round-robin standings from confirmed matches.
 
-    Each element in *matches* is a list of exactly two
+    Each element in *matches* is a list of one or two
     ``TournamentMatchToContestant`` entries representing one
-    completed match.  Points are awarded as: Win = 3, Draw = 1,
+    completed match. A one-entry walkover is a win without scores.
+    The caller filters out unconfirmed matches.
+    Points are awarded as: Win = 3, Draw = 1,
     Loss = 0.  The returned list is sorted by points DESC,
     score_diff DESC, score_for DESC.
     """
@@ -282,6 +969,11 @@ def compute_round_robin_standings(
         return stats[cid]
 
     for contestants in matches:
+        if len(contestants) == 1:
+            stats_row = _ensure(contestant_id(contestants[0]))
+            stats_row['wins'] += 1
+            stats_row['points'] += 3
+            continue
         if len(contestants) != 2:
             continue
 
@@ -370,6 +1062,11 @@ def _standard_seed_order(bracket_size: int) -> list[int]:
 # FFA domain logic
 # -------------------------------------------------------------------- #
 
+# Keep this a static msgid; the views translate it without parameters.
+GROUP_BELOW_MINIMUM_ERROR = (
+    'A group has fewer contestants than the minimum group size.'
+)
+
 
 def snake_seed_groups(
     contestant_ids: list[str],
@@ -399,12 +1096,9 @@ def snake_seed_groups(
         groups[target].append(cid)
 
     # Validate minimum group size.
-    for idx, group in enumerate(groups):
+    for group in groups:
         if len(group) < group_size_min:
-            return Err(
-                f'Group {idx} has {len(group)} contestants,'
-                f' below the minimum of {group_size_min}.'
-            )
+            return Err(GROUP_BELOW_MINIMUM_ERROR)
 
     return Ok(groups)
 

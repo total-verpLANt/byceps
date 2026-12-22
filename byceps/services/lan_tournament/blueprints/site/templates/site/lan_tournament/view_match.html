@@ -2,8 +2,9 @@
 {% from 'macros/icons.html' import render_icon %}
 {% from 'macros/misc.html' import render_tag %}
 {% from 'macros/lan_tournament.html' import render_hover_name, render_match_ref, render_tournament_subnav %}
+{% from 'site/lan_tournament/orga_actions.html' import render_orga_match_actions %}
+{% from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
 {% set page_title = [_('Match'), tournament.name] %}
-{% set is_ffa = tournament.game_format and tournament.game_format.name == 'FREE_FOR_ALL' %}
 
 {%- macro render_contestant_name(contestant) -%}
   {%- if contestant.team_id -%}
@@ -17,6 +18,7 @@
     {%- set _user = participants_by_id.get(contestant.participant_id) -%}
     {%- if _user -%}
       {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id) }}
+      {{- render_seat_badge(seat_links_by_user_id.get(_user.id)) -}}
     {%- else -%}
       {{ contestant.participant_id|string }}
     {%- endif -%}
@@ -24,6 +26,11 @@
     {{ _('defwin') }}
   {%- endif -%}
 {%- endmacro %}
+
+{% block head %}{{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_seeding.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_personal.css') }}">
+{%- endblock %}
 
 {% block body %}
 
@@ -41,6 +48,10 @@
 
   {{ render_tournament_subnav(tournament, active_tab) }}
 
+  {%- if dashboard_back_link|default(none) %}
+  <p class="ltd-back"><a href="{{ dashboard_back_link.url }}">{{ dashboard_back_link.label }}</a> <span class="dimmed">{{ dashboard_back_link.context }}</span></p>
+  {%- endif %}
+
   <div class='match-detail'>
     <div class='match-header'>
       <h1>{{ render_match_ref(match) }}</h1>
@@ -55,17 +66,28 @@
         {{ render_tag(_('FFA'), class='color-info') }}
       {%- endif %}
     </div>
+    {%- if match_label %}
+    <p class='match-label'>{{ match_label }}</p>
+    {%- endif %}
+
+    {#- The result column. The orga desk is a sibling, placed beside
+        this block by the site theme; source order is unchanged so a
+        site without that CSS renders exactly as before. -#}
+    <div class='lt-match-main'>
+
+    {# Canonical outcomes/format take precedence; controls stay above scores.
+       FFA placement and correction presentation below remains unchanged. #}
+    {% include 'site/lan_tournament/_match_readiness.html' %}
 
     {%- if is_ffa %}
-    {# ── FFA Placement Display ─────────────────────────────────── #}
     {%- set placed_contestants = contestants|selectattr('placement')|sort(attribute='placement')|list %}
     {%- if match.confirmed_by and placed_contestants %}
     <div class='ffa-match-box'>
       <h2 class="title">{{ _('Placements') }}</h2>
       {# -- Podium: 2nd | 1st | 3rd -- #}
-      {%- set p1 = placed_contestants|selectattr('placement', 'equalto', 1)|first %}
-      {%- set p2 = placed_contestants|selectattr('placement', 'equalto', 2)|first %}
-      {%- set p3 = placed_contestants|selectattr('placement', 'equalto', 3)|first %}
+      {%- set p1 = placed_contestants|selectattr('placement', 'equalto', 1)|first|default(none) %}
+      {%- set p2 = placed_contestants|selectattr('placement', 'equalto', 2)|first|default(none) %}
+      {%- set p3 = placed_contestants|selectattr('placement', 'equalto', 3)|first|default(none) %}
       <div class="podium">
         {# 2nd place -- LEFT #}
         <div class="podium__card podium__card--2nd">
@@ -206,6 +228,7 @@
             {%- set _user = participants_by_id.get(contestant.participant_id) -%}
             {%- if _user -%}
               {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id) }}
+              {{- render_seat_badge(seat_links_by_user_id.get(_user.id)) -}}
             {%- else -%}
               {{ contestant.participant_id|string }}
             {%- endif -%}
@@ -285,7 +308,8 @@
       <div>
         {%- for comment in comments %}
         <div class='comment'>
-          <div class='comment-author'>{{ comment_users_by_id.get(comment.created_by, {}).screen_name|default(comment.created_by|string, true) }}</div>
+          <div class='comment-author'>{{ comment_users_by_id.get(comment.created_by, {}).screen_name|default(comment.created_by|string, true) }}
+            {%- if comment.context == 'orga_confirmation' %} · {{ render_icon('success') }} {{ _('Match confirmation by the tournament orga') }}{%- endif %}</div>
           <div class='comment-text'>{{ comment.comment }}</div>
           <div class='comment-timestamp'>
             {{ comment.created_at|dateformat }},
@@ -298,13 +322,40 @@
       <p class='dimmed'>{{ _('No comments yet.') }}</p>
       {%- endif %}
 
+      {%- set _can_confirm = orga_confirm_available and current_user_can_comment %}
       {%- if current_user_can_comment %}
-      <form method='post' action='{{ url_for('.add_comment', match_id=match.id) }}' class='comment-form'>
+      <form method='post' action='{{ url_for('.add_comment', match_id=match.id) }}' class='comment-form' id='lt-match-comment-form'>
         {{ comment_form.comment(class='form-control', rows='3', placeholder=_('Write a comment...'), maxlength='1000') }}
-        <button type='submit' class='btn'>{{ _('Post Comment') }}</button>
+        {%- if _can_confirm %}
+        {#- Enter in a result control bound by `form=` submits the first submit button in tree order; this twin keeps that the confirm action. #}
+        <button type='submit' class='lt-default-submit' tabindex='-1' aria-hidden='true' formaction='{{ url_for('.orga_submit_ffa_result' if is_ffa else '.orga_confirm_match_with_scores', match_id=match.id) }}'>{{ _('Confirm FFA Match') if is_ffa else _('Confirm Match') }}</button>
+        {%- endif %}
+        <button type='submit' class='button is-compact' formnovalidate>{{ _('Post Comment') }}</button>
       </form>
       {%- endif %}
     </div>
+
+    </div>{# /lt-match-main #}
+
+    {{ render_orga_match_actions(
+         match=match,
+         tournament=tournament,
+         contestants=contestants,
+         teams_by_id=teams_by_id,
+         participants_by_id=participants_by_id,
+         may_administrate=may_administrate,
+         max_match_score=max_match_score,
+         correction_case=correction_case,
+         affected_downstream_matches=affected_downstream_matches,
+         ack_match_ids=ack_match_ids,
+         is_ffa=is_ffa,
+         is_walkover=is_walkover,
+         ffa_result_consumed=ffa_result_consumed,
+         results_editable=results_editable,
+         phase_lock=phase_lock,
+         orga_confirm_available=_can_confirm,
+       ) }}
+
   </div>
 
 {%- endblock %}

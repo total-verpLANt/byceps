@@ -1,5 +1,7 @@
 import dataclasses
+from collections.abc import Collection
 from datetime import datetime, UTC
+from functools import wraps
 from urllib.parse import urlparse
 
 
@@ -15,6 +17,7 @@ from . import (
     tournament_domain_service,
     tournament_repository,
 )
+from .db_error_helpers import extract_constraint_name
 from .events import (
     CaptainTransferredEvent,
     TeamCreatedEvent,
@@ -23,12 +26,98 @@ from .events import (
     TeamMemberLeftEvent,
 )
 from .models.tournament import TournamentID
+from .models.tournament_match import TournamentMatchID
 from .models.tournament_participant import (
     TournamentParticipant,
     TournamentParticipantID,
 )
 from .models.tournament_status import TournamentStatus
 from .models.tournament_team import TournamentTeam, TournamentTeamID
+from .tournament_participant_service import (
+    _changed,
+    _dispatch_roster_invitations_after_signals,
+    _lock_roster_matches_flush,
+    _operation_time_of,
+    _reconcile_roster_timing_flush,
+    _refresh_roster_matches_flush,
+)
+
+
+def _rollback_roster_on_failure(operation):
+    """The public roster operation owns rollback, commit and later effects."""
+
+    @wraps(operation)
+    def wrapped(*args, **kwargs):
+        try:
+            result = operation(*args, **kwargs)
+        except BaseException:
+            tournament_repository.rollback_session()
+            raise
+        if result.is_err():
+            tournament_repository.rollback_session()
+        return result
+
+    return wrapped
+
+
+def _find_locked_team(team_id: TournamentTeamID) -> TournamentTeam | None:
+    """Discover scope without locking; reload the team after tournament lock.
+
+    Return `None` if a cleanup deleted the team while this call waited for
+    the tournament lock.
+    """
+    team = tournament_repository.find_team(team_id)
+    if team is None:
+        return None
+    tournament_repository.get_tournament_for_update(team.tournament_id)
+    try:
+        locked = tournament_repository.get_team_for_update(team_id)
+    except ValueError:
+        return None
+    if locked.tournament_id != team.tournament_id:
+        return None
+    return locked
+
+
+def _is_acting_captain(team: TournamentTeam, user_id: UserID) -> bool:
+    """Return whether the user holds the captaincy and still sits on the team.
+
+    Call it after the roster lock, so the membership is current.
+    """
+    return team.captain_user_id == user_id and any(
+        m.user_id == user_id
+        for m in tournament_repository.get_participants_for_team(team.id)
+    )
+
+
+def _clear_team_winner_flush(team: TournamentTeam) -> None:
+    tournament = tournament_repository.get_tournament(
+        team.tournament_id, fresh=True
+    )
+    if tournament.winner_team_id == team.id:
+        tournament_repository.clear_winner_for_tournament(
+            team.tournament_id, commit=False
+        )
+
+
+def _remove_team_contestants_flush(
+    team_id: TournamentTeamID,
+    match_ids: Collection[TournamentMatchID],
+    *,
+    changed_at: datetime | None = None,
+) -> None:
+    """Keep the existing all-assignment cleanup and audit its backstop changes."""
+    from . import tournament_match_service
+
+    before = [
+        tournament_repository.get_match_for_update(mid)
+        for mid in sorted(set(match_ids))
+    ]
+    tournament_repository.remove_team_from_contestants_flush(
+        team_id, **_changed(changed_at)
+    )
+    for match in before:
+        tournament_match_service._audit_engine_pairing_change_flush(match)
 
 
 def _validate_image_url(image_url: str | None) -> Result[None, str]:
@@ -48,6 +137,7 @@ def _validate_image_url(image_url: str | None) -> Result[None, str]:
     return Ok(None)
 
 
+@_rollback_roster_on_failure
 def create_team(
     tournament_id: TournamentID,
     name: str,
@@ -106,6 +196,9 @@ def create_team(
             ' in this tournament.'
         )
 
+    captain_participant = tournament_repository.get_participant_for_update(
+        captain_participant.id
+    )
     # Captain must not already be on a team
     if captain_participant.team_id is not None:
         return Err(
@@ -131,7 +224,7 @@ def create_team(
         tournament_repository.create_team(team)
     except IntegrityError as e:
         db.session.rollback()
-        constraint = getattr(e.orig, 'constraint_name', '') or ''
+        constraint = extract_constraint_name(e)
         if 'uq_lan_tournament_teams_active_name_ci' in constraint:
             return Err(
                 'A team with this name already exists in this tournament.'
@@ -145,7 +238,8 @@ def create_team(
     # Auto-assign captain to the new team
     updated_captain = dataclasses.replace(captain_participant, team_id=team_id)
     try:
-        tournament_repository.update_participant(updated_captain)
+        tournament_repository.update_participant_flush(updated_captain)
+        tournament_repository.commit_session()
     except Exception:
         db.session.rollback()
         raise
@@ -161,6 +255,7 @@ def create_team(
     return Ok((team, event))
 
 
+@_rollback_roster_on_failure
 def update_team(
     team_id: TournamentTeamID,
     *,
@@ -190,9 +285,12 @@ def update_team(
     # Serialize concurrent team updates within the same tournament
     tournament_repository.lock_tournament_for_update(team.tournament_id)
 
-    # Business logic: Only team captain can update (unless admin bypass)
-    if current_user_id is not None and team.captain_user_id != current_user_id:
-        return Err('Only the team captain can update this team.')
+    # Business logic: Only team captain can update (unless admin bypass).
+    # The captaincy may have moved while this call waited for the lock.
+    if current_user_id is not None:
+        team = tournament_repository.get_team_for_update(team_id)
+        if not _is_acting_captain(team, current_user_id):
+            return Err('Only the team captain can update this team.')
 
     # Check for duplicate team name (skip if unchanged)
     if name.lower() != team.name.lower():
@@ -228,7 +326,7 @@ def update_team(
         tournament_repository.update_team(updated)
     except IntegrityError as e:
         db.session.rollback()
-        constraint = getattr(e.orig, 'constraint_name', '') or ''
+        constraint = extract_constraint_name(e)
         if 'uq_lan_tournament_teams_active_name_ci' in constraint:
             return Err(
                 'A team with this name already exists in this tournament.'
@@ -242,6 +340,7 @@ def update_team(
     return Ok(updated)
 
 
+@_rollback_roster_on_failure
 def delete_team(
     team_id: TournamentTeamID,
     *,
@@ -258,7 +357,7 @@ def delete_team(
     - Match contestants: Deletes contestant records referencing this team
     - Tournament winner: Clears winner_team_id if this team is the winner
     """
-    team = tournament_repository.find_team(team_id)
+    team = _find_locked_team(team_id)
     if team is None:
         return Err('Team not found.')
 
@@ -266,11 +365,23 @@ def delete_team(
     if current_user_id is not None and team.captain_user_id != current_user_id:
         return Err('Only the team captain can delete this team.')
 
-    # Remove team references before deleting team
-    tournament_repository.remove_team_from_participants(team_id)
-    tournament_repository.remove_team_from_contestants(team_id)
-    tournament_repository.clear_winner_team_reference(team_id)
-    tournament_repository.delete_team(team_id)
+    affected = _lock_roster_matches_flush(team.tournament_id, team_ids=[team_id])
+    changed_at = _operation_time_of(
+        tournament_repository.get_tournament(team.tournament_id, fresh=True)
+    )
+    # Remove references without committing before pairing/history cleanup.
+    tournament_repository.remove_team_from_participants_flush(team_id)
+    _remove_team_contestants_flush(team_id, affected, changed_at=changed_at)
+    _clear_team_winner_flush(team)
+    tournament_repository.delete_team_flush(team_id)
+    timed = _reconcile_roster_timing_flush(team.tournament_id, changed_at)
+    if timed.is_err():
+        return Err(timed.unwrap_err())
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=datetime.now(UTC))
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    tournament_repository.commit_session()
 
     now = datetime.now(UTC)
     event = TeamDeletedEvent(
@@ -279,7 +390,8 @@ def delete_team(
         tournament_id=team.tournament_id,
         team_id=team_id,
     )
-    signals.team_deleted.send(None, event=event)
+    with _dispatch_roster_invitations_after_signals(pending):
+        signals.team_deleted.send(None, event=event)
 
     return Ok(event)
 
@@ -333,30 +445,37 @@ def get_teams_by_ids(
     return tournament_repository.get_teams_by_ids(team_ids)
 
 
+@_rollback_roster_on_failure
 def join_team(
     participant_id: TournamentParticipantID,
     team_id: TournamentTeamID,
     join_code: str | None = None,
 ) -> Result[TeamMemberJoinedEvent, str]:
     """Add a participant to a team."""
-    # Use SELECT FOR UPDATE to prevent race conditions
-    team = tournament_repository.get_team_for_update(team_id)
+    team = _find_locked_team(team_id)
+    if team is None:
+        return Err('Unknown team.')
+    team_id = team.id
 
-    participant = tournament_repository.find_participant(participant_id)
-    if participant is None:
+    participant = tournament_repository.find_participant_fresh(participant_id)
+    if participant is None or participant.removed_at is not None:
         return Err('Participant not found.')
+    if team.removed_at is not None:
+        return Err('Unknown team.')
+    if participant.tournament_id != team.tournament_id:
+        return Err('Participant does not belong to this tournament.')
+    if participant.team_id is not None:
+        return Err('Participant is already on a team.')
 
     # Validate join code if team has one
     if team.join_code is not None:
         if join_code is None:
             return Err('Join code required.')
-        if not verify_team_join_code(team_id, join_code):
+        if team.join_code != join_code:
             return Err('Invalid join code.')
 
     # Get tournament to check team capacity limits (with lock)
-    tournament = tournament_repository.get_tournament_for_update(
-        team.tournament_id
-    )
+    tournament = tournament_repository.get_tournament(team.tournament_id, fresh=True)
 
     # Check team capacity if max_players_in_team is set
     if tournament.max_players_in_team is not None:
@@ -366,8 +485,16 @@ def join_team(
         if len(current_members) >= tournament.max_players_in_team:
             return Err('Team is full.')
 
+    affected = _lock_roster_matches_flush(
+        team.tournament_id, participant_ids=[participant_id], team_ids=[team_id]
+    )
     updated = dataclasses.replace(participant, team_id=team_id)
-    tournament_repository.update_participant(updated)
+    tournament_repository.update_participant_flush(updated)
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=datetime.now(UTC))
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    tournament_repository.commit_session()
 
     now = datetime.now(UTC)
     event = TeamMemberJoinedEvent(
@@ -377,11 +504,13 @@ def join_team(
         team_id=team_id,
         participant_id=participant_id,
     )
-    signals.team_member_joined.send(None, event=event)
+    with _dispatch_roster_invitations_after_signals(pending):
+        signals.team_member_joined.send(None, event=event)
 
     return Ok(event)
 
 
+@_rollback_roster_on_failure
 def leave_team(
     participant_id: TournamentParticipantID,
 ) -> Result[TeamMemberLeftEvent, str]:
@@ -390,11 +519,15 @@ def leave_team(
     if participant is None:
         return Err('Participant not found.')
 
+    tournament_repository.get_tournament_for_update(participant.tournament_id)
+    participant = tournament_repository.find_participant_fresh(participant_id)
+    if participant is None:
+        return Err('Participant not found.')
     if participant.team_id is None:
         return Err('Participant is not in a team.')
 
     team_id = participant.team_id
-    team = tournament_repository.get_team(team_id)
+    team = tournament_repository.get_team_for_update(team_id)
 
     # Captain validation: Cannot leave if other members exist
     if team.captain_user_id == participant.user_id:
@@ -407,7 +540,7 @@ def leave_team(
         # If captain is only member, will delete team after leaving (below)
 
     # Status validation: Cannot leave after tournament has started
-    tournament = tournament_repository.get_tournament(participant.tournament_id)
+    tournament = tournament_repository.get_tournament(participant.tournament_id, fresh=True)
     if tournament.tournament_status not in (
         TournamentStatus.REGISTRATION_OPEN,
         TournamentStatus.REGISTRATION_CLOSED,
@@ -416,8 +549,11 @@ def leave_team(
             'Cannot leave team after tournament has started or completed.'
         )
 
+    affected = _lock_roster_matches_flush(
+        participant.tournament_id, participant_ids=[participant_id], team_ids=[team_id]
+    )
     updated = dataclasses.replace(participant, team_id=None)
-    tournament_repository.update_participant(updated)
+    tournament_repository.update_participant_flush(updated)
 
     now = datetime.now(UTC)
     event = TeamMemberLeftEvent(
@@ -427,26 +563,45 @@ def leave_team(
         team_id=team_id,
         participant_id=participant_id,
     )
-    signals.team_member_left.send(None, event=event)
-
     # Auto-delete empty team: If captain was the last member, delete team
     remaining_members = tournament_repository.get_participants_for_team(team_id)
     if len(remaining_members) == 0:
-        tournament_repository.clear_winner_team_reference(team_id)
-        tournament_repository.delete_team(team_id)
+        _remove_team_contestants_flush(team_id, affected)
+        _clear_team_winner_flush(team)
+        tournament_repository.delete_team_flush(team_id)
+
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=now)
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    tournament_repository.commit_session()
+    with _dispatch_roster_invitations_after_signals(pending):
+        signals.team_member_left.send(None, event=event)
 
     return Ok(event)
 
 
+@_rollback_roster_on_failure
 def transfer_captain(
     team_id: TournamentTeamID,
     new_captain_user_id: UserID,
+    *,
+    acting_captain_id: UserID | None = None,
 ) -> Result[TournamentTeam, str]:
-    """Transfer captain role to another team member."""
-    team = tournament_repository.find_team(team_id)
+    """Transfer captain role to another team member.
+
+    The site passes the `acting_captain_id`, who must hold the role and
+    sit on the team once the locks are taken.
+    """
+    team = _find_locked_team(team_id)
     if team is None:
         return Err('Unknown team.')
 
+    affected = _lock_roster_matches_flush(team.tournament_id, team_ids=[team_id])
+    if acting_captain_id is not None and not _is_acting_captain(
+        team, acting_captain_id
+    ):
+        return Err('Only the team captain can update this team.')
     if team.captain_user_id == new_captain_user_id:
         return Err('User is already the captain.')
 
@@ -457,7 +612,12 @@ def transfer_captain(
         return Err('User is not a member of this team.')
 
     old_captain_user_id = team.captain_user_id
-    tournament_repository.update_team_captain(team_id, new_captain_user_id)
+    tournament_repository.update_team_captain_flush(team_id, new_captain_user_id)
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=datetime.now(UTC))
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    tournament_repository.commit_session()
 
     updated_team = tournament_repository.get_team(team_id)
 
@@ -470,18 +630,20 @@ def transfer_captain(
         old_captain_user_id=old_captain_user_id,
         new_captain_user_id=new_captain_user_id,
     )
-    signals.captain_transferred.send(None, event=event)
+    with _dispatch_roster_invitations_after_signals(pending):
+        signals.captain_transferred.send(None, event=event)
 
     return Ok(updated_team)
 
 
+@_rollback_roster_on_failure
 def admin_add_member(
     team_id: TournamentTeamID,
     user_id: UserID,
 ) -> Result[TeamMemberJoinedEvent, str]:
     """Admin: add a tournament participant to a team (no join code)."""
-    team = tournament_repository.find_team(team_id)
-    if team is None:
+    team = _find_locked_team(team_id)
+    if team is None or team.removed_at is not None:
         return Err('Unknown team.')
 
     participant = tournament_repository.find_active_participant_by_user(
@@ -490,11 +652,12 @@ def admin_add_member(
     if participant is None:
         return Err('User is not a participant in this tournament.')
 
+    participant = tournament_repository.get_participant_for_update(participant.id)
     if participant.team_id is not None:
         return Err('Participant is already on a team.')
 
     # Check team capacity
-    tournament = tournament_repository.get_tournament(team.tournament_id)
+    tournament = tournament_repository.get_tournament(team.tournament_id, fresh=True)
     if tournament.max_players_in_team is not None:
         current_members = tournament_repository.get_participants_for_team(
             team_id
@@ -502,8 +665,16 @@ def admin_add_member(
         if len(current_members) >= tournament.max_players_in_team:
             return Err('Team is full.')
 
+    affected = _lock_roster_matches_flush(
+        team.tournament_id, participant_ids=[participant.id], team_ids=[team_id]
+    )
     updated = dataclasses.replace(participant, team_id=team_id)
-    tournament_repository.update_participant(updated)
+    tournament_repository.update_participant_flush(updated)
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=datetime.now(UTC))
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    tournament_repository.commit_session()
 
     now = datetime.now(UTC)
     event = TeamMemberJoinedEvent(
@@ -513,27 +684,43 @@ def admin_add_member(
         team_id=team_id,
         participant_id=participant.id,
     )
-    signals.team_member_joined.send(None, event=event)
+    with _dispatch_roster_invitations_after_signals(pending):
+        signals.team_member_joined.send(None, event=event)
 
     return Ok(event)
 
 
+@_rollback_roster_on_failure
 def remove_team_member(
     team_id: TournamentTeamID,
     user_id: UserID,
+    *,
+    initiator_id: UserID | None = None,
+    acting_captain_id: UserID | None = None,
 ) -> Result[TeamMemberLeftEvent, str]:
-    """Remove a non-captain member from a team."""
+    """Remove a non-captain member from a team.
+
+    The `initiator_id` confirms the byes of an automatic playoff
+    release that the removal makes due; it defaults to the captain.
+    The site passes the `acting_captain_id`, who must hold the role and
+    sit on the team once the locks are taken.
+    """
     # Note: Unlike self-service `leave_team`, this function
     # intentionally skips tournament status checks — callers are
     # responsible for enforcing status constraints where appropriate
     # (e.g. site views do, admin views don't).
-    team = tournament_repository.find_team(team_id)
+    team = _find_locked_team(team_id)
     if team is None:
         return Err('Unknown team.')
 
     if team.captain_user_id == user_id:
         return Err('Cannot remove the captain. Transfer captain role first.')
 
+    affected = _lock_roster_matches_flush(team.tournament_id, team_ids=[team_id])
+    if acting_captain_id is not None and not _is_acting_captain(
+        team, acting_captain_id
+    ):
+        return Err('Only the team captain can update this team.')
     # Find the participant
     members = tournament_repository.get_participants_for_team(team_id)
     participant = None
@@ -546,7 +733,7 @@ def remove_team_member(
         return Err('User is not a member of this team.')
 
     updated = dataclasses.replace(participant, team_id=None)
-    tournament_repository.update_participant(updated)
+    tournament_repository.update_participant_flush(updated)
 
     now = datetime.now(UTC)
     event = TeamMemberLeftEvent(
@@ -556,12 +743,14 @@ def remove_team_member(
         team_id=team_id,
         participant_id=participant.id,
     )
-    signals.team_member_left.send(None, event=event)
-
     # Auto-delete empty team
+    release_due = False
+    defwin = None
+    team_deleted_event = None
     remaining_members = tournament_repository.get_participants_for_team(team_id)
     if len(remaining_members) == 0:
-        tournament = tournament_repository.get_tournament(team.tournament_id)
+        tournament = tournament_repository.get_tournament(team.tournament_id, fresh=True)
+        changed_at = _operation_time_of(tournament)
         bracket_is_active = tournament.tournament_status in (
             TournamentStatus.ONGOING,
             TournamentStatus.PAUSED,
@@ -571,17 +760,25 @@ def remove_team_member(
             # Defwin: advance opponents past the now-empty team
             from . import tournament_match_service
 
-            tournament_match_service.handle_defwin_for_removed_team(
+            defwin = tournament_match_service.handle_defwin_for_removed_team(
                 team.tournament_id, team_id,
+                initiator_id=initiator_id,
+                **_changed(changed_at),
             )
             tournament_repository.remove_team_from_participants_flush(team_id)
             tournament_repository.soft_delete_team_flush(team_id, now)
-            db.session.commit()
+            release_due = tournament.has_playoffs
         else:
-            tournament_repository.remove_team_from_participants(team_id)
-            tournament_repository.remove_team_from_contestants(team_id)
-            tournament_repository.clear_winner_team_reference(team_id)
-            tournament_repository.delete_team(team_id)
+            tournament_repository.remove_team_from_participants_flush(team_id)
+            _remove_team_contestants_flush(
+                team_id, affected, changed_at=changed_at
+            )
+            _clear_team_winner_flush(team)
+            tournament_repository.delete_team_flush(team_id)
+
+        timed = _reconcile_roster_timing_flush(team.tournament_id, changed_at)
+        if timed.is_err():
+            return Err(timed.unwrap_err())
 
         team_deleted_event = TeamDeletedEvent(
             occurred_at=now,
@@ -589,7 +786,31 @@ def remove_team_member(
             tournament_id=team.tournament_id,
             team_id=team_id,
         )
-        signals.team_deleted.send(None, event=team_deleted_event)
+    if defwin is not None:
+        affected.extend(event.match_id for event in defwin.advanced)
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=now)
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    tournament_repository.commit_session()
+    with _dispatch_roster_invitations_after_signals(pending):
+        signals.team_member_left.send(None, event=event)
+        if defwin is not None:
+            for advanced_event in defwin.advanced:
+                signals.contestant_advanced.send(None, event=advanced_event)
+            for confirmed_event in defwin.confirmed:
+                signals.match_confirmed.send(None, event=confirmed_event)
+            for completed_event in defwin.completed:
+                signals.tournament_completed.send(None, event=completed_event)
+        if team_deleted_event is not None:
+            signals.team_deleted.send(None, event=team_deleted_event)
+        if release_due:
+            from . import tournament_qualification_service
+
+            tournament_qualification_service.auto_release_after_commit(
+                team.tournament_id,
+                triggered_by=initiator_id or team.captain_user_id,
+            )
 
     return Ok(event)
 

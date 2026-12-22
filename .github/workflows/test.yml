@@ -16,11 +16,11 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     environment: test
 
@@ -29,6 +29,7 @@ jobs:
         image: postgres@sha256:52e6ffd11fddd081ae63880b635b2a61c14008c17fc98cdc7ce5472265516dd0
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: byceps_test
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -53,12 +54,20 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.13", "3.14"]
+        # Unit and integration tests need separate processes: the integration
+        # session leaves an application context pushed, which breaks unit
+        # tests. The lan_tournament integration tests are split into six
+        # shards. The other ones share fixtures across files and depend on
+        # their order, so they stay together.
+        suite: [unit, integration, 1, 2, 3, 4, 5, 6]
 
     steps:
     - name: Check out repository
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       with:
         persist-credentials: false
+        # Some tests compare against older commits.
+        fetch-depth: 0
 
     - name: Install uv and Python
       uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -70,27 +79,36 @@ jobs:
     - name: Install project
       run: uv sync --frozen --only-group test
 
-    - name: Test with pytest and coverage
+    - name: Run unit tests
+      if: matrix.suite == 'unit'
+      run: uv run pytest --color=yes tests/unit
+
+    - name: Run integration tests
+      if: matrix.suite != 'unit'
       env:
         POSTGRES_HOST: localhost
         POSTGRES_USER: postgres
         POSTGRES_PASSWORD: password
-        POSTGRES_DB: postgres
-        PYTEST_ADDOPTS: "--color=yes"
+        POSTGRES_DB: byceps_test
+        SUITE: ${{ matrix.suite }}
+        SHARD_COUNT: 6
       run: |
-        uv run coverage run --source=byceps -m pytest tests
-
-    - name: Generate XML output from test coverage
-      if: github.repository == 'byceps/byceps' && github.ref_name == 'main'
-      run: |
-        uv run coverage xml
-
-    - name: Upload coverage to Qlty
-      uses: qltysh/qlty-action/coverage@c9b09987143d1e4ac955f4803c7bea742102feb5 # v2.4.0
-      if: github.repository == 'byceps/byceps' && github.ref_name == 'main'
-      with:
-        oidc: true
-        files: coverage.xml
+        sharded=tests/integration/services/lan_tournament
+        if [ "$SUITE" = integration ]; then
+          uv run pytest --color=yes tests/integration --ignore="$sharded"
+          exit
+        fi
+        # Deal the files out by size, so that the shards take about as long.
+        mapfile -t files < <(
+          find "$sharded" -name 'test_*.py' -printf '%s %p\n' |
+            LC_ALL=C sort -k1,1nr -k2 |
+            awk -v shard="$SUITE" -v count="$SHARD_COUNT" \
+              'NR % count == shard % count { print $2 }' |
+            LC_ALL=C sort
+        )
+        # Without arguments, pytest would run the whole tree.
+        test "${#files[@]}" -gt 0
+        uv run pytest --color=yes "${files[@]}"
 
     - name: Post result to Discord
       # Run job even if build is cancelled.

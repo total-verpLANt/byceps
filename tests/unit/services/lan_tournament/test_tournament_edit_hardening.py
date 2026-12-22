@@ -51,6 +51,15 @@ _SIGNALS = (
 # ------------------------------------------------------------------ #
 
 
+@pytest.fixture(autouse=True)
+def _locking():
+    with (
+        patch(f'{_REPO}.lock_tournament_for_update'),
+        patch(f'{_REPO}.rollback_session'),
+    ):
+        yield
+
+
 def _make_tournament(
     status: TournamentStatus = TournamentStatus.ONGOING,
 ) -> Tournament:
@@ -139,6 +148,12 @@ def test_update_allowed_fields_when_ongoing():
 # ------------------------------------------------------------------ #
 
 
+def _locked_fields(error):
+    """Return the fields of a locked-field refusal."""
+    assert error.msgid == tournament_service.LOCKED_FIELDS_ERROR
+    return dict(error.params)['fields']
+
+
 def test_update_locked_field_name_when_ongoing():
     """Changing name on an ONGOING tournament must be rejected."""
     tournament = _make_tournament(TournamentStatus.ONGOING)
@@ -147,8 +162,7 @@ def test_update_locked_field_name_when_ongoing():
         result = _call_update(tournament, name='New Name')
 
     assert result.is_err()
-    assert 'name' in result.unwrap_err()
-    assert 'ongoing' in result.unwrap_err().lower()
+    assert _locked_fields(result.unwrap_err()) == 'name'
 
 
 def test_update_locked_field_mode_when_ongoing():
@@ -161,7 +175,7 @@ def test_update_locked_field_mode_when_ongoing():
         )
 
     assert result.is_err()
-    assert 'elimination_mode' in result.unwrap_err()
+    assert _locked_fields(result.unwrap_err()) == 'elimination_mode'
 
 
 def test_update_locked_field_contestant_type_when_ongoing():
@@ -174,7 +188,7 @@ def test_update_locked_field_contestant_type_when_ongoing():
         )
 
     assert result.is_err()
-    assert 'contestant_type' in result.unwrap_err()
+    assert _locked_fields(result.unwrap_err()) == 'contestant_type'
 
 
 def test_update_locked_field_when_paused():
@@ -185,7 +199,7 @@ def test_update_locked_field_when_paused():
         result = _call_update(tournament, name='New Name')
 
     assert result.is_err()
-    assert 'paused' in result.unwrap_err().lower()
+    assert _locked_fields(result.unwrap_err()) == 'name'
 
 
 # ------------------------------------------------------------------ #
@@ -248,7 +262,42 @@ def test_update_multiple_locked_fields_lists_all():
         )
 
     assert result.is_err()
-    err = result.unwrap_err()
-    assert 'name' in err
-    assert 'game' in err
-    assert 'start_time' in err
+    fields = _locked_fields(result.unwrap_err()).split(', ')
+    assert {'name', 'game', 'start_time'} <= set(fields)
+
+
+# ------------------------------------------------------------------ #
+# tests — locking
+# ------------------------------------------------------------------ #
+
+
+def test_update_locks_the_tournament_before_it_reads_it():
+    tournament = _make_tournament(TournamentStatus.REGISTRATION_OPEN)
+
+    with (
+        patch(_REPO) as repository,
+        patch(f'{_SIGNALS}.tournament_updated.send'),
+    ):
+        repository.get_tournament.return_value = tournament
+        result = _call_update(tournament)
+
+    assert result.is_ok(), result.unwrap_err()
+    repository.lock_tournament_for_update.assert_called_once_with(
+        tournament.id
+    )
+    names = [name for name, _, _ in repository.mock_calls]
+    assert names.index('lock_tournament_for_update') < names.index(
+        'get_tournament'
+    )
+
+
+def test_a_refused_update_rolls_back():
+    tournament = _make_tournament(TournamentStatus.ONGOING)
+
+    with patch(_REPO) as repository:
+        repository.get_tournament.return_value = tournament
+        result = _call_update(tournament, name='New Name')
+
+    assert result.is_err()
+    repository.rollback_session.assert_called_once_with()
+    repository.update_tournament.assert_not_called()

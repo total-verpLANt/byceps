@@ -4,8 +4,13 @@ tests.unit.services.lan_tournament.test_tournament_domain_service
 """
 
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
+
+from byceps.services.lan_tournament.lan_tournament_view_helpers import (
+    build_round_robin_standings,
+)
 
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
@@ -34,12 +39,17 @@ from byceps.services.lan_tournament.tournament_domain_service import (
     compute_round_robin_standings,
     create_tournament,
     determine_match_winner,
+    ffa_lobbies_fit,
     generate_round_robin_schedule,
     validate_participant_count,
     validate_team_count,
 )
 from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipantID,
+)
+from byceps.services.lan_tournament.models.seeding import SeedingFormat
+from byceps.services.lan_tournament.tournament_seeding_domain_service import (
+    group_sizes,
 )
 from byceps.services.party.models import PartyID
 
@@ -388,6 +398,31 @@ def test_compute_round_robin_standings_empty_input():
     assert standings == []
 
 
+def test_round_robin_standings_count_a_walkover():
+    pid = TournamentParticipantID(generate_uuid())
+    entry = _create_contestant_with_pid(pid, score=99)
+    (standing,) = compute_round_robin_standings([[entry]])
+
+    assert standing.contestant_id == str(pid)
+    assert (standing.wins, standing.draws, standing.losses) == (1, 0, 0)
+    assert standing.points == 3
+    assert (standing.score_for, standing.score_against) == (0, 0)
+    assert standing.score_diff == 0
+
+    data = [
+        {
+            'match': SimpleNamespace(confirmed_by=generate_uuid()),
+            'contestants': [entry],
+        },
+        {'match': SimpleNamespace(confirmed_by=None), 'contestants': [entry]},
+    ]
+    assert build_round_robin_standings(data) == [standing]
+    assert build_round_robin_standings(data[1:]) == []
+    (repeated,) = compute_round_robin_standings([[entry], [entry], []])
+    assert (repeated.wins, repeated.points) == (2, 6)
+    assert (repeated.score_for, repeated.score_against) == (0, 0)
+
+
 def test_compute_round_robin_standings_basic():
     """3-player RR with a clear winner."""
     pid_a = TournamentParticipantID(generate_uuid())
@@ -564,3 +599,16 @@ def _create_tournament(**kwargs) -> Tournament:
     }
     defaults.update(kwargs)
     return Tournament(**defaults)
+
+
+def test_ffa_lobbies_fit_matches_the_seeding_layout():
+    mismatches = [
+        (n, low, high)
+        for high in range(2, 65)
+        for low in range(2, high + 1)
+        for n in range(2, 300)
+        if ffa_lobbies_fit(n, low, high)
+        != (min(group_sizes(SeedingFormat.FREE_FOR_ALL, n, high)) >= low)
+    ]
+
+    assert mismatches == []

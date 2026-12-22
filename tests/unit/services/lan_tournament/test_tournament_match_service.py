@@ -3,6 +3,7 @@ tests.unit.services.lan_tournament.test_tournament_match_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+from dataclasses import replace
 from datetime import datetime, UTC
 from unittest.mock import Mock, call, patch
 
@@ -11,13 +12,20 @@ import pytest
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
+from byceps.services.lan_tournament.models.match_readiness import (
+    MatchReadiness,
+    ReadinessDisplayStatus,
+)
+from byceps.services.lan_tournament.models.readiness_change import ReadinessChange
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
     TournamentID,
 )
 from byceps.services.lan_tournament.models.tournament_match import (
+    MatchInvitationID,
     TournamentMatch,
     TournamentMatchID,
+    MatchPairingID,
 )
 from byceps.services.lan_tournament.models.tournament_match_comment import (
     TournamentMatchCommentID,
@@ -57,6 +65,119 @@ TOURNAMENT_ID = TournamentID(generate_uuid())
 PARTY_ID = PartyID('lan-2025')
 MATCH_ID = TournamentMatchID(generate_uuid())
 USER_ID = UserID(generate_uuid())
+
+
+@pytest.fixture(autouse=True)
+def invitation_collaborators():
+    """Isolate recipient storage and queue, retaining real engine adapters."""
+    pending_ids: tuple[MatchInvitationID, ...] = (
+        MatchInvitationID(generate_uuid()), MatchInvitationID(generate_uuid()),
+    )
+
+    def reconcile(match_ids, *, occurred_at):
+        assert isinstance(occurred_at, datetime)
+        return Ok(pending_ids if match_ids else ())
+
+    with (
+        patch('byceps.services.lan_tournament.tournament_readiness_service'
+              '.reconcile_invitations_flush', side_effect=reconcile) as flush,
+        patch('byceps.services.lan_tournament.tournament_readiness_service'
+              '.dispatch_pending_invitations', return_value=Ok(None)) as dispatch,
+        # Combined U creates an app and registers the catch-up ORM listener.
+        # Keep ready-event construction real; isolate its post-commit signal.
+        patch.object(tournament_match_service.match_ready, 'send'),
+    ):
+        yield flush, dispatch, pending_ids
+
+
+@pytest.fixture(autouse=True)
+def readiness_collaborators():
+    """Mock only the new flush-only service boundary, not engine adapters."""
+    def change(match_id, *, occurred_at):
+        assert occurred_at.tzinfo is None
+        match = _create_match(match_id=match_id)
+        return Ok(ReadinessChange(
+            match=match,
+            readiness=MatchReadiness(
+                status=ReadinessDisplayStatus.NOT_YET_OCCUPIED,
+                ready_sides=(), match_id=match_id,
+            ),
+            actor_role=None,
+            pending_invitation_ids=(),
+        ))
+
+    with (
+        patch('byceps.services.lan_tournament.tournament_readiness_service'
+              '.refresh_pairing_and_invitations_flush', side_effect=change),
+        patch('byceps.services.lan_tournament.tournament_readiness_service'
+              '.reset_readiness_flush', side_effect=change),
+        patch('byceps.services.lan_tournament.tournament_match_service'
+              '.create_log_entry') as audit,
+    ):
+        yield audit
+        assert all(c.kwargs.get('commit') is False for c in audit.call_args_list)
+
+
+@pytest.mark.parametrize('audit_fails', [False, True])
+def test_engine_deletion_audits_revision_before_owner_commit(
+    readiness_collaborators, audit_fails,
+):
+    before = replace(
+        _create_match(), pairing_id=MatchPairingID(generate_uuid()),
+        pairing_generation=3, readiness_revision=7,
+    )
+    after = replace(before, pairing_id=None, readiness_revision=8)
+    participant_id = TournamentParticipantID(generate_uuid())
+    audit = readiness_collaborators
+    if audit_fails:
+        audit.side_effect = RuntimeError('audit unavailable')
+    with patch('byceps.services.lan_tournament.tournament_match_service'
+               '.tournament_repository') as repo:
+        repo.find_match.return_value = before
+        repo.get_match.return_value = after
+        if audit_fails:
+            with pytest.raises(RuntimeError, match='audit unavailable'):
+                tournament_match_service._delete_contestant_from_match_flush(
+                    MATCH_ID, participant_id=participant_id,
+                )
+            repo.rollback_session.assert_called_once_with()
+        else:
+            tournament_match_service._delete_contestant_from_match_flush(
+                MATCH_ID, participant_id=participant_id,
+            )
+            repo.rollback_session.assert_not_called()
+        repo.commit_session.assert_not_called()
+        repo.delete_contestant_from_match.assert_called_once_with(
+            MATCH_ID, team_id=None, participant_id=participant_id,
+        )
+    audit.assert_called_once_with(
+        'match-pairing-invalidated', TOURNAMENT_ID, None,
+        data={
+            'match_id': str(MATCH_ID), 'previous_pairing_id': str(before.pairing_id),
+            'previous_pairing_generation': 3, 'pairing_generation': 3,
+            'readiness_revision': 8,
+        },
+        commit=False,
+    )
+
+
+def test_engine_insert_rolls_back_rejected_pairing_refresh():
+    contestant = _create_match_contestant(
+        participant_id=TournamentParticipantID(generate_uuid()),
+    )
+    with (
+        patch('byceps.services.lan_tournament.tournament_match_service'
+              '.tournament_repository') as repo,
+        patch('byceps.services.lan_tournament.tournament_readiness_service'
+              '.refresh_pairing_and_invitations_flush',
+              return_value=Err('pairing_time_invalid')) as refresh,
+    ):
+        with pytest.raises(ValueError, match='pairing_time_invalid'):
+            tournament_match_service._create_match_contestant_flush(contestant)
+    repo.create_match_contestant.assert_called_once_with(contestant)
+    repo.rollback_session.assert_called_once_with()
+    repo.commit_session.assert_not_called()
+    assert refresh.call_args.args == (contestant.tournament_match_id,)
 
 
 # -------------------------------------------------------------------- #
@@ -278,18 +399,50 @@ def test_generate_bracket_defwin_auto_confirms_with_initiator(mock_repo):
 @patch(
     'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
 )
-def test_generate_bracket_without_contestant_type(mock_repo):
-    """Bracket generation fails without contestant type set."""
+def test_generate_bracket_without_contestant_type_derives_solo(mock_repo):
+    """A NULL contestant type with no team size derives to SOLO."""
     tournament = _create_tournament(contestant_type=None)
+    participants = [
+        _create_mock_participant(TournamentParticipantID(generate_uuid()))
+        for _ in range(4)
+    ]
 
     mock_repo.get_tournament.return_value = tournament
+    mock_repo.get_participants_for_tournament.return_value = participants
+    mock_repo.get_contestants_for_match.return_value = []
 
     result = tournament_match_service.generate_single_elimination_bracket(
         TOURNAMENT_ID
     )
 
-    assert result.is_err()
-    assert 'contestant type' in result.unwrap_err().lower()
+    assert result.is_ok()
+    assert result.unwrap() == 4  # 4-1 = 3 bracket matches + 1 P3
+    # Derived as SOLO, so it fetched participants, never teams.
+    mock_repo.get_teams_for_tournament.assert_not_called()
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_generate_bracket_without_contestant_type_derives_team(mock_repo):
+    """A NULL contestant type with team size > 1 derives to TEAM."""
+    tournament = _create_tournament(contestant_type=None, max_players_in_team=4)
+    teams = [
+        _create_mock_team(TournamentTeamID(generate_uuid())) for _ in range(8)
+    ]
+
+    mock_repo.get_tournament.return_value = tournament
+    mock_repo.get_teams_for_tournament.return_value = teams
+    mock_repo.get_contestants_for_match.return_value = []
+
+    result = tournament_match_service.generate_single_elimination_bracket(
+        TOURNAMENT_ID
+    )
+
+    assert result.is_ok()
+    assert result.unwrap() == 8  # 8-1 = 7 bracket matches + 1 P3
+    # Derived as TEAM, so it fetched teams, never plain participants.
+    mock_repo.get_participants_for_tournament.assert_not_called()
 
 
 @patch(
@@ -1060,7 +1213,7 @@ def test_determine_loser_returns_err_on_wrong_count():
     result = tournament_match_service._determine_loser([a, b, c], a)
 
     assert result.is_err()
-    assert 'Expected 2' in result.unwrap_err()
+    assert result.unwrap_err() == 'Expected exactly two contestants.'
 
 
 def test_determine_loser_returns_ok():
@@ -1287,20 +1440,50 @@ def test_generate_round_robin_less_than_2_contestants(
 @patch(
     'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
 )
-def test_generate_round_robin_no_contestant_type(
+def test_generate_round_robin_no_contestant_type_derives_solo(
     mock_repo,
 ):
-    """No contestant_type set returns Err."""
+    """A NULL contestant type with no team size derives to SOLO."""
     tournament = _create_tournament(contestant_type=None)
+    participants = [
+        _create_mock_participant(TournamentParticipantID(generate_uuid()))
+        for _ in range(4)
+    ]
 
     mock_repo.get_tournament.return_value = tournament
+    mock_repo.get_participants_for_tournament.return_value = participants
 
     result = tournament_match_service.generate_round_robin_bracket(
         TOURNAMENT_ID
     )
 
-    assert result.is_err()
-    assert 'contestant type' in result.unwrap_err().lower()
+    assert result.is_ok()
+    assert result.unwrap() == 6  # 4*3/2 = 6
+    mock_repo.get_teams_for_tournament.assert_not_called()
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_generate_round_robin_no_contestant_type_derives_team(
+    mock_repo,
+):
+    """A NULL contestant type with team size > 1 derives to TEAM."""
+    tournament = _create_tournament(contestant_type=None, max_players_in_team=4)
+    teams = [
+        _create_mock_team(TournamentTeamID(generate_uuid())) for _ in range(8)
+    ]
+
+    mock_repo.get_tournament.return_value = tournament
+    mock_repo.get_teams_for_tournament.return_value = teams
+
+    result = tournament_match_service.generate_round_robin_bracket(
+        TOURNAMENT_ID
+    )
+
+    assert result.is_ok()
+    assert result.unwrap() == 28  # 8*7/2 = 28
+    mock_repo.get_participants_for_tournament.assert_not_called()
 
 
 # -------------------------------------------------------------------- #
@@ -1319,11 +1502,16 @@ def test_set_score_with_valid_score(mock_repo):
     )
 
     mock_repo.find_contestant_for_match.return_value = contestant
+    match = _create_match(confirmed_by=None)
+    mock_repo.find_match.return_value = match
+    mock_repo.find_match_fresh.return_value = match
 
     result = tournament_match_service.set_score(MATCH_ID, contestant_id, 10)
 
     assert result.is_ok()
-    mock_repo.update_contestant_score.assert_called_once_with(contestant.id, 10)
+    mock_repo.update_contestant_score.assert_called_once_with(
+        contestant.id, 10, commit=False
+    )
 
 
 @patch(
@@ -1337,11 +1525,16 @@ def test_set_score_with_zero(mock_repo):
     )
 
     mock_repo.find_contestant_for_match.return_value = contestant
+    match = _create_match(confirmed_by=None)
+    mock_repo.find_match.return_value = match
+    mock_repo.find_match_fresh.return_value = match
 
     result = tournament_match_service.set_score(MATCH_ID, contestant_id, 0)
 
     assert result.is_ok()
-    mock_repo.update_contestant_score.assert_called_once_with(contestant.id, 0)
+    mock_repo.update_contestant_score.assert_called_once_with(
+        contestant.id, 0, commit=False
+    )
 
 
 def test_set_score_with_negative_score():
@@ -1368,11 +1561,16 @@ def test_set_score_for_team(mock_repo):
         None,
         contestant,
     ]
+    match = _create_match(confirmed_by=None)
+    mock_repo.find_match.return_value = match
+    mock_repo.find_match_fresh.return_value = match
 
     result = tournament_match_service.set_score(MATCH_ID, team_id, 5)
 
     assert result.is_ok()
-    mock_repo.update_contestant_score.assert_called_once_with(contestant.id, 5)
+    mock_repo.update_contestant_score.assert_called_once_with(
+        contestant.id, 5, commit=False
+    )
 
 
 @patch(
@@ -1610,10 +1808,17 @@ def test_confirm_match_no_advancement_without_next_match(mock_repo):
 
 
 @patch(
+    'byceps.services.lan_tournament.tournament_match_service'
+    '.tournament_qualification_repository'
+)
+@patch(
     'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
 )
-def test_confirm_match_draw_ok_in_round_robin(mock_repo):
-    """Draw in round-robin mode confirms successfully."""
+def test_confirm_match_draw_ok_in_round_robin(mock_repo, mock_decisions):
+    """Draw in round-robin mode confirms successfully.
+
+    Another match is still open, so the round robin goes on.
+    """
     tournament = _create_tournament(
         game_format=GameFormat.ONE_V_ONE, elimination_mode=EliminationMode.ROUND_ROBIN,
     )
@@ -1633,11 +1838,21 @@ def test_confirm_match_draw_ok_in_round_robin(mock_repo):
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
     mock_repo.get_tournament.return_value = tournament
+    _stub_round_robin_standing(
+        mock_repo,
+        mock_decisions,
+        [
+            _create_match(confirmed_by=USER_ID),
+            _create_match(match_id=TournamentMatchID(generate_uuid())),
+        ],
+        {MATCH_ID: contestants},
+    )
 
     result = tournament_match_service.confirm_match(MATCH_ID, USER_ID)
 
     assert result.is_ok()
     mock_repo.confirm_match.assert_called_once_with(MATCH_ID, USER_ID)
+    mock_repo.set_tournament_status_flush.assert_not_called()
     mock_repo.commit_session.assert_called()
     # No advancement should occur for a draw.
     mock_repo.create_match_contestant.assert_not_called()
@@ -1678,12 +1893,18 @@ def test_confirm_match_draw_blocked_in_single_elimination(
 
 
 @patch(
+    'byceps.services.lan_tournament.tournament_match_service'
+    '.tournament_qualification_repository'
+)
+@patch(
     'byceps.services.lan_tournament.tournament_match_service.match_confirmed'
 )
 @patch(
     'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
 )
-def test_confirm_match_draw_event_has_no_winner(mock_repo, mock_signal):
+def test_confirm_match_draw_event_has_no_winner(
+    mock_repo, mock_signal, mock_decisions
+):
     """MatchConfirmedEvent for a draw has no winner IDs."""
     tournament = _create_tournament(
         game_format=GameFormat.ONE_V_ONE, elimination_mode=EliminationMode.ROUND_ROBIN,
@@ -1704,6 +1925,15 @@ def test_confirm_match_draw_event_has_no_winner(mock_repo, mock_signal):
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
     mock_repo.get_tournament.return_value = tournament
+    _stub_round_robin_standing(
+        mock_repo,
+        mock_decisions,
+        [
+            _create_match(confirmed_by=USER_ID),
+            _create_match(match_id=TournamentMatchID(generate_uuid())),
+        ],
+        {MATCH_ID: contestants},
+    )
 
     result = tournament_match_service.confirm_match(MATCH_ID, USER_ID)
 
@@ -1751,7 +1981,7 @@ def test_unconfirm_match_success(mock_repo):
     result = tournament_match_service.unconfirm_match(MATCH_ID, USER_ID)
 
     assert result.is_ok()
-    mock_repo.unconfirm_match.assert_called_once_with(MATCH_ID)
+    mock_repo.unconfirm_match.assert_called_once_with(MATCH_ID, reset_readiness=False)
     mock_repo.commit_session.assert_called()
 
 
@@ -1862,7 +2092,7 @@ def test_unconfirm_match_tolerates_dangling_next_match_id(mock_repo):
     result = tournament_match_service.unconfirm_match(MATCH_ID, USER_ID)
 
     assert result.is_ok()
-    mock_repo.unconfirm_match.assert_called_once_with(MATCH_ID)
+    mock_repo.unconfirm_match.assert_called_once_with(MATCH_ID, reset_readiness=False)
 
 
 @patch(
@@ -1894,7 +2124,7 @@ def test_unconfirm_match_draw_skips_cascade(mock_repo):
     result = tournament_match_service.unconfirm_match(MATCH_ID, USER_ID)
 
     assert result.is_ok()
-    mock_repo.unconfirm_match.assert_called_once_with(MATCH_ID)
+    mock_repo.unconfirm_match.assert_called_once_with(MATCH_ID, reset_readiness=False)
     # Draw: no winner => no cascade retraction
     mock_repo.delete_contestant_from_match.assert_not_called()
 
@@ -2611,10 +2841,14 @@ def test_confirm_non_terminal_match_does_not_complete(mock_repo):
 
 
 @patch(
+    'byceps.services.lan_tournament.tournament_match_service'
+    '.tournament_qualification_repository'
+)
+@patch(
     'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
 )
-def test_confirm_draw_does_not_complete_tournament(mock_repo):
-    """Draw result on terminal match does not trigger completion."""
+def test_confirm_draw_does_not_complete_tournament(mock_repo, mock_decisions):
+    """A draw on the last match leaves a tie for first: no completion."""
     tournament = _create_tournament(
         game_format=GameFormat.ONE_V_ONE, elimination_mode=EliminationMode.ROUND_ROBIN,
     )
@@ -2634,6 +2868,12 @@ def test_confirm_draw_does_not_complete_tournament(mock_repo):
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
     mock_repo.get_tournament.return_value = tournament
+    _stub_round_robin_standing(
+        mock_repo,
+        mock_decisions,
+        [_create_match(confirmed_by=USER_ID)],
+        {MATCH_ID: contestants},
+    )
 
     result = tournament_match_service.confirm_match(MATCH_ID, USER_ID)
 
@@ -2683,7 +2923,8 @@ def test_unconfirm_retracts_lb_auto_advance(mock_repo):
     )
 
     mock_repo.get_match_for_update.return_value = match
-    _route_find_match(mock_repo, [match, next_match, loser_next_match])
+    lb_next_match = _create_match(match_id=lb_next_match_id)
+    _route_find_match(mock_repo, [match, next_match, loser_next_match, lb_next_match])
     mock_repo.get_contestants_for_match.return_value = contestants
 
     result = tournament_match_service.unconfirm_match(MATCH_ID, USER_ID)
@@ -3038,17 +3279,11 @@ def test_unconfirm_non_terminal_match_no_uncompleted_event(
     'byceps.services.lan_tournament.tournament_match_service'
     '.tournament_repository'
 )
-def test_unconfirm_rr_terminal_match_no_uncompleted_event(
+def test_unconfirm_plain_rr_match_dispatches_uncompleted_event(
     mock_repo,
     mock_signal,
 ):
-    """Unconfirming a terminal match in round-robin mode
-    does NOT dispatch TournamentUncompletedEvent.
-
-    Round-robin matches always have next_match_id=None, but
-    RR tournaments don't auto-complete, so reverting tournament
-    state is not applicable.
-    """
+    """Unconfirming a match of a completed plain round robin reopens it."""
     confirmed_by = UserID(generate_uuid())
     match = _create_match(
         confirmed_by=confirmed_by,
@@ -3056,6 +3291,7 @@ def test_unconfirm_rr_terminal_match_no_uncompleted_event(
     )
     tournament = _create_tournament(
         game_format=GameFormat.ONE_V_ONE, elimination_mode=EliminationMode.ROUND_ROBIN,
+        tournament_status=TournamentStatus.COMPLETED,
     )
 
     contestants = [
@@ -3079,12 +3315,188 @@ def test_unconfirm_rr_terminal_match_no_uncompleted_event(
         contestants
     )
 
-    result = tournament_match_service.unconfirm_match(
-        MATCH_ID, USER_ID
-    )
+    mock_repo.set_tournament_winner.return_value = Ok(None)
+    mock_repo.set_tournament_status_flush.return_value = Ok(None)
+
+    result = tournament_match_service.unconfirm_match(MATCH_ID, USER_ID)
 
     assert result.is_ok()
-    mock_signal.send.assert_not_called()
+    mock_repo.set_tournament_status_flush.assert_called_once_with(
+        TOURNAMENT_ID,
+        TournamentStatus.ONGOING,
+    )
+    mock_signal.send.assert_called_once()
+    assert isinstance(
+        mock_signal.send.call_args[1]['event'], TournamentUncompletedEvent
+    )
+
+
+# -------------------------------------------------------------------- #
+# plain round robin completion
+# -------------------------------------------------------------------- #
+
+
+def _rr_match(match_id, home, away, confirmed):
+    """Return a round-robin match and its two scored contestants."""
+    match = _create_match(
+        match_id=match_id, confirmed_by=USER_ID if confirmed else None
+    )
+    entries = [
+        TournamentMatchToContestant(
+            id=TournamentMatchToContestantID(generate_uuid()),
+            tournament_match_id=match_id,
+            team_id=None,
+            participant_id=participant_id,
+            score=score,
+            created_at=NOW,
+        )
+        for participant_id, score in (home, away)
+    ]
+    return match, entries
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service'
+    '.tournament_qualification_repository'
+)
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_completed'
+)
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_plain_rr_auto_completes_with_winner(
+    mock_repo, mock_completed, mock_decisions
+):
+    """The last confirmed match of a plain round robin completes it."""
+    a, b, c = (TournamentParticipantID(generate_uuid()) for _ in range(3))
+    ids = [TournamentMatchID(generate_uuid()) for _ in range(3)]
+    played = [
+        _rr_match(ids[0], (a, 3), (b, 0), True),
+        _rr_match(ids[1], (a, 2), (c, 1), True),
+        _rr_match(ids[2], (b, 1), (c, 0), False),
+    ]
+    _, last_entries = played[2]
+    tournament = _create_tournament(
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.ROUND_ROBIN,
+        tournament_status=TournamentStatus.ONGOING,
+    )
+    mock_repo.get_match_for_update.return_value = played[2][0]
+    mock_repo.get_contestants_for_match.return_value = last_entries
+    mock_repo.get_tournament.return_value = tournament
+    # The confirm flush makes the last match count as confirmed.
+    confirmed = [
+        _create_match(match_id=m.id, confirmed_by=USER_ID) for m, _ in played
+    ]
+    _stub_round_robin_standing(
+        mock_repo,
+        mock_decisions,
+        confirmed,
+        {m.id: entries for m, entries in played},
+    )
+
+    result = tournament_match_service.confirm_match(ids[2], USER_ID)
+
+    assert result.is_ok()
+    mock_repo.set_tournament_winner.assert_called_once_with(
+        TOURNAMENT_ID, winner_team_id=None, winner_participant_id=a
+    )
+    mock_repo.set_tournament_status_flush.assert_called_once_with(
+        TOURNAMENT_ID, TournamentStatus.COMPLETED
+    )
+    mock_completed.send.assert_called_once()
+    event = mock_completed.send.call_args[1]['event']
+    assert event.winner_participant_id == a
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service'
+    '.tournament_qualification_repository'
+)
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_completed'
+)
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_plain_rr_tie_waits_for_decision(
+    mock_repo, mock_completed, mock_decisions
+):
+    """A tie for first keeps the tournament ongoing; no list-order pick."""
+    a, b, c = (TournamentParticipantID(generate_uuid()) for _ in range(3))
+    ids = [TournamentMatchID(generate_uuid()) for _ in range(3)]
+    # A beats B, B beats C, C beats A: a three-way tie down to the scores.
+    played = [
+        _rr_match(ids[0], (a, 1), (b, 0), True),
+        _rr_match(ids[1], (b, 1), (c, 0), True),
+        _rr_match(ids[2], (c, 1), (a, 0), True),
+    ]
+    tournament = _create_tournament(
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.ROUND_ROBIN,
+        tournament_status=TournamentStatus.ONGOING,
+    )
+    mock_repo.get_match_for_update.return_value = _create_match(
+        match_id=ids[2]
+    )
+    mock_repo.get_contestants_for_match.return_value = played[2][1]
+    mock_repo.get_tournament.return_value = tournament
+    _stub_round_robin_standing(
+        mock_repo,
+        mock_decisions,
+        [m for m, _ in played],
+        {m.id: entries for m, entries in played},
+    )
+
+    result = tournament_match_service.confirm_match(ids[2], USER_ID)
+
+    assert result.is_ok()
+    mock_repo.set_tournament_winner.assert_not_called()
+    mock_repo.set_tournament_status_flush.assert_not_called()
+    mock_completed.send.assert_not_called()
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service'
+    '.tournament_qualification_repository'
+)
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_plain_rr_with_an_open_match_does_not_complete(
+    mock_repo, mock_decisions
+):
+    """A clear leader does not end the round robin while a match is open."""
+    a, b, c = (TournamentParticipantID(generate_uuid()) for _ in range(3))
+    ids = [TournamentMatchID(generate_uuid()) for _ in range(3)]
+    played = [
+        _rr_match(ids[0], (a, 3), (b, 0), True),
+        _rr_match(ids[1], (a, 2), (c, 1), True),
+        _rr_match(ids[2], (b, 1), (c, 0), False),
+    ]
+    tournament = _create_tournament(
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.ROUND_ROBIN,
+        tournament_status=TournamentStatus.ONGOING,
+    )
+    mock_repo.get_match_for_update.return_value = _create_match(
+        match_id=ids[1]
+    )
+    mock_repo.get_contestants_for_match.return_value = played[1][1]
+    mock_repo.get_tournament.return_value = tournament
+    _stub_round_robin_standing(
+        mock_repo,
+        mock_decisions,
+        [m for m, _ in played],
+        {m.id: entries for m, entries in played},
+    )
+
+    result = tournament_match_service.confirm_match(ids[1], USER_ID)
+
+    assert result.is_ok()
+    mock_repo.set_tournament_winner.assert_not_called()
+    mock_repo.set_tournament_status_flush.assert_not_called()
 
 
 # -------------------------------------------------------------------- #
@@ -3200,21 +3612,26 @@ def test_clear_bracket_deletes_all_matches(mock_repo, mock_signals):
     """3 matches: FK nulling + per-match child/match deletion, no commit."""
     match_ids = [TournamentMatchID(generate_uuid()) for _ in range(3)]
     matches = [_create_match(match_id=mid) for mid in match_ids]
-    mock_repo.get_matches_for_tournament.return_value = matches
+    mock_repo.get_matches_for_tournament_ordered_fresh.return_value = matches
+    _route_find_match(mock_repo, matches)
 
     events = tournament_match_service.clear_bracket(TOURNAMENT_ID)
 
     # Verify exact call ordering: FK nulling → per-match children/match
     # deletion.  Order matters for PostgreSQL FK integrity.
     expected_repo_calls = [
-        call.get_matches_for_tournament(TOURNAMENT_ID),
+        call.lock_tournament_for_update(TOURNAMENT_ID),
+        call.get_matches_for_tournament_ordered_fresh(TOURNAMENT_ID),
+        call.lock_matches_for_update(match_ids),
         call.get_contestants_for_matches([]),
         call.null_self_referential_fks(TOURNAMENT_ID),
     ]
     for mid in match_ids:
         expected_repo_calls += [
             call.delete_comments_for_match_flush(mid),
+            call.get_match(mid),
             call.delete_contestants_for_match_flush(mid),
+            call.get_match(mid),
             call.delete_match_flush(mid),
         ]
 
@@ -3232,7 +3649,7 @@ def test_clear_bracket_deletes_all_matches(mock_repo, mock_signals):
 )
 def test_clear_bracket_empty_tournament(mock_repo, _mock_signals):
     """No matches, early return without commit."""
-    mock_repo.get_matches_for_tournament.return_value = []
+    mock_repo.get_matches_for_tournament_ordered_fresh.return_value = []
 
     tournament_match_service.clear_bracket(TOURNAMENT_ID)
 
@@ -3250,7 +3667,7 @@ def test_clear_bracket_empty_tournament(mock_repo, _mock_signals):
 )
 def test_clear_bracket_returns_no_events_when_empty(mock_repo, _mock_signals):
     """Nothing deleted, nothing to announce."""
-    mock_repo.get_matches_for_tournament.return_value = []
+    mock_repo.get_matches_for_tournament_ordered_fresh.return_value = []
 
     result = tournament_match_service.clear_bracket(TOURNAMENT_ID)
 
@@ -3279,7 +3696,10 @@ def test_force_regenerate_commits_once_before_announcing_deletions(
         _create_mock_participant(TournamentParticipantID(generate_uuid()))
         for _ in range(3)
     ]
-    mock_repo.get_matches_for_tournament.return_value = [_create_match()]
+    matches = [_create_match()]
+    mock_repo.get_matches_for_tournament.return_value = matches
+    mock_repo.get_matches_for_tournament_ordered_fresh.return_value = matches
+    _route_find_match(mock_repo, matches)
     order = []
     mock_repo.commit_session.side_effect = lambda: order.append('commit')
     mock_signals.match_deleted.send.side_effect = (
@@ -3471,6 +3891,8 @@ def test_set_score_by_participant_succeeds_when_caller_is_in_match(
     # get_match called twice: once in set_score_by_participant,
     # once in find_contestant_for_user
     mock_repo.get_match.return_value = match
+    mock_repo.find_match.return_value = match
+    mock_repo.find_match_fresh.return_value = match
     mock_repo.find_participant_by_user.return_value = participant
     mock_repo.get_contestants_for_match.return_value = [contestant]
     mock_repo.find_contestant_for_match.return_value = target_contestant
@@ -4280,6 +4702,27 @@ def _create_tournament(**kwargs) -> Tournament:
     return Tournament(**defaults)
 
 
+def _stub_round_robin_standing(
+    mock_repo, mock_decisions, matches, contestants_by_match, decision=None
+) -> None:
+    """Stub the reads behind the plain round robin ranking."""
+    mock_repo.get_matches_for_tournament_ordered_fresh.return_value = matches
+    mock_repo.get_contestants_for_tournament.return_value = (
+        contestants_by_match
+    )
+    # Everybody in the matches is still in the tournament.
+    entries = [e for es in contestants_by_match.values() for e in es]
+    mock_repo.get_participants_for_tournament.return_value = [
+        Mock(id=e.participant_id) for e in entries if e.participant_id
+    ]
+    mock_repo.get_teams_for_tournament.return_value = [
+        Mock(id=e.team_id) for e in entries if e.team_id
+    ]
+    mock_repo.set_tournament_winner.return_value = Ok(None)
+    mock_repo.set_tournament_status_flush.return_value = Ok(None)
+    mock_decisions.find_decision.return_value = decision
+
+
 def _route_find_match(mock_repo, matches) -> None:
     """Resolve `find_match` by match ID on a mocked repository."""
     by_id = {m.id: m for m in matches}
@@ -4869,7 +5312,9 @@ def test_unconfirm_gf_m1_deletes_unconfirmed_gf_m2(mock_repo):
     # get_match calls:
     # 1) next_match cascade check (gf_m2) — unconfirmed
     # 2) re-read gf_m1 after bracket reset cleanup
-    mock_repo.get_match.side_effect = [gf_m2, gf_m1_after]
+    mock_repo.get_match.side_effect = lambda mid: {
+        gf_m2_id: gf_m2, gf_m1_id: gf_m1_after,
+    }[mid]
     mock_repo.find_match.return_value = gf_m2
     mock_repo.get_contestants_for_match.return_value = contestants
     mock_repo.get_tournament.return_value = tournament
@@ -4981,7 +5426,9 @@ def test_unconfirm_gf_m1_cascades_through_confirmed_gf_m2(mock_repo):
     # get_match calls:
     # 1) next_match cascade check (GF M2 — confirmed)
     # 2) re-read GF M1 after bracket reset cleanup
-    mock_repo.get_match.side_effect = [gf_m2, gf_m1_after]
+    mock_repo.get_match.side_effect = lambda mid: {
+        gf_m2_id: gf_m2, gf_m1_id: gf_m1_after,
+    }[mid]
     mock_repo.find_match.return_value = gf_m2
 
     # get_contestants_for_match calls:
@@ -5068,7 +5515,7 @@ def test_unconfirm_gf_m1_without_gf_m2_works_normally(mock_repo):
         winner_team_id=None,
         winner_participant_id=None,
     )
-    mock_repo.unconfirm_match.assert_called_once_with(gf_m1_id)
+    mock_repo.unconfirm_match.assert_called_once_with(gf_m1_id, reset_readiness=False)
 
 
 # ---- Bracket Reset Provenance Helper Tests ----
@@ -5272,7 +5719,9 @@ def test_unconfirm_gf_m1_deletes_gf_m2_comments(mock_repo):
     )
 
     mock_repo.get_match_for_update.return_value = gf_m1
-    mock_repo.get_match.side_effect = [gf_m2, gf_m1_after]
+    mock_repo.get_match.side_effect = lambda mid: {
+        gf_m2_id: gf_m2, gf_m1_id: gf_m1_after,
+    }[mid]
     mock_repo.find_match.return_value = gf_m2
     mock_repo.get_contestants_for_match.return_value = contestants
     mock_repo.get_tournament.return_value = tournament
@@ -5365,7 +5814,9 @@ def test_unconfirm_gf_m1_emits_match_deleted_event(
     )
 
     mock_repo.get_match_for_update.return_value = gf_m1
-    mock_repo.get_match.side_effect = [gf_m2, gf_m1_after]
+    mock_repo.get_match.side_effect = lambda mid: {
+        gf_m2_id: gf_m2, gf_m1_id: gf_m1_after,
+    }[mid]
     mock_repo.find_match.return_value = gf_m2
     mock_repo.get_contestants_for_match.return_value = contestants
     mock_repo.get_tournament.return_value = tournament
@@ -5389,3 +5840,286 @@ def test_max_match_score_error_states_the_real_limit():
     assert tournament_match_service.MAX_MATCH_SCORE_ERROR == (
         f'Score cannot exceed {tournament_match_service.MAX_MATCH_SCORE:,}.'
     )
+
+
+# -------------------------------------------------------------------- #
+# generate with a seeding layout
+# -------------------------------------------------------------------- #
+
+
+def _first_round_pairs(mock_repo, *, bracket=None):
+    """Return the contestants of each first-round match, by match order."""
+    created = {
+        c.args[0].id: c.args[0]
+        for c in mock_repo.create_match.call_args_list
+        if c.args[0].round == 0 and c.args[0].bracket == bracket
+    }
+    by_match: dict[TournamentMatchID, list[str]] = {m: [] for m in created}
+    for c in mock_repo.create_match_contestant.call_args_list:
+        contestant = c.args[0]
+        if contestant.tournament_match_id in by_match:
+            by_match[contestant.tournament_match_id].append(
+                str(contestant.participant_id)
+            )
+    ordered = sorted(created.values(), key=lambda m: m.match_order)
+    return [by_match[m.id] for m in ordered]
+
+
+def _layout_fixture(mock_repo, count, **tournament_kwargs):
+    tournament = _create_tournament(
+        contestant_type=ContestantType.SOLO, **tournament_kwargs
+    )
+    participants = [
+        _create_mock_participant(TournamentParticipantID(generate_uuid()))
+        for _ in range(count)
+    ]
+    mock_repo.get_tournament.return_value = tournament
+    mock_repo.get_participants_for_tournament.return_value = participants
+    mock_repo.get_contestants_for_match.return_value = []
+    return [str(p.id) for p in participants]
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_generate_se_with_layout_places_round_zero_from_layout(mock_repo):
+    a, b, c, d = _layout_fixture(mock_repo, 4)
+    layout = [d, b, a, c]  # not the standard seed order
+
+    result = tournament_match_service._generate_single_elimination_impl(
+        TOURNAMENT_ID, layout=layout
+    )
+
+    assert result.is_ok()
+    assert _first_round_pairs(mock_repo) == [[d, b], [a, c]]
+    mock_repo.commit_session.assert_not_called()
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_generate_se_without_layout_keeps_standard_seed_order(mock_repo):
+    a, b, c, d = _layout_fixture(mock_repo, 4)
+
+    result = tournament_match_service._generate_single_elimination_impl(
+        TOURNAMENT_ID
+    )
+
+    assert result.is_ok()
+    assert _first_round_pairs(mock_repo) == [[a, d], [b, c]]
+
+
+@pytest.mark.parametrize(
+    'make_layout',
+    [
+        lambda a, b, c, d: [a, b, c],
+        lambda a, b, c, d: [a, b, c, d, None],
+        lambda a, b, c, d: [a, b, c, 'stranger'],
+        lambda a, b, c, d: [a, b, c, None],
+        lambda a, b, c, d: [a, b, c, c],
+    ],
+    ids=['too-short', 'too-long', 'unknown-id', 'missing-id', 'duplicate-id'],
+)
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_generate_se_layout_roster_mismatch_errs(mock_repo, make_layout):
+    ids = _layout_fixture(mock_repo, 4)
+    mock_repo.get_matches_for_tournament.return_value = [Mock()]
+
+    result = tournament_match_service._generate_single_elimination_impl(
+        TOURNAMENT_ID, True, layout=make_layout(*ids)
+    )
+
+    assert result.is_err()
+    assert result.unwrap_err() == tournament_match_service.LAYOUT_ROSTER_ERROR
+    mock_repo.create_match.assert_not_called()
+    mock_repo.delete_match_flush.assert_not_called()
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_generate_de_with_layout(mock_repo):
+    a, b, c, d = _layout_fixture(
+        mock_repo,
+        4,
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.DOUBLE_ELIMINATION,
+    )
+    layout = [c, a, d, b]
+
+    result = tournament_match_service._generate_double_elimination_impl(
+        TOURNAMENT_ID, layout=layout
+    )
+
+    assert result.is_ok()
+    assert _first_round_pairs(mock_repo, bracket=Bracket.WINNERS) == [
+        [c, a],
+        [d, b],
+    ]
+    assert result.unwrap().count == 6
+
+    mock_repo.reset_mock()
+    bad = tournament_match_service._generate_double_elimination_impl(
+        TOURNAMENT_ID, layout=[c, a, d, 'stranger']
+    )
+    assert bad.unwrap_err() == tournament_match_service.LAYOUT_ROSTER_ERROR
+    mock_repo.create_match.assert_not_called()
+
+
+@patch(
+    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
+)
+def test_generate_wrapper_commits_and_impl_does_not(mock_repo):
+    _layout_fixture(mock_repo, 4)
+
+    result = tournament_match_service.generate_single_elimination_bracket(
+        TOURNAMENT_ID
+    )
+
+    assert result.is_ok()
+    mock_repo.commit_session.assert_called_once()
+
+
+def _generation_repository():
+    """No wildcard methods or truthy missing graph reads in the new probes."""
+    repo = Mock(spec_set=[
+        'lock_tournament_for_update', 'get_matches_for_tournament',
+        'get_tournament', 'get_participants_for_tournament',
+        'get_contestants_for_match', 'create_match', 'create_match_contestant',
+        'clear_loser_next_match_id', 'count_incoming_feeds', 'clear_next_match_id',
+        'commit_session', 'rollback_session',
+    ])
+    matches = []
+    contestants = []
+    repo.create_match.side_effect = matches.append
+    repo.create_match_contestant.side_effect = contestants.append
+    repo.get_matches_for_tournament.side_effect = lambda tid: list(matches)
+    repo.get_contestants_for_match.side_effect = lambda mid: [
+        c for c in contestants if c.tournament_match_id == mid
+    ]
+    repo.count_incoming_feeds.side_effect = lambda mid: sum(
+        int(m.next_match_id == mid) + int(m.loser_next_match_id == mid)
+        for m in matches
+    )
+    return repo
+
+
+@pytest.mark.parametrize('kind', ['single_elimination', 'double_elimination', 'round_robin'])
+def test_generation_flush_returns_durable_ids_without_commit_or_dispatch(
+    invitation_collaborators, kind,
+):
+    flush, dispatch, pending_ids = invitation_collaborators
+    impl = getattr(tournament_match_service, f'_generate_{kind}_impl')
+    with patch.object(tournament_match_service, 'tournament_repository',
+                      new=_generation_repository()) as repo:
+        _layout_fixture(repo, 4, elimination_mode=(
+            EliminationMode.DOUBLE_ELIMINATION if kind == 'double_elimination' else None
+        ))
+        outcome = impl(TOURNAMENT_ID).unwrap()
+        assert outcome.pending_invitation_ids == pending_ids
+        flush.assert_called_once_with(
+            outcome.ready_match_ids, occurred_at=outcome.occurred_at,
+        )
+        assert outcome.ready_match_ids
+        repo.commit_session.assert_not_called()
+        repo.rollback_session.assert_not_called()
+        dispatch.assert_not_called()
+        tournament_match_service.match_ready.send.assert_not_called()
+
+
+@pytest.mark.parametrize('kind', ['single_elimination', 'double_elimination', 'round_robin'])
+def test_generation_dispatches_exact_ids_after_owner_commit_and_signals(
+    invitation_collaborators, kind,
+):
+    flush, dispatch, pending_ids = invitation_collaborators
+    generate = getattr(tournament_match_service, f'generate_{kind}_bracket')
+    order = []
+    with (
+        patch.object(tournament_match_service, 'tournament_repository',
+                     new=_generation_repository()) as repo,
+        patch('byceps.services.lan_tournament.signals.match_created.send') as created,
+        patch.object(tournament_match_service.match_ready, 'send') as ready,
+    ):
+        _layout_fixture(repo, 4, elimination_mode=(
+            EliminationMode.DOUBLE_ELIMINATION if kind == 'double_elimination' else None
+        ))
+
+        def reconcile(match_ids, *, occurred_at):
+            assert match_ids and isinstance(occurred_at, datetime)
+            repo.commit_session.assert_not_called()
+            created.assert_not_called()
+            ready.assert_not_called()
+            dispatch.assert_not_called()
+            order.append('flush')
+            return Ok(pending_ids)
+
+        def committed():
+            created.assert_not_called()
+            ready.assert_not_called()
+            dispatch.assert_not_called()
+            order.append('commit')
+
+        flush.side_effect = reconcile
+        repo.commit_session.side_effect = committed
+        created.side_effect = lambda *a, **kw: order.append('created')
+        ready.side_effect = lambda *a, **kw: order.append('ready')
+        dispatch.side_effect = lambda ids: order.append('dispatch') or Ok(None)
+        assert generate(TOURNAMENT_ID).is_ok()
+        repo.commit_session.assert_called_once_with()
+        repo.rollback_session.assert_not_called()
+    dispatch.assert_called_once_with(pending_ids)
+    assert order[:2] == ['flush', 'commit']
+    assert set(order[2:-1]) == {'created', 'ready'}
+    assert order[-1] == 'dispatch'
+
+
+@pytest.mark.parametrize('kind', ['single_elimination', 'double_elimination', 'round_robin'])
+@pytest.mark.parametrize('failure', ['intent_err', 'intent_exception', 'commit'])
+def test_generation_intent_or_commit_failure_rolls_back_without_effects(
+    invitation_collaborators, kind, failure,
+):
+    flush, dispatch, _pending_ids = invitation_collaborators
+    generate = getattr(tournament_match_service, f'generate_{kind}_bracket')
+    with (
+        patch.object(tournament_match_service, 'tournament_repository',
+                     new=_generation_repository()) as repo,
+        patch('byceps.services.lan_tournament.signals.match_created.send') as created,
+    ):
+        _layout_fixture(repo, 4, elimination_mode=(
+            EliminationMode.DOUBLE_ELIMINATION if kind == 'double_elimination' else None
+        ))
+        if failure == 'intent_err':
+            flush.side_effect = None
+            flush.return_value = Err('intent_unavailable')
+        elif failure == 'intent_exception':
+            flush.side_effect = RuntimeError('intent_unavailable')
+        else:
+            repo.commit_session.side_effect = RuntimeError('intent_unavailable')
+        with pytest.raises((ValueError, RuntimeError), match='intent_unavailable'):
+            generate(TOURNAMENT_ID)
+        repo.rollback_session.assert_called_once_with()
+        if failure == 'commit':
+            repo.commit_session.assert_called_once_with()
+        else:
+            repo.commit_session.assert_not_called()
+        created.assert_not_called()
+        dispatch.assert_not_called()
+
+
+def test_generation_listener_failure_still_dispatches_committed_ids(invitation_collaborators):
+    _flush, dispatch, pending_ids = invitation_collaborators
+    with (
+        patch.object(tournament_match_service, 'tournament_repository',
+                     new=_generation_repository()) as repo,
+        patch('byceps.services.lan_tournament.signals.match_created.send',
+              side_effect=RuntimeError('listener')) as created,
+    ):
+        _layout_fixture(repo, 4)
+        with pytest.raises(RuntimeError, match='listener'):
+            tournament_match_service.generate_single_elimination_bracket(TOURNAMENT_ID)
+        repo.commit_session.assert_called_once_with()
+        repo.rollback_session.assert_not_called()
+        created.assert_called_once()
+    dispatch.assert_called_once_with(pending_ids)

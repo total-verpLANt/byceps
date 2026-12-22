@@ -12,6 +12,7 @@ import pytest
 from flask import Flask
 
 from byceps.services.lan_tournament.models.tournament import TournamentID
+from byceps.util.result import Ok
 
 from tests.helpers import generate_uuid
 
@@ -50,6 +51,7 @@ def _call_delete(app):
         patch(f'{_V}._get_tournament_or_404') as mock_get_tournament,
     ):
         mock_get_tournament.return_value = tournament
+        mock_service.delete_tournament_if_allowed.return_value = Ok(None)
 
         with app.test_request_context('/', method='POST'):
             with patch(f'{_V}.g') as mock_g:
@@ -62,12 +64,12 @@ def _call_delete(app):
 def test_delete_view_passes_the_acting_admin_as_initiator(app):
     mock_service = _call_delete(app)
 
-    mock_service.delete_tournament.assert_called_once()
-    args, kwargs = mock_service.delete_tournament.call_args
+    mock_service.delete_tournament_if_allowed.assert_called_once()
+    args, kwargs = mock_service.delete_tournament_if_allowed.call_args
 
     initiator = kwargs.get('initiator_id', args[1] if len(args) > 1 else None)
     assert initiator == USER_ID, (
-        'delete_tournament must receive the acting admin, otherwise the '
+        'delete_tournament_if_allowed must receive the acting admin, otherwise the '
         "'tournament-deleted' audit entry records no initiator."
     )
 
@@ -75,5 +77,5 @@ def test_delete_view_passes_the_acting_admin_as_initiator(app):
 def test_delete_view_passes_the_tournament_id(app):
     mock_service = _call_delete(app)
 
-    args, _ = mock_service.delete_tournament.call_args
+    args, _ = mock_service.delete_tournament_if_allowed.call_args
     assert args[0] == TOURNAMENT_ID

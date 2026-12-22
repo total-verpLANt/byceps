@@ -18,6 +18,153 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+msgid "My tournaments"
+msgstr "Meine Turniere"
+
+msgid "Up now"
+msgstr "Jetzt dran"
+
+msgid "Waiting for a match"
+msgstr "Wartet auf Begegnung"
+
+msgid "View details"
+msgstr "Details ansehen"
+
+msgid "Tournament orga"
+msgstr "Turnier-Orga"
+
+msgid "Ask the tournament orga"
+msgstr "Bei der Turnier-Orga nachfragen"
+
+msgid "No tournament orga assigned"
+msgstr "Keine Turnier-Orga zugewiesen"
+
+msgid "No seat specified"
+msgstr "Kein Sitzplatz angegeben"
+
+msgid "No captain available"
+msgstr "Kein Kapitän verfügbar"
+
+msgid "Opponent"
+msgstr "Gegner"
+
+msgid "Match open"
+msgstr "Match offen"
+
+msgid "Go to match"
+msgstr "Zum Match"
+
+msgid "View standings"
+msgstr "Rangliste anzeigen"
+
+msgid "Match history"
+msgstr "Matchhistorie"
+
+msgid "Tournaments I supervise"
+msgstr "Betreute Turniere"
+
+msgid "All categories"
+msgstr "Alle Kategorien"
+
+msgid "Completed / Eliminated"
+msgstr "Abgeschlossen / Ausgeschieden"
+
+msgid "All tournaments"
+msgstr "Alle Turniere"
+
+msgid "Assigned to me as orga"
+msgstr "Mir als Orga zugewiesen"
+
+msgid "Orga assignment"
+msgstr "Orga-Zuweisung"
+
+msgid "Backend overview"
+msgstr "Backendübersicht"
+
+msgid "Responsible orgas"
+msgstr "Verantwortliche Orgas"
+
+msgid "No orga assigned."
+msgstr "Keine Orga zugewiesen."
+
+msgid "Current team"
+msgstr "Aktuelles Team"
+
+msgid "No current team"
+msgstr "Kein aktuelles Team"
+
+msgid "Team matches reflect your current team, not historical player appearances."
+msgstr "Die Teambegegnungen beziehen sich auf dein aktuelles Team, nicht auf frühere Spielereinsätze."
+
+msgid "Submit a score"
+msgstr "Ergebnis einreichen"
+
+msgid "Submit a score / Leaderboard"
+msgstr "Ergebnis einreichen / Rangliste"
+
+msgid "Waiting for the tournament orga to complete the tournament"
+msgstr "Warten auf Abschluss durch die Turnier-Orga"
+
+msgid "All own matches completed"
+msgstr "Alle eigenen Begegnungen abgeschlossen"
+
+msgid "Open matches"
+msgstr "Offene Begegnungen"
+
+msgid "Match occupied"
+msgstr "Partie besetzt"
+
+msgid "Opponent pending"
+msgstr "Gegner steht noch nicht fest"
+
+msgid "Opponents"
+msgstr "Gegner"
+
+msgid "Match status"
+msgstr "Partiestatus"
+
+msgid "Finished"
+msgstr "Beendet"
+
+msgid "Did not start"
+msgstr "Nicht angetreten"
+
+msgid "Did not finish"
+msgstr "Nicht beendet"
+
+msgid "Disqualified (match)"
+msgstr "Disqualifiziert (Partie)"
+
+msgid "Participation needs review"
+msgstr "Teilnahmestatus muss geprüft werden"
+
+msgid "Tournament completed with an open third-place match"
+msgstr "Turnier abgeschlossen, aber Spiel um Platz 3 noch offen"
+
+msgid "Waiting for an opponent"
+msgstr "Wartet auf einen Gegner"
+
+msgid "Waiting for matches"
+msgstr "Wartet auf Begegnungen"
+
+msgid "Waiting for round advancement"
+msgstr "Wartet auf Rundenfortschritt"
+
+msgid "Advancement cutoff tied"
+msgstr "Gleichstand an der Weiterkommensgrenze"
+
+msgid "No own matches scheduled yet."
+msgstr "Noch keine eigenen Begegnungen angesetzt."
+
+msgid "No tournaments are assigned to you at this party."
+msgstr "Dir sind bei dieser Veranstaltung keine Turniere zugewiesen."
+
+msgid "No tournaments match these filters."
+msgstr "Keine Turniere passen zu diesen Filtern."
+
+msgid "You are not participating in any tournaments at this party."
+msgstr "Du nimmst bei dieser Veranstaltung an keinem Turnier teil."
+
 msgid "A correction reason is required."
 msgstr "Eine Begründung für die Korrektur ist erforderlich."
 
@@ -158,7 +305,7 @@ msgid "Grand final, match %(match)d"
 msgstr "Großes Finale, Partie %(match)d"
 
 msgid "Losers bracket, round %(round)d, match %(match)d"
-msgstr "Verliererseite, Runde %(round)d, Partie %(match)d"
+msgstr "Verliererrunde, Runde %(round)d, Partie %(match)d"
 
 msgid "Not yet determined"
 msgstr "Noch nicht ermittelt"
@@ -179,7 +326,7 @@ msgid "Will be deleted"
 msgstr "Wird gelöscht"
 
 msgid "Winners bracket, round %(round)d, match %(match)d"
-msgstr "Gewinnerseite, Runde %(round)d, Partie %(match)d"
+msgstr "Gewinnerrunde, Runde %(round)d, Partie %(match)d"
 
 #: byceps/announce/helpers.py:41
 #: byceps/services/shop/order/blueprints/admin/templates/admin/shop/order/_view_events.html:171
@@ -10463,6 +10610,9 @@ msgstr "Mitglied hinzufügen"
 msgid "Add participant"
 msgstr "Teilnehmer hinzufügen"
 
+msgid "%(name)s has been assigned as orga."
+msgstr "%(name)s wurde als Orga zugewiesen."
+
 msgid "Administrate LAN tournaments"
 msgstr "LAN-Turniere verwalten"
 
@@ -10495,6 +10645,15 @@ msgstr "Alle Ergebnisse wurden gelöscht."
 
 msgid "Are you sure you want to delete ALL scores? This cannot be undone."
 msgstr "Sollen wirklich ALLE Ergebnisse gelöscht werden? Dies kann nicht rückgängig gemacht werden."
+
+msgid "Assign LAN tournament orgas"
+msgstr "LAN-Turnier-Orgas zuweisen"
+
+msgid "Assign orga"
+msgstr "Orga zuweisen"
+
+msgid "Assigned"
+msgstr "Zugewiesen am"
 
 msgid "Average Points"
 msgstr "Durchschnittliche Punkte"
@@ -10604,11 +10763,20 @@ msgstr "Teilnehmer"
 msgid "Contestants & Placements"
 msgstr "Teilnehmer & Platzierungen"
 
+msgid "Cannot assign \"%(screen_name)s\": the account is deleted or suspended."
+msgstr "\"%(screen_name)s\" kann nicht zugewiesen werden: Das Konto ist gelöscht oder gesperrt."
+
 msgid "Could not add member."
 msgstr "Mitglied konnte nicht hinzugefügt werden."
 
 msgid "Could not add participant: %(error)s"
 msgstr "Teilnehmer konnte nicht hinzugefügt werden: %(error)s"
+
+msgid "Could not assign orga."
+msgstr "Orga konnte nicht zugewiesen werden."
+
+msgid "Could not assign orga: %(error)s"
+msgstr "Orga-Zuweisung fehlgeschlagen: %(error)s"
 
 msgid "Could not create team: %(error)s"
 msgstr "Team konnte nicht erstellt werden: %(error)s"
@@ -10634,6 +10802,9 @@ msgstr "Teilnehmer konnte nicht entfernt werden: %(error)s"
 msgid "Could not remove: %(error)s"
 msgstr "Entfernen fehlgeschlagen: %(error)s"
 
+msgid "Could not revoke orga: %(error)s"
+msgstr "Orga-Widerruf fehlgeschlagen: %(error)s"
+
 msgid "Could not transfer captain: %(error)s"
 msgstr "Kapitän konnte nicht übertragen werden: %(error)s"
 
@@ -10658,6 +10829,9 @@ msgstr "Besiegt"
 msgid "Delete LAN tournaments"
 msgstr "LAN-Turniere löschen"
 
+msgid "Maintain LAN tournaments"
+msgstr "LAN-Turniere warten"
+
 msgid "Delete all scores"
 msgstr "Alle Ergebnisse löschen"
 
@@ -10675,6 +10849,9 @@ msgstr "Doppelte-Elimination-Pool-Status"
 
 msgid "Draw"
 msgstr "Unentschieden"
+
+msgid "Duties"
+msgstr "Aufgaben"
 
 msgid "Edit LAN tournaments"
 msgstr "LAN-Turniere bearbeiten"
@@ -10702,6 +10879,13 @@ msgstr "Fehler beim Hinzufügen des Kommentars: %(error)s"
 
 msgid "Error confirming FFA match: %(error)s"
 msgstr "Fehler beim Bestätigen der FFA-Partie: %(error)s"
+
+msgid ""
+"Error confirming FFA match: %(error)s The placements were saved; submit "
+"again to confirm them."
+msgstr ""
+"Fehler beim Bestätigen der FFA-Partie: %(error)s Die Platzierungen wurden "
+"gespeichert; erneut absenden, um sie zu bestätigen."
 
 msgid "Error confirming match: %(error)s"
 msgstr "Fehler beim Bestätigen der Partie: %(error)s"
@@ -10750,6 +10934,15 @@ msgstr "Spiel"
 
 msgid "Game format"
 msgstr "Spielformat"
+
+msgid "Game must not be empty."
+msgstr "Das Spiel darf nicht leer sein."
+
+msgid "Game must not contain line breaks or control characters."
+msgstr "Das Spiel darf keine Zeilenumbrüche oder Steuerzeichen enthalten."
+
+msgid "Game must not exceed 80 characters."
+msgstr "Das Spiel darf 80 Zeichen nicht überschreiten."
 
 msgid "Generate First Round"
 msgstr "Erste Runde generieren"
@@ -10801,6 +10994,9 @@ msgstr "Highscore-Rangliste"
 
 msgid "Highscore tournaments do not use brackets."
 msgstr "Highscore-Turniere verwenden keinen Turnierbaum."
+
+msgid "I understand the consequences"
+msgstr "Ich verstehe die Konsequenzen"
 
 msgid "Image URL"
 msgstr "Bild-URL"
@@ -10976,9 +11172,6 @@ msgstr "Noch keine Kommentare."
 msgid "No confirmed rounds yet."
 msgstr "Noch keine bestätigten Runden."
 
-msgid "No matches are ready for you yet."
-msgstr "Es sind noch keine Partien für dich bereit."
-
 msgid "No ready matches."
 msgstr "Keine bereiten Partien."
 
@@ -10991,8 +11184,8 @@ msgstr "Noch keine Mitglieder in diesem Team."
 msgid "No members in this team."
 msgstr "Keine Mitglieder in diesem Team."
 
-msgid "No open matches."
-msgstr "Keine offenen Partien."
+msgid "No orgas have been assigned yet."
+msgstr "Es wurden noch keine Orgas zugewiesen."
 
 msgid "No participants have joined yet."
 msgstr "Noch keine Teilnehmer beigetreten."
@@ -11042,6 +11235,18 @@ msgstr "Optionales Passwort zur Einschränkung des Teambeitritts"
 msgid "Optional short tag (e.g., \"PRO\")"
 msgstr "Optionales Kürzel (z. B. „PRO”)"
 
+msgid "Orga Actions"
+msgstr "Orga-Aktionen"
+
+msgid "Orga Comment"
+msgstr "Orga-Kommentar"
+
+msgid "Orga assignment revoked."
+msgstr "Orga-Zuweisung widerrufen."
+
+msgid "Orgas"
+msgstr "Orgas"
+
 msgid "Overall"
 msgstr "Gesamt"
 
@@ -11071,6 +11276,9 @@ msgstr "Platzierung"
 
 msgid "Placements"
 msgstr "Platzierungen"
+
+msgid "Placements apply only to free-for-all matches."
+msgstr "Platzierungen gibt es nur bei Free-for-All-Partien."
 
 msgid "Placements have been set."
 msgstr "Platzierungen wurden gesetzt."
@@ -11155,6 +11363,12 @@ msgstr "Anmeldung wieder öffnen"
 
 msgid "Resume"
 msgstr "Fortsetzen"
+
+msgid "Revoke"
+msgstr "Widerrufen"
+
+msgid "Revoke this orga assignment?"
+msgstr "Diese Orga-Zuweisung widerrufen?"
 
 msgid "Round %(num)s"
 msgstr "Runde %(num)s"
@@ -11279,6 +11493,9 @@ msgstr "Teammitgliedschaft"
 msgid "Teams"
 msgstr "Teams"
 
+msgid "The fields hold the current scores. Change at least one to re-enter the result, or clear them all to only retract it."
+msgstr "Die Felder enthalten die aktuellen Ergebnisse. Ändere mindestens eines, um das Ergebnis neu einzutragen, oder leere alle, um es nur zurückzusetzen."
+
 msgid "The following teams are below the minimum team size:"
 msgstr "Folgende Teams liegen unter der Mindestteamgröße:"
 
@@ -11298,10 +11515,13 @@ msgid "This tournament is not a Free-for-All format."
 msgstr "Dieses Turnier ist kein Free-for-All-Format."
 
 msgid "This tournament is ongoing. Only description, image, and ruleset can be changed."
-msgstr "Dieses Turnier läuft. Nur Beschreibung, Bild und Regelwerk können geändert werden."
+msgstr "Das Turnier läuft. Nur Beschreibung, Bild und Regelwerk lassen sich noch ändern."
 
 msgid "This will also unconfirm any downstream matches that used this result. Continue?"
 msgstr "Dadurch werden auch alle Folgepartien, die dieses Ergebnis verwendet haben, zurückgesetzt. Fortfahren?"
+
+msgid "This will complete the tournament. Continue?"
+msgstr "Dadurch wird das Turnier abgeschlossen. Fortfahren?"
 
 msgid "This will unconfirm the match. Continue?"
 msgstr "Dadurch wird die Partiebestätigung zurückgenommen. Fortfahren?"
@@ -11360,8 +11580,17 @@ msgstr "Unbekannt"
 msgid "Unknown game format or elimination mode."
 msgstr "Unbekanntes Spielformat oder Eliminationsmodus."
 
+msgid "Unknown username \"%(screen_name)s\"."
+msgstr "Unbekannter Benutzername „%(screen_name)s”."
+
+msgid "User is already an orga of this tournament."
+msgstr "Der Benutzer ist bereits Orga dieses Turniers."
+
 msgid "User is already the captain."
 msgstr "Der Benutzer ist bereits Kapitän."
+
+msgid "User is not an orga of this tournament."
+msgstr "Der Benutzer ist kein Orga dieses Turniers."
 
 msgid "Valid"
 msgstr "Gültig"
@@ -11524,10 +11753,10 @@ msgid "Loser SF 1 vs Loser SF 2"
 msgstr "Verlierer HF 1 gegen Verlierer HF 2"
 
 msgid "Losers Bracket (LB)"
-msgstr "Verliererseite (LB)"
+msgstr "Verliererrunde (LB)"
 
 msgid "Losers only"
-msgstr "Nur Verliererseite"
+msgstr "Nur Verliererrunde"
 
 msgid "M"
 msgstr "P"
@@ -11539,7 +11768,7 @@ msgid "Optional reset game and additional matches"
 msgstr "Optionales Entscheidungsspiel und zusätzliche Partien"
 
 msgid "Played only if the losers-bracket winner takes Grand Final Game 1."
-msgstr "Wird nur gespielt, wenn der Verliererseiten-Sieger das erste Große Finale gewinnt."
+msgstr "Wird nur gespielt, wenn der Sieger der Verliererrunde das erste Große Finale gewinnt."
 
 msgid "R"
 msgstr "R"
@@ -11575,10 +11804,10 @@ msgid "WB Winner vs LB Winner"
 msgstr "WB-Sieger gegen LB-Sieger"
 
 msgid "Winners Bracket (WB)"
-msgstr "Gewinnerseite (WB)"
+msgstr "Gewinnerrunde (WB)"
 
 msgid "Winners only"
-msgstr "Nur Gewinnerseite"
+msgstr "Nur Gewinnerrunde"
 
 msgid "click to jump to source match"
 msgstr "Klicken, um zur Quellpartie zu springen"
@@ -11639,7 +11868,7 @@ msgid "Cannot transition the tournament to the requested status from its current
 msgstr "Das Turnier kann von seinem aktuellen Status nicht in den gewünschten Status wechseln."
 
 msgid "Cannot start tournament without generated brackets. Generate brackets first."
-msgstr "Turnier kann nicht gestartet werden ohne generierten Turnierbaum. Generiere zuerst den Turnierbaum."
+msgstr "Zuerst die Erstplatzierung in der Setzliste generieren."
 
 msgid "Circular match reference detected."
 msgstr "Zirkuläre Partiereferenz erkannt."
@@ -11717,13 +11946,13 @@ msgid "No LB contestants qualified for advancement."
 msgstr "Keine LB-Teilnehmer für den Aufstieg qualifiziert."
 
 msgid "No Losers bracket matches found."
-msgstr "Keine Partien im Verlierer-Turnierbaum gefunden."
+msgstr "Keine Partien in der Verliererrunde gefunden."
 
 msgid "No WB contestants qualified for advancement."
 msgstr "Keine WB-Teilnehmer für den Aufstieg qualifiziert."
 
 msgid "No Winners bracket matches found."
-msgstr "Keine Partien im Gewinner-Turnierbaum gefunden."
+msgstr "Keine Partien in der Gewinnerrunde gefunden."
 
 msgid "No contestants qualified for advancement."
 msgstr "Keine Teilnehmer für den Aufstieg qualifiziert."
@@ -12070,3 +12299,5254 @@ msgstr "Bist du dir sicher, dass du das für die Party aktivieren möchtest?"
 #: byceps/services/chair_planning/blueprints/admin/templates/macros/admin/chair_planning.html
 msgid "Rental chair"
 msgstr "Mietstuhl"
+
+msgid "Free-for-all matches are decided by placements, not by scores."
+msgstr ""
+"Free-for-All-Partien werden über Platzierungen entschieden, nicht über "
+"Punktestände."
+
+msgid "A completed tournament can only be reopened by an administrator."
+msgstr ""
+"Ein abgeschlossenes Turnier kann nur von einem Administrator wieder "
+"geöffnet werden."
+
+msgid "Reopen"
+msgstr "Wieder öffnen"
+
+msgid ""
+"Reopening clears the recorded winner and returns the tournament to "
+"ongoing."
+msgstr ""
+"Beim Wiederöffnen wird der eingetragene Sieger gelöscht und das Turnier "
+"wird wieder auf laufend gesetzt."
+
+# lan_tournament: F-17 tournament requests
+msgid "A reason is required to reject a request."
+msgstr "Für eine Ablehnung ist eine Begründung erforderlich."
+
+msgid "Accept"
+msgstr "Annehmen"
+
+msgid "Accepted"
+msgstr "Angenommen"
+
+msgid "Appoint %(name)s as orga"
+msgstr "%(name)s zur Orga ernennen"
+
+msgid "At most {max} with this team size (party capacity: %(capacity)s)."
+msgstr "Höchstens {max} bei dieser Teamgröße (Party-Kapazität: %(capacity)s)."
+
+msgid "Back to my requests"
+msgstr "Zurück zu meinen Anfragen"
+
+msgid "Blocks tournament creation"
+msgstr "Verhindert die Turniererstellung"
+
+msgid "By"
+msgstr "Von"
+
+msgid "Capped by this party's ticket capacity (%(capacity)s), divided by team size."
+msgstr "Begrenzt durch die Ticket-Kapazität dieser Party (%(capacity)s), geteilt durch die Teamgröße."
+
+msgid "Could not allocate a request number."
+msgstr "Es konnte keine Antragsnummer vergeben werden."
+
+msgid "Danger zone"
+msgstr "Gefahrenbereich"
+
+msgid "Decide on tournament requests"
+msgstr "Über Turnieranfragen entscheiden"
+
+msgid "Decided"
+msgstr "Entschieden"
+
+msgid "Decision"
+msgstr "Entscheidung"
+
+msgid "Decision pending"
+msgstr "Entscheidung ausstehend"
+
+msgid "Description must not be empty."
+msgstr "Die Beschreibung darf nicht leer sein."
+
+msgid "Description must not exceed 2000 characters."
+msgstr "Die Beschreibung darf 2000 Zeichen nicht überschreiten."
+
+msgid "Desired template"
+msgstr "Gewünschte Vorlage"
+
+msgid "Desired template must not exceed 200 characters."
+msgstr "Die gewünschte Vorlage darf 200 Zeichen nicht überschreiten."
+
+msgid "Edit request"
+msgstr "Anfrage bearbeiten"
+
+msgid "Email templates for tournament notifications are not fully set up yet."
+msgstr "E-Mail-Vorlagen für Turnierbenachrichtigungen sind noch nicht vollständig eingerichtet."
+
+msgid "Event"
+msgstr "Ereignis"
+
+msgid "Fields for tournament creation"
+msgstr "Felder für die Turniererstellung"
+
+msgid "Filled in by the admin"
+msgstr "Vom Admin ausgefüllt"
+
+msgid "General"
+msgstr "Allgemein"
+
+msgid "Happens automatically once the tournament is created."
+msgstr "Geschieht automatisch, sobald das Turnier erstellt wurde."
+
+msgid "I. What it is"
+msgstr "I. Worum es geht"
+
+msgid "II. Format"
+msgstr "II. Format"
+
+msgid "III. When"
+msgstr "III. Wann"
+
+msgid "IV. If you like"
+msgstr "IV. Nach Belieben"
+
+msgid "In program"
+msgstr "Im Programm"
+
+msgid "In progress"
+msgstr "In Bearbeitung"
+
+msgid "In the program"
+msgstr "Im Programm"
+
+msgid "Invalid game format or elimination mode selected."
+msgstr "Ungültiges Spielformat oder ungültiger Eliminationsmodus ausgewählt."
+
+msgid "Missing tournament notification email templates created."
+msgstr "Fehlende E-Mail-Vorlagen für Turnierbenachrichtigungen wurden angelegt."
+
+msgid "My requests"
+msgstr "Meine Anfragen"
+
+msgid "My tournament requests"
+msgstr "Meine Turnieranfragen"
+
+msgid "No history yet."
+msgstr "Noch keine Historie."
+
+msgid "No requests have been decided yet."
+msgstr "Es wurden noch keine Anfragen entschieden."
+
+msgid "No tournament requests are awaiting a decision."
+msgstr "Es liegen keine Turnieranfragen zur Entscheidung vor."
+
+msgid "No."
+msgstr "Nr."
+
+msgid "Not available for %(format)s"
+msgstr "Nicht verfügbar für %(format)s"
+
+msgid "Notes must not exceed 2000 characters."
+msgstr "Notizen an die Orga dürfen 2000 Zeichen nicht überschreiten."
+
+msgid "Only available for %(format)s"
+msgstr "Nur verfügbar für %(format)s"
+
+msgid "Only the proposer may edit this request."
+msgstr "Nur der Antragsteller kann diese Anfrage bearbeiten."
+
+msgid "Only the proposer may withdraw this request."
+msgstr "Nur der Antragsteller kann diese Anfrage zurückziehen."
+
+msgid "Optional"
+msgstr "Optional"
+
+msgid "Origin"
+msgstr "Herkunft"
+
+msgid "Participant limit"
+msgstr "Teilnehmerlimit"
+
+msgid "Participant limit exceeds party capacity."
+msgstr "Das Teilnehmerlimit überschreitet die Partykapazität."
+
+msgid "Participant limit must be at least 2."
+msgstr "Das Teilnehmerlimit muss mindestens 2 betragen."
+
+msgid "Participant limit must not exceed 1024."
+msgstr "Das Teilnehmerlimit darf 1024 nicht überschreiten."
+
+msgid "Please fix the following before submitting:"
+msgstr "Bitte behebe Folgendes, bevor du absendest:"
+
+msgid "Preferred end"
+msgstr "Gewünschtes Ende"
+
+msgid "Preferred end time must not precede start time."
+msgstr "Gewünschtes Ende darf nicht vor dem Start liegen."
+
+msgid "Preferred start"
+msgstr "Gewünschter Start"
+
+msgid "Prefilled from the request"
+msgstr "Aus der Anfrage vorbefüllt"
+
+msgid "Private note"
+msgstr "Interner Vermerk"
+
+msgid "Propose a tournament"
+msgstr "Turnier vorschlagen"
+
+msgid "Proposer"
+msgstr "Antragsteller"
+
+msgid "Registered %(count)s of %(max)s"
+msgstr "%(count)s von %(max)s angemeldet"
+
+msgid "Reject"
+msgstr "Ablehnen"
+
+msgid "Rejected"
+msgstr "Abgelehnt"
+
+msgid "Rejection reason"
+msgstr "Ablehnungsgrund"
+
+msgid "Request accepted"
+msgstr "Anfrage angenommen"
+
+msgid "Request edited"
+msgstr "Anfrage bearbeitet"
+
+msgid "Request is no longer in the expected state."
+msgstr "Die Anfrage befindet sich nicht mehr im erwarteten Status."
+
+msgid "Request name must not be empty."
+msgstr "Der Name darf nicht leer sein."
+
+msgid "Request name must not contain line breaks or control characters."
+msgstr "Der Name darf keine Zeilenumbrüche oder Steuerzeichen enthalten."
+
+msgid "Request name must not exceed 80 characters."
+msgstr "Der Name darf 80 Zeichen nicht überschreiten."
+
+msgid "Request rejected"
+msgstr "Anfrage abgelehnt"
+
+msgid "Request submitted"
+msgstr "Anfrage eingereicht"
+
+msgid "Request withdrawn"
+msgstr "Anfrage zurückgezogen"
+
+msgid "Resolved"
+msgstr "Erledigt"
+
+msgid "Review"
+msgstr "Prüfen"
+
+msgid "Short description"
+msgstr "Kurzbeschreibung"
+
+msgid "Special rules"
+msgstr "Sonderregeln"
+
+msgid "Special rules must not exceed 2000 characters."
+msgstr "Sonderregeln dürfen 2000 Zeichen nicht überschreiten."
+
+msgid "Still missing"
+msgstr "Fehlt noch"
+
+msgid "Submit request"
+msgstr "Antrag einreichen"
+
+msgid "Submitted"
+msgstr "Eingereicht"
+
+msgid "Supplied by the request"
+msgstr "Aus der Anfrage übernommen"
+
+msgid "System"
+msgstr "System"
+
+msgid "Team limit"
+msgstr "Teamlimit"
+
+msgid "Team size must be between 1 and 64."
+msgstr "Die Teamgröße muss zwischen 1 und 64 liegen."
+
+msgid "The proposer could not be appointed as orga of the tournament."
+msgstr "Der Antragsteller konnte nicht als Orga des Turniers eingesetzt werden."
+
+msgid "The proposer sees these changes immediately, and they are recorded in the request's history."
+msgstr "Der Antragsteller sieht diese Änderungen sofort, und sie werden in der Historie der Anfrage festgehalten."
+
+msgid "This Free-for-All request cannot become a tournament until %(field_1)s and %(field_2)s are set."
+msgstr "Dieser Free-for-All-Antrag kann erst zum Turnier werden, wenn %(field_1)s und %(field_2)s gesetzt sind."
+
+msgid "This request can no longer be edited."
+msgstr "Diese Anfrage kann nicht mehr bearbeitet werden."
+
+msgid "This request is no longer editable."
+msgstr "Diese Anfrage ist nicht mehr bearbeitbar."
+
+msgid "This will withdraw the request. Continue?"
+msgstr "Damit ziehst du die Anfrage zurück. Fortfahren?"
+
+msgid "Time frame"
+msgstr "Zeitraum"
+
+msgid "Too many open tournament requests."
+msgstr "Zu viele offene Turnieranfragen."
+
+msgid "Tournament created"
+msgstr "Turnier erstellt"
+
+msgid "Tournament created from this request"
+msgstr "Turnier aus dieser Anfrage erstellt"
+
+msgid "Tournament notification email templates already exist."
+msgstr "E-Mail-Vorlagen für Turnierbenachrichtigungen sind bereits vorhanden."
+
+msgid "Tournament request"
+msgstr "Turnieranfrage"
+
+msgid "Tournament request \"%(name)s\" has been submitted."
+msgstr "Die Turnieranfrage \"%(name)s\" wurde eingereicht."
+
+msgid "Tournament request has been accepted."
+msgstr "Die Turnieranfrage wurde angenommen."
+
+msgid "Tournament request has been rejected."
+msgstr "Die Turnieranfrage wurde abgelehnt."
+
+msgid "Tournament request has been updated."
+msgstr "Die Turnieranfrage wurde aktualisiert."
+
+msgid "Tournament request has been withdrawn."
+msgstr "Die Turnieranfrage wurde zurückgezogen."
+
+msgid "Tournament requests"
+msgstr "Turnieranfragen"
+
+msgid "Tournament requests (%(count)s)"
+msgstr "Turnieranfragen (%(count)s)"
+
+msgid "View tournament requests"
+msgstr "Turnieranfragen ansehen"
+
+msgid "Withdraw request"
+msgstr "Zurückziehen"
+
+msgid "Withdrawing removes this request from consideration. This cannot be undone."
+msgstr "Wenn du sie zurückziehst, wird die Anfrage aus der Prüfung genommen. Das kann nicht rückgängig gemacht werden."
+
+msgid "Withdrawn"
+msgstr "Zurückgezogen"
+
+msgid "You have not proposed any tournaments for this party yet."
+msgstr "Du hast für diese Party noch kein Turnier vorgeschlagen."
+
+msgid "You must have a valid ticket for this party to propose a tournament."
+msgstr "Du benötigst ein gültiges Ticket für diese Party, um ein Turnier vorzuschlagen."
+
+msgid "%(num)s required field is missing"
+msgid_plural "%(num)s required fields are missing"
+msgstr[0] "%(num)s Pflichtfeld fehlt"
+msgstr[1] "%(num)s Pflichtfelder fehlen"
+
+msgid "Tournament office"
+msgstr "Turnierbüro"
+
+msgid "New submission"
+msgstr "Neuanmeldung"
+
+msgid "Request no. %(number)s"
+msgstr "Antrag Nº %(number)s"
+
+msgid "Fill in all four sections below, then your request goes to the tournament office."
+msgstr "Die Setzerei nimmt Vorschläge entgegen — vier Rubriken ausfüllen, dann liegt der Antrag beim Turnierbüro."
+
+msgid "This request is still awaiting review. Changes go straight to the editors."
+msgstr "Der Antrag steht noch zur Prüfung offen. Änderungen gehen direkt an die Setzerei."
+
+msgid "Decided by the tournament office."
+msgstr "Entschieden vom Turnierbüro."
+
+msgid "Every tournament you have proposed for this party, from submission to the schedule."
+msgstr "Der Stand aller selbst eingereichten Turniervorschläge — von der Einreichung bis zum Aushang im Spielplan."
+
+msgid "A tournament has already been created from this request."
+msgstr "Aus dieser Anfrage wurde bereits ein Turnier erstellt."
+
+msgid "No tournament yet"
+msgstr "Noch kein Turnier"
+
+msgid "%(num)s accepted request is still waiting for its tournament."
+msgid_plural "%(num)s accepted requests are still waiting for their tournament."
+msgstr[0] "%(num)s angenommene Anfrage wartet noch auf ihr Turnier."
+msgstr[1] "%(num)s angenommene Anfragen warten noch auf ihr Turnier."
+
+msgid "Tournament deleted"
+msgstr "Turnier gelöscht"
+
+msgid "Create tournament again"
+msgstr "Turnier erneut erstellen"
+
+msgid "The tournament created from this request has been deleted."
+msgstr "Das aus dieser Anfrage erstellte Turnier wurde gelöscht."
+
+msgid "The tournament created from your request has been deleted."
+msgstr "Das aus deiner Anfrage erstellte Turnier wurde gelöscht."
+
+msgid "This form is no longer linked to a tournament request. Submitting it again creates a tournament without a request link."
+msgstr "Dieses Formular ist nicht mehr mit einer Turnieranfrage verknüpft. Ein erneutes Absenden erstellt ein Turnier ohne Anfrage-Verknüpfung."
+
+msgid "The reason must not exceed 2000 characters."
+msgstr "Die Begründung darf 2000 Zeichen nicht überschreiten."
+
+msgid "In preparation"
+msgstr "In Vorbereitung"
+
+msgid "Please enter a date between the years 2000 and 2100."
+msgstr "Bitte gib ein Datum zwischen den Jahren 2000 und 2100 ein."
+
+msgid "Description must not contain control characters."
+msgstr "Die Beschreibung darf keine Steuerzeichen enthalten."
+
+msgid "Special rules must not contain control characters."
+msgstr "Sonderregeln dürfen keine Steuerzeichen enthalten."
+
+msgid "Notes must not contain control characters."
+msgstr "Notizen an die Orga dürfen keine Steuerzeichen enthalten."
+
+msgid "Desired template must not contain control characters."
+msgstr "Die gewünschte Vorlage darf keine Steuerzeichen enthalten."
+
+msgid "The reason must not contain control characters."
+msgstr "Die Begründung darf keine Steuerzeichen enthalten."
+
+msgid "You are not allowed to create a tournament from a request."
+msgstr "Du bist nicht berechtigt, ein Turnier aus einer Anfrage zu erstellen."
+
+msgid "Deleted user"
+msgstr "Gelöschter Benutzer"
+
+msgid "Number must be at least %(min)s."
+msgstr "Die Zahl muss mindestens %(min)s betragen."
+
+msgid "Number must be at most %(max)s."
+msgstr "Die Zahl darf höchstens %(max)s betragen."
+
+msgid "Number must be between %(min)s and %(max)s."
+msgstr "Die Zahl muss zwischen %(min)s und %(max)s liegen."
+
+msgid "Tournament request #%(number)s"
+msgstr "Turnieranfrage #%(number)s"
+
+msgid "Prefilled from request #%(number)s by %(name)s."
+msgstr "Vorausgefüllt aus Anfrage #%(number)s von %(name)s."
+
+msgid "Team size: %(team_size)s, limit: %(limit)s."
+msgstr "Teamgröße: %(team_size)s, Limit: %(limit)s."
+
+msgid "Preferred end (not a field here):"
+msgstr "Gewünschtes Ende (hier kein Feld):"
+
+msgid "Still missing before this request can become a tournament: %(fields)s."
+msgstr "Fehlt noch, bevor aus dieser Anfrage ein Turnier werden kann: %(fields)s."
+
+msgid "Status:"
+msgstr "Status:"
+
+msgid "Limit"
+msgstr "Limit"
+
+msgid "Preferred period"
+msgstr "Gewünschter Zeitraum"
+
+msgid "until %(date)s, %(time)s"
+msgstr "bis %(date)s, %(time)s"
+
+msgid "Request #%(number)s by"
+msgstr "Anfrage #%(number)s von"
+
+msgid "submitted on %(date)s, %(time)s"
+msgstr "eingereicht am %(date)s, %(time)s"
+
+msgid "From the request"
+msgstr "aus Anfrage"
+
+msgid "Request #%(number)s"
+msgstr "Anfrage #%(number)s"
+
+msgid "Required for FFA"
+msgstr "Pflicht bei FFA"
+
+msgid "by admin"
+msgstr "vom Admin"
+
+msgid "not a field in the create form"
+msgstr "kein Feld im Erstellformular"
+
+msgid "The request is frozen. You create the tournament next."
+msgstr "Die Anfrage wird eingefroren. Das Turnier erstellst du danach."
+
+msgid "Accepted by %(name)s on %(date)s, %(time)s"
+msgstr "Angenommen von %(name)s am %(date)s, %(time)s"
+
+msgid "Still required in the form: %(field_1)s, %(field_2)s."
+msgstr "Im Formular noch Pflicht: %(field_1)s, %(field_2)s."
+
+msgid "%(name)s is an orga of this tournament."
+msgstr "%(name)s ist Orga dieses Turniers."
+
+msgid "Rejected by %(name)s on %(date)s, %(time)s"
+msgstr "Abgelehnt von %(name)s am %(date)s, %(time)s"
+
+msgid "Withdrawn by the proposer on %(date)s, %(time)s"
+msgstr "Von der einreichenden Person zurückgezogen am %(date)s, %(time)s"
+
+msgid "Reject…"
+msgstr "Ablehnen …"
+
+msgid "Rejecting is final."
+msgstr "Ablehnen ist endgültig."
+
+msgid "Reject request"
+msgstr "Anfrage ablehnen"
+
+msgid "One on one"
+msgstr "1 gegen 1"
+
+msgid "Duel"
+msgstr "Duell"
+
+msgid "Free-for-all"
+msgstr "Alle gegen alle"
+
+msgid "Ranking"
+msgstr "Bestenliste"
+
+msgid "Whoever loses is out."
+msgstr "Wer verliert, scheidet aus."
+
+msgid "A second chance in the losers bracket."
+msgstr "Zweite Chance in der Verliererrunde."
+
+msgid "League, everyone plays everyone."
+msgstr "Liga, alle spielen gegeneinander."
+
+msgid "Leaderboard only, no rounds."
+msgstr "Nur Bestenliste, keine Runden."
+
+msgid "Enter at least %(min)s."
+msgstr "Mindestens %(min)s"
+
+msgid "Ticket required"
+msgstr "Ticket erforderlich"
+
+msgid "You need a ticket for this party to propose a tournament."
+msgstr "Du benötigst ein Ticket für diese Party, um ein Turnier vorzuschlagen."
+
+msgid "Your submissions"
+msgstr "Deine Einreichungen"
+
+msgid "My tournament ideas"
+msgstr "Meine Turnierideen"
+
+msgid "Accepted on %(date)s. The orga is setting up the tournament."
+msgstr "Angenommen am %(date)s. Die Orga legt das Turnier an."
+
+msgid "withdrawn by you on %(date)s"
+msgstr "von dir zurückgezogen am %(date)s"
+
+msgid "submitted %(date)s"
+msgstr "eingereicht %(date)s"
+
+msgid "Reason from the orga"
+msgstr "Begründung der Orga"
+
+msgid "Your tournament"
+msgstr "Dein Turnier"
+
+msgid "Tournament start"
+msgstr "Start"
+
+msgid "Signed up"
+msgstr "Angemeldet"
+
+msgid "%(n)s of %(max)s"
+msgstr "%(n)s von %(max)s"
+
+msgid "You are"
+msgstr "Du bist"
+
+msgid "Orga of this tournament"
+msgstr "Orga dieses Turniers"
+
+msgid "To the tournament"
+msgstr "Zum Turnier"
+
+msgid "Request #%(number)s · submitted %(date)s"
+msgstr "Anfrage #%(number)s · eingereicht %(date)s"
+
+msgid "You plan, the orga reviews."
+msgstr "Du planst, die Orga prüft."
+
+msgid "Frozen"
+msgstr "Eingefroren"
+
+msgid "The orga accepted your request and is setting up the tournament. Changes are no longer possible. Contact the orga if something important changed."
+msgstr "Die Orga hat deine Anfrage angenommen und legt das Turnier gerade an. Ändern geht nicht mehr. Schreib der Orga, wenn sich etwas Wichtiges geändert hat."
+
+msgid "The orga has not decided yet"
+msgstr "Die Orga hat noch nicht entschieden"
+
+msgid "You can change everything. After saving, the orga reviews the new version. Once accepted, the request is fixed."
+msgstr "Du kannst alles ändern. Nach dem Speichern prüft die Orga die neue Fassung. Sobald sie annimmt, ist die Anfrage fest."
+
+msgid "What it is about"
+msgstr "Worum geht’s"
+
+msgid "Required"
+msgstr "Pflicht"
+
+msgid "e.g. Rollator-Rallye 2026"
+msgstr "z. B. Rollator-Rallye 2026"
+
+msgid "Shown publicly on the tournament page. Max. 2000 characters."
+msgstr "Erscheint öffentlich auf der Turnierseite. Max. 2000 Zeichen."
+
+msgid "Struck-through modes do not fit the selected game format."
+msgstr "Durchgestrichene Modi passen nicht zum gewählten Spielformat."
+
+msgid "1 = solo tournament"
+msgstr "1 = Solo-Turnier"
+
+msgid "When"
+msgstr "Wann"
+
+msgid "If you like"
+msgstr "Wenn du magst"
+
+msgid "Can stay empty"
+msgstr "Kann leer bleiben"
+
+msgid "Only the orga sees this."
+msgstr "Nur die Orga sieht das."
+
+msgid "Never shown publicly."
+msgstr "Wird nie öffentlich angezeigt."
+
+msgid "e.g. “like last year”"
+msgstr "z. B. „wie letztes Jahr“"
+
+msgid "Save changes"
+msgstr "Änderungen speichern"
+
+msgid "Discard"
+msgstr "Verwerfen"
+
+msgid "Send request"
+msgstr "Anfrage einreichen"
+
+msgid "Withdraw this request"
+msgstr "Anfrage zurückziehen"
+
+msgid "The orga will then no longer see it as open. This cannot be undone."
+msgstr "Die Orga sieht sie dann nicht mehr als offen. Lässt sich nicht rückgängig machen."
+
+msgid "now"
+msgstr "jetzt"
+
+msgid "Waiting for the orga"
+msgstr "Wartet auf die Orga"
+
+msgid "Every change you save appears here and with the orga."
+msgstr "Jede gespeicherte Änderung erscheint hier und bei der Orga."
+
+msgid "Waiting for the orga for %(days)s day."
+msgid_plural "Waiting for the orga for %(days)s days."
+msgstr[0] "Wartet seit %(days)s Tag auf die Orga."
+msgstr[1] "Wartet seit %(days)s Tagen auf die Orga."
+
+msgid "%(num)d entry to check"
+msgid_plural "%(num)d entries to check"
+msgstr[0] "%(num)d Angabe prüfen"
+msgstr[1] "%(num)d Angaben prüfen"
+
+msgid "This field is required."
+msgstr "Dieses Feld wird benötigt."
+
+msgid "Notes for the orga"
+msgstr "Notizen an die Orga"
+
+msgid "The orga created the tournament from your request."
+msgstr "Die Orga hat das Turnier aus deiner Anfrage erstellt."
+
+msgid "The orga rejected your request."
+msgstr "Die Orga hat deine Anfrage abgelehnt."
+
+msgid "You withdrew this request."
+msgstr "Du hast diese Anfrage zurückgezogen."
+
+msgid "This limit is too high."
+msgstr "Dieses Limit ist zu hoch."
+
+msgid "Submitted today. Waiting for the orga."
+msgstr "Heute eingereicht. Wartet auf die Orga."
+
+msgid "Still required in the form: %(fields)s."
+msgstr "Im Formular noch Pflicht: %(fields)s."
+
+msgid "Tournament name"
+msgstr "Name des Turniers"
+
+msgid "Single knockout"
+msgstr "Einfaches K.-o."
+
+msgid "Double knockout"
+msgstr "Doppeltes K.-o."
+
+msgid "Everyone plays everyone"
+msgstr "Jeder gegen jeden"
+
+msgid "No knockout"
+msgstr "Ohne K.-o."
+
+msgid "only %(format)s"
+msgstr "nur %(format)s"
+
+msgid "not with %(format)s"
+msgstr "nicht bei %(format)s"
+
+msgid "Struck-through modes do not fit “%(format)s”."
+msgstr "Durchgestrichene Modi passen nicht zu „%(format)s“."
+
+msgid "2 to {max} · {capacity} seats at the party"
+msgstr "2 bis {max} · {capacity} Plätze auf der Party"
+
+msgid "2 to {max} teams · {capacity} seats ÷ {size}"
+msgstr "2 bis {max} Teams · {capacity} Plätze ÷ {size}"
+
+msgid "Team size too large for {capacity} seats"
+msgstr "Teamgröße zu groß für {capacity} Plätze"
+
+msgid "Required field"
+msgstr "Pflichtfeld"
+
+msgid "End is before the start (%(time)s)"
+msgstr "Ende liegt vor dem Start (%(time)s)"
+
+msgid "is missing"
+msgstr "fehlt"
+
+msgid "is too small"
+msgstr "ist zu klein"
+
+msgid "is before the start"
+msgstr "liegt vor dem Start"
+
+msgid "Edited by you"
+msgstr "Von dir bearbeitet"
+
+msgid "Edited by the orga"
+msgstr "Von der Orga bearbeitet"
+
+msgid ""
+"The orga accepted your request on %(date)s and is setting up the "
+"tournament. Changes are no longer possible. Contact the orga if something"
+" important changed."
+msgstr ""
+"Die Orga hat deine Anfrage am %(date)s angenommen und legt das Turnier "
+"gerade an. Ändern geht nicht mehr. Schreib der Orga, wenn sich etwas "
+"Wichtiges geändert hat."
+
+msgid "%(size)s (Solo)"
+msgstr "%(size)s (Solo)"
+
+msgid "Before: %(value)s ·"
+msgstr "Vorher: %(value)s ·"
+
+msgid "Party %(title)s"
+msgstr "Party %(title)s"
+
+msgid "Wish start"
+msgstr "Wunschstart"
+
+msgid "Full reason"
+msgstr "Ganze Begründung"
+
+msgid "No requests yet."
+msgstr "Noch keine Anfragen."
+
+msgid ""
+"Got an idea for the program? Propose a tournament, the orga will get back"
+" to you."
+msgstr ""
+"Du hast eine Idee fürs Programm? Schlag ein Turnier vor, die Orga meldet "
+"sich."
+
+msgid "%(num)s part."
+msgid_plural "%(num)s part."
+msgstr[0] "%(num)s Teiln."
+msgstr[1] "%(num)s Teiln."
+
+msgid "Accepted · tournament not created yet"
+msgstr "Angenommen · Turnier noch nicht erstellt"
+
+msgid "%(num)s required field is missing for the tournament"
+msgid_plural "%(num)s required fields are missing for the tournament"
+msgstr[0] "%(num)s Pflichtfeld fehlt fürs Turnier"
+msgstr[1] "%(num)s Pflichtfelder fehlen fürs Turnier"
+
+msgid "Note to the orga (not public)"
+msgstr "Notiz an die Orga (nicht öffentlich)"
+
+msgid "Preview: tournament from this request"
+msgstr "Vorschau: Turnier aus dieser Anfrage"
+
+msgid "%(num)s fields in the create form"
+msgstr "%(num)s Felder im Erstellformular"
+
+msgid "%(num)s from the request"
+msgstr "%(num)s aus der Anfrage"
+
+msgid "%(num)s still open"
+msgstr "%(num)s noch offen"
+
+msgid "%(num)s block creation"
+msgstr "%(num)s blockieren die Erstellung"
+
+msgid "Free-for-All needs points by placement and a max. group size."
+msgstr "Free-for-All braucht Punkte nach Platzierung und eine max. Gruppengröße."
+
+msgid ""
+"The request supplies neither. Without these values the create form "
+"refuses."
+msgstr ""
+"Die Anfrage liefert beides nicht. Ohne diese Werte lehnt das "
+"Erstellformular ab."
+
+msgid "Points sorting"
+msgstr "Punkte-Sortierung"
+
+msgid "Advancers per group"
+msgstr "Aufsteiger je Gruppe"
+
+msgid "Points in losers round"
+msgstr "Punkte in Verliererrunde"
+
+msgid "Still required in the form: points by placement, max. group size"
+msgstr "Im Formular noch Pflicht: Punkte nach Platzierung, max. Gruppengröße"
+
+msgid "Available once the tournament is created."
+msgstr "Verfügbar, sobald das Turnier erstellt ist."
+
+msgid "Reject after all …"
+msgstr "Doch ablehnen …"
+
+msgid "(required, visible to %(name)s)"
+msgstr "(Pflicht, für %(name)s sichtbar)"
+
+msgid ""
+"Changes are visible to %(name)s right away in the request. They are "
+"recorded in the history as an admin change."
+msgstr ""
+"Änderungen sieht %(name)s sofort in der Anfrage. Sie werden im Verlauf "
+"als Admin-Änderung vermerkt."
+
+msgid "Only modes that fit the game format can be selected."
+msgstr "Nur zum Spielformat passende Modi sind wählbar."
+
+msgid "1 = solo"
+msgstr "1 = Solo"
+
+msgid "Never publicly visible."
+msgstr "Nie öffentlich sichtbar."
+
+# lan_tournament: F-18 creation wizard
+msgid "Please enter a name."
+msgstr "Bitte gib einen Namen ein."
+
+msgid "At most %(max)d characters – currently %(length)d."
+msgstr "Höchstens %(max)d Zeichen – aktuell %(length)d."
+
+msgid "Whole numbers from 1 only."
+msgstr "Nur ganze Zahlen ab 1."
+
+msgid "At most %(max)s."
+msgstr "Höchstens %(max)s."
+
+msgid "At least 2."
+msgstr "Mindestens 2."
+
+msgid "Must be at least \"%(other)s\" (%(n)s)."
+msgstr "Muss mindestens so groß sein wie „%(other)s“ (%(n)s)."
+
+msgid "Tournament image"
+msgstr "Turnierbild"
+
+msgid "Image description"
+msgstr "Bildbeschreibung"
+
+msgid ""
+"Only complete http or https addresses, e.g. https://example.org/image.png"
+msgstr ""
+"Nur vollständige http- oder https-Adressen, z. B. "
+"https://example.org/bild.png"
+
+msgid "(optional)"
+msgstr "(optional)"
+
+msgid "%(n)s entry needs attention"
+msgid_plural "%(n)s entries need attention"
+msgstr[0] "%(n)s Angabe braucht noch Aufmerksamkeit"
+msgstr[1] "%(n)s Angaben brauchen noch Aufmerksamkeit"
+
+msgid "Basics"
+msgstr "Grunddaten"
+
+msgid "In your timezone: %(timezone)s."
+msgstr "In deiner Zeitzone: %(timezone)s."
+
+msgid "Party: %(dates)s."
+msgstr "Party: %(dates)s."
+
+msgid "Shown on the tournament page."
+msgstr "Erscheint auf der Turnierseite."
+
+msgid "JPEG, PNG or WebP · max. 5 MB · recommended 1920 × 1080 (16:9), at least 960 × 540. No cropping, the centre stays visible."
+msgstr "JPEG, PNG oder WebP · höchstens 5 MB · empfohlen 1920 × 1080 (16:9), mindestens 960 × 540. Kein Zuschnitt, die Mitte bleibt sichtbar."
+
+msgid "Choose existing image …"
+msgstr "Vorhandenes Bild wählen …"
+
+msgid "Use an image URL instead"
+msgstr "Stattdessen eine Bild-URL verwenden"
+
+msgid "For older tournaments and externally hosted images. An uploaded image takes precedence."
+msgstr "Für ältere Turniere und extern gehostete Bilder. Ein hochgeladenes Bild hat Vorrang."
+
+msgid "Only needed if the image carries information such as text or a logo. Leave empty if purely decorative."
+msgstr "Nur nötig, wenn das Bild Informationen enthält, etwa Text oder ein Logo. Leer lassen, wenn es rein dekorativ ist."
+
+msgid "Competition"
+msgstr "Wettbewerb"
+
+msgid "Each person registers individually."
+msgstr "Jede Person meldet sich einzeln an."
+
+msgid "Teams register. A captain manages the members."
+msgstr "Teams melden sich an. Ein Captain verwaltet die Mitglieder."
+
+msgid "Two compete, one side wins the match."
+msgstr "Zwei treten gegeneinander an, eine Seite gewinnt das Match."
+
+msgid "Several play at once in a group. Placement earns points."
+msgstr "Mehrere spielen gleichzeitig in einer Gruppe. Die Platzierung bringt Punkte."
+
+msgid "Everyone plays on their own and submits a result. The leaderboard decides."
+msgstr "Alle spielen für sich und reichen ein Ergebnis ein. Die Bestenliste entscheidet."
+
+msgid "Defines how a single match works."
+msgstr "Legt fest, wie ein einzelnes Match abläuft."
+
+msgid "Losers are eliminated."
+msgstr "Wer verliert, scheidet aus."
+
+msgid "The first loss leads to the losers bracket, the second eliminates."
+msgstr "Die erste Niederlage führt in die Verliererrunde, die zweite scheidet aus."
+
+msgid "Everyone plays everyone once. The table decides."
+msgstr "Alle spielen einmal gegeneinander. Die Tabelle entscheidet."
+
+msgid "Only for Highscore, set automatically."
+msgstr "Nur bei Highscore, dort automatisch."
+
+msgid "Defines who is eliminated when."
+msgstr "Legt fest, wer wann ausscheidet."
+
+msgid "All limits are optional. Without them, registration is only limited by the party's seats."
+msgstr "Alle Grenzen sind optional. Ohne Angabe ist die Anmeldung nur durch die Plätze der Party begrenzt."
+
+msgid "Team size %(team_size)s → min./max. players per team = %(team_size)s · Limit %(limit)s → max. teams = %(limit)s"
+msgstr "Teamgröße %(team_size)s → Min. und Max. Spieler pro Team = %(team_size)s · Teilnehmerlimit %(limit)s → Max. Teams = %(limit)s"
+
+msgid "Limit %(limit)s → max. players = %(limit)s"
+msgstr "Teilnehmerlimit %(limit)s → Max. Spieler = %(limit)s"
+
+msgid "These values are already filled in below. You can still adjust them."
+msgstr "Diese Werte sind unten bereits eingetragen. Du kannst sie noch anpassen."
+
+msgid "Only for Solo"
+msgstr "Nur bei Solo"
+
+msgid "Leave empty for no limit. Then registration is full."
+msgstr "Leer lassen für kein Limit. Danach ist die Anmeldung voll."
+
+msgid "Only for teams"
+msgstr "Nur bei Teams"
+
+msgid "Leave empty for no limit. Then no more teams can be created."
+msgstr "Leer lassen für kein Limit. Danach können keine Teams mehr angelegt werden."
+
+msgid "Smaller teams are reported as incomplete."
+msgstr "Kleinere Teams werden als unvollständig gemeldet."
+
+msgid "Leave empty for no limit."
+msgstr "Leer lassen für kein Limit."
+
+msgid "The party has %(seats)s seats."
+msgstr "Die Party hat %(seats)s Plätze."
+
+msgid "Scoring and groups"
+msgstr "Wertung & Gruppen"
+
+msgid "Only for 1v1"
+msgstr "Nur bei 1v1"
+
+msgid "Nothing to set here. Every match has a winner, and the result is entered per match."
+msgstr "Hier ist nichts einzustellen. Jedes Match hat einen Sieger, das Ergebnis wird pro Match eingetragen."
+
+msgid "Only for Highscore"
+msgstr "Nur bei Highscore"
+
+msgid "Defines the order of the leaderboard."
+msgstr "Bestimmt die Reihenfolge der Bestenliste."
+
+msgid "Only for Free-for-All"
+msgstr "Nur bei Free-for-All"
+
+msgid "Points for place %(n)s"
+msgstr "Punkte für Platz %(n)s"
+
+msgid "Remove place %(n)s"
+msgstr "Platz %(n)s entfernen"
+
+msgid "Template:"
+msgstr "Vorlage:"
+
+msgid "+ Add place"
+msgstr "+ Platz hinzufügen"
+
+msgid "Place 1 first. Places without an entry get 0 points."
+msgstr "Platz 1 zuerst. Plätze ohne Eintrag bekommen 0 Punkte."
+
+msgid "Groups · size in %(unit)s"
+msgstr "Gruppen · Größe in %(unit)s"
+
+msgid "teams or players"
+msgstr "Teams oder Spieler"
+
+msgid "Smaller groups are not formed."
+msgstr "Kleinere Gruppen werden nicht gebildet."
+
+msgid "At most this many %(unit)s play at once."
+msgstr "So viele %(unit)s spielen höchstens gleichzeitig."
+
+msgid "The best of each group advance."
+msgstr "Die Besten jeder Gruppe kommen weiter."
+
+msgid "The preview appears once a max. group size is set."
+msgstr "Die Vorschau erscheint, sobald eine max. Gruppengröße gesetzt ist."
+
+msgid "Only for Double Elimination"
+msgstr "Nur bei Doppeltem K.-o."
+
+msgid "On: all points from winners and losers bracket count for final seeding. Off: only points scored in the losers bracket count there; winners-bracket survivors are seeded first."
+msgstr "An: Für die Setzung ins Finale zählen alle Punkte aus Gewinner- und Verliererrunde zusammen. Aus: In der Verliererrunde zählen nur dort erzielte Punkte. Wer aus der Gewinnerrunde kommt, wird zuerst gesetzt."
+
+msgid "Review and create"
+msgstr "Prüfen & erstellen"
+
+msgid "The tournament is created as a draft. Registration stays closed until you open it on the tournament page."
+msgstr "Das Turnier wird als Entwurf angelegt. Die Anmeldung bleibt geschlossen, bis du sie auf der Turnierseite öffnest."
+
+msgid "Create draft tournament"
+msgstr "Turnierentwurf erstellen"
+
+msgid "Your timezone"
+msgstr "Deine Zeitzone"
+
+msgid "Will be created as"
+msgstr "Wird angelegt als"
+
+msgid "Draft · registration closed"
+msgstr "Entwurf · Anmeldung geschlossen"
+
+msgid "Nothing is saved until the last step."
+msgstr "Erst im letzten Schritt wird etwas gespeichert."
+
+msgid "No file selected."
+msgstr "Keine Datei ausgewählt."
+
+msgid "more than 5 MB"
+msgstr "mehr als 5 MB"
+
+msgid "Invalid image scope."
+msgstr "Ungültiger Bildbereich."
+
+msgid "Invalid page number."
+msgstr "Ungültige Seitenzahl."
+
+msgid "This tournament has already been created."
+msgstr "Dieses Turnier wurde bereits erstellt."
+
+msgid "Request #%(number)s is no longer accepted. No tournament was created; your entries are kept."
+msgstr "Anfrage #%(number)s ist nicht mehr angenommen. Es wurde kein Turnier erstellt, deine Eingaben sind erhalten."
+
+msgid "%(file)s was not accepted"
+msgstr "%(file)s wurde nicht übernommen"
+
+msgid "Add points for at least place 1."
+msgstr "Lege mindestens für Platz 1 Punkte fest."
+
+msgid "All set. The server checked your entries at %(time)s."
+msgstr "Alles bereit. Der Server hat die Angaben um %(time)s geprüft."
+
+msgid "All steps"
+msgstr "Alle Schritte"
+
+msgid "Apply"
+msgstr "Übernehmen"
+
+msgid "At most %(max)s places."
+msgstr "Höchstens %(max)s Plätze."
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Cancel upload"
+msgstr "Upload abbrechen"
+
+msgid "Change decision"
+msgstr "Entscheidung ändern"
+
+msgid "Choose a game format first. Then only matching modes are shown."
+msgstr "Wähle zuerst ein Spielformat. Danach siehst du nur die passenden Modi."
+
+msgid "Choose another file …"
+msgstr "Andere Datei wählen …"
+
+msgid "Choose existing image"
+msgstr "Vorhandenes Bild wählen"
+
+msgid "Choose file …"
+msgstr "Datei auswählen …"
+
+msgid "Continue without image"
+msgstr "Ohne Bild fortfahren"
+
+msgid "Continue: %(step)s"
+msgstr "Weiter: %(step)s"
+
+msgid "Create without link to the request"
+msgstr "Ohne Verknüpfung zur Anfrage erstellen"
+
+msgid "Creating …"
+msgstr "Wird erstellt …"
+
+msgid "Don't apply"
+msgstr "Nicht übernehmen"
+
+msgid "Drag image here"
+msgstr "Bild hierher ziehen"
+
+msgid "Elimination mode reset. \"%(mode)s\" is not available for %(format)s. Please choose again."
+msgstr "Turniermodus zurückgesetzt. „%(mode)s“ gibt es bei %(format)s nicht. Bitte wähle neu."
+
+msgid "Entries restored from this session."
+msgstr "Eingaben aus dieser Sitzung wiederhergestellt."
+
+msgid "Example with 8: 3 rounds, 7 matches"
+msgstr "Beispiel mit 8: 3 Runden, 7 Matches"
+
+msgid "Fewer than %(n)s must advance from the smallest group (%(n)s players)."
+msgstr "Aus der kleinsten Gruppe (%(n)s Spieler) müssen weniger als %(n)s weiterkommen."
+
+msgid "Fewer than %(n)s must advance from the smallest group (%(n)s teams)."
+msgstr "Aus der kleinsten Gruppe (%(n)s Teams) müssen weniger als %(n)s weiterkommen."
+
+msgid "Free-for-All settings no longer apply. Points, group sizes and advancement are not saved for %(format)s."
+msgstr "Free-for-All-Einstellungen gelten nicht mehr. Punkte nach Platzierung, Gruppengrößen und Aufsteiger werden für %(format)s nicht gespeichert."
+
+msgid "From request #%(id)s by %(user)s"
+msgstr "Aus Anfrage #%(id)s von %(user)s"
+
+msgid "From the request, not yet mapped"
+msgstr "Aus der Anfrage, noch nicht zugeordnet"
+
+msgid "Must not be larger than the max. group size (%(n)s)."
+msgstr "Darf nicht größer sein als die max. Gruppengröße (%(n)s)."
+
+msgid "No elimination. Highscore has no matches and nobody is eliminated. The leaderboard at the end decides."
+msgstr "Ohne K.-o. Bei Highscore gibt es keine Matches und niemand scheidet aus. Die Bestenliste bis zum Turnierende entscheidet."
+
+msgid "No image matches the search."
+msgstr "Kein Bild passt zur Suche."
+
+msgid "No limit: up to %(seats)s party seats."
+msgstr "Kein Limit: bis zu %(seats)s Plätze der Party."
+
+msgid "No tournament images have been uploaded for this party yet."
+msgstr "Für diese Party wurden noch keine Turnierbilder hochgeladen."
+
+msgid "Not assigned to any tournament yet"
+msgstr "Noch keinem Turnier zugeordnet"
+
+msgid "Not available: %(reason)s"
+msgstr "Nicht verfügbar: %(reason)s"
+
+msgid "Not needed for 1v1"
+msgstr "Nicht nötig bei 1v1"
+
+msgid "Not set"
+msgstr "Nicht gesetzt"
+
+msgid "Only the uploader can delete this image."
+msgstr "Nur die hochladende Person kann dieses Bild löschen."
+
+msgid "Please choose a game format."
+msgstr "Bitte wähle ein Spielformat."
+
+msgid "Please choose an elimination mode."
+msgstr "Bitte wähle einen Turniermodus."
+
+msgid "Please choose whether individuals or teams compete."
+msgstr "Bitte wähle, ob Einzelpersonen oder Teams antreten."
+
+msgid "Please choose which results are better."
+msgstr "Bitte wähle, welche Ergebnisse besser sind."
+
+msgid "Please decide whether to apply the participant values from the request."
+msgstr "Bitte entscheide, ob du die Teilnehmerwerte aus der Anfrage übernimmst."
+
+msgid "Pre-check unavailable right now. You can still create: the server checks everything again."
+msgstr "Vorabprüfung gerade nicht erreichbar. Du kannst trotzdem erstellen: Der Server prüft beim Erstellen alles erneut."
+
+msgid "Release to upload"
+msgstr "Loslassen, um hochzuladen"
+
+msgid "Replace …"
+msgstr "Ersetzen …"
+
+msgid "Request #%(id)s is no longer accepted. No tournament was created; your entries are kept."
+msgstr "Anfrage #%(id)s ist nicht mehr angenommen. Es wurde kein Turnier erstellt, deine Eingaben sind erhalten."
+
+msgid "Required for Free-for-All."
+msgstr "Pflicht bei Free-for-All."
+
+msgid "Sample group with %(n)s %(unit)s, %(k)s advance"
+msgstr "Beispielgruppe mit %(n)s %(unit)s, %(k)s kommen weiter"
+
+msgid "Score ordering no longer applies. It is only saved for Highscore."
+msgstr "Punkte-Sortierung gilt nicht mehr. Sie wird nur bei Highscore gespeichert."
+
+msgid "Search by file name …"
+msgstr "Nach Dateiname suchen …"
+
+msgid "Show all parties"
+msgstr "Alle Partys anzeigen"
+
+msgid "Step %(n)s of %(total)s"
+msgstr "Schritt %(n)s von %(total)s"
+
+msgid "The file is %(size)s. The maximum is 5 MB."
+msgstr "Die Datei ist %(size)s groß. Erlaubt sind höchstens 5 MB."
+
+msgid "The file is damaged or not a readable image."
+msgstr "Die Datei ist beschädigt oder kein lesbares Bild."
+
+msgid "The file is not a supported image. Allowed are JPEG, PNG and WebP."
+msgstr "Die Datei ist kein unterstütztes Bild. Erlaubt sind JPEG, PNG und WebP."
+
+msgid "The image is %(w)s × %(h)s pixels. At least 960 × 540 is required."
+msgstr "Das Bild ist %(w)s × %(h)s Pixel klein. Nötig sind mindestens 960 × 540."
+
+msgid "The image is %(w)s × %(h)s pixels. At most 8000 × 8000 is allowed."
+msgstr "Das Bild ist %(w)s × %(h)s Pixel groß. Erlaubt sind höchstens 8000 × 8000."
+
+msgid "The image is not copied. Removing or replacing it here does not change other tournaments."
+msgstr "Das Bild wird nicht kopiert. Löschen oder Ersetzen hier ändert andere Turniere nicht."
+
+msgid "The server is checking your entries …"
+msgstr "Der Server prüft die Angaben …"
+
+msgid "The server rejected the creation. We took you to the affected field."
+msgstr "Der Server hat die Erstellung abgelehnt. Wir haben dich zum betroffenen Feld gebracht."
+
+msgid "These values depend on Solo or Teams, so they are not applied automatically."
+msgstr "Diese Werte hängen davon ab, ob Solo oder Teams antreten, deshalb werden sie nicht automatisch übernommen."
+
+msgid "This combination of game format and elimination mode is not supported."
+msgstr "Diese Kombination aus Spielformat und Turniermodus wird nicht unterstützt."
+
+msgid "This image is no longer available. Please choose another."
+msgstr "Dieses Bild ist nicht mehr verfügbar. Bitte wähle ein anderes."
+
+msgid "This image is used by a tournament and cannot be deleted."
+msgstr "Dieses Bild wird von einem Turnier verwendet und kann nicht gelöscht werden."
+
+msgid "This party"
+msgstr "Diese Party"
+
+msgid "Undo"
+msgstr "Rückgängig"
+
+msgid "Up to %(n)s of %(seats)s party seats."
+msgstr "Bis zu %(n)s von %(seats)s Plätzen der Party."
+
+msgid "Up to %(t)s teams × %(p)s players = %(n)s of %(seats)s party seats."
+msgstr "Bis zu %(t)s Teams × %(p)s Spieler = %(n)s von %(seats)s Plätzen der Party."
+
+msgid "Upload failed. Please try again. Your other entries are kept."
+msgstr "Upload fehlgeschlagen. Bitte versuche es erneut. Deine übrigen Eingaben bleiben erhalten."
+
+msgid "Upload new …"
+msgstr "Neues hochladen …"
+
+msgid "Uploaded and checked. The preview shows the 16:9 crop from the tournament list."
+msgstr "Hochgeladen und geprüft. Die Vorschau zeigt den 16:9-Ausschnitt aus der Turnierliste."
+
+msgid "Uploading … %(pct)s · You can continue meanwhile."
+msgstr "Wird hochgeladen … %(pct)s · Du kannst schon weitermachen."
+
+msgid "Use this image"
+msgstr "Dieses Bild verwenden"
+
+msgid "Used by: %(names)s"
+msgstr "Genutzt von: %(names)s"
+
+msgid "Who competes?"
+msgstr "Wer tritt an?"
+
+msgid "With at most %(n)s players no group of at least %(min)s can form. Lower the minimum or raise \"Max. players\" in step 3."
+msgstr "Mit höchstens %(n)s Spielern kommt keine Gruppe mit mindestens %(min)s zustande. Senke die Mindestgröße oder erhöhe „Max. Spieler“ in Schritt 3."
+
+msgid "With at most %(n)s teams no group of at least %(min)s teams can form. Lower the minimum to %(n)s or raise \"Max. teams\" in step 3."
+msgstr "Mit höchstens %(n)s Teams kommt keine Gruppe mit mindestens %(min)s Teams zustande. Senke die Mindestgröße auf %(n)s oder erhöhe „Max. Teams“ in Schritt 3."
+
+msgid "Without max. teams and max. players per team there is no limit (party: %(seats)s seats)."
+msgstr "Ohne Max. Teams und Max. Spieler pro Team gibt es kein Limit (Party: %(seats)s Plätze)."
+
+msgid "You switched to %(type)s. %(fields)s only apply to %(other)s and are not saved."
+msgstr "Du hast auf %(type)s umgestellt. %(fields)s gelten nur für %(other)s und werden nicht gespeichert."
+
+msgid "advances"
+msgstr "kommt weiter"
+
+msgid "automatic"
+msgstr "automatisch"
+
+msgid "current step"
+msgstr "aktueller Schritt"
+
+msgid "done"
+msgstr "erledigt"
+
+msgid "from request"
+msgstr "aus Anfrage"
+
+msgid "has errors"
+msgstr "enthält Fehler"
+
+msgid "no limit"
+msgstr "kein Limit"
+
+msgid "not needed"
+msgstr "nicht nötig"
+
+msgid "players"
+msgstr "Spieler"
+
+msgid "teams"
+msgstr "Teams"
+
+msgid "1v1"
+msgstr "1v1"
+
+msgid "Applied"
+msgstr "Übernommen"
+
+msgid "Not applied"
+msgstr "Nicht übernommen"
+
+msgid "Change undone."
+msgstr "Änderung rückgängig gemacht."
+
+msgid "Load more"
+msgstr "Mehr laden"
+
+msgid "The images could not be loaded. Please try again."
+msgstr "Die Bilder konnten nicht geladen werden. Bitte versuche es erneut."
+
+msgid "More than the party has seats (%(seats)s)."
+msgstr "Mehr, als die Party Plätze hat (%(seats)s)."
+
+msgid "%(t)s teams × %(p)s players = %(n)s, more than the party has seats (%(seats)s)."
+msgstr "%(t)s Teams × %(p)s Spieler = %(n)s, mehr, als die Party Plätze hat (%(seats)s)."
+
+msgid "Place %(n)s gets 0 points."
+msgstr "Platz %(n)s bekommt 0 Punkte."
+
+msgid "Places %(from)s–%(to)s get 0 points."
+msgstr "Platz %(from)s–%(to)s bekommt 0 Punkte."
+
+msgid "The image has %(mp)s megapixels. At most 25 are allowed."
+msgstr "Das Bild hat %(mp)s Megapixel. Erlaubt sind höchstens 25."
+
+msgid "still open"
+msgstr "noch offen"
+
+msgid "Points, groups"
+msgstr "Punkte, Gruppen"
+
+msgid "Score sorting"
+msgstr "Punkte-Sortierung"
+
+msgid "Depends on the format"
+msgstr "Hängt vom Format ab"
+
+msgid "%(n)s error"
+msgid_plural "%(n)s errors"
+msgstr[0] "%(n)s Fehler"
+msgstr[1] "%(n)s Fehler"
+
+msgid "%(min)s to %(max)s players"
+msgstr "%(min)s bis %(max)s Spieler"
+
+msgid "%(min)s to %(max)s teams"
+msgstr "%(min)s bis %(max)s Teams"
+
+msgid "%(min)s to %(max)s per team"
+msgstr "%(min)s bis %(max)s pro Team"
+
+msgid "Party seats"
+msgstr "Plätze"
+
+msgid "%(seats)s seats"
+msgstr "%(seats)s Plätze"
+
+msgid "or"
+msgstr "oder"
+
+msgid "On phones, the photo library opens."
+msgstr "Auf dem Handy öffnet sich die Fotoauswahl."
+
+msgid "The file is not a supported image (SVG). Allowed are JPEG, PNG and WebP."
+msgstr "Die Datei ist kein unterstütztes Bild (SVG). Erlaubt sind JPEG, PNG und WebP."
+
+msgid "Your other entries are kept."
+msgstr "Deine übrigen Eingaben bleiben erhalten."
+
+msgid "Search by file name"
+msgstr "Nach Dateiname suchen"
+
+msgid "Image removed."
+msgstr "Bild entfernt."
+
+msgid "From existing images."
+msgstr "Aus vorhandenen Bildern."
+
+msgid "From existing images, also used by %(names)s."
+msgstr "Aus vorhandenen Bildern, auch genutzt von %(names)s."
+
+msgid "The preview shows the 16:9 crop from the tournament list."
+msgstr "Die Vorschau zeigt den 16:9-Ausschnitt aus der Turnierliste."
+
+msgid "Note:"
+msgstr "Hinweis:"
+
+msgid "e.g. Mario Kart 8 Deluxe"
+msgstr "z. B. Mario Kart 8 Deluxe"
+
+msgid "e.g. Logo \"Blitz chess by the fireplace\" with a chessboard"
+msgstr "z. B. Logo „Blitzschach am Kamin“ mit Schachbrett"
+
+msgid "In your timezone: %(tz)s (%(offset)s)."
+msgstr "In deiner Zeitzone: %(tz)s (%(offset)s)."
+
+msgid "From %(request)s by %(user)s"
+msgstr "Aus %(request)s von %(user)s"
+
+msgid "%(request)s by %(user)s"
+msgstr "%(request)s von %(user)s"
+
+msgid "Prefill source"
+msgstr "Quelle"
+
+msgid "Fields marked %(tag)s come unchanged from the request. You can change them."
+msgstr "Felder mit %(tag)s stammen unverändert aus der Anfrage. Du kannst sie ändern."
+
+msgid "Points may be at most %(max)s."
+msgstr "Höchstens %(max)s Punkte pro Platz."
+
+msgid "Points may be at least %(min)s."
+msgstr "Mindestens %(min)s Punkte pro Platz."
+
+msgid "selected"
+msgstr "ausgewählt"
+
+msgid "%(a)s against %(b)s → winner advances"
+msgstr "%(a)s gegen %(b)s → Sieger kommt weiter"
+
+msgid "%(chips)s → places 1–4 → points"
+msgstr "%(chips)s → Platz 1–4 → Punkte"
+
+msgid "Example with 8: 14 or 15 matches"
+msgstr "Beispiel mit 8: 14 oder 15 Matches"
+
+msgid "Example with 8: 7 rounds, 28 matches"
+msgstr "Beispiel mit 8: 7 Runden, 28 Matches"
+
+msgid "The best of each group advance to the next round."
+msgstr "Die Besten jeder Gruppe kommen in die nächste Runde."
+
+msgid "Whoever does not advance in the winners bracket keeps playing in the losers bracket."
+msgstr "Wer in der Gewinnerrunde nicht weiterkommt, spielt in der Verliererrunde weiter."
+
+msgid "Solo · players"
+msgstr "Solo · Spieler"
+
+msgid "Displayed on the tournament page."
+msgstr "Wird auf der Turnierseite angezeigt."
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Team size %(team_size)s · participant limit %(limit)s"
+msgstr "Teamgröße %(team_size)s · Teilnehmerlimit %(limit)s"
+
+msgid "Participant limit %(limit)s"
+msgstr "Teilnehmerlimit %(limit)s"
+
+msgid "Suggestion for %(type)s: %(mapping)s."
+msgstr "Vorschlag für %(type)s: %(mapping)s."
+
+msgid "Team size %(team_size)s → min. and max. players per team = %(team_size)s · participant limit %(limit)s → max. teams = %(limit)s"
+msgstr "Teamgröße %(team_size)s → Min. und Max. Spieler pro Team = %(team_size)s · Teilnehmerlimit %(limit)s → Max. Teams = %(limit)s"
+
+msgid "Participant limit %(limit)s → max. players = %(limit)s"
+msgstr "Teilnehmerlimit %(limit)s → Max. Spieler = %(limit)s"
+
+msgid "✓ Applied. You can still adjust the fields below."
+msgstr "✓ Übernommen. Du kannst die Felder unten weiter anpassen."
+
+msgid "Not applied. You set the limits yourself."
+msgstr "Nicht übernommen. Die Grenzen legst du selbst fest."
+
+msgid "The request asks for team size 1, so rather Solo. Check your choice in step 2."
+msgstr "Die Anfrage wünscht Teamgröße 1, also eher Solo. Prüfe die Wahl in Schritt 2."
+
+msgid "Step %(n)s"
+msgstr "Schritt %(n)s"
+
+msgid "e.g. points, kills, distance"
+msgstr "z. B. Punkte, Kills, Distanz"
+
+msgid "e.g. lap time, failed attempts"
+msgstr "z. B. Rundenzeit, Fehlversuche"
+
+msgid "Advancing per group"
+msgstr "Aufsteiger je Gruppe"
+
+msgid "Carry points into the losers bracket"
+msgstr "Punkte in die Verliererrunde mitnehmen"
+
+msgid "On:"
+msgstr "An:"
+
+msgid "Off:"
+msgstr "Aus:"
+
+msgid "All points from the winners and losers brackets count for seeding into the final."
+msgstr "Für die Setzung ins Finale zählen alle Punkte aus Gewinner- und Verliererrunde zusammen."
+
+msgid "In the losers bracket only points scored there count. Whoever comes from the winners bracket is seeded first."
+msgstr "In der Verliererrunde zählen nur dort erzielte Punkte. Wer aus der Gewinnerrunde kommt, wird zuerst gesetzt."
+
+msgid "No points yet. Choose a template or add places."
+msgstr "Noch keine Punkte. Wähle eine Vorlage oder füge Plätze hinzu."
+
+msgid "Result"
+msgstr "Ergebnis"
+
+msgid "eliminated"
+msgstr "scheidet aus"
+
+msgid "eliminated or losers bracket"
+msgstr "scheidet aus bzw. Verliererrunde"
+
+msgid "Sample group with %(n)s %(unit)s"
+msgstr "Beispielgruppe mit %(n)s %(unit)s"
+
+msgid "Sample group with %(n)s %(unit)s, 1 advances"
+msgstr "Beispielgruppe mit %(n)s %(unit)s, 1 kommt weiter"
+
+msgid "Team %(letter)s"
+msgstr "Team %(letter)s"
+
+msgid "Player %(n)s"
+msgstr "Spieler %(n)s"
+
+msgid "nothing to set"
+msgstr "nichts einzustellen"
+
+msgid "Every match has a winner, the result is entered per match."
+msgstr "Jedes Match hat einen Sieger, das Ergebnis wird pro Match eingetragen."
+
+msgid "The table results from wins and losses."
+msgstr "Die Tabelle ergibt sich aus Siegen und Niederlagen."
+
+msgid "The bracket is generated before the start."
+msgstr "Der Turnierbaum wird vor dem Start erzeugt."
+
+msgid "This step is skipped for 1v1. You only see it when you open it directly."
+msgstr "Dieser Schritt wird bei 1v1 übersprungen. Du siehst ihn nur, wenn du ihn direkt aufrufst."
+
+msgid "Request #%(id)s is no longer accepted."
+msgstr "Anfrage #%(id)s ist nicht mehr angenommen."
+
+msgid "%(name)s withdrew it at %(time)s."
+msgstr "%(name)s hat sie um %(time)s zurückgezogen."
+
+msgid "%(name)s rejected it at %(time)s."
+msgstr "%(name)s hat sie um %(time)s abgelehnt."
+
+msgid "No tournament was created; your entries are kept."
+msgstr "Es wurde kein Turnier erstellt, deine Eingaben sind erhalten."
+
+msgid "View request"
+msgstr "Anfrage ansehen"
+
+msgid "Link to the request removed."
+msgstr "Verknüpfung zur Anfrage entfernt."
+
+msgid "All set."
+msgstr "Alles bereit."
+
+msgid "The server checked your entries at %(time)s."
+msgstr "Der Server hat die Angaben um %(time)s geprüft."
+
+msgid "Pre-check unavailable right now."
+msgstr "Vorabprüfung gerade nicht erreichbar."
+
+msgid "You can still create: the server checks everything again. Your entries are kept."
+msgstr "Du kannst trotzdem erstellen: Der Server prüft beim Erstellen alles erneut. Deine Eingaben bleiben erhalten."
+
+msgid "The tournament is created as %(draft)s. Registration stays closed until you open it on the tournament page."
+msgstr "Das Turnier wird als %(draft)s angelegt. Die Anmeldung bleibt geschlossen, bis du sie auf der Turnierseite öffnest."
+
+msgid "a draft"
+msgstr "Entwurf"
+
+msgid "Scoring"
+msgstr "Wertung"
+
+msgid "%(n)s characters"
+msgstr "%(n)s Zeichen"
+
+msgid "no minimum"
+msgstr "kein Minimum"
+
+msgid "Values from the request"
+msgstr "Werte aus Anfrage"
+
+msgid "applied"
+msgstr "übernommen"
+
+msgid "not applied"
+msgstr "nicht übernommen"
+
+msgid "Yes, carried over"
+msgstr "Ja, werden mitgenommen"
+
+msgid "No, the losers bracket counts separately"
+msgstr "Nein, Verliererrunde zählt separat"
+
+msgid "Points in the losers bracket"
+msgstr "Punkte in Verliererrunde"
+
+msgid "Winner per match, no scoring settings needed"
+msgstr "Sieger pro Match, keine Punkte-Einstellungen nötig"
+
+msgid "Origin request"
+msgstr "Anfrage"
+
+msgid "#%(id)s by %(user)s · will be linked after creation"
+msgstr "#%(id)s von %(user)s · wird nach dem Erstellen verknüpft"
+
+msgid "#%(id)s by %(user)s · will not be linked"
+msgstr "#%(id)s von %(user)s · wird nicht verknüpft"
+
+msgid "Description: \"%(alt)s\""
+msgstr "Beschreibung: „%(alt)s“"
+
+msgid "decorative, no description"
+msgstr "dekorativ, ohne Beschreibung"
+
+msgid "URL: %(url)s"
+msgstr "URL: %(url)s"
+
+msgid "%(min)s to %(max)s"
+msgstr "%(min)s bis %(max)s"
+
+msgid "%(min)s to %(max)s %(unit)s"
+msgstr "%(min)s bis %(max)s %(unit)s"
+
+msgid "Minimum not set, technically 2"
+msgstr "Minimum nicht gesetzt, technisch 2"
+
+msgid "%(date)s, %(time)s"
+msgstr "%(date)s, %(time)s Uhr"
+
+msgid "The server rejected the creation."
+msgstr "Der Server hat die Erstellung abgelehnt."
+
+msgid "We took you to the affected field. All other entries are kept."
+msgstr "Wir haben dich zum betroffenen Feld gebracht. Alle anderen Angaben sind erhalten."
+
+msgid "Tournament \"%(name)s\" has been created as a draft."
+msgstr "Das Turnier „%(name)s“ wurde als Entwurf erstellt."
+
+msgid "Starts at"
+msgstr "Start"
+
+msgid "Without JavaScript you see all settings on one page. Sections marked \"Only for …\" are ignored if they do not match your choice."
+msgstr "Ohne JavaScript siehst du alle Einstellungen auf einer Seite. Abschnitte mit „Nur bei …“ werden ignoriert, wenn sie nicht zu deiner Auswahl passen."
+
+msgid "3 · Participants – only for Solo"
+msgstr "3 · Teilnehmer – nur bei Solo"
+
+msgid "3 · Participants – only for Teams"
+msgstr "3 · Teilnehmer – nur bei Teams"
+
+msgid "4 · Only for Highscore"
+msgstr "4 · Nur bei Highscore"
+
+msgid "4 · Only for Free-for-All"
+msgstr "4 · Nur bei Free-for-All"
+
+msgid "Comma-separated, place 1 first."
+msgstr "Kommagetrennt, Platz 1 zuerst."
+
+msgid "only 1v1"
+msgstr "nur 1v1"
+
+msgid "only for Highscore, automatic there"
+msgstr "nur bei Highscore, dort automatisch"
+
+msgid "The tournament is created as a draft. Registration stays closed."
+msgstr "Das Turnier wird als Entwurf angelegt. Die Anmeldung bleibt geschlossen."
+
+# lan_tournament maintenance
+msgid "Cleans up what no tournament needs any more. Each action shows you exactly what it deletes first."
+msgstr "Räumt auf, was kein Turnier mehr braucht. Jede Aktion zeigt dir vorher genau, was sie löscht."
+
+msgid "Unused tournament images"
+msgstr "Unbenutzte Turnierbilder"
+
+msgid "Uploaded images that no tournament uses, for example from abandoned tournament wizards."
+msgstr "Hochgeladene Bilder, die kein Turnier verwendet, zum Beispiel aus abgebrochenen Turnier-Assistenten."
+
+msgid "Orphaned image files"
+msgstr "Verwaiste Bilddateien"
+
+msgid "Files in the party's image folder without an entry. They no longer show up anywhere."
+msgstr "Dateien im Bildordner der Party, zu denen es keinen Eintrag mehr gibt. Sie tauchen nirgends mehr auf."
+
+msgid "<strong>%(count)s image</strong>, %(size)s."
+msgid_plural "<strong>%(count)s images</strong>, together %(size)s."
+msgstr[0] "<strong>%(count)s Bild</strong>, %(size)s."
+msgstr[1] "<strong>%(count)s Bilder</strong>, zusammen %(size)s."
+
+msgid "<strong>%(count)s file</strong>, %(size)s."
+msgid_plural "<strong>%(count)s files</strong>, together %(size)s."
+msgstr[0] "<strong>%(count)s Datei</strong>, %(size)s."
+msgstr[1] "<strong>%(count)s Dateien</strong>, zusammen %(size)s."
+
+msgid "%(count)s more is younger than 24 hours and stays."
+msgid_plural "%(count)s more are younger than 24 hours and stay."
+msgstr[0] "%(count)s weiteres ist jünger als 24 Stunden und bleibt."
+msgstr[1] "%(count)s weitere sind jünger als 24 Stunden und bleiben."
+
+msgid "Nothing to clean up."
+msgstr "Nichts aufzuräumen."
+
+msgid "An unused image appears here 24 hours after its upload."
+msgstr "Ein unbenutztes Bild erscheint hier 24 Stunden nach dem Hochladen."
+
+msgid "Show preview"
+msgstr "Vorschau anzeigen"
+
+msgid "‹ Maintenance"
+msgstr "‹ Wartung"
+
+msgid "Select all"
+msgstr "Alle auswählen"
+
+msgid "After deleting, the next ones show up here."
+msgstr "Nach dem Löschen findest du hier die nächsten."
+
+msgid "Stay"
+msgstr "Bleiben"
+
+msgid "Younger than 24 hours. One of them may be in an open tournament wizard right now."
+msgstr "Jünger als 24 Stunden. Vielleicht steckt eins davon gerade in einem offenen Turnier-Assistenten."
+
+msgid "Nothing selected"
+msgstr "Nichts ausgewählt"
+
+msgid "These images were uploaded for \"%(party)s\", and no tournament uses them. Untick everything that should stay."
+msgstr "Diese Bilder wurden für „%(party)s“ hochgeladen, und kein Turnier verwendet sie. Nimm den Haken bei allem heraus, was bleiben soll."
+
+msgid "Deleted images cannot be restored."
+msgstr "Gelöschte Bilder lassen sich nicht wiederherstellen."
+
+msgid "Delete selected images"
+msgstr "Ausgewählte Bilder löschen"
+
+msgid "Delete %(count)s image (%(size)s)"
+msgstr "%(count)s Bild löschen (%(size)s)"
+
+msgid "Delete %(count)s images (%(size)s)"
+msgstr "%(count)s Bilder löschen (%(size)s)"
+
+msgid "These files are in the image folder of \"%(party)s\", but none of them has an entry yet. No tournament and no image picker shows them."
+msgstr "Diese Dateien liegen im Bildordner von „%(party)s“, aber zu keiner gibt es noch einen Eintrag. Kein Turnier und keine Bildauswahl zeigt sie."
+
+msgid "Deleted files cannot be restored."
+msgstr "Gelöschte Dateien lassen sich nicht wiederherstellen."
+
+msgid "Delete selected files"
+msgstr "Ausgewählte Dateien löschen"
+
+msgid "Delete %(count)s file (%(size)s)"
+msgstr "%(count)s Datei löschen (%(size)s)"
+
+msgid "Delete %(count)s files (%(size)s)"
+msgstr "%(count)s Dateien löschen (%(size)s)"
+
+msgid "File"
+msgstr "Datei"
+
+msgid "Size"
+msgstr "Größe"
+
+msgid "Uploaded by"
+msgstr "Hochgeladen von"
+
+msgid "Uploaded"
+msgstr "Hochgeladen"
+
+msgid "Last modified"
+msgstr "Zuletzt geändert"
+
+msgid "Nothing selected."
+msgstr "Nichts ausgewählt."
+
+msgid "%(count)s image deleted, %(size)s freed."
+msgid_plural "%(count)s images deleted, %(size)s freed."
+msgstr[0] "%(count)s Bild gelöscht, %(size)s frei."
+msgstr[1] "%(count)s Bilder gelöscht, %(size)s frei."
+
+msgid "%(count)s file deleted, %(size)s freed."
+msgid_plural "%(count)s files deleted, %(size)s freed."
+msgstr[0] "%(count)s Datei gelöscht, %(size)s frei."
+msgstr[1] "%(count)s Dateien gelöscht, %(size)s frei."
+
+msgid "%(count)s image was skipped because a tournament uses it now."
+msgid_plural "%(count)s images were skipped because a tournament uses them now."
+msgstr[0] "%(count)s Bild wurde übersprungen, weil es inzwischen ein Turnier verwendet."
+msgstr[1] "%(count)s Bilder wurden übersprungen, weil sie inzwischen ein Turnier verwendet."
+
+msgid "Nothing was deleted."
+msgstr "Es wurde nichts gelöscht."
+
+msgid "%(count)s image was skipped because it no longer qualifies."
+msgid_plural "%(count)s images were skipped because they no longer qualify."
+msgstr[0] "%(count)s Bild wurde übersprungen, weil es nicht mehr in Frage kommt."
+msgstr[1] "%(count)s Bilder wurden übersprungen, weil sie nicht mehr in Frage kommen."
+
+msgid "%(count)s file was skipped because it no longer qualifies."
+msgid_plural "%(count)s files were skipped because they no longer qualify."
+msgstr[0] "%(count)s Datei wurde übersprungen, weil sie nicht mehr in Frage kommt."
+msgstr[1] "%(count)s Dateien wurden übersprungen, weil sie nicht mehr in Frage kommen."
+
+msgid "%(count)s file could not be deleted from disk. It now appears under \"Orphaned image files\"."
+msgid_plural "%(count)s files could not be deleted from disk. They now appear under \"Orphaned image files\"."
+msgstr[0] "%(count)s Datei konnte nicht vom Datenträger gelöscht werden. Sie steht jetzt unter „Verwaiste Bilddateien“."
+msgstr[1] "%(count)s Dateien konnten nicht vom Datenträger gelöscht werden. Sie stehen jetzt unter „Verwaiste Bilddateien“."
+
+msgid "%(count)s file could not be deleted from disk."
+msgid_plural "%(count)s files could not be deleted from disk."
+msgstr[0] "%(count)s Datei konnte nicht vom Datenträger gelöscht werden."
+msgstr[1] "%(count)s Dateien konnten nicht vom Datenträger gelöscht werden."
+
+# lan_tournament: F-10 seeding & playoffs
+
+msgid "Qualification cannot be determined automatically because of a tie. An orga decision is required."
+msgstr "Qualifikation kann aufgrund eines Gleichstands nicht automatisch bestimmt werden. Orgaentscheidung erforderlich."
+
+msgid "The seeding was changed by another orga. Reload the page."
+msgstr "Eine andere Orga hat die Setzliste gerade geändert. Lade die Seite neu."
+
+msgid "Match %(n)s has two byes. A match needs at least one contestant."
+msgstr "M%(n)s hat zwei Freilose. Eine Partie braucht mindestens einen Teilnehmer."
+
+msgid "Every group needs at least two contestants."
+msgstr "Jede Gruppe braucht mindestens zwei Teilnehmer."
+
+msgid "Round robin groups need at least two groups."
+msgstr "Gruppen im Jeder-gegen-jeden brauchen mindestens zwei Gruppen."
+
+msgid "Double elimination needs at least four contestants."
+msgstr "Double Elimination braucht mindestens vier Teilnehmer."
+
+msgid "The seeding opens once registration is closed."
+msgstr "Die Setzliste ist ab Anmeldeschluss verfügbar."
+
+msgid "The seeding is locked once the tournament has started."
+msgstr "Die Erstplatzierung ist gesperrt; Änderungen laufen über die Ergebniskorrektur."
+
+msgid "There is no seeding for this tournament."
+msgstr "Für dieses Turnier gibt es keine Setzliste."
+
+msgid "Unknown seeding target."
+msgstr "Unbekanntes Setzlisten-Ziel."
+
+msgid "This tournament mode has no seeding."
+msgstr "Dieser Turniermodus hat keine Setzliste."
+
+msgid "Need at least 2 contestants for a seeding."
+msgstr "Für eine Setzliste braucht es mindestens zwei Teilnehmer."
+
+msgid "A seeding supports at most 1023 contestants."
+msgstr "Eine Setzliste unterstützt höchstens 1023 Teilnehmer."
+
+msgid "The roster changed since the seed code was made. Re-seed first."
+msgstr "Die Teilnehmer haben sich seit Erstellung des Codes geändert. Setze zuerst neu."
+
+msgid "Tiers are only available for free-for-all."
+msgstr "Stufen gibt es nur bei Free-for-All."
+
+msgid "That change to the seeding is not possible."
+msgstr "Diese Änderung an der Setzliste ist nicht möglich."
+
+msgid "This code belongs to a different tournament mode."
+msgstr "Dieser Code gehört zu einem anderen Turniermodus."
+
+msgid "The stored seed code is damaged."
+msgstr "Der gespeicherte Code ist beschädigt."
+
+msgid "Team %(name)s has no members. Remove or fill it first."
+msgstr "Team %(name)s hat keine Mitglieder. Entferne es oder fülle es zuerst auf."
+
+msgid "The check character does not match. Check for a typo."
+msgstr "Das Prüfzeichen passt nicht. Bitte auf Tippfehler prüfen."
+
+msgid "Unknown seed code version."
+msgstr "Diese Code-Version ist unbekannt."
+
+msgid "The seed code is damaged."
+msgstr "Der Code ist unvollständig oder beschädigt."
+
+msgid "The seed code carries extra data."
+msgstr "Der Code enthält überzählige Daten."
+
+msgid "This code belongs to a different roster."
+msgstr "Dieser Code gehört zu einer anderen Teilnehmerliste. Seitdem ist jemand beigetreten oder ausgetreten."
+
+msgid "The seeding does not match the roster."
+msgstr "Die Setzliste passt nicht zu den Teilnehmern."
+
+msgid "The seeding has problems. Fix them before generating."
+msgstr "Die Setzliste hat Probleme. Behebe sie vor dem Generieren."
+
+msgid "The roster changed after generation. Re-seed and regenerate first."
+msgstr "Die Teilnehmer haben sich nach dem Generieren geändert. Setze neu und generiere erneut."
+
+msgid "This format has no playoff phase."
+msgstr "Dieses Format hat keine Playoff-Phase."
+
+msgid "Please choose the playoff format."
+msgstr "Bitte wähle das Playoff-Format."
+
+msgid "Round robin playoffs must be 1v1."
+msgstr "Playoffs eines Rundenturniers müssen 1v1 sein."
+
+msgid "Highscore playoffs must be Free-for-All."
+msgstr "Playoffs eines Highscore-Turniers müssen Free-for-All sein."
+
+msgid "Please choose a playoff elimination mode."
+msgstr "Bitte wähle einen Playoff-Eliminationsmodus."
+
+msgid "Playoffs must use single or double elimination."
+msgstr "Playoffs müssen Single oder Double Elimination nutzen."
+
+msgid "Please choose how the playoffs are released."
+msgstr "Bitte wähle, wie die Playoffs freigegeben werden."
+
+msgid "Only used for highscore playoffs."
+msgstr "Wird nur für Highscore-Playoffs verwendet."
+
+msgid "Only used for round robin playoffs."
+msgstr "Wird nur für Rundenturnier-Playoffs verwendet."
+
+msgid "Please enter the number of groups."
+msgstr "Bitte gib die Anzahl der Gruppen ein."
+
+msgid "At least two groups are needed."
+msgstr "Es werden mindestens zwei Gruppen benötigt."
+
+msgid "Please enter how many advance from each group."
+msgstr "Bitte gib ein, wie viele pro Gruppe weiterkommen."
+
+msgid "At least one contestant must advance from each group."
+msgstr "Mindestens ein Teilnehmer muss pro Gruppe weiterkommen."
+
+msgid "Double elimination playoffs need at least 4 qualifiers in total."
+msgstr "Doppeltes K.-o. braucht mindestens 4 Qualifizierte."
+
+msgid "Playoffs need at least 2 qualifiers in total."
+msgstr "Playoffs brauchen insgesamt mindestens 2 Qualifizierte."
+
+msgid "Please enter the number of qualifiers."
+msgstr "Bitte gib die Anzahl der Qualifizierten ein."
+
+msgid "At least two qualifiers are needed."
+msgstr "Es werden mindestens zwei Qualifizierte benötigt."
+
+msgid "Qualifiers must be at least the minimum group size."
+msgstr "Die Zahl der Qualifizierten muss mindestens der minimalen Gruppengröße entsprechen."
+
+msgid "Bye"
+msgstr "Freilos"
+
+msgid "Seeding"
+msgstr "Setzliste"
+
+msgid "Visible to orgas only"
+msgstr "Nur für Orgas sichtbar"
+
+msgid "Initial placement (round 1)"
+msgstr "Erstplatzierung (Runde 1)"
+
+msgid "Left"
+msgstr "Ausgetreten"
+
+msgid "New"
+msgstr "Neu"
+
+msgid "Re-seed, keep tiers"
+msgstr "Neu setzen, Stufen behalten"
+
+msgid "Draw again"
+msgstr "Neu auslosen"
+
+msgid "Reshuffle within tiers"
+msgstr "Innerhalb der Stufen neu mischen"
+
+msgid "Reset layout fixes"
+msgstr "Layout-Korrekturen zurücksetzen"
+
+msgid "Tiers"
+msgstr "Stufen"
+
+msgid "Tier"
+msgstr "Stufe"
+
+msgid "Tier %(letter)s"
+msgstr "Stufe %(letter)s"
+
+msgid "Layout"
+msgstr "Layout"
+
+msgid "Slot"
+msgstr "Setzplatz"
+
+msgid "Seed position"
+msgstr "Setzplatz"
+
+msgid "Group %(letter)s"
+msgstr "Gruppe %(letter)s"
+
+msgid "Lobby"
+msgstr "Lobby"
+
+msgid "Lobby %(n)s"
+msgstr "Lobby %(n)s"
+
+msgid "Swap"
+msgstr "Tauschen"
+
+msgid "At the end of the tier"
+msgstr "Ans Ende der Stufe"
+
+msgid "Before %(name)s"
+msgstr "Vor %(name)s"
+
+msgid "Seed code"
+msgstr "Setzcode"
+
+msgid "Layout fixes"
+msgstr "Layout-Korrekturen"
+
+msgid "pure draw"
+msgstr "reine Auslosung"
+
+msgid "ordered by hand"
+msgstr "von Hand geordnet"
+
+msgid "Paste seed code"
+msgstr "Setzcode einfügen"
+
+msgid "Replay"
+msgstr "Nachstellen"
+
+msgid "Generation"
+msgstr "Generierung"
+
+msgid "Regenerate from this code"
+msgstr "Aus diesem Code neu generieren"
+
+msgid "No entries yet."
+msgstr "Noch keine Einträge."
+
+msgid "Tournament not found."
+msgstr "Turnier nicht gefunden."
+
+msgid "Tie decisions are locked after the playoffs are released."
+msgstr "Nach der Freigabe der Playoffs sind Orgaentscheidungen gesperrt."
+
+msgid "Please give a reason for the decision."
+msgstr "Bitte gib eine Begründung für die Entscheidung an."
+
+msgid "The reason is too long."
+msgstr "Die Begründung ist zu lang."
+
+msgid "There is no tie to decide in this scope."
+msgstr "In diesem Bereich gibt es keinen Gleichstand zu entscheiden."
+
+msgid "This tie is already decided. Withdraw the decision first."
+msgstr "Dieser Gleichstand ist bereits entschieden. Ziehe die Entscheidung zuerst zurück."
+
+msgid "The order must list every tied contestant exactly once."
+msgstr "Die Reihenfolge muss jede beteiligte Person oder jedes beteiligte Team genau einmal enthalten."
+
+msgid "The order must list exactly the tied contestants."
+msgstr "Die Reihenfolge muss genau die am Gleichstand Beteiligten enthalten."
+
+msgid "There is no decision to withdraw."
+msgstr "Es gibt keine Entscheidung, die zurückgezogen werden könnte."
+
+msgid "This tournament has no playoff phase."
+msgstr "Dieses Turnier hat keine Playoff-Phase."
+
+msgid "The playoffs are already released."
+msgstr "Die Playoffs sind bereits freigegeben."
+
+msgid "The playoffs are not released."
+msgstr "Die Playoffs sind nicht freigegeben."
+
+msgid "The release cannot be taken back: a playoff match already has a result."
+msgstr "Ein Playoff-Ergebnis ist bestätigt. Die Freigabe kann nicht mehr zurückgenommen werden."
+
+msgid "The playoffs can only be seeded while the tournament is running."
+msgstr "Die Playoffs können nur gesetzt werden, solange das Turnier läuft."
+
+msgid "The playoffs are not released yet."
+msgstr "Die Playoffs sind noch nicht freigegeben."
+
+msgid "The playoff seeding is locked once a playoff match has a result."
+msgstr "Die Playoff-Setzung ist gesperrt, sobald ein Playoff-Spiel ein Ergebnis hat."
+
+msgid "The qualification is not ready yet."
+msgstr "Die Qualifikation ist noch nicht abgeschlossen."
+
+msgid "The playoffs are released. Group results are locked. Take the release back first."
+msgstr "Die Playoffs sind freigegeben. Gruppenergebnisse sind gesperrt. Nimm zuerst die Freigabe zurück, um ein Gruppenergebnis zu korrigieren."
+
+msgid "The qualification is closed. Scores are locked."
+msgstr "Die Qualifikation ist abgeschlossen. Ergebnisse sind gesperrt."
+
+msgid "The tournament is completed. Take back a result first."
+msgstr "Das Turnier ist abgeschlossen. Nimm zuerst ein Ergebnis zurück."
+
+msgid "The grand final is next. Generate it instead."
+msgstr "Als Nächstes folgt das Große Finale. Generiere stattdessen dieses."
+
+msgid "A match of this round already has a result. Its seeding is locked."
+msgstr "Ein Ergebnis ist bestätigt. Die Platzierung ist gesperrt; Änderungen laufen über die Ergebniskorrektur."
+
+msgid "A round can only be seeded while the tournament is running."
+msgstr "Eine Runde kann nur gesetzt werden, solange das Turnier läuft."
+
+msgid "Playoff rounds are generated from the seeding draft."
+msgstr "Die Playoff-Runden werden aus der Setzliste erzeugt."
+
+msgid "Choose between 2 and 4 tiers."
+msgstr "Wähle zwischen 2 und 4 Stufen."
+
+msgid "Drag"
+msgstr "Ziehen"
+
+msgid "Locked: %(reason)s"
+msgstr "Gesperrt: %(reason)s"
+
+msgid "Seed %(n)s"
+msgstr "Setzplatz %(n)s"
+
+msgid "Seeding target"
+msgstr "Setzziel"
+
+msgid "Generated"
+msgstr "Generiert"
+
+msgid "Board differs"
+msgstr "Board weicht ab"
+
+msgid "Not generated"
+msgstr "Nicht generiert"
+
+msgid "Locked"
+msgstr "Gesperrt"
+
+msgid "Seed code outdated"
+msgstr "Setzcode veraltet"
+
+msgid "While registration is open, the roster still changes. The first draw is made here once registration is closed."
+msgstr "Solange die Anmeldung läuft, ändert sich die Teilnehmerliste noch. Nach Anmeldeschluss entsteht hier die erste Auslosung."
+
+msgid "No longer taking part: %(names)s. Generating is blocked until you re-seed."
+msgstr "Nicht mehr dabei: %(names)s. Generieren ist gesperrt, bis neu gesetzt wird."
+
+msgid "Fingerprint in the code: %(code)s."
+msgstr "Fingerabdruck im Code: %(code)s."
+
+msgid "Starting the tournament is blocked as well."
+msgstr "Auch „Turnier starten“ ist gesperrt."
+
+msgid "Placement locked"
+msgstr "Platzierung gesperrt"
+
+msgid "Layout invalid. Generating is blocked."
+msgstr "Layout ungültig. Generieren ist gesperrt."
+
+msgid "%(n)s layout fix will be lost."
+msgid_plural "%(n)s layout fixes will be lost."
+msgstr[0] "%(n)s Layout-Korrektur geht verloren."
+msgstr[1] "%(n)s Layout-Korrekturen gehen verloren."
+
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgid "Tier board"
+msgstr "Stufen-Board"
+
+msgid "Layout board"
+msgstr "Layout-Board"
+
+msgid "Origin of the tiers"
+msgstr "Herkunft der Stufen"
+
+msgid "From the draw (draw number %(draw)s), spread evenly over %(n)s tiers in draw order. Then order them by your own judgement."
+msgstr "Aus der Auslosung (Losnummer %(draw)s), in Auslosungsreihenfolge gleichmäßig auf %(n)s Stufen verteilt. Ordne danach nach deiner Einschätzung."
+
+msgid "Set by hand, starting from the draw (draw number %(draw)s)."
+msgstr "Von Hand geordnet, ausgehend von der Auslosung (Losnummer %(draw)s)."
+
+msgid "Quarter %(n)s"
+msgstr "Viertel %(n)s"
+
+msgid "Half %(n)s"
+msgstr "Hälfte %(n)s"
+
+msgid "Final"
+msgstr "Finale"
+
+msgid "M%(n)s, position %(pos)s"
+msgstr "M%(n)s, Position %(pos)s"
+
+msgid "Only winners round 1 is seeded here. Losers-bracket entry follows the fixed losers routing."
+msgstr "Hier wird nur Runde 1 der Gewinnerrunde gesetzt. Der Einstieg in die Verliererrunde folgt der festen Verlierer-Zuordnung."
+
+msgid "Tier mix"
+msgstr "Stufenmischung"
+
+msgid "%(count)s × tier %(letter)s (at most %(max)s)"
+msgstr "%(count)s × Stufe %(letter)s (höchstens %(max)s)"
+
+msgid "One group: the order only sets the schedule, not the pairings."
+msgstr "Eine Gruppe: die Reihenfolge bestimmt nur den Spielplan, nicht die Paarungen."
+
+msgid "Change without dragging"
+msgstr "Ohne Ziehen ändern"
+
+msgid "with slot"
+msgstr "mit Setzplatz"
+
+msgid "These forms work without a script and are the accessible alternative to dragging."
+msgstr "Diese Formulare funktionieren ohne Skript und sind die barrierearme Alternative zum Ziehen."
+
+msgid "Layout invalid"
+msgstr "Layout ungültig"
+
+msgid "%(n)s cluster"
+msgid_plural "%(n)s clusters"
+msgstr[0] "%(n)s Häufung"
+msgstr[1] "%(n)s Häufungen"
+
+msgid "Tiers evenly spread"
+msgstr "Stufen gleichmäßig verteilt"
+
+msgid "Tiers per lobby"
+msgstr "Stufen je Lobby"
+
+msgid "Allowed"
+msgstr "Erlaubt"
+
+msgid "too many"
+msgstr "zu viele"
+
+msgid "Lobby %(n)s: %(count)s players from tier %(letter)s (an even spread allows at most %(max)s)."
+msgstr "Lobby %(n)s: %(count)s Spieler aus Stufe %(letter)s (gleichmäßig wären höchstens %(max)s)."
+
+msgid "Allowed = tier size divided by the number of lobbies, rounded up."
+msgstr "Erlaubt = Stufengröße ÷ Lobbyzahl, aufgerundet."
+
+msgid "Placement check"
+msgstr "Platzierungsprüfung"
+
+msgid "Layout valid"
+msgstr "Layout gültig"
+
+msgid "Position %(n)s"
+msgstr "Position %(n)s"
+
+msgid "Byes: %(list)s."
+msgstr "Freilose: %(list)s."
+
+msgid "Byes: none."
+msgstr "Freilose: keine."
+
+msgid "Group sizes: %(list)s."
+msgstr "Gruppengrößen: %(list)s."
+
+msgid "No tiers in this mode. Only the placement is checked."
+msgstr "Keine Stufen in diesem Modus. Geprüft wird nur die Platzierung."
+
+msgid "No code while the layout is invalid."
+msgstr "Kein Code, solange das Layout ungültig ist."
+
+msgid "Copy code"
+msgstr "Code kopieren"
+
+msgid "%(n)s characters · check character at the end"
+msgstr "%(n)s Zeichen · Prüfzeichen am Ende"
+
+msgid "max. %(n)s per lobby"
+msgstr "max. %(n)s je Lobby"
+
+msgid "%(n)s tier"
+msgid_plural "%(n)s tiers"
+msgstr[0] "%(n)s Stufe"
+msgstr[1] "%(n)s Stufen"
+
+msgid "%(n)s group of %(size)s"
+msgid_plural "%(n)s groups of %(size)s"
+msgstr[0] "%(n)s Gruppe à %(size)s"
+msgstr[1] "%(n)s Gruppen à %(size)s"
+
+msgid "%(n)s group"
+msgid_plural "%(n)s groups"
+msgstr[0] "%(n)s Gruppe"
+msgstr[1] "%(n)s Gruppen"
+
+msgid "no tiers"
+msgstr "keine Stufen"
+
+msgid "Roster fingerprint"
+msgstr "Teilnehmer-Fingerabdruck"
+
+msgid "Draw number"
+msgstr "Losnummer"
+
+msgid "%(n)s swap"
+msgid_plural "%(n)s swaps"
+msgstr[0] "%(n)s Tausch"
+msgstr[1] "%(n)s Tausche"
+
+msgid "Case, spaces and hyphens do not matter. O counts as 0, I and L as 1."
+msgstr "Groß-/Kleinschreibung, Leerzeichen und Bindestriche egal. O zählt als 0, I und L als 1."
+
+msgid "Lobbies"
+msgstr "Lobbys"
+
+msgid "Layout invalid: %(problem)s"
+msgstr "Layout ungültig: %(problem)s"
+
+msgid "The seed code is outdated. Re-seed first."
+msgstr "Der Setzcode ist veraltet. Zuerst neu setzen."
+
+msgid "Generate bracket from this code"
+msgstr "Turnierbaum aus diesem Code generieren"
+
+msgid "Generate lobbies from this code"
+msgstr "Lobbys aus diesem Code generieren"
+
+msgid "Generate groups from this code"
+msgstr "Gruppen aus diesem Code generieren"
+
+msgid "Starting the tournament stays blocked until the initial placement is generated."
+msgstr "„Turnier starten“ bleibt gesperrt, bis die Erstplatzierung generiert ist."
+
+msgid "%(what)s generated from %(code)s."
+msgstr "%(what)s generiert aus %(code)s."
+
+msgid "The board matches the generated state."
+msgstr "Das Board entspricht dem generierten Stand."
+
+msgid "The board differs from the generated state."
+msgstr "Das Board weicht vom generierten Stand ab."
+
+msgid "no valid code"
+msgstr "kein gültiger Code"
+
+msgid "Starting the tournament uses the generated state."
+msgstr "Ein Start nutzt den generierten Stand."
+
+msgid "Layout invalid."
+msgstr "Layout ungültig."
+
+msgid "Regenerate from this code?"
+msgstr "Aus diesem Code neu generieren?"
+
+msgid "Generated from %(code)s again. The previous code %(old)s stays in the audit trail."
+msgstr "Neu erzeugt aus %(code)s. Der bisherige Code %(old)s bleibt im Protokoll."
+
+msgid "Regenerate"
+msgstr "Neu generieren"
+
+msgid "Seeding and qualification of this tournament · newest first"
+msgstr "Setzliste und Qualifikation dieses Turniers · neueste zuerst"
+
+msgid "Who"
+msgstr "Wer"
+
+msgid "Action"
+msgstr "Aktion"
+
+msgid "invalid"
+msgstr "ungültig"
+
+msgid "balanced"
+msgstr "ausgewogen"
+
+msgid "valid"
+msgstr "gültig"
+
+msgid "Playoffs"
+msgstr "Playoffs"
+
+msgid "Round %(n)s"
+msgstr "Runde %(n)s"
+
+msgid "Round %(n)s · winners pool, prefilled from the standings after round %(prev)s"
+msgstr "Runde %(n)s · Gewinner-Pool, vorbelegt aus der Rangliste nach Runde %(prev)s"
+
+msgid "Round %(n)s · losers pool, prefilled from the standings after round %(prev)s"
+msgstr "Runde %(n)s · Verlierer-Pool, vorbelegt aus der Rangliste nach Runde %(prev)s"
+
+msgid "Round %(n)s · prefilled from the standings after round %(prev)s"
+msgstr "Runde %(n)s · vorbelegt aus der Rangliste nach Runde %(prev)s"
+
+msgid "%(name)s selected. Choose the target."
+msgstr "%(name)s ausgewählt. Wähle das Ziel."
+
+msgid "Choose where %(name)s goes."
+msgstr "Wähle, wohin %(name)s kommt."
+
+msgid "Cancelled."
+msgstr "Abgebrochen."
+
+msgid "Swapped: %(a)s (%(wa)s) with %(b)s (%(wb)s)."
+msgstr "Getauscht: %(a)s (%(wa)s) mit %(b)s (%(wb)s)."
+
+msgid "%(name)s moved to tier %(letter)s, now seed %(n)s."
+msgstr "%(name)s nach Stufe %(letter)s verschoben, jetzt Setzplatz %(n)s."
+
+msgid "%(name)s moved to tier %(letter)s, now seed %(n)s. Layout fixes reset."
+msgstr "%(name)s nach Stufe %(letter)s verschoben, jetzt Setzplatz %(n)s. Layout-Korrekturen zurückgesetzt."
+
+msgid "At the end of tier %(letter)s"
+msgstr "Ans Ende von Stufe %(letter)s"
+
+msgid "Saving …"
+msgstr "Speichert …"
+
+msgid "Not saved – try again"
+msgstr "Nicht gespeichert – erneut versuchen"
+
+msgid "The request failed. Check your connection and try again."
+msgstr "Die Anfrage ist fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut."
+
+msgid "Your last change was not saved."
+msgstr "Deine letzte Änderung wurde nicht gespeichert."
+
+msgid "Reload"
+msgstr "Neu laden"
+
+msgid "Copied."
+msgstr "Kopiert."
+
+msgid "Rebuilt from the code: %(format)s, %(n)s participants, %(fixes)s."
+msgstr "Aus dem Code nachgestellt: %(format)s, %(n)s Spieler, %(fixes)s."
+
+msgid "no layout fixes"
+msgstr "keine Layout-Korrekturen"
+
+msgid "1 layout fix"
+msgstr "1 Layout-Korrektur"
+
+msgid "%(n)s layout fixes"
+msgstr "%(n)s Layout-Korrekturen"
+
+msgid "Your layout fixes were reset because the tiers changed. Check the layout again."
+msgstr "Deine Layout-Korrekturen wurden zurückgesetzt, weil sich die Stufen geändert haben. Prüfe das Layout erneut."
+
+msgid "The layout was rebuilt from the tiers (snake order)."
+msgstr "Das Layout wurde aus den Stufen neu aufgebaut (Schlangenreihenfolge)."
+
+msgid "%(names)s removed; the order of the others is kept. Layout fixes reset."
+msgstr "%(names)s nicht mehr dabei; Reihenfolge der anderen behalten. Layout-Korrekturen zurückgesetzt."
+
+msgid "Open layout board"
+msgstr "Layout-Board öffnen"
+
+msgid "Drawn"
+msgstr "Ausgelost"
+
+msgid "Swapped"
+msgstr "Getauscht"
+
+msgid "Tier changed"
+msgstr "Stufe geändert"
+
+msgid "Order changed"
+msgstr "Reihenfolge geändert"
+
+msgid "Tier count changed"
+msgstr "Stufenzahl geändert"
+
+msgid "Layout fixes reset"
+msgstr "Korrekturen zurückgesetzt"
+
+msgid "Code replayed"
+msgstr "Code nachgestellt"
+
+msgid "Re-seeded (roster)"
+msgstr "Neu gesetzt (Teilnehmerliste)"
+
+msgid "Regenerated"
+msgstr "Neu generiert"
+
+msgid "Bracket cleared"
+msgstr "Turnierbaum gelöscht"
+
+msgid "Qualification closed"
+msgstr "Qualifikation abgeschlossen"
+
+msgid "Tie decided"
+msgstr "Gleichstand entschieden"
+
+msgid "Decision withdrawn"
+msgstr "Entscheidung zurückgezogen"
+
+msgid "Playoffs released"
+msgstr "Playoffs freigegeben"
+
+msgid "Release undone"
+msgstr "Freigabe zurückgenommen"
+
+msgid "Other action"
+msgstr "Weitere Aktion"
+
+msgid "Draw number %(draw)s · %(n)s participants"
+msgstr "Losnummer %(draw)s · %(n)s Teilnehmer"
+
+msgid "From %(code)s"
+msgstr "Aus %(code)s"
+
+msgid "Seed code %(code)s"
+msgstr "Setzcode %(code)s"
+
+msgid "%(n)s × swapped"
+msgstr "%(n)s × Getauscht"
+
+msgid "This winners round was not made from a seeding. Its seeding is locked."
+msgstr "Diese Gewinnerrunde wurde nicht aus einer Setzung erzeugt. Die Setzung ist gesperrt."
+
+msgid "Board view"
+msgstr "Board-Ansicht"
+
+msgid "Current board"
+msgstr "Aktuelles Board"
+
+msgid "Seed order"
+msgstr "Reihenfolge"
+
+msgid "dropped out"
+msgstr "nicht mehr dabei"
+
+msgid "Add playoff phase"
+msgstr "Playoff-Phase anschließen"
+
+msgid "Number of groups"
+msgstr "Anzahl Gruppen"
+
+msgid "Qualifiers per group"
+msgstr "Qualifizierte je Gruppe"
+
+msgid "Qualifying places"
+msgstr "Qualifizierte Plätze"
+
+msgid "Playoff mode"
+msgstr "Playoff-Modus"
+
+msgid "Release mode"
+msgstr "Freigabe"
+
+msgid "Automatic"
+msgstr "Automatisch"
+
+msgid "Manual"
+msgstr "Manuell"
+
+msgid "Invalid release mode selected."
+msgstr "Ungültige Freigabe ausgewählt."
+
+msgid "Open seeding"
+msgstr "Setzliste öffnen"
+
+msgid "Pools"
+msgstr "Pools"
+
+msgid "Playoffs exist only for 1v1 with \"Everyone plays everyone\" and for Highscore. This tournament (%(what)s) has one phase and behaves as before."
+msgstr "Playoffs gibt es nur für 1v1 mit „Jeder gegen jeden“ und für Highscore. Dieses Turnier (%(what)s) hat eine Phase und verhält sich wie bisher."
+
+msgid "Playoffs exist only for 1v1 with \"Everyone plays everyone\" and for Highscore. Other formats have one phase and behave as before."
+msgstr "Playoffs gibt es nur für 1v1 mit „Jeder gegen jeden“ und für Highscore. Andere Formate haben eine Phase und verhalten sich wie bisher."
+
+msgid "Min. lobby size"
+msgstr "Min. Lobbygröße"
+
+msgid "Max. lobby size"
+msgstr "Max. Lobbygröße"
+
+msgid "Advancing per lobby"
+msgstr "Aufsteiger je Lobby"
+
+msgid "Lobby size"
+msgstr "Lobbygröße"
+
+msgid "Summary"
+msgstr "Zusammenfassung"
+
+msgid "No playoffs. One phase, as before."
+msgstr "Keine Playoffs. Eine Phase wie bisher."
+
+msgid "Playoffs: %(what)s → %(mode)s, release %(release)s."
+msgstr "Playoffs: %(what)s → %(mode)s, Freigabe %(release)s."
+
+msgid "manual"
+msgstr "manuell"
+
+msgid "No playoffs"
+msgstr "Keine Playoffs"
+
+msgid "%(g)s groups, top %(q)s each"
+msgstr "%(g)s Gruppen, die besten %(q)s je Gruppe"
+
+msgid "%(g)s groups, the best one each"
+msgstr "%(g)s Gruppen, der Beste je Gruppe"
+
+msgid "Top %(k)s of the leaderboard"
+msgstr "Die besten %(k)s der Rangliste"
+
+msgid "%(n)s teams"
+msgstr "%(n)s Teams"
+
+msgid "%(n)s players"
+msgstr "%(n)s Spieler"
+
+msgid "%(g)s groups of %(s)s"
+msgstr "%(g)s Gruppen à %(s)s"
+
+msgid "%(g)s groups of %(s)s to %(t)s"
+msgstr "%(g)s Gruppen à %(s)s–%(t)s"
+
+msgid "%(g)s groups"
+msgstr "%(g)s Gruppen"
+
+msgid "the best one"
+msgstr "der Beste"
+
+msgid "the best %(q)s"
+msgstr "die besten %(q)s"
+
+msgid "%(n)s qualifiers"
+msgstr "%(n)s Qualifizierte"
+
+msgid "bracket with %(slots)s places, no byes"
+msgstr "Turnierbaum mit %(slots)s Plätzen, keine Freilose"
+
+msgid "bracket with %(slots)s places, 1 bye"
+msgstr "Turnierbaum mit %(slots)s Plätzen, 1 Freilos"
+
+msgid "bracket with %(slots)s places, %(byes)s byes"
+msgstr "Turnierbaum mit %(slots)s Plätzen, %(byes)s Freilose"
+
+msgid "Up to %(n)s teams"
+msgstr "Bis %(n)s Teams"
+
+msgid "Up to %(n)s players"
+msgstr "Bis %(n)s Spieler"
+
+msgid "%(l)s lobbies of %(s)s"
+msgstr "%(l)s Lobbys à %(s)s"
+
+msgid "%(l)s lobbies of %(s)s to %(t)s"
+msgstr "%(l)s Lobbys à %(s)s–%(t)s"
+
+msgid "each %(a)s advance"
+msgstr "je %(a)s kommen weiter"
+
+msgid "Playoff settings reset. They do not fit the new format."
+msgstr "Playoff-Einstellungen zurückgesetzt. Sie passen nicht zum neuen Format."
+
+msgid "Skipped"
+msgstr "Übersprungen"
+
+msgid "Group phase"
+msgstr "Gruppenphase"
+
+msgid "Qualification"
+msgstr "Qualifikation"
+
+msgid "Playoffs · Free-for-All"
+msgstr "Playoffs · Alle gegen alle"
+
+msgid "Optional: a second phase after the group phase. Only for 1v1 with \"Everyone plays everyone\" and for Highscore."
+msgstr "Optional: eine zweite Phase nach der Gruppenphase. Nur für 1v1 mit „Jeder gegen jeden“ und für Highscore."
+
+msgid "Optional: the best of the leaderboard play the playoffs in lobbies (Free-for-All)."
+msgstr "Optional: Die Besten der Rangliste spielen Playoffs in Lobbys (Alle gegen alle)."
+
+msgid "Without JavaScript: for Highscore playoffs, enter points and lobby sizes in step 4 (Free-for-All settings)."
+msgstr "Ohne JavaScript: Für Highscore-Playoffs trägst du Punkte und Lobbygrößen in Schritt 4 (Free-for-All-Einstellungen) ein."
+
+msgid "Off: one phase, as before."
+msgstr "Aus: eine Phase wie bisher."
+
+msgid "At least 2; each group needs at least 2 players."
+msgstr "Mindestens 2; jede Gruppe mindestens 2 Spieler."
+
+msgid "Fewer than the smallest group. Groups × qualifiers: at least 2 (single knockout) or 4 (double knockout)."
+msgstr "Weniger als die kleinste Gruppe. Gruppen × Qualifizierte ≥ 2 (Einfaches K.-o.) bzw. ≥ 4 (Doppeltes K.-o.)."
+
+msgid "At least 2 and at least the min. lobby size. The first phase ends with \"Close qualification\"."
+msgstr "Mindestens 2 und mindestens die min. Lobbygröße. Phase 1 endet über „Qualifikation abschließen“."
+
+msgid "The loser is out."
+msgstr "Wer verliert, scheidet aus."
+
+msgid "Whoever does not advance is out."
+msgstr "Wer nicht weiterkommt, scheidet aus."
+
+msgid "The first defeat leads to the losers bracket."
+msgstr "Die erste Niederlage führt in die Verliererrunde."
+
+msgid "Whoever does not advance keeps playing in the losers bracket."
+msgstr "Wer nicht weiterkommt, spielt in der Verliererrunde weiter."
+
+msgid "Manual (\"Release playoffs\")"
+msgstr "Manuell („Playoffs freigeben“)"
+
+msgid "The playoffs start as soon as all results are final and no tie blocks."
+msgstr "Die Playoffs entstehen, sobald alle Ergebnisse final sind und kein Gleichstand blockiert."
+
+msgid "The orga checks the prefilled draft and releases the playoffs."
+msgstr "Die Orga prüft den vorbelegten Entwurf und gibt die Playoffs selbst frei."
+
+msgid "The final check with the real group sizes runs at generation and at release."
+msgstr "Die endgültige Prüfung mit den echten Gruppengrößen läuft beim Generieren und bei der Freigabe."
+
+msgid "This format has no playoff phase. The playoff settings are removed when you save."
+msgstr "Dieses Format hat keine Playoff-Phase. Die Playoff-Einstellungen werden beim Speichern entfernt."
+
+msgid "Editable until the start."
+msgstr "Bis zum Start bearbeitbar."
+
+msgid "Set the order"
+msgstr "Reihenfolge festlegen"
+
+msgid "Starting order is alphabetical"
+msgstr "Startreihenfolge alphabetisch"
+
+msgid "Place %(n)s"
+msgstr "Platz %(n)s"
+
+msgid "Save orga decision"
+msgstr "Orgaentscheidung speichern"
+
+msgid "Orga decision saved."
+msgstr "Orgaentscheidung gespeichert."
+
+msgid "Withdraw decision"
+msgstr "Entscheidung zurückziehen"
+
+msgid "Decision withdrawn."
+msgstr "Entscheidung zurückgezogen."
+
+msgid "Orga decision on file"
+msgstr "Orgaentscheidung hinterlegt"
+
+msgid "Locked while the playoffs are released."
+msgstr "Gesperrt, solange die Playoffs freigegeben sind."
+
+msgid "Places %(range)s are equal on every criterion."
+msgstr "Plätze %(range)s sind in allen Kriterien gleich."
+
+msgid "Tie between seeding ranks. It decides the playoff seeding; the orga sets the order."
+msgstr "Gleichstand zwischen Setzrängen. Er entscheidet die Playoff-Setzung; die Orga legt die Reihenfolge fest."
+
+msgid "Tie for the tournament win. The orga sets the order."
+msgstr "Gleichstand um den Turniersieg. Die Orga legt die Reihenfolge fest."
+
+msgid "Tie without effect on qualification. The shared place stays; nobody needs to decide."
+msgstr "Gleichstand ohne Einfluss auf die Qualifikation. Der geteilte Platz bleibt; niemand muss entscheiden."
+
+msgid "Qualified"
+msgstr "Qualifiziert"
+
+msgid "Tie"
+msgstr "Gleichstand"
+
+msgid "Head-to-head"
+msgstr "Direkter Vergleich"
+
+msgid "Difference"
+msgstr "Differenz"
+
+msgid "Scored"
+msgstr "Erzielte"
+
+msgid "Orga decision"
+msgstr "Orgaentscheidung"
+
+msgid "Tournament win"
+msgstr "Turniersieg"
+
+msgid "Decided by"
+msgstr "Entschieden durch"
+
+msgid "Qualification line"
+msgstr "Qualifikationsgrenze"
+
+msgid "Participant"
+msgstr "Teilnehmer"
+
+msgid "Played"
+msgstr "Spiele"
+
+msgid "Won"
+msgstr "Siege"
+
+msgid "Lost"
+msgstr "Niederlagen"
+
+msgid "Closed"
+msgstr "Abgeschlossen"
+
+msgid "Running"
+msgstr "Läuft"
+
+msgid "Results final"
+msgstr "Final"
+
+msgid "%(n)s match open"
+msgid_plural "%(n)s matches open"
+msgstr[0] "%(n)s Partie offen"
+msgstr[1] "%(n)s Partien offen"
+
+msgid "Playoff release"
+msgstr "Playoff-Freigabe"
+
+msgid "Released"
+msgstr "Freigegeben"
+
+msgid "Waiting"
+msgstr "Wartet"
+
+msgid "Released (%(mode)s) by %(user)s · %(time)s · %(n)s qualified."
+msgstr "Freigegeben (%(mode)s) von %(user)s · %(time)s · %(n)s Qualifizierte."
+
+msgid "The playoff matches are generated. Group results are locked."
+msgstr "Die Playoff-Partien sind erzeugt. Gruppenergebnisse sind gesperrt."
+
+msgid "Open playoff seeding"
+msgstr "Playoff-Setzliste öffnen"
+
+msgid "Group matches final: %(done)s of %(total)s"
+msgstr "Gruppenspiele final: %(done)s von %(total)s"
+
+msgid "Qualification still open"
+msgstr "Qualifikation läuft noch"
+
+msgid "Ties needing an orga decision: %(n)s"
+msgstr "Gleichstände mit nötiger Orgaentscheidung: %(n)s"
+
+msgid "Qualifiers"
+msgstr "Qualifizierte"
+
+msgid "The qualifiers are set once all results are final and all ties are decided."
+msgstr "Die Qualifizierten stehen fest, sobald alle Ergebnisse final und alle Gleichstände entschieden sind."
+
+msgid "Close qualification"
+msgstr "Qualifikation abschließen"
+
+msgid "Qualification closed."
+msgstr "Qualifikation abgeschlossen."
+
+msgid "Undo release"
+msgstr "Freigabe zurücknehmen"
+
+msgid "Release undone."
+msgstr "Freigabe zurückgenommen."
+
+msgid "A playoff result is confirmed. The release can no longer be undone."
+msgstr "Ein Playoff-Ergebnis ist bestätigt. Die Freigabe kann nicht mehr zurückgenommen werden."
+
+msgid "Automatic release suspended. Release the playoffs manually."
+msgstr "Automatische Freigabe ausgesetzt. Gib die Playoffs manuell frei."
+
+msgid "Release playoffs"
+msgstr "Playoffs freigeben"
+
+msgid "Playoffs released with %(count)d matches."
+msgstr "Playoffs mit %(count)d Partien freigegeben."
+
+msgid "Before the release you can adjust the playoff draft."
+msgstr "Vor der Freigabe kannst du den Playoff-Entwurf anpassen."
+
+msgid "Needs all group results final and no blocking tie."
+msgstr "Braucht alle Gruppenergebnisse final und keinen blockierenden Gleichstand."
+
+msgid "Why this order?"
+msgstr "Warum diese Reihenfolge?"
+
+msgid "Group stage running"
+msgstr "Gruppenphase läuft"
+
+msgid "Group stage finished"
+msgstr "Gruppenphase beendet"
+
+msgid "Blocked"
+msgstr "Blockiert"
+
+msgid "Free"
+msgstr "Frei"
+
+msgid "Reason for withdrawing"
+msgstr "Begründung für das Zurückziehen"
+
+msgid "Tie-break order"
+msgstr "Reihenfolge bei Gleichstand"
+
+msgid "Value → Orga decision. Never by lot."
+msgstr "Wert → Orgaentscheidung. Nie per Los."
+
+msgid "Points → Head-to-head → Difference → Scored → Orga decision. Never by lot."
+msgstr "Punkte → Direkter Vergleich → Differenz → Erzielte → Orgaentscheidung. Nie per Los."
+
+msgid "Deletes the playoff matches, unlocks the group results and keeps the draft."
+msgstr "Löscht die Playoff-Partien, entsperrt die Gruppenergebnisse und behält den Entwurf."
+
+msgid "Automatic release stays suspended afterwards."
+msgstr "Die automatische Freigabe bleibt danach ausgesetzt."
+
+msgid "The playoff draft is not ready yet. Reload the page in a moment."
+msgstr "Der Playoff-Entwurf ist noch nicht bereit. Lade die Seite gleich neu."
+
+msgid "Audit log"
+msgstr "Protokoll"
+
+msgid "Reason missing."
+msgstr "Begründung fehlt."
+
+msgid "Move %(name)s up"
+msgstr "%(name)s nach oben"
+
+msgid "Move %(name)s down"
+msgstr "%(name)s nach unten"
+
+msgid "Tie · decision needed"
+msgstr "Gleichstand · Entscheidung nötig"
+
+msgid "Phases"
+msgstr "Phasen"
+
+msgid "Phase 1: Highscore · Phase 2: Playoffs (%(mode)s)"
+msgstr "Phase 1: Highscore · Phase 2: Playoffs (%(mode)s)"
+
+msgid "Free for all, lobbies"
+msgstr "Alle gegen alle, Lobbys"
+
+msgid "Phase 1: Group stage · Phase 2: Playoffs (%(mode)s)"
+msgstr "Phase 1: Gruppenphase · Phase 2: Playoffs (%(mode)s)"
+
+msgid "Qualified: the top %(n)s of the leaderboard"
+msgstr "Qualifiziert: die besten %(n)s der Rangliste"
+
+msgid "Qualified: the best %(n)s of each group"
+msgstr "Qualifiziert: die besten %(n)s je Gruppe"
+
+msgid "Playoffs running"
+msgstr "Playoffs laufen"
+
+msgid "Order on a tie"
+msgstr "Reihenfolge bei Gleichstand"
+
+msgid "Value → Orga decision."
+msgstr "Wert → Orgaentscheidung."
+
+msgid "The time does not decide a tie."
+msgstr "Der Zeitpunkt entscheidet keinen Gleichstand."
+
+msgid "Table: %(name)s"
+msgstr "Tabelle: %(name)s"
+
+msgid "Pld."
+msgstr "Sp."
+
+msgid "W"
+msgstr "S"
+
+msgid "D"
+msgstr "U"
+
+msgid "L"
+msgstr "N"
+
+msgid "Diff."
+msgstr "Diff."
+
+msgid "For"
+msgstr "Erz."
+
+msgid "Matches played"
+msgstr "Spiele"
+
+msgid "Wins"
+msgstr "Siege"
+
+msgid "Draws"
+msgstr "Unentschieden"
+
+msgid "Losses"
+msgstr "Niederlagen"
+
+msgid "Settled"
+msgstr "Erledigt"
+
+msgid "Release is automatic: the playoffs are created as soon as nothing blocks them any more."
+msgstr "Freigabe automatisch: Die Playoffs entstehen, sobald kein Hindernis mehr besteht."
+
+msgid "Release is manual: the orga checks the playoff draft and releases the playoffs."
+msgstr "Freigabe manuell: Die Orga prüft den Playoff-Entwurf und gibt die Playoffs frei."
+
+msgid "Undo release …"
+msgstr "Freigabe zurücknehmen …"
+
+msgid "Undo the release?"
+msgstr "Freigabe zurücknehmen?"
+
+msgid "The automatic release stays suspended afterwards."
+msgstr "Die automatische Freigabe bleibt danach ausgesetzt."
+
+msgid "No button needed: the system releases the playoffs as soon as both rows above show “Settled” and “Free”."
+msgstr "Kein Knopf nötig: Das System gibt frei, sobald beide Zeilen oben „Erledigt“ und „Frei“ zeigen."
+
+msgid "Release the playoffs?"
+msgstr "Playoffs freigeben?"
+
+msgid "The playoff matches are generated from the draft."
+msgstr "Die Playoff-Partien werden aus dem Entwurf generiert."
+
+msgid "The players of the first matches are notified (match ready)."
+msgstr "Die Spieler der ersten Partien werden benachrichtigt (Partie bereit)."
+
+msgid "The group results are locked."
+msgstr "Die Gruppenergebnisse werden gesperrt."
+
+msgid "The playoff draft is missing. It is created as soon as a result or a decision changes."
+msgstr "Der Playoff-Entwurf fehlt noch. Er wird erstellt, sobald sich ein Ergebnis oder eine Entscheidung ändert."
+
+msgid "Playoff draft"
+msgstr "Playoff-Entwurf"
+
+msgid "The qualifiers are set. The draft is prefilled crosswise."
+msgstr "Die Qualifizierten stehen fest. Der Entwurf ist überkreuz vorbelegt."
+
+msgid "The draft opens prefilled as soon as the qualifiers are set."
+msgstr "Der Entwurf öffnet sich vorbelegt, sobald die Qualifizierten feststehen."
+
+msgid "To qualification and release"
+msgstr "Zu Qualifikation & Freigabe"
+
+msgid "%(name)s is now in place %(place)s."
+msgstr "%(name)s jetzt Platz %(place)s."
+
+msgid "Phase"
+msgstr "Phase"
+
+msgid "Tie – the orga decides"
+msgstr "Gleichstand – die Orga entscheidet"
+
+#, python-format
+msgid "Playoffs · %(label)s"
+msgstr "Playoffs · %(label)s"
+
+msgid "Quarterfinal"
+msgstr "Viertelfinale"
+
+msgid "Semifinal"
+msgstr "Halbfinale"
+
+msgid "Playoffs: waiting for release"
+msgstr "Playoffs: warten auf Freigabe"
+
+msgid "The playoffs begin as soon as all group matches are finished."
+msgstr "Die Playoffs beginnen, sobald alle Gruppenspiele beendet sind."
+
+msgid "The playoffs begin as soon as the orga closes the qualification."
+msgstr "Die Playoffs beginnen, sobald die Orga die Qualifikation abschließt."
+
+msgid "A tie has to be decided by the orga."
+msgstr "Ein Gleichstand muss von der Orga entschieden werden."
+
+msgid "The qualifiers are set. The orga releases the playoffs."
+msgstr "Die Qualifizierten stehen fest. Die Orga gibt die Playoffs frei."
+
+msgid "Player/Team"
+msgstr "Spieler/Team"
+
+#, python-format
+msgid "Round %(num)s · %(count)s players"
+msgstr "Runde %(num)s · %(count)s Spieler"
+
+msgid "No first-round match pairs two players from the same group."
+msgstr "Keine Paarung der Runde 1 enthält zwei Spieler aus derselben Gruppe."
+
+msgid "No swap found that separates all pairs."
+msgstr "Kein Tausch gefunden, der alle Paare trennt."
+
+#, python-format
+msgid "Qualified as %(origin)s"
+msgstr "Qualifiziert als %(origin)s"
+
+#, python-format
+msgid "Both from group %(group)s: %(a)s (%(la)s) and %(b)s (%(lb)s)."
+msgstr "Beide aus Gruppe %(group)s: %(a)s (%(la)s) und %(b)s (%(lb)s)."
+
+#, python-format
+msgid "M%(n)s: %(a)s (%(la)s) and %(b)s (%(lb)s) are both from group %(group)s."
+msgstr "M%(n)s: %(a)s (%(la)s) und %(b)s (%(lb)s) kommen aus Gruppe %(group)s."
+
+#, python-format
+msgid "%(n)s first-round match pairs players from one group."
+msgid_plural "%(n)s first-round matches pair players from one group."
+msgstr[0] "%(n)s Paarung der Runde 1 hat Spieler aus einer Gruppe."
+msgstr[1] "%(n)s Paarungen der Runde 1 haben Spieler aus einer Gruppe."
+
+msgid "A round 1 pairing from the same group. The release is still possible."
+msgid_plural "Round 1 pairings from the same group. The release is still possible."
+msgstr[0] "Eine Paarung aus derselben Gruppe in Runde 1. Die Freigabe ist trotzdem möglich."
+msgstr[1] "Paarungen aus derselben Gruppe in Runde 1. Die Freigabe ist trotzdem möglich."
+
+msgid "Separate same-group pairings"
+msgstr "Paarungen gleicher Gruppen trennen"
+
+msgid "The release generates the playoffs from this draft."
+msgstr "Die Freigabe generiert die Playoffs aus diesem Entwurf."
+
+msgid "Prefilled from the leaderboard order, cut into tiers."
+msgstr "Aus der Rangliste vorbelegt und in Stufen geteilt."
+
+msgid "Prefilled crosswise: all group winners first, then the runners-up, and so on. Within equal ranks: points → difference → scored → group order."
+msgstr "Überkreuz vorbelegt: erst alle Gruppensieger, dann die Zweiten und so weiter. Innerhalb gleicher Ränge: Punkte → Differenz → Erzielte → Gruppenreihenfolge."
+
+msgid "Time submitted"
+msgstr "Zeitpunkt"
+
+msgid "Close the qualification?"
+msgstr "Qualifikation abschließen?"
+
+msgid "No further scores are accepted."
+msgstr "Es werden keine weiteren Werte mehr angenommen."
+
+msgid "The qualifiers are determined from the leaderboard."
+msgstr "Die Qualifizierten stehen dann anhand der Rangliste fest."
+
+msgid "The playoffs are running. Group results are locked for good."
+msgstr "Die Playoffs laufen. Gruppenergebnisse sind endgültig gesperrt."
+
+msgid "A playoff result is confirmed, the release can no longer be undone. A correction of this result is no longer possible."
+msgstr "Ein Playoff-Ergebnis ist bestätigt, die Freigabe kann nicht mehr zurückgenommen werden. Eine Korrektur dieses Ergebnisses ist nicht mehr möglich."
+
+#, python-format
+msgid "Separated: %(pairs)s."
+msgstr "Getrennt: %(pairs)s."
+
+msgid "Same-group pairings separated"
+msgstr "Gleiche Gruppen getrennt"
+
+msgid "Lobby balance"
+msgstr "Ausgewogenheit"
+
+msgid "The leaderboard can only be closed while the tournament is ongoing."
+msgstr "Die Rangliste kann nur geschlossen werden, solange das Turnier läuft."
+
+msgid "A later round has already been built from this lobby, so its tie decision can no longer be changed."
+msgstr "Aus dieser Lobby wurde bereits eine weitere Runde erstellt. Die Entscheidung zum Gleichstand lässt sich nicht mehr ändern."
+
+msgid "The seed code is too long."
+msgstr "Der Code ist zu lang."
+
+msgid "The tournament structure changed since the seeding was drawn. Re-seed first."
+msgstr "Der Turnieraufbau hat sich seit der Auslosung geändert. Setze zuerst neu."
+
+msgid "The tournament structure changed after generation. Regenerate on the seeding board first."
+msgstr "Der Turnieraufbau hat sich nach dem Generieren geändert. Generiere zuerst auf der Setzliste neu."
+
+msgid "The tournament structure changed since the seeding was drawn. The board shows a new draw for the current structure. Re-seed to adopt it."
+msgstr "Der Turnieraufbau hat sich seit der Auslosung geändert. Die Setzliste zeigt eine neue Auslosung für den aktuellen Aufbau. Setze neu, um sie zu übernehmen."
+
+msgid "Original reason: %(reason)s"
+msgstr "Ursprüngliche Begründung: %(reason)s"
+
+msgid "Automatic release suspended"
+msgstr "Automatische Freigabe ausgesetzt"
+
+msgid "%(mode)s · %(n)s match"
+msgid_plural "%(mode)s · %(n)s matches"
+msgstr[0] "%(mode)s · %(n)s Partie"
+msgstr[1] "%(mode)s · %(n)s Partien"
+
+msgid "The playoff draft contains a contestant who is no longer in the tournament. Re-seed the playoffs first."
+msgstr "Die Playoff-Setzliste enthält jemanden, der nicht mehr im Turnier ist. Setze die Playoffs zuerst neu."
+
+msgid "The seeding was changed after the bracket was generated. Starting uses the generated layout; later seeding changes are dropped."
+msgstr "Die Setzliste wurde nach der Erzeugung des Turnierbaums geändert. Der Start verwendet das erzeugte Layout; spätere Änderungen an der Setzliste gehen verloren."
+
+msgid "Start with the generated layout"
+msgstr "Mit dem erzeugten Layout starten"
+
+msgid "Confirm that the generated layout is used before starting."
+msgstr "Bestätige, dass das erzeugte Layout verwendet wird, bevor du startest."
+
+msgid "Create playoff draft"
+msgstr "Playoff-Entwurf erstellen"
+
+msgid "The playoff draft is missing. Create it to adjust it and release the playoffs."
+msgstr "Der Playoff-Entwurf fehlt. Erstelle ihn, um ihn anzupassen und die Playoffs freizugeben."
+
+msgid "Playoff draft created."
+msgstr "Playoff-Entwurf erstellt."
+
+msgid "%(count)s players"
+msgstr "%(count)s Spieler"
+
+msgid "A lobby has fewer contestants than the minimum group size."
+msgstr "Eine Lobby hat weniger Teilnehmende als die Mindestgröße."
+
+msgid "the winners pool"
+msgstr "der Gewinner-Pool"
+
+msgid "the losers pool"
+msgstr "der Verlierer-Pool"
+
+msgid "this round"
+msgstr "diese Runde"
+
+msgid "Because participants were removed, %(where)s has only %(count)s contestants. Lobby sizes: %(sizes)s, below the minimum of %(minimum)s."
+msgstr "Weil Teilnehmende entfernt wurden, hat %(where)s nur %(count)s Teilnehmende. Lobbygrößen: %(sizes)s, unter dem Minimum von %(minimum)s."
+
+msgid "Lobby below the minimum"
+msgstr "Lobby unter dem Minimum"
+
+msgid "Removed participants: %(where)s has lobbies of %(sizes)s, below the minimum of %(minimum)s."
+msgstr "Entfernte Teilnehmende: %(where)s hat Lobbys mit %(sizes)s, unter dem Minimum von %(minimum)s."
+
+msgid "A group has fewer contestants than the minimum group size."
+msgstr "Eine Gruppe hat weniger Teilnehmende als die Mindestgröße."
+
+msgid "Only one contestant is left in the losers pool. They get a bye and join the next losers round."
+msgstr "Im Verlierer-Pool ist nur noch eine Person übrig. Sie bekommt ein Freilos und spielt in der nächsten Verlierer-Runde mit."
+
+msgid "Bye: %(name)s is alone in the losers pool and gets no lobby this round. They join the next losers round, or the Grand Final."
+msgstr "Freilos: %(name)s ist allein im Verlierer-Pool und bekommt in dieser Runde keine Lobby. Die Person spielt in der nächsten Verlierer-Runde oder im Grand Final mit."
+
+msgid "Bye: %(name)s waits in %(where)s, round %(round)s."
+msgstr "Freilos: %(name)s wartet in %(where)s, Runde %(round)s."
+
+msgid "%(name)s is waiting for the Grand Final while the lower bracket continues."
+msgstr "%(name)s wartet auf das große Finale, während die Verliererrunde weiterläuft."
+
+msgid "%(name)s won the winners bracket, round %(round)s, and waits for the Grand Final."
+msgstr "%(name)s hat die Gewinnerrunde in Runde %(round)s gewonnen und wartet auf das große Finale."
+
+msgid "Lone survivor wins"
+msgstr "Letzter verbliebener Teilnehmer gewinnt"
+
+msgid "%(name)s is the lone survivor and wins the tournament, round %(round)s."
+msgstr "%(name)s ist der letzte verbliebene Teilnehmer und gewinnt das Turnier in Runde %(round)s."
+
+msgid "The tournament is complete. The lone survivor wins."
+msgstr "Das Turnier ist abgeschlossen. Der letzte verbliebene Teilnehmer gewinnt."
+
+msgid "The winners bracket is finished. Continue the losers bracket."
+msgstr "Die Gewinnerrunde ist abgeschlossen. Setze die Verliererrunde fort."
+
+msgid "Losers bracket matches are not confirmed."
+msgstr "Die Begegnungen in der Verliererrunde sind noch nicht bestätigt."
+
+msgid "The tournament must be ongoing to advance an FFA round."
+msgstr "Das Turnier muss laufen, um eine FFA-Runde fortzusetzen."
+
+msgid "The Grand Final is not eligible yet. Continue the bracket rounds."
+msgstr "Das große Finale ist noch nicht möglich. Spiele zuerst die weiteren Turnierrunden."
+
+msgid "Bracket matches are not confirmed."
+msgstr "Die Turnierbaum-Partien sind noch nicht bestätigt."
+
+# lan_tournament: F-10 natural WB shortfall
+msgid "Advancement leaves %(where)s with %(count)s contestants. Lobby sizes: %(sizes)s, below the minimum of %(minimum)s."
+msgstr "Durch das Weiterkommen verbleiben in %(where)s %(count)s Teilnehmende. Lobbygrößen: %(sizes)s, unter dem Minimum von %(minimum)s."
+
+msgid "Natural shortfall after advancement: %(where)s has lobbies of %(sizes)s, below the minimum of %(minimum)s."
+msgstr "Natürliche Unterbesetzung nach dem Weiterkommen: %(where)s hat Lobbys mit %(sizes)s Teilnehmenden, unter dem Minimum von %(minimum)s."
+
+msgid "Decision outdated"
+msgstr "Entscheidung veraltet"
+
+msgid "This decision no longer matches a tie. Decide the tie again, or withdraw the decision."
+msgstr "Diese Entscheidung passt zu keinem Gleichstand mehr. Entscheide den Gleichstand neu oder zieh die Entscheidung zurück."
+
+msgid "A seeding supports at most 1024 contestants."
+msgstr "Eine Setzliste unterstützt höchstens 1024 Teilnehmende."
+
+msgid "The roster gives %(groups)s groups instead of the configured %(configured)s."
+msgstr "Die Teilnehmerzahl ergibt %(groups)s Gruppen statt der eingestellten %(configured)s."
+
+msgid "Only %(qualifiers)s contestants qualify instead of the configured %(configured)s."
+msgstr "Nur %(qualifiers)s Teilnehmende qualifizieren sich statt der eingestellten %(configured)s."
+
+msgid "With fewer than 4 qualifiers the playoffs run as single knockout."
+msgstr "Mit weniger als 4 Qualifizierten laufen die Playoffs als einfaches K.-o."
+
+msgid "Playoff seeding"
+msgstr "Playoff-Setzung"
+
+msgid "Across groups: points per match → difference per match → scored per match → orga decision."
+msgstr "Gruppenübergreifend: Punkte pro Spiel → Differenz pro Spiel → Erzielte pro Spiel → Orgaentscheidung."
+
+msgid "The qualifiers cannot be split into lobbies between the minimum and maximum group size."
+msgstr "Die Qualifizierten lassen sich nicht in Lobbys zwischen minimaler und maximaler Gruppengröße aufteilen."
+
+msgid "Nothing to regenerate: the matches already follow this seed code."
+msgstr "Nichts neu zu generieren: Die Partien folgen bereits diesem Setzcode."
+
+msgid "Saved. Reload the page to see the current board."
+msgstr "Gespeichert. Lade die Seite neu, um das aktuelle Board zu sehen."
+
+msgid "Too few qualifiers for full lobbies: lobby sizes %(sizes)s, below the minimum of %(minimum)s. The playoffs start with them anyway."
+msgstr "Zu wenige Qualifizierte für volle Lobbys: Lobbygrößen %(sizes)s, unter dem Minimum von %(minimum)s. Die Playoffs starten trotzdem damit."
+
+msgid "Grand Final with %(n)s contestants"
+msgstr "Großes Finale mit %(n)s Teilnehmenden"
+
+msgid "The playoffs are released, so their settings are locked."
+msgstr "Die Playoffs sind freigegeben, ihre Einstellungen sind daher gesperrt."
+
+msgid "Once the tournament has started, the playoffs cannot be switched on or off and the group count cannot change."
+msgstr "Sobald das Turnier begonnen hat, lassen sich die Playoffs nicht mehr ein- oder ausschalten und die Anzahl der Gruppen nicht mehr ändern."
+
+msgid "Editable until the release. Once the tournament has started, the playoffs cannot be switched on or off and the group count stays."
+msgstr "Bis zur Freigabe bearbeitbar. Sobald das Turnier begonnen hat, lassen sich die Playoffs nicht mehr ein- oder ausschalten, und die Anzahl der Gruppen bleibt."
+
+msgid "The playoff settings stay editable until the release."
+msgstr "Die Playoff-Einstellungen bleiben bis zur Freigabe bearbeitbar."
+
+msgid "Only %(qualified)s of %(configured)s playoff places are filled. The playoffs start smaller; the top seeds get the byes."
+msgstr "Nur %(qualified)s von %(configured)s Playoff-Plätzen sind besetzt. Die Playoffs starten kleiner; die besten Setzplätze bekommen die Freilose."
+
+msgid "Only %(qualified)s of %(configured)s playoff places are filled. The first playoff round may have smaller lobbies, with at least 2 each."
+msgstr "Nur %(qualified)s von %(configured)s Playoff-Plätzen sind besetzt. Die erste Playoff-Runde kann kleinere Lobbys haben, mit mindestens 2 pro Lobby."
+
+msgid "Double elimination needs at least 4 qualifiers. With %(n)s, the playoffs run as single elimination."
+msgstr "Double Elimination braucht mindestens 4 Qualifizierte. Mit %(n)s laufen die Playoffs als Single Elimination."
+
+msgid "Released with fewer qualifiers"
+msgstr "Mit weniger Qualifizierten freigegeben"
+
+msgid "Single instead of double elimination"
+msgstr "Single statt Double Elimination"
+
+msgid "%(qualified)s of %(configured)s places filled"
+msgstr "%(qualified)s von %(configured)s Plätzen besetzt"
+
+msgid "%(n)s qualifier"
+msgid_plural "%(n)s qualifiers"
+msgstr[0] "%(n)s Qualifizierter"
+msgstr[1] "%(n)s Qualifizierte"
+
+msgid "The qualification changed since the playoff draft was made. Re-prefill it from the qualification first."
+msgstr "Die Qualifikation hat sich seit dem Playoff-Entwurf geändert. Fülle ihn zuerst neu aus der Qualifikation."
+
+msgid "The qualification ranks changed after this draft was made. Generating is blocked until you re-prefill it."
+msgstr "Die Platzierungen der Qualifikation haben sich nach diesem Entwurf geändert. Generieren ist gesperrt, bis du ihn neu befüllst."
+
+msgid "Re-prefill from qualification"
+msgstr "Neu aus der Qualifikation befüllen"
+
+msgid "Re-prefilled from qualification"
+msgstr "Neu aus der Qualifikation befüllt"
+
+msgid "Automatic: nobody had changed the draft"
+msgstr "Automatisch: niemand hatte den Entwurf geändert"
+
+msgid "The tournament is cancelled. Tie decisions can no longer change."
+msgstr "Das Turnier ist abgebrochen. Orgaentscheidungen können nicht mehr geändert werden."
+
+msgid "The release can only be taken back while the tournament is ongoing or paused."
+msgstr "Die Freigabe kann nur zurückgenommen werden, solange das Turnier läuft oder pausiert ist."
+
+msgid "%(n)s contestants play the Grand Final."
+msgstr "%(n)s Teilnehmer spielen das Große Finale."
+
+msgid "Open Grand Final"
+msgstr "Großes Finale öffnen"
+
+msgid "The maximum number of teams is below the minimum lobby size."
+msgstr "Die Höchstzahl an Teams liegt unter der Mindestgröße einer Lobby."
+
+msgid "Please enter how many advance per lobby."
+msgstr "Bitte angeben, wie viele pro Lobby weiterkommen."
+
+msgid "Please give a reason for taking the release back."
+msgstr "Bitte gib eine Begründung für die Rücknahme der Freigabe an."
+
+msgid "Generating blocked: seed code outdated."
+msgstr "Generieren gesperrt: Setzcode veraltet"
+
+msgid "Re-seed first. Starting stays blocked until the board is generated again."
+msgstr "Setze zuerst neu. „Turnier starten“ bleibt gesperrt, bis die Platzierung erneut generiert wurde."
+
+msgid "With %(count)s contestants, round %(round)s would send everyone on: lobbies of %(sizes)s with %(cut)s advancing per lobby never shrink. Lower the number advancing per lobby or raise the minimum lobby size."
+msgstr "Mit %(count)s Teilnehmenden kämen in Runde %(round)s alle weiter: Lobbys mit %(sizes)s Plätzen und %(cut)s Aufsteigern pro Gruppe schrumpfen nie. Senke die Zahl der Aufsteiger pro Gruppe oder erhöhe die Mindestgröße."
+
+msgid "With %(count)s contestants, round %(round)s would need lobbies of %(sizes)s, below the minimum of %(minimum)s. Change the number advancing per lobby or the lobby sizes."
+msgstr "Mit %(count)s Teilnehmenden bräuchte Runde %(round)s Lobbys mit %(sizes)s Plätzen – unter dem Minimum von %(minimum)s. Ändere die Zahl der Aufsteiger pro Gruppe oder die Lobbygrößen."
+
+msgid "With %(count)s qualifiers, round %(round)s would send everyone on: lobbies of %(sizes)s with %(cut)s advancing per lobby never shrink. Lower the number advancing per lobby, raise the minimum lobby size or change the qualifiers."
+msgstr "Mit %(count)s Qualifizierten kämen in Runde %(round)s alle weiter: Lobbys mit %(sizes)s Plätzen und %(cut)s Aufsteigern pro Gruppe schrumpfen nie. Senke die Zahl der Aufsteiger pro Gruppe, erhöhe die Mindestgröße oder ändere die Zahl der Qualifizierten."
+
+msgid "With %(count)s qualifiers, round %(round)s would need lobbies of %(sizes)s, below the minimum of %(minimum)s. Change the number advancing per lobby, the lobby sizes or the qualifiers."
+msgstr "Mit %(count)s Qualifizierten bräuchte Runde %(round)s Lobbys mit %(sizes)s Plätzen – unter dem Minimum von %(minimum)s. Ändere die Zahl der Aufsteiger pro Gruppe, die Lobbygrößen oder die Zahl der Qualifizierten."
+
+msgid "Qualification & release"
+msgstr "Qualifikation & Freigabe"
+
+msgid "Initial placement (round 1) · groups"
+msgstr "Erstplatzierung (Runde 1) · Gruppen"
+
+msgid "Fingerprint in the code %(code)s, current roster %(current)s."
+msgstr "Fingerabdruck im Code %(code)s, aktuelle Teilnehmerliste %(current)s."
+
+msgid "Seeding board"
+msgstr "Board"
+
+msgid "The bracket is generated again from %(code)s. The previous code %(old)s stays in the audit trail. Until you regenerate, a start uses the generated state."
+msgstr "Der Turnierbaum wird aus %(code)s neu erzeugt. Der bisherige Code %(old)s bleibt im Protokoll. Solange du nicht neu generierst, nutzt ein Start den generierten Stand."
+
+msgid "%(actor)s · %(time)s."
+msgstr "%(actor)s · %(time)s."
+
+msgid "The tournament has started."
+msgstr "Das Turnier ist gestartet."
+
+msgid "Round %(n)s is running."
+msgstr "Runde %(n)s läuft."
+
+msgid "Tier sum"
+msgstr "Summe"
+
+msgid "At"
+msgstr "Zeit"
+
+msgid "Move higher"
+msgstr "Nach oben"
+
+msgid "Move lower"
+msgstr "Nach unten"
+
+msgid "The playoff matches are generated. The leaderboard is locked."
+msgstr "Die Playoff-Partien sind erzeugt. Die Rangliste ist gesperrt."
+
+msgid "Trigger: automatic, as soon as nothing blocked any more."
+msgstr "Auslöser: automatisch, sobald kein Hindernis mehr bestand."
+
+msgid "Playoff seeding code %(code)s"
+msgstr "Setzcode Playoffs %(code)s"
+
+msgid "Group results locked"
+msgstr "Gruppenergebnisse gesperrt"
+
+msgid "Players notified"
+msgstr "Spieler benachrichtigt"
+
+msgid "Qualification closed by %(who)s · %(time)s."
+msgstr "Qualifikation abgeschlossen von %(who)s · %(time)s."
+
+msgid "New submissions are locked. Qualification and automatic release are running now."
+msgstr "Neue Einreichungen sind gesperrt. Qualifikation und automatische Freigabe laufen jetzt."
+
+msgid "New submissions are locked."
+msgstr "Neue Einreichungen sind gesperrt."
+
+msgid "Qualification closed: %(time)s"
+msgstr "Qualifikation abgeschlossen: %(time)s"
+
+msgid "Bracket generated with %(num)d match."
+msgid_plural "Bracket generated with %(num)d matches."
+msgstr[0] "Turnierbaum mit %(num)d Partie generiert."
+msgstr[1] "Turnierbaum mit %(num)d Partien generiert."
+
+msgid "Groups generated with %(num)d match."
+msgid_plural "Groups generated with %(num)d matches."
+msgstr[0] "Gruppen mit %(num)d Partie generiert."
+msgstr[1] "Gruppen mit %(num)d Partien generiert."
+
+msgid "%(num)d lobby generated."
+msgid_plural "%(num)d lobbies generated."
+msgstr[0] "%(num)d Lobby generiert."
+msgstr[1] "%(num)d Lobbys generiert."
+
+msgid "Round %(round)d: %(num)d lobby generated."
+msgid_plural "Round %(round)d: %(num)d lobbies generated."
+msgstr[0] "Runde %(round)d: %(num)d Lobby generiert."
+msgstr[1] "Runde %(round)d: %(num)d Lobbys generiert."
+
+msgid "Release & generation"
+msgstr "Freigabe & Generierung"
+
+msgid "Before the release you can adjust the playoff draft below."
+msgstr "Vor der Freigabe kannst du den Playoff-Entwurf unten anpassen."
+
+msgid "This setup stalls in a later round: its lobbies would fall below the minimum size. Change the number advancing per lobby or the lobby sizes."
+msgstr "Diese Einstellung bleibt in einer späteren Runde stecken: Die Lobbys wären kleiner als die Mindestgröße. Ändere die Zahl der Aufsteiger pro Gruppe oder die Lobbygrößen."
+
+msgid "Lobby sizes %(sizes)s are below the minimum of %(minimum)s."
+msgstr "Die Lobbygrößen %(sizes)s liegen unter dem Minimum von %(minimum)s."
+
+msgid "%(name)s: tier %(from)s → %(to)s, now seed %(place)s."
+msgstr "%(name)s: Stufe %(from)s → %(to)s, jetzt Setzplatz %(place)s."
+
+msgid "%(name)s is now seed %(place)s in tier %(tier)s."
+msgstr "%(name)s jetzt Setzplatz %(place)s in Stufe %(tier)s."
+
+msgid "No round-1 match has two players from the same group any more."
+msgstr "Keine Partie der Runde 1 hat mehr zwei Spieler aus derselben Gruppe."
+
+msgid "too few for double knockout (at least 4)"
+msgstr "zu wenig für Doppeltes K.-o. (mindestens 4)"
+
+msgid "At least 2 and at least the min. lobby size (%(min)s). The first phase ends with \"Close qualification\"."
+msgstr "Mindestens 2 und mindestens die min. Lobbygröße (%(min)s). Phase 1 endet über „Qualifikation abschließen“."
+
+msgid "Tie for the group win. It decides the playoff seeding; the orga sets the order."
+msgstr "Gleichstand um den Gruppensieg. Er entscheidet die Playoff-Setzung; die Orga legt die Reihenfolge fest."
+
+msgid "Orga actions · %(name)s"
+msgstr "Orga-Aktionen · %(name)s"
+
+msgid "M%(n)s"
+msgstr "M%(n)s"
+
+msgid "Roster %(before)s → %(after)s"
+msgstr "Teilnehmerliste %(before)s → %(after)s"
+
+msgid "Registration reopened"
+msgstr "Anmeldung wieder geöffnet"
+
+msgid "Removed"
+msgstr "Entfernt"
+
+msgid "(%(mode)s)"
+msgstr "(%(mode)s)"
+
+msgid "Code %(code)s"
+msgstr "Code %(code)s"
+
+msgid "%(unit_p)s %(a)s ↔ %(unit_q)s %(b)s"
+msgstr "%(unit_p)s %(a)s ↔ %(unit_q)s %(b)s"
+
+msgid "%(name)s: tier %(from)s → %(to)s"
+msgstr "%(name)s: Stufe %(from)s → %(to)s"
+
+msgid "%(name)s is now seed %(place)s in tier %(tier)s"
+msgstr "%(name)s jetzt Setzplatz %(place)s in Stufe %(tier)s"
+
+msgid "%(k)s layout correction dropped"
+msgid_plural "%(k)s layout corrections dropped"
+msgstr[0] "%(k)s Layout-Korrektur verworfen"
+msgstr[1] "%(k)s Layout-Korrekturen verworfen"
+
+msgid "%(names)s removed; tiers and order of the others kept"
+msgstr "%(names)s entfernt; Stufen und Reihenfolge der anderen behalten"
+
+msgid "From %(code)s (previously %(old)s)"
+msgstr "aus %(code)s (vorher %(old)s)"
+
+msgid "This is where \"Correct Result\" and \"Unconfirm Match\" used to be."
+msgstr "An dieser Stelle standen bisher „Ergebnis korrigieren“ und „Bestätigung aufheben“."
+
+msgid "Seeding draft"
+msgstr "Entwurf"
+
+msgid "Generated by System"
+msgstr "Generiert von System"
+
+msgid "Editable until the first result"
+msgstr "Bearbeitbar bis zum ersten Ergebnis"
+
+msgid "prefilled"
+msgstr "vorbelegt"
+
+msgid "%(n)s tier %(letter)s"
+msgstr "%(n)s Stufe %(letter)s"
+
+msgid "%(first)s–%(last)s tier %(letter)s"
+msgstr "%(first)s–%(last)s Stufe %(letter)s"
+
+msgid "From the leaderboard: places %(bands)s. A tie across a band edge would only be a hint here, not an obstacle."
+msgstr "Aus der Rangliste: Plätze %(bands)s. Ein Gleichstand über eine Bandgrenze wäre hier nur ein Hinweis, kein Hindernis."
+
+msgid "M%(n)s: %(a)s and %(b)s come from group %(group)s."
+msgstr "M%(n)s: %(a)s und %(b)s kommen aus Gruppe %(group)s."
+
+msgid "Higher score is better"
+msgstr "Höhere Punktzahl ist besser."
+
+msgid "Lower score is better"
+msgstr "Niedrigere Punktzahl ist besser."
+
+msgid "Registration opened"
+msgstr "Anmeldung geöffnet"
+
+msgid "Reopen qualification"
+msgstr "Qualifikation wieder öffnen"
+
+msgid "Reopen the qualification?"
+msgstr "Qualifikation wieder öffnen?"
+
+msgid "Scores can be submitted and corrected again. Closing it again determines the qualifiers anew."
+msgstr "Ergebnisse können wieder eingetragen und korrigiert werden. Beim erneuten Abschließen werden die Qualifizierten neu bestimmt."
+
+msgid "Reason for reopening"
+msgstr "Begründung für das Wiederöffnen"
+
+msgid "Qualification reopened."
+msgstr "Qualifikation wieder geöffnet."
+
+msgid "Qualification reopened"
+msgstr "Qualifikation wieder geöffnet"
+
+msgid "The qualification is not closed."
+msgstr "Die Qualifikation ist nicht abgeschlossen."
+
+msgid "The playoffs are released. Take the release back first."
+msgstr "Die Playoffs sind freigegeben. Nimm zuerst die Freigabe zurück."
+
+msgid "The qualification can only be reopened while the tournament is ongoing or paused."
+msgstr "Die Qualifikation kann nur wieder geöffnet werden, solange das Turnier läuft oder pausiert ist."
+
+msgid "A match already has a confirmed result. Take it back before you regenerate."
+msgstr "Eine Partie hat bereits ein bestätigtes Ergebnis. Nimm es zurück, bevor du neu generierst."
+
+msgid "Only the latest %(n)s entries are shown."
+msgstr "Nur die letzten %(n)s Einträge werden angezeigt."
+
+msgid "Readiness"
+msgstr "Bereitschaft"
+
+msgid "Not yet occupied"
+msgstr "Noch nicht besetzt"
+
+msgid "Partially ready"
+msgstr "Teilweise bereit"
+
+msgid "Both ready"
+msgstr "Beide bereit"
+
+msgid "Occupied since"
+msgstr "Besetzt seit"
+
+msgid "Ready since"
+msgstr "Bereit seit"
+
+msgid "Side A"
+msgstr "Seite A"
+
+msgid "Side B"
+msgstr "Seite B"
+
+msgid "I am ready"
+msgstr "Ich bin bereit"
+
+msgid "Ready (on behalf of this side)"
+msgstr "Bereit (für diese Seite)"
+
+msgid "Readiness cannot be changed right now."
+msgstr "Bereitschaft kann derzeit nicht geändert werden."
+
+msgid "Readiness claimed."
+msgstr "Bereitschaft gemeldet."
+
+msgid "Readiness revoked."
+msgstr "Bereitschaft widerrufen."
+
+msgid "Invalid match side."
+msgstr "Ungültige Match-Seite."
+
+# lan_tournament: match readiness and invitations
+msgid "Waiting for opponent"
+msgstr "Wartet auf Gegner"
+
+msgid "Side A ready"
+msgstr "Seite A bereit"
+
+msgid "Side B ready"
+msgstr "Seite B bereit"
+
+msgid "Side A not ready"
+msgstr "Seite A nicht bereit"
+
+msgid "Side B not ready"
+msgstr "Seite B nicht bereit"
+
+msgid "Not ready"
+msgstr "Nicht bereit"
+
+msgid "Tournament completed"
+msgstr "Turnier abgeschlossen"
+
+msgid "Tournament cancelled"
+msgstr "Turnier abgebrochen"
+
+msgid "Readiness is not available for this format."
+msgstr "Bereitschaft ist für dieses Format nicht verfügbar."
+
+msgid "Readiness is not available for this match format."
+msgstr "Bereitschaft ist für dieses Partieformat nicht verfügbar."
+
+msgid "Readiness unavailable for this format"
+msgstr "Bereitschaft für dieses Format nicht verfügbar"
+
+msgid "No matches with this readiness state."
+msgstr "Keine Partien mit diesem Bereitschaftsstatus."
+
+msgid "Match %(number)s"
+msgstr "Partie %(number)s"
+
+msgid "Match %(num)s"
+msgstr "Partie %(num)s"
+
+msgid "Match readiness"
+msgstr "Bereitschaft der Partien"
+
+msgid "Assignment does not indicate physical presence or that play has started."
+msgstr "Die Zuweisung sagt nichts über die Anwesenheit vor Ort aus und auch nicht, ob das Spiel begonnen hat."
+
+msgid "Originally occupied since"
+msgstr "Ursprünglich besetzt seit"
+
+msgid "Current pairing since"
+msgstr "Aktuelle Paarung seit"
+
+msgid "Side A ready since"
+msgstr "Seite A bereit seit"
+
+msgid "Side B ready since"
+msgstr "Seite B bereit seit"
+
+msgid "Tournament paused; readiness is read-only."
+msgstr "Das Turnier ist pausiert; die Bereitschaft ist schreibgeschützt."
+
+msgid "Tournament ended; readiness is read-only."
+msgstr "Das Turnier ist beendet; die Bereitschaft ist schreibgeschützt."
+
+msgid "This match is finished; readiness is read-only."
+msgstr "Diese Partie ist abgeschlossen; die Bereitschaft ist schreibgeschützt."
+
+msgid "Current pairing is unavailable; readiness is read-only."
+msgstr "Die aktuelle Paarung ist nicht verfügbar; die Bereitschaft ist schreibgeschützt."
+
+msgid "Side"
+msgstr "Seite"
+
+msgid "Pairing generation"
+msgstr "Paarungsgeneration"
+
+msgid "Readiness revision"
+msgstr "Bereitschaftsrevision"
+
+msgid "CSRF token"
+msgstr "CSRF-Token"
+
+msgid "Party does not belong to this tournament."
+msgstr "Die Party gehört nicht zu diesem Turnier."
+
+msgid "Team does not belong to this tournament."
+msgstr "Das Team gehört nicht zu diesem Turnier."
+
+msgid "csrf_invalid"
+msgstr "Das Sicherheits-Token ist ungültig oder abgelaufen. Lade die Seite neu und versuche es erneut."
+
+msgid "match_not_found"
+msgstr "Partie nicht gefunden."
+
+msgid "tournament_not_found"
+msgstr "Turnier nicht gefunden."
+
+msgid "tournament_not_ongoing"
+msgstr "Das Turnier läuft derzeit nicht."
+
+msgid "match_confirmed"
+msgstr "Partie ist bereits bestätigt."
+
+msgid "match_tournament_mismatch"
+msgstr "Die Partie gehört nicht zu diesem Turnier."
+
+msgid "match_requires_two_contestants"
+msgstr "Die Partie braucht genau zwei Teilnehmer."
+
+msgid "pairing_tournament_mismatch"
+msgstr "Die Paarung gehört nicht zu diesem Turnier."
+
+msgid "pairing_time_before_start"
+msgstr "Der Zeitpunkt liegt vor dem Beginn der aktuellen Paarung."
+
+msgid "invalid_match_side"
+msgstr "Ungültige Match-Seite."
+
+msgid "invalid_readiness_revision"
+msgstr "Ungültiger Bereitschaftsstand. Lade die Seite neu und versuche es erneut."
+
+msgid "readiness_subject_not_found"
+msgstr "Die Partie oder das Turnier existiert nicht mehr."
+
+msgid "readiness_format_unsupported"
+msgstr "Bereitschaft ist für dieses Partieformat nicht verfügbar."
+
+msgid "readiness_pairing_invalid"
+msgstr "Die aktuelle Paarung dieser Partie ist nicht gültig; die Bereitschaft kann nicht geändert werden."
+
+msgid "readiness_conflict"
+msgstr "Die Bereitschaft hat sich zwischenzeitlich geändert. Lade die Seite neu und versuche es erneut."
+
+msgid "readiness_revision_exhausted"
+msgstr "Die Bereitschaft dieser Partie kann nicht mehr geändert werden. Wende dich an die Orga."
+
+msgid "readiness_forbidden"
+msgstr "Du darfst die Bereitschaft für diese Seite nicht ändern."
+
+msgid "readiness_audit_failed"
+msgstr "Die Änderung der Bereitschaft konnte nicht protokolliert werden und wurde nicht gespeichert."
+
+msgid "readiness_dispatch_failed"
+msgstr "Die Änderung wurde gespeichert, aber nicht alle Benachrichtigungen konnten verarbeitet werden."
+
+msgid "invitation_dispatch_failed"
+msgstr "Die Einladungen konnten nicht versendet werden."
+
+msgid "invitation_record_failed"
+msgstr "Das Ergebnis des Einladungsversands konnte nicht gespeichert werden."
+
+msgid "invitation_not_found"
+msgstr "Einladung nicht gefunden."
+
+msgid "invitation_conflict"
+msgstr "Die Einladung wurde zwischenzeitlich geändert."
+
+msgid "invitation_lease_expired"
+msgstr "Die Bearbeitung der Einladung ist abgelaufen."
+
+msgid "invalid_invitation_status"
+msgstr "Ungültiger Einladungsstatus."
+
+msgid "recipient_not_on_unique_match_side"
+msgstr "Der Empfänger gehört nicht eindeutig zu einer Seite der Partie."
+
+msgid "email_config_missing"
+msgstr "Für diese Marke ist keine E-Mail-Absenderkonfiguration hinterlegt."
+
+msgid "email_address_missing"
+msgstr "Für diesen Benutzer ist keine E-Mail-Adresse hinterlegt."
+
+msgid "email_subject_snippet_missing"
+msgstr "Der Betreff der E-Mail-Vorlage fehlt."
+
+msgid "email_body_snippet_missing"
+msgstr "Der Text der E-Mail-Vorlage fehlt."
+
+msgid "email_footer_missing"
+msgstr "Die Fußzeile der E-Mail fehlt."
+
+msgid "email_template_formatting_failed"
+msgstr "Die E-Mail-Vorlage konnte nicht ausgefüllt werden."
+
+msgid "Open (no readiness)"
+msgstr "Offen (ohne Bereitschaft)"
+
+msgid "Finished"
+msgstr "Beendet"
+
+msgid "I am not ready"
+msgstr "Ich bin nicht bereit"
+
+msgid "Not ready (on behalf of this side)"
+msgstr "Nicht bereit (für diese Seite)"
+
+msgid "Filter matches"
+msgstr "Partien filtern"
+
+msgid "Free win: advances without an opponent."
+msgstr "Freilos: rückt ohne Gegner weiter."
+
+msgid "Bracket not yet generated."
+msgstr "Turnierbaum noch nicht generiert."
+
+msgid "Losers Bracket"
+msgstr "Verliererrunde"
+
+msgid "Winners Bracket"
+msgstr "Gewinnerrunde"
+
+msgid "Quarter-Finals"
+msgstr "Viertelfinale"
+
+msgid "Semi-Finals"
+msgstr "Halbfinale"
+
+msgid "Rounds"
+msgstr "Runden"
+
+msgid "No confirmed matches yet."
+msgstr "Noch keine bestätigten Partien."
+
+msgid "No scores submitted yet."
+msgstr "Noch keine Ergebnisse eingetragen."
+
+msgid "No FFA results yet."
+msgstr "Noch keine FFA-Ergebnisse."
+
+msgid "Per-round breakdown"
+msgstr "Aufschlüsselung nach Runden"
+
+msgid "Score For"
+msgstr "Punkte erzielt"
+
+msgid "Score Against"
+msgstr "Punkte kassiert"
+
+msgid "Score Difference"
+msgstr "Punktdifferenz"
+
+msgid "SF"
+msgstr "+P"
+
+msgid "SA"
+msgstr "−P"
+
+msgid "SD"
+msgstr "Diff."
+
+msgid "P"
+msgstr "Pkt."
+
+msgid "invalid_dashboard_yellow_minutes"
+msgstr ""
+"Die Gelb-Schwelle muss eine ganze Zahl von Minuten zwischen 1 und 1440 sein."
+
+msgid "invalid_dashboard_red_minutes"
+msgstr ""
+"Die Rot-Schwelle muss eine ganze Zahl von Minuten zwischen 1 und 1440 sein."
+
+msgid "invalid_dashboard_threshold_order"
+msgstr "Die Gelb-Schwelle muss kleiner als die Rot-Schwelle sein."
+
+msgid "invalid_dashboard_poll_seconds"
+msgstr ""
+"Das Aktualisierungsintervall muss eine ganze Zahl von Sekunden zwischen 5 "
+"und 300 sein."
+
+msgid "invalid_dashboard_page_size"
+msgstr "Die Seitengröße muss eine ganze Zahl zwischen 1 und 100 sein."
+
+msgid "unsupported_started_creation"
+msgstr ""
+"Ein Turnier kann nicht in einem bereits gestarteten Status (Laufend, "
+"Pausiert, Abgeschlossen) angelegt werden. Lege es zuerst an und starte es "
+"dann regulär."
+
+msgid "unsupported_status_transition"
+msgstr ""
+"Dieser Statuswechsel wird von der Zeiterfassung nicht unterstützt: In den "
+"Status „Laufend“ kann ein Turnier nur aus „Anmeldung geschlossen“, "
+"„Pausiert“ oder „Abgeschlossen“ wechseln."
+
+msgid "Comment (optional)"
+msgstr "Kommentar (optional)"
+
+msgid ""
+"Comment is too long: %(count)d of at most 500 characters. Nothing was saved."
+msgstr ""
+"Kommentar ist zu lang: %(count)d von höchstens 500 Zeichen. Nichts wurde "
+"gespeichert."
+
+msgid ""
+"Comment contains characters that are not allowed in plain text. Nothing was "
+"saved."
+msgstr ""
+"Der Kommentar enthält Zeichen, die in reinem Text nicht erlaubt sind. Nichts "
+"wurde gespeichert."
+
+msgid ""
+"The form check has expired. Please reload the page; your draft stays "
+"visible."
+msgstr ""
+"Die Formularprüfung ist abgelaufen. Bitte die Seite neu laden; dein Entwurf "
+"bleibt sichtbar."
+
+msgid "Revision"
+msgstr "Versionsstand"
+
+msgid "Episode"
+msgstr "Episode"
+
+msgid "Return target"
+msgstr "Rücksprungziel"
+
+msgid "Pin state"
+msgstr "Pin-Zustand"
+
+msgid "Orga dashboard"
+msgstr "Orga-Dashboard"
+
+msgid "Dashboard scope"
+msgstr "Umfang"
+
+msgid "Assigned tournaments"
+msgstr "Zugewiesene Turniere"
+
+msgid "All tournaments of this party"
+msgstr "Alle Turniere dieser Party"
+
+msgid "Apply scope"
+msgstr "Umfang anwenden"
+
+msgid "Fixed for site orgas"
+msgstr "Fest für Site-Orgas"
+
+msgid "As of"
+msgstr "Stand"
+
+msgid "Refresh now"
+msgstr "Jetzt aktualisieren"
+
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+msgid "Refreshes automatically every %(seconds)d s"
+msgstr "Automatisch alle %(seconds)d s"
+
+msgid "Refreshing…"
+msgstr "Wird aktualisiert…"
+
+msgid "Automatic refresh paused while a form is being edited"
+msgstr "Automatische Aktualisierung angehalten, solange ein Formular bearbeitet wird"
+
+msgid "Paused while the tab is in the background"
+msgstr "Angehalten, solange der Tab im Hintergrund ist"
+
+msgid "Refresh failed – the data shown is out of date."
+msgstr "Aktualisierung fehlgeschlagen – angezeigte Daten sind veraltet."
+
+msgid "Refresh stopped"
+msgstr "Aktualisierung gestoppt"
+
+msgid "Without JavaScript: manual refresh only"
+msgstr "Ohne JavaScript: nur manuelle Aktualisierung"
+
+msgid "(%(minutes)d min ago)"
+msgstr "(vor %(minutes)d min)"
+
+msgid "Refreshed, as of %(time)s"
+msgstr "Aktualisiert, Stand %(time)s"
+
+msgid "As of %(time)s. Tiers and times may have changed since. Actions are checked by the server."
+msgstr "Stand %(time)s. Stufen und Zeiten können inzwischen anders sein. Aktionen werden vom Server geprüft."
+
+msgid "Keep the draft and refresh the list?"
+msgstr "Entwurf behalten und Liste aktualisieren?"
+
+msgid "Your session has expired. Refreshing was stopped."
+msgstr "Deine Sitzung ist abgelaufen. Die Aktualisierung wurde gestoppt."
+
+msgid "The list was hidden. After signing in you return to the same view."
+msgstr "Die Liste wurde ausgeblendet. Nach dem Anmelden kommst du zu derselben Ansicht zurück."
+
+msgid "Sign in"
+msgstr "Anmelden"
+
+msgid "No access any more. Refreshing was stopped."
+msgstr "Kein Zugriff mehr. Die Aktualisierung wurde gestoppt."
+
+msgid "You can no longer see the orga dashboard. Contact the tournament team with any questions."
+msgstr "Du kannst das Orga-Dashboard nicht mehr sehen. Wende dich bei Fragen an die Turnierleitung."
+
+msgid "To the tournament overview"
+msgstr "Zur Turnierübersicht"
+
+msgid "Unsent draft"
+msgstr "Nicht gesendeter Entwurf"
+
+msgid "Your comment was not sent. Copy it if you need it; it is discarded when you leave the page."
+msgstr "Dein Kommentar wurde nicht gesendet. Kopiere ihn bei Bedarf; er wird beim Verlassen der Seite verworfen."
+
+msgid "Draft (read only)"
+msgstr "Entwurf (nur lesen)"
+
+msgid "%(match)s is no longer due (confirmed) and was removed."
+msgstr "%(match)s ist nicht mehr fällig (bestätigt) und wurde entfernt."
+
+msgid "Focus is on the next match."
+msgstr "Der Fokus liegt auf der nächsten Begegnung."
+
+msgid "Due matches by tier"
+msgstr "Aktuell fällig nach Stufe"
+
+msgid "· whole scope, independent of filters and page"
+msgstr "· gesamter Umfang, unabhängig von Filtern und Seite"
+
+msgid "Long delay"
+msgstr "Lange Verzögerung"
+
+msgid "Check delay"
+msgstr "Verzögerung prüfen"
+
+msgid "Below warning threshold"
+msgstr "Unter Warnschwelle"
+
+msgid "from %(minutes)d min"
+msgstr "ab %(minutes)d min"
+
+msgid "%(low)d–%(high)d min"
+msgstr "%(low)d–%(high)d min"
+
+msgid "under %(minutes)d min"
+msgstr "unter %(minutes)d min"
+
+msgid "%(minutes)d min"
+msgstr "%(minutes)d min"
+
+msgid "under 1 min"
+msgstr "unter 1 min"
+
+msgid "%(hours)d h %(minutes)02d min"
+msgstr "%(hours)d h %(minutes)02d min"
+
+msgid "Filter the list to this tier"
+msgstr "Liste auf diese Stufe filtern"
+
+msgid "Remove the filter, show all matches"
+msgstr "Filter aufheben, alle Begegnungen zeigen"
+
+msgid "Due now"
+msgstr "Aktuell fällig"
+
+msgid "Upcoming matches"
+msgstr "Kommende Begegnungen"
+
+msgid "All matches"
+msgstr "Alle Begegnungen"
+
+msgid "Filter dashboard matches"
+msgstr "Begegnungen filtern"
+
+msgid "State"
+msgstr "Zustand"
+
+msgid "Sort order"
+msgstr "Sortierung"
+
+msgid "All assigned tournaments"
+msgstr "Alle zugewiesenen Turniere"
+
+msgid "All states"
+msgstr "Alle Zustände"
+
+msgid "Tier: %(tier)s"
+msgstr "Stufe: %(tier)s"
+
+msgid "Nobody ready"
+msgstr "Niemand bereit"
+
+msgid "One side ready"
+msgstr "Eine Seite bereit"
+
+msgid "Readiness not available"
+msgstr "Bereitschaft nicht verfügbar"
+
+msgid "With conflict"
+msgstr "Mit Konflikt"
+
+msgid "Review open"
+msgstr "Überprüfung offen"
+
+msgid "Pinned"
+msgstr "Angepinnt"
+
+msgid "Urgency"
+msgstr "Dringlichkeit"
+
+msgid "Total active wait"
+msgstr "Aktive Wartezeit gesamt"
+
+msgid "Apply filters"
+msgstr "Anwenden"
+
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+msgid "Applied filters"
+msgstr "Angewendet"
+
+msgid "Sort: %(sort)s"
+msgstr "Sortierung: %(sort)s"
+
+msgid "Part of the query was invalid and was not applied."
+msgstr "Ein Teil der Abfrage war ungültig und wurde nicht angewendet."
+
+msgid "This value is invalid and was not applied."
+msgstr "Dieser Wert ist ungültig und wurde nicht angewendet."
+
+msgid "This tournament is not available"
+msgstr "Dieses Turnier ist nicht verfügbar"
+
+msgid "%(field)s “%(value)s” does not exist. The list is shown without this value."
+msgstr "%(field)s „%(value)s“ gibt es nicht. Angezeigt wird die Liste ohne diesen Wert."
+
+msgid "Tournament “%(value)s” is not available. The list is shown without this value."
+msgstr "Turnier „%(value)s“ ist nicht verfügbar. Angezeigt wird die Liste ohne diesen Wert."
+
+msgid "Page %(page)d of %(pages)d"
+msgstr "Seite %(page)d von %(pages)d"
+
+msgid "Page %(page)d no longer exists"
+msgstr "Seite %(page)d gibt es nicht mehr"
+
+msgid "‹ Previous"
+msgstr "‹ Vorherige"
+
+msgid "Next ›"
+msgstr "Nächste ›"
+
+msgid "Knockout"
+msgstr "K.-o."
+
+msgid "Round robin"
+msgstr "Jeder gegen jeden"
+
+msgid "Free for all"
+msgstr "Free-for-all"
+
+msgid "Game unknown"
+msgstr "Spiel unbekannt"
+
+msgid "against"
+msgstr "gegen"
+
+msgid "Opponent still open"
+msgstr "Gegner noch offen"
+
+msgid "no opponent (bye)"
+msgstr "kein Gegner (Freilos)"
+
+msgid "Participants in %(lobby)s"
+msgstr "Teilnehmende in %(lobby)s"
+
+msgid "Responsible"
+msgstr "Zuständig"
+
+msgid "No orga assigned"
+msgstr "Keine Orga hinterlegt"
+
+msgid "Game %(num)d"
+msgstr "Spiel %(num)d"
+
+msgid "Winners bracket"
+msgstr "Gewinnerrunde"
+
+msgid "Losers bracket"
+msgstr "Verliererrunde"
+
+msgid "Grand final"
+msgstr "Großes Finale"
+
+msgid "Third place"
+msgstr "Spiel um Platz 3"
+
+msgid "Winners pool"
+msgstr "Gewinner-Pool"
+
+msgid "Losers pool"
+msgstr "Verlierer-Pool"
+
+msgid "Not available (lobby format)"
+msgstr "Nicht verfügbar (Lobby-Format)"
+
+msgid "Not available"
+msgstr "Nicht verfügbar"
+
+msgid "%(side)s ready since %(time)s"
+msgstr "%(side)s bereit seit %(time)s"
+
+msgid "%(side)s not ready"
+msgstr "%(side)s nicht bereit"
+
+msgid "Alert interval"
+msgstr "Alarmintervall"
+
+msgid "Alert interval, frozen"
+msgstr "Alarmintervall, eingefroren"
+
+msgid "Wait time frozen"
+msgstr "Wartezeit eingefroren"
+
+msgid "Upcoming"
+msgstr "Kommend"
+
+msgid "Not due yet · no tier"
+msgstr "Noch nicht fällig · keine Stufe"
+
+msgid "Incomplete"
+msgstr "Unvollständig"
+
+msgid "Opponent open · not playable"
+msgstr "Gegner offen · nicht spielbar"
+
+msgid "No match needed"
+msgstr "Kein Spiel nötig"
+
+msgid "Waiting for lobby"
+msgstr "Wartet auf Lobby"
+
+msgid "Lobby not complete yet"
+msgstr "Lobby noch nicht vollständig"
+
+msgid "Confirmed · no actions"
+msgstr "Bestätigt · keine Aktionen"
+
+msgid "Time unknown"
+msgstr "Zeit unbekannt"
+
+msgid "No tier without a time base"
+msgstr "Keine Stufe ohne Zeitbasis"
+
+msgid "Due since (this episode)"
+msgstr "Fällig seit (diese Episode)"
+
+msgid "Last match change"
+msgstr "Letzte Match-Änderung"
+
+msgid "%(time)s · age %(age)s"
+msgstr "%(time)s · Alter %(age)s"
+
+msgid "%(duration)s, frozen"
+msgstr "%(duration)s, eingefroren"
+
+msgid "Not due yet"
+msgstr "Noch nicht fällig"
+
+msgid "%(duration)s (until confirmation)"
+msgstr "%(duration)s (bis Bestätigung)"
+
+msgid "Historical time unknown"
+msgstr "Historischer Zeitpunkt unbekannt"
+
+msgid "Pinned by %(actor)s at %(time)s"
+msgstr "Angepinnt von %(actor)s um %(time)s"
+
+msgid "Conflict"
+msgstr "Konflikt"
+
+msgid "Review: not available"
+msgstr "Überprüfung: nicht verfügbar"
+
+msgid "New episode since %(time)s"
+msgstr "Neue Episode seit %(time)s"
+
+msgid "(member of %(team)s)"
+msgstr "(Mitglied von %(team)s)"
+
+msgid "is needed in another match at the same time:"
+msgstr "ist gleichzeitig in einer anderen Begegnung benötigt:"
+
+msgid "is needed in a match outside your tournaments at the same time."
+msgstr "wird gleichzeitig in einer Begegnung außerhalb deiner Turniere benötigt."
+
+msgid "as member of %(team)s"
+msgstr "als Mitglied von %(team)s"
+
+msgid "To the match"
+msgstr "Zur Begegnung"
+
+msgid "In this list: page %(page)d"
+msgstr "In dieser Liste: Seite %(page)d"
+
+msgid "Log a check…"
+msgstr "Prüfung erfassen…"
+
+msgid "Check again"
+msgstr "Nochmals prüfen"
+
+msgid "Record the check"
+msgstr "Prüfung festhalten"
+
+msgid "Delay checked – record it"
+msgstr "Verzögerung geprüft – festhalten"
+
+msgid "Delay checked again – record it"
+msgstr "Erneute Verzögerung geprüft – festhalten"
+
+msgid "Checks start at %(minutes)d min of alert interval."
+msgstr "Prüfen ab %(minutes)d min Alarmintervall."
+
+msgid "Just checked. Again from %(minutes)d min of alert interval."
+msgstr "Gerade geprüft. Erneut ab %(minutes)d min Alarmintervall."
+
+msgid "Paused – checking not possible."
+msgstr "Pausiert – Prüfen nicht möglich."
+
+msgid "Not due – no checking."
+msgstr "Nicht fällig – kein Prüfen."
+
+msgid "No time base, no checking."
+msgstr "Ohne Zeitbasis kein Prüfen."
+
+msgid "Completed – no actions."
+msgstr "Abgeschlossen – keine Aktionen."
+
+msgid "Records that you have checked the delay. Only resets the alert interval, not the total wait. Visible to all orgas of this tournament, not to players."
+msgstr "Hält fest, dass du die Verzögerung geprüft hast. Setzt nur das Alarmintervall zurück, nicht die gesamte Wartezeit. Sichtbar für alle Orgas dieses Turniers, nicht für Spielende."
+
+msgid "%(count)d / %(max)d characters · text only"
+msgstr "%(count)d / %(max)d Zeichen · nur Text"
+
+msgid "Saving…"
+msgstr "Wird gespeichert…"
+
+msgid "Check recorded (server time %(time)s). The alert interval restarts; total wait unchanged at %(wait)s."
+msgstr "Prüfung festgehalten (Server-Stand %(time)s). Alarmintervall läuft neu; Wartezeit gesamt unverändert %(wait)s."
+
+msgid "%(actor)s already recorded this delay at %(time)s. Your draft is kept below and was not sent."
+msgstr "%(actor)s hat diese Verzögerung um %(time)s bereits festgehalten. Dein Entwurf ist unten erhalten und wurde nicht gesendet."
+
+msgid "Refresh now · keep draft"
+msgstr "Jetzt aktualisieren · Entwurf behalten"
+
+msgid "Not recorded: %(reason)s"
+msgstr "Nicht festgehalten: %(reason)s"
+
+msgid "The row now shows the server state. Your draft stays available for copying."
+msgstr "Die Zeile zeigt jetzt den Server-Stand. Dein Entwurf bleibt zum Kopieren erhalten."
+
+msgid "Check recorded: %(match)s."
+msgstr "Prüfung festgehalten: %(match)s."
+
+msgid "As of %(time)s. The alert interval restarts."
+msgstr "Stand %(time)s. Alarmintervall läuft neu."
+
+msgid "Check recorded."
+msgstr "Prüfung festgehalten."
+
+msgid "Last checked by %(actor)s at %(time)s"
+msgstr "Zuletzt geprüft von %(actor)s um %(time)s"
+
+msgid "Delay again – check once more"
+msgstr "Erneute Verzögerung – nochmals prüfen"
+
+msgid "Show recent checks"
+msgstr "Letzte Prüfungen anzeigen"
+
+msgid "Hide recent checks"
+msgstr "Letzte Prüfungen ausblenden"
+
+msgid "(%(count)d in this episode)"
+msgstr "(%(count)d in dieser Episode)"
+
+msgid "no comment"
+msgstr "ohne Kommentar"
+
+msgid "Pin for the orga team"
+msgstr "Für das Orga-Team anpinnen"
+
+msgid "Remove pin"
+msgstr "Pin entfernen"
+
+msgid "Pinning…"
+msgstr "Wird angepinnt…"
+
+msgid "Removing…"
+msgstr "Wird entfernt…"
+
+msgid "Pin removed."
+msgstr "Pin entfernt."
+
+msgid "The state has changed. Please refresh and try again."
+msgstr "Der Stand hat sich geändert. Bitte aktualisieren und erneut versuchen."
+
+msgid "Pin not saved – connection failed. Try again."
+msgstr "Pin nicht gespeichert – Verbindung fehlgeschlagen. Erneut versuchen."
+
+msgid "You have no tournaments assigned at this party."
+msgstr "Dir sind auf dieser Party keine Turniere zugewiesen."
+
+msgid "As an administrator you can view all tournaments of this party."
+msgstr "Als Administrator kannst du alle Turniere dieser Party ansehen."
+
+msgid "Show all tournaments of this party"
+msgstr "Alle Turniere dieser Party anzeigen"
+
+msgid "To be assigned a tournament, the tournament team has to enter you as orga."
+msgstr "Wenn du ein Turnier betreuen sollst, muss dich die Turnierleitung als Orga eintragen."
+
+msgid "No match is due right now."
+msgstr "Gerade ist keine Begegnung fällig."
+
+msgid "No playable match is waiting in your tournaments at the moment."
+msgstr "In deinen Turnieren wartet derzeit keine spielbare Begegnung."
+
+msgid "Show upcoming matches"
+msgstr "Kommende Begegnungen anzeigen"
+
+msgid "No match is due at the moment."
+msgstr "Keine Begegnung ist aktuell fällig."
+
+msgid "Show all matches"
+msgstr "Alle Begegnungen anzeigen"
+
+msgid "No match fits these filters."
+msgstr "Keine Begegnung passt zu diesen Filtern."
+
+msgid "Reset filters"
+msgstr "Filter zurücksetzen"
+
+msgid "Page %(page)d is empty now."
+msgstr "Seite %(page)d ist jetzt leer."
+
+msgid "Matches have been confirmed since your last refresh."
+msgstr "Seit deinem letzten Stand sind Begegnungen bestätigt worden."
+
+msgid "To page 1"
+msgstr "Zu Seite 1"
+
+msgid "%(tournament)s · %(game)s"
+msgstr "%(tournament)s · %(game)s"
+
+msgid "Page %(page)d"
+msgstr "Seite %(page)d"
+
+msgid "Highscore tournament with a plain leaderboard – there are no matches and no readiness. Playoffs would appear in their actual format."
+msgstr "Highscore-Turnier mit reiner Rangliste – es gibt keine Begegnungen und keine Bereitschaft. Playoffs würden im tatsächlichen Format erscheinen."
+
+msgid "Open leaderboard"
+msgstr "Rangliste öffnen"
+
+msgid "Round %(round)d of %(group)s is still open. Future match, so no conflict."
+msgstr "Runde %(round)d der %(group)s ist noch offen. Künftige Begegnung, daher kein Konflikt."
+
+msgid "Round %(round)d is still open. Future match, so no conflict."
+msgstr "Runde %(round)d ist noch offen. Künftige Begegnung, daher kein Konflikt."
+
+msgid "%(name)s advances without a match."
+msgstr "%(name)s rückt ohne Spiel weiter."
+
+msgid "%(filled)d of %(size)d places filled."
+msgstr "%(filled)d von %(size)d Plätzen besetzt."
+
+msgid "The lobby is only created completely after round %(round)d."
+msgstr "Die Lobby wird erst nach Runde %(round)d vollständig erzeugt."
+
+msgid "Result %(score)s confirmed at %(time)s."
+msgstr "Ergebnis %(score)s bestätigt um %(time)s."
+
+msgid "Result %(score)s confirmed."
+msgstr "Ergebnis %(score)s bestätigt."
+
+msgid "The result was corrected and reopened at %(time)s. Earlier checks belong to the previous episode and do not apply here."
+msgstr "Ergebnis wurde um %(time)s korrigiert und wieder geöffnet. Frühere Prüfungen gehören zur vorherigen Episode und gelten hier nicht."
+
+msgid "The result was corrected and reopened. Earlier checks belong to the previous episode and do not apply here."
+msgstr "Ergebnis wurde korrigiert und wieder geöffnet. Frühere Prüfungen gehören zur vorherigen Episode und gelten hier nicht."
+
+msgid "This match is not available."
+msgstr "Diese Begegnung ist nicht verfügbar."
+
+msgid "It does not exist or you cannot see it."
+msgstr "Sie existiert nicht oder du kannst sie nicht sehen."
+
+msgid "Back to the orga dashboard"
+msgstr "Zurück zum Orga-Dashboard"
+
+msgid "← Back to the orga dashboard"
+msgstr "← Zurück zum Orga-Dashboard"
+
+msgid "Deleted orga"
+msgstr "Gelöschte Orga"
+
+msgid "dashboard_unauthenticated"
+msgstr "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an."
+
+msgid "dashboard_forbidden"
+msgstr "Du hast keinen Zugriff auf das Orga-Dashboard dieser Party."
+
+msgid "dashboard_query_invalid"
+msgstr "Die Abfrage des Orga-Dashboards ist ungültig."
+
+msgid "dashboard_match_not_found"
+msgstr "Dieses Spiel wurde nicht gefunden."
+
+msgid "dashboard_match_terminal"
+msgstr "Dieses Spiel ist abgeschlossen und kann nicht mehr angepinnt werden."
+
+msgid "dashboard_pin_conflict"
+msgstr "Der Pin wurde inzwischen geändert. Bitte lade die Ansicht neu und versuche es erneut."
+
+msgid "dashboard_thresholds_stale"
+msgstr "Die Schwellenwerte wurden inzwischen geändert. Lade die Seite neu und versuche es erneut."
+
+msgid "lobby_not_free_for_all"
+msgstr "Diese Lobby gehört nicht zu einer Free-for-All-Phase."
+
+msgid "lobby_roster_incomplete"
+msgstr "Die Lobby ist noch nicht vollständig besetzt."
+
+msgid "dashboard_ack_conflict"
+msgstr "Der Stand hat sich geändert. Bitte aktualisieren und erneut prüfen."
+
+msgid "dashboard_ack_comment_invalid"
+msgstr "Der Kommentar ist ungültig: höchstens 500 Zeichen, nur Text."
+
+msgid "dashboard_ack_terminal"
+msgstr "Die Begegnung ist abgeschlossen."
+
+msgid "dashboard_ack_paused"
+msgstr "Das Turnier ist pausiert."
+
+msgid "dashboard_ack_not_due"
+msgstr "Die Begegnung ist derzeit nicht fällig."
+
+msgid "dashboard_ack_clock_unknown"
+msgstr "Für dieses Turnier ist keine aktive Zeit bekannt."
+
+msgid "dashboard_ack_below_threshold"
+msgstr "Die Verzögerung hat die Schwelle noch nicht erreicht."
+
+msgid "dashboard_ack_recently_acknowledged"
+msgstr "Die Verzögerung wurde bereits geprüft. Das Alarmintervall läuft noch."
+
+msgid "%(count)d match"
+msgid_plural "%(count)d matches"
+msgstr[0] "%(count)d Begegnung"
+msgstr[1] "%(count)d Begegnungen"
+
+msgid "%(count)d match: %(tier)s (%(range)s)."
+msgid_plural "%(count)d matches: %(tier)s (%(range)s)."
+msgstr[0] "%(count)d Begegnung: %(tier)s (%(range)s)."
+msgstr[1] "%(count)d Begegnungen: %(tier)s (%(range)s)."
+
+msgid "%(count)d participant"
+msgid_plural "%(count)d participants"
+msgstr[0] "%(count)d teilnehmende Person"
+msgstr[1] "%(count)d Teilnehmende"
+
+msgid "There is only %(count)d page left."
+msgid_plural "There are only %(count)d pages left."
+msgstr[0] "Es gibt nur noch %(count)d Seite."
+msgstr[1] "Es gibt nur noch %(count)d Seiten."
+
+msgid "%(count)d match in your tournaments has no current demand: %(paused)d paused, %(pre_start)d before the tournament start, %(partial)d incomplete."
+msgid_plural "%(count)d matches in your tournaments have no current demand: %(paused)d paused, %(pre_start)d before the tournament start, %(partial)d incomplete."
+msgstr[0] "%(count)d Begegnung in deinen Turnieren hat keinen aktuellen Bedarf: %(paused)d pausiert, %(pre_start)d vor dem Turnierstart, %(partial)d unvollständig."
+msgstr[1] "%(count)d Begegnungen in deinen Turnieren haben keinen aktuellen Bedarf: %(paused)d pausiert, %(pre_start)d vor dem Turnierstart, %(partial)d unvollständig."
+
+msgid "%(filled)d place filled."
+msgid_plural "%(filled)d places filled."
+msgstr[0] "%(filled)d Platz besetzt."
+msgstr[1] "%(filled)d Plätze besetzt."
+
+msgid "Match pinned for the orga team."
+msgstr "Begegnung für das Orga-Team angepinnt."
+
+msgid "Orga dashboard: warning thresholds"
+msgstr "Orga-Dashboard: Warnschwellen"
+
+msgid "Applies to all tournaments of this party."
+msgstr "Gilt für alle Turniere dieser Party."
+
+msgid "Yellow from (minutes)"
+msgstr "Gelb ab (Minuten)"
+
+msgid "Red from (minutes)"
+msgstr "Rot ab (Minuten)"
+
+msgid "Reset to default"
+msgstr "Auf Standard zurücksetzen"
+
+msgid "Installation default: %(yellow)d/%(red)d min"
+msgstr "Standard der Installation: %(yellow)d/%(red)d min"
+
+msgid "Set for this party by %(actor)s on %(date)s"
+msgstr "Für diese Party gesetzt von %(actor)s am %(date)s"
+
+msgid "Yellow must be at least 1 minute."
+msgstr "Gelb muss mindestens 1 Minute sein."
+
+msgid "Red must be greater than yellow."
+msgstr "Rot muss größer als Gelb sein."
+
+msgid "At most 1440 minutes."
+msgstr "Höchstens 1440 Minuten."
+
+msgid "The thresholds were changed in the meantime. Please reload."
+msgstr "Die Schwellen wurden inzwischen geändert. Bitte neu laden."
+
+msgid "The dashboard thresholds were saved."
+msgstr "Die Warnschwellen wurden gespeichert."
+
+msgid "The dashboard thresholds were reset to the default."
+msgstr "Die Warnschwellen wurden auf den Standard zurückgesetzt."
+
+msgid "only for orgas"
+msgstr "nur für Orgas"
+
+msgid "Filtered to %(tier)s: %(count)s."
+msgstr "Gefiltert auf %(tier)s: %(count)s."
+
+msgid "Filter removed. %(count)s."
+msgstr "Filter aufgehoben. %(count)s."
+
+msgid "Check not saved – connection failed. Try again."
+msgstr "Prüfung nicht gespeichert – Verbindung fehlgeschlagen. Erneut versuchen."
+
+msgid "Green does not mean ready to play. Readiness is shown separately."
+msgstr "Grün bedeutet nicht spielbereit. Bereitschaft steht separat."
+
+msgid "Not confirmed yet."
+msgstr "Noch nicht bestätigt."
+
+msgid "Pinned (server time %(server)s)"
+msgstr "Angepinnt (Server-Stand %(server)s)"
+
+msgid "What is waiting right now – across all your tournaments."
+msgstr "Was gerade wartet – über alle deine Turniere."
+
+# lan_tournament: F-01 categories
+msgid "Tournament category"
+msgstr "Turnierkategorie"
+
+msgid "Main tournaments"
+msgstr "Hauptturniere"
+
+msgid "Fun tournaments"
+msgstr "Neben-/Funturniere"
+
+msgid "Stage / Offline"
+msgstr "Bühne / Offline"
+
+msgid "User Organized"
+msgstr "User Organized"
+
+msgid "Please choose a valid tournament category."
+msgstr "Bitte wähle eine gültige Turnierkategorie."
+
+msgid "The file is larger than %(max)s KiB."
+msgstr "Die Datei ist größer als %(max)s KiB."
+
+msgid "The file is not UTF-8 text."
+msgstr "Die Datei ist kein UTF-8-Text."
+
+msgid "The file is not valid JSON."
+msgstr "Die Datei ist kein gültiges JSON."
+
+msgid "The key \"%(key)s\" appears more than once."
+msgstr "Der Schlüssel „%(key)s“ kommt mehrfach vor."
+
+msgid "Expected a JSON object."
+msgstr "Erwartet wird ein JSON-Objekt."
+
+msgid "This is not a tournament configuration file."
+msgstr "Das ist keine Turnier-Konfigurationsdatei."
+
+msgid "Unsupported file version. This instance reads version %(supported)s."
+msgstr "Nicht unterstützte Dateiversion. Diese Instanz liest Version %(supported)s."
+
+msgid "Unknown key \"%(key)s\"."
+msgstr "Unbekannter Schlüssel „%(key)s“."
+
+msgid "This key is missing."
+msgstr "Dieser Schlüssel fehlt."
+
+msgid "Expected text."
+msgstr "Erwartet wird Text."
+
+msgid "Expected text or null."
+msgstr "Erwartet wird Text oder null."
+
+msgid "Expected a whole number or null."
+msgstr "Erwartet wird eine ganze Zahl oder null."
+
+msgid "Expected true or false."
+msgstr "Erwartet wird true oder false."
+
+msgid "Expected a list of whole numbers or null."
+msgstr "Erwartet wird eine Liste ganzer Zahlen oder null."
+
+msgid "Expected an ISO 8601 time with a UTC offset, e.g. 2026-10-09T18:00:00Z."
+msgstr "Erwartet wird eine ISO-8601-Zeit mit UTC-Versatz, z. B. 2026-10-09T18:00:00Z."
+
+msgid "The text contains a character that cannot be stored (NUL or an unpaired surrogate)."
+msgstr "Der Text enthält ein Zeichen, das nicht gespeichert werden kann (NUL oder ein einzelnes Surrogat)."
+
+msgid "Configuration file"
+msgstr "Konfigurationsdatei"
+
+msgid "Import tournament"
+msgstr "Turnier importieren"
+
+msgid "Check file"
+msgstr "Datei prüfen"
+
+msgid "JSON file, at most %(size)s KiB."
+msgstr "JSON-Datei, höchstens %(size)s KiB."
+
+msgid "Only the first %(count)s problems are shown."
+msgstr "Nur die ersten %(count)s Probleme werden angezeigt."
+
+msgid "The file is valid. Check the settings, then create the tournament."
+msgstr "Die Datei ist gültig. Prüfe die Einstellungen und lege dann das Turnier an."
+
+msgid "Check another file"
+msgstr "Andere Datei prüfen"
+
+msgid "Please choose a configuration file."
+msgstr "Bitte wähle eine Konfigurationsdatei aus."
+
+msgid "Tournament \"%(name)s\" has been imported as a draft."
+msgstr "Das Turnier „%(name)s“ wurde als Entwurf importiert."
+
+msgid "Export configuration"
+msgstr "Konfiguration exportieren"
+
+msgid "Fewer than the smallest group. Groups × qualifiers: at least 2. Double knockout with fewer than 4 runs as single knockout."
+msgstr "Weniger als die kleinste Gruppe. Gruppen × Qualifizierte ≥ 2. Doppeltes K.-o. mit weniger als 4 läuft als Einfaches K.-o."
+
+msgid "At least one group is needed."
+msgstr "Es wird mindestens eine Gruppe benötigt."
+
+msgid "One group, the best one"
+msgstr "Eine Gruppe, der Beste"
+
+msgid "One group, top %(q)s"
+msgstr "Eine Gruppe, die besten %(q)s"
+
+msgid "One group of %(s)s"
+msgstr "Eine Gruppe à %(s)s"
+
+msgid "One group"
+msgstr "Eine Gruppe"
+
+msgid "double knockout runs as single knockout (fewer than 4)"
+msgstr "Doppeltes K.-o. läuft als Einfaches K.-o. (weniger als 4)"
+
+msgid "A comment is required to confirm the match."
+msgstr "Zum Bestätigen der Partie ist ein Kommentar erforderlich."
+
+msgid "Match confirmation by the tournament orga"
+msgstr "Partie-Bestätigung durch Turnier-Orga"
+
+msgid "Enter the result here, then confirm the match with a comment in the comments section."
+msgstr "Ergebnis hier eintragen und die Partie anschließend im Kommentarbereich mit einem Kommentar bestätigen."
+
+msgid "Enter the result here. The comment from the comments section is saved with the confirmation."
+msgstr "Ergebnis hier eintragen. Der Kommentar aus dem Kommentarbereich wird mit der Bestätigung gespeichert."
+
+msgid "The playoff seeding is not decided yet."
+msgstr "Die Playoff-Setzung ist noch nicht entschieden."
+
+msgid "Seeding needs attention"
+msgstr "Setzung braucht Aufmerksamkeit"
+
+msgid "All qualifiers are known, but the playoff seeding contains equal seeds."
+msgstr "Alle Qualifizierten stehen fest, aber die Playoff-Setzung enthält gleiche Setzränge."
+
+msgid "Order the equal seeds to open the release."
+msgstr "Lege die Reihenfolge der gleichen Setzränge fest, um die Freigabe zu öffnen."
+
+msgid "Group %(letter)s, place %(rank)s"
+msgstr "Gruppe %(letter)s, Platz %(rank)s"
+
+msgid "The code before a name shows where the player qualified from: group letter and place, for example C2 = group C, place 2."
+msgstr "Das Kürzel vor einem Namen zeigt, aus welcher Gruppe und von welchem Platz sich der Spieler qualifiziert hat, zum Beispiel C2 = Gruppe C, Platz 2."
+
+msgid "Filter by bracket"
+msgstr "Nach Turnierbaum filtern"
+
+# --- Pizza Delivery · Kantine Essensausgabe (tv36) ---
+#
+
+#, python-format
+msgid "Called: %(number)s"
+msgstr "Aufgerufen: %(number)s"
+
+msgid "Canteen · Food counter"
+msgstr "Kantine · Essensausgabe"
+
+msgid "The Rentenbote · Issue 36"
+msgstr "Der Rentenbote · Ausgabe 36"
+
+msgid "The <em>pizza board</em>"
+msgstr "Die <em>Pizzatafel</em>"
+
+msgid "Called pizza numbers from the canteen. If your number is listed, your pizza is waiting at the food counter."
+msgstr "Aufgerufene Pizzanummern der Kantine. Steht deine Nummer hier, liegt deine Pizza an der Essensausgabe."
+
+#, python-format
+msgid "As of %(time)s"
+msgstr "Stand %(time)s Uhr"
+
+msgid "Refreshes every 30 s"
+msgstr "Aktualisiert sich alle 30 s"
+
+msgid "Stop refreshing"
+msgstr "Aktualisierung anhalten"
+
+msgid "Refreshing paused"
+msgstr "Aktualisierung angehalten"
+
+msgid "Resume refreshing"
+msgstr "Aktualisierung fortsetzen"
+
+msgid "Waiting for a pizza?"
+msgstr "Du wartest auf eine Pizza?"
+
+msgid "Log in and enter your pizza number. We will let you know as soon as it is called."
+msgstr "Melde dich an und trag deine Pizzanummer ein. Wir sagen Bescheid, sobald sie aufgerufen ist."
+
+msgid "Fill in a pickup slip"
+msgstr "Abholschein ausfüllen"
+
+#, python-format
+msgid "%(number)s has not been called yet."
+msgstr "%(number)s ist noch nicht aufgerufen."
+
+#, python-format
+msgid "Not called yet: %(numbers)s."
+msgstr "Noch nicht aufgerufen: %(numbers)s."
+
+msgid "You will also get an email."
+msgstr "Du bekommst zusätzlich eine E-Mail."
+
+msgid "You will get an email for each."
+msgstr "Du bekommst jeweils eine E-Mail."
+
+msgid "and"
+msgstr "und"
+
+msgid "My pickup slip"
+msgstr "Mein Abholschein"
+
+msgid "Your status"
+msgstr "Dein Stand"
+
+msgid "No number followed yet"
+msgstr "Noch keine Nummer verfolgt"
+
+msgid "Follow a number"
+msgstr "Nummer verfolgen"
+
+msgid "Enter your pizza number. We will let you know as soon as it is called."
+msgstr "Trag deine Pizzanummer ein. Wir sagen Bescheid, sobald sie aufgerufen ist."
+
+msgid "Enter number"
+msgstr "Nummer eintragen"
+
+msgid "Stop press"
+msgstr "Eilmeldung"
+
+#, python-format
+msgid "%(time)s h"
+msgstr "%(time)s Uhr"
+
+msgid "Your numbers have been called!"
+msgstr "Deine Nummern wurden aufgerufen!"
+
+msgid "Your pizza is waiting at the food counter. Please pick it up."
+msgstr "Deine Pizza liegt an der Essensausgabe. Bitte abholen."
+
+msgid "Ready for pickup · newest first"
+msgstr "Abholbereite Pizzen · neueste zuerst"
+
+msgid "Last called"
+msgstr "Zuletzt aufgerufen"
+
+msgid "Fresh from the oven"
+msgstr "Frisch aus dem Ofen"
+
+msgid "fresh"
+msgstr "frisch"
+
+msgid "✶ = fresh, under 10 minutes"
+msgstr "✶ = frisch, unter 10 Minuten"
+
+msgid "Called before"
+msgstr "Vorher aufgerufen"
+
+msgid "Your number"
+msgstr "Deine Nummer"
+
+msgid "Only this one so far."
+msgstr "Bisher nur diese eine."
+
+msgid "As soon as the first pizza reaches the counter, its number appears here."
+msgstr "Sobald die erste Pizza an der Ausgabe liegt, steht ihre Nummer hier."
+
+msgid "Only the 200 most recent numbers are printed. Older calls are left out. If yours is missing, ask at the food counter."
+msgstr "Abgedruckt sind die 200 jüngsten Nummern. Ältere Aufrufe entfallen. Fehlt deine, frag an der Essensausgabe."
+
+msgid "Canteen · Pickup slip"
+msgstr "Kantine · Abholschein"
+
+msgid "My <em>pickup slip</em>"
+msgstr "Mein <em>Abholschein</em>"
+
+msgid "Follow your pizza numbers here. Once one is called, you will see it here, on the board and in your inbox."
+msgstr "Hier verfolgst du deine Pizzanummern. Wird eine aufgerufen, steht es hier, auf der Tafel und in deinem Postfach."
+
+msgid "Your numbers"
+msgstr "Deine Nummern"
+
+#, python-format
+msgid "Pickup slip · %(party)s"
+msgstr "Abholschein · %(party)s"
+
+#, python-format
+msgid "Following since %(time)s"
+msgstr "Verfolgt seit %(time)s Uhr"
+
+msgid "Ready for pickup"
+msgstr "Abholbereit"
+
+msgid "On its way"
+msgstr "Noch unterwegs"
+
+#, python-format
+msgid "Called at %(time)s. Please pick it up at the food counter."
+msgstr "Aufgerufen um %(time)s Uhr. Bitte an der Essensausgabe abholen."
+
+msgid "Not called yet. We will let you know."
+msgstr "Noch nicht aufgerufen. Wir melden uns."
+
+msgid "e.g. A-12"
+msgstr "z. B. A-12"
+
+msgid "On your order receipt. Up to 20 characters, upper or lower case."
+msgstr "Steht auf deinem Bestellzettel. Höchstens 20 Zeichen, Groß- und Kleinschreibung egal."
+
+msgid "Follow number"
+msgstr "Nummer verfolgen"
+
+msgid "Following only means we tell you when the number is called. It reserves nothing and does not prove the pizza is yours. Entered the wrong number? The orga team at the food counter will fix it."
+msgstr "Verfolgen heißt nur: Wir sagen Bescheid, sobald die Nummer aufgerufen ist. Es reserviert nichts und ist kein Beleg, dass die Pizza dir gehört. Falsche Nummer eingetragen? Das korrigiert die Orga an der Essensausgabe."
+
+msgid "Someone is already following this number. If it is yours, the orga team at the food counter will sort it out."
+msgstr "Diese Nummer verfolgt schon jemand. Stimmt sie, klärt die Orga an der Essensausgabe das."
+
+#, python-format
+msgid "You are now following %(number)s. We will let you know as soon as it is called."
+msgstr "Du verfolgst jetzt %(number)s. Wir melden uns, sobald sie aufgerufen ist."
+
+#, python-format
+msgid "%(number)s has already been called. Go to the food counter now."
+msgstr "%(number)s wurde schon aufgerufen. Geh sofort zur Essensausgabe."
+
+msgid "Canteen · Extra edition"
+msgstr "Kantine · Extrablatt"
+
+msgid "Extra edition"
+msgstr "Extrablatt"
+
+msgid "Please pick up at the food counter."
+msgstr "Bitte an der Essensausgabe abholen."
+
+msgid "Called before · newest first"
+msgstr "Vorher aufgerufen · neueste zuerst"
+
+#, python-format
+msgid "+ %(count)s more at %(path)s"
+msgstr "+ %(count)s weitere unter %(path)s"
+
+msgid "Called = waiting at the food counter"
+msgstr "Aufgerufen = liegt an der Essensausgabe"
+
+msgid "The first pizza is on its way."
+msgstr "Die erste Pizza ist unterwegs."
+
+msgid "new every 10 s"
+msgstr "neu alle 10 s"
+
+#, python-format
+msgid "All numbers: %(path)s"
+msgstr "Alle Nummern: %(path)s"
+
+#, python-format
+msgid "%(count)s number called"
+msgid_plural "%(count)s numbers called"
+msgstr[0] "%(count)s Nummer aufgerufen"
+msgstr[1] "%(count)s Nummern aufgerufen"
+
+#, python-format
+msgid "%(count)s number followed"
+msgid_plural "%(count)s numbers followed"
+msgstr[0] "%(count)s Nummer verfolgt"
+msgstr[1] "%(count)s Nummern verfolgt"
+
+msgid "Review and save"
+msgstr "Prüfen & speichern"
+
+msgid "The server rejected the changes."
+msgstr "Der Server hat die Änderungen abgelehnt."
+
+msgid "You can still save: the server checks everything again. Your entries are kept."
+msgstr "Du kannst trotzdem speichern: Der Server prüft beim Speichern alles erneut. Deine Eingaben bleiben erhalten."
+
+msgid "Changes are saved only when you press Save changes."
+msgstr "Änderungen werden erst gespeichert, wenn du „Änderungen speichern“ drückst."
+
+msgid "With at most %(maximum)s teams, no more than %(fit)s groups of 2 can form. Raise \"Max. teams\" or lower the number of groups."
+msgstr "Bei höchstens %(maximum)s Teams können nicht mehr als %(fit)s Gruppen mit je 2 Teams entstehen. Erhöhe „Max. Teams“ oder verringere die Gruppenzahl."
+
+msgid "With at most %(maximum)s players, no more than %(fit)s groups of 2 can form. Raise \"Max. players\" or lower the number of groups."
+msgstr "Bei höchstens %(maximum)s Spielern können nicht mehr als %(fit)s Gruppen mit je 2 Spielern entstehen. Erhöhe „Max. Spieler“ oder verringere die Gruppenzahl."
+
+msgid "%(groups)s groups need at least %(need)s teams, but \"Min. teams\" is %(min)s. Fewer groups will form if fewer register."
+msgstr "%(groups)s Gruppen brauchen mindestens %(need)s Teams, aber „Min. Teams“ ist %(min)s. Bei weniger Anmeldungen entstehen weniger Gruppen."
+
+msgid "%(groups)s groups need at least %(need)s players, but \"Min. players\" is %(min)s. Fewer groups will form if fewer register."
+msgstr "%(groups)s Gruppen brauchen mindestens %(need)s Spieler, aber „Min. Spieler“ ist %(min)s. Bei weniger Anmeldungen entstehen weniger Gruppen."
+
+msgid "The smallest group would hold only %(size)s teams while %(n)s advance, so nobody is eliminated from it."
+msgstr "Die kleinste Gruppe hätte nur %(size)s Teams, während %(n)s weiterkommen. Aus ihr scheidet also niemand aus."
+
+msgid "The smallest group would hold only %(size)s players while %(n)s advance, so nobody is eliminated from it."
+msgstr "Die kleinste Gruppe hätte nur %(size)s Spieler, während %(n)s weiterkommen. Aus ihr scheidet also niemand aus."
+
+msgid "At least 1; each group needs at least 2 %(unit)s."
+msgstr "Mindestens 1; jede Gruppe braucht mindestens 2 %(unit)s."
+
+msgid "The smallest group has %(size)s contestants and %(per_group)s advance, so nobody is eliminated from it."
+msgstr "Die kleinste Gruppe hat %(size)s Teilnehmer, und %(per_group)s kommen weiter. Aus ihr scheidet also niemand aus."
+
+msgid "Fewer than 2 contestants qualified, so there are no playoffs to release."
+msgstr "Weniger als 2 Teilnehmer haben sich qualifiziert, daher gibt es keine Playoffs freizugeben."
+
+msgid "Playoffs need at least 2 groups of 2, so at least 4 teams. Registered: %(n)s. Add teams or remove the playoff phase."
+msgstr "Playoffs brauchen mindestens 2 Gruppen mit je 2 Teams, also mindestens 4 Teams. Angemeldet: %(n)s. Füge Teams hinzu oder entferne die Playoff-Phase."
+
+msgid "Playoffs need at least 2 groups of 2, so at least 4 players. Registered: %(n)s. Add players or remove the playoff phase."
+msgstr "Playoffs brauchen mindestens 2 Gruppen mit je 2 Spielern, also mindestens 4 Spieler. Angemeldet: %(n)s. Füge Spieler hinzu oder entferne die Playoff-Phase."
+
+msgid "Expected exactly two contestants."
+msgstr "Es werden genau zwei Teilnehmer erwartet."
+
+msgid "Match not found."
+msgstr "Partie nicht gefunden."
+
+msgid "A placement is required for every contestant."
+msgstr "Für jeden Teilnehmer ist eine Platzierung erforderlich."
+
+msgid "The placements contain an unknown contestant."
+msgstr "Die Platzierungen enthalten einen unbekannten Teilnehmer."
+
+msgid "Placements must be sequential, starting at 1."
+msgstr "Die Platzierungen müssen lückenlos bei 1 beginnen."
+
+msgid "Not all placements are set."
+msgstr "Es sind noch nicht alle Platzierungen gesetzt."
+
+msgid "Not all matches of the round are confirmed."
+msgstr "Nicht alle Partien der Runde sind bestätigt."
+
+msgid "Not all winners bracket matches of the round are confirmed."
+msgstr "Nicht alle Partien der Gewinnerrunde sind bestätigt."
+
+msgid "Not all losers bracket matches of the round are confirmed."
+msgstr "Nicht alle Partien der Verliererrunde sind bestätigt."
+
+msgid "Cannot generate bracket: some teams have no members. Remove or fill them first."
+msgstr "Der Turnierbaum kann nicht erzeugt werden: Einige Teams haben keine Mitglieder. Entferne sie oder fülle sie zuerst auf."
+
+msgid "The minimum group size must not exceed the maximum group size."
+msgstr "Die minimale Gruppengröße darf die maximale Gruppengröße nicht überschreiten."
+
+msgid "Cannot create an FFA team tournament: the maximum number of teams is below the minimum group size."
+msgstr "Ein Free-for-All-Teamturnier kann nicht erstellt werden: Die maximale Teamanzahl liegt unter der minimalen Gruppengröße."
+
+msgid "Only description, image, and ruleset can be changed while the tournament is ongoing or paused. Attempted to change: %(fields)s."
+msgstr "Solange das Turnier läuft oder pausiert ist, können nur Beschreibung, Bild und Regelwerk geändert werden. Versuchte Änderung: %(fields)s."
+
+msgid "An ongoing, paused or completed tournament cannot be deleted."
+msgstr "Ein laufendes, pausiertes oder abgeschlossenes Turnier kann nicht gelöscht werden."
+
+msgid "Pizza"
+msgstr "Pizza"
+
+msgid "newest first"
+msgstr "neueste zuerst"
+
+msgid "more numbers"
+msgstr "weitere"
+
+msgid "Replacement added"
+msgstr "Ersatz hinzugefügt"

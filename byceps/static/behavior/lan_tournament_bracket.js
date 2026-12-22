@@ -204,7 +204,9 @@ function _ltBuildEntrant(contestant, placeholder) {
     score: (contestant.score != null) ? contestant.score : null,
     id: contestant.team_id || contestant.participant_id,
     teamId: contestant.team_id ? String(contestant.team_id) : null,
-    participantId: contestant.participant_id ? String(contestant.participant_id) : null
+    participantId: contestant.participant_id ? String(contestant.participant_id) : null,
+    origin: contestant.origin ? String(contestant.origin) : '',
+    originTitle: contestant.origin_title ? String(contestant.origin_title) : ''
   };
 }
 
@@ -218,7 +220,9 @@ function _ltFormatEntrantForView(entrant) {
   return {
     text: entrant.label || entrant.name || _t('tbd', 'TBD'),
     className: '',
-    key: _ltNormalizePlayer(entrant.name)
+    key: _ltNormalizePlayer(entrant.name),
+    origin: entrant.origin || '',
+    originTitle: entrant.originTitle || ''
   };
 }
 
@@ -357,7 +361,10 @@ function parseBracketData(json) {
       bracket: parsed.bracket || (m.bracket || null),
       roundNo: parsed.round || ((m.round || 0) + 1),
       matchNo: parsed.match || ((m.match_order || 0) + 1),
+      longLabel: m.label_long || null,
       confirmed: !!m.confirmed,
+      // Canonical server facts only; never derive claims from entrants or time.
+      readiness: m.readiness || null,
       topResolved: {
         entrant: entrantTop,
         sourceRef: null,
@@ -551,8 +558,9 @@ function parseBracketData(json) {
   }
 
   // Decorate round titles
-  winnerRounds = _ltDecorateRounds(winnerRounds);
-  loserRounds = _ltDecorateRounds(loserRounds);
+  var isSingleElimination = loserRounds.length === 0;
+  winnerRounds = _ltDecorateRounds(winnerRounds, isSingleElimination);
+  loserRounds = _ltDecorateRounds(loserRounds, false);
 
   return {
     tournament: tournament,
@@ -731,15 +739,35 @@ function _ltBucketsToRounds(buckets, bracket) {
 }
 
 /**
- * Add title/subtitle to each round.
+ * Return the title of round `index` of `count`; only the single-elimination
+ * main bracket names its last three rounds.
  */
-function _ltDecorateRounds(rounds) {
+function roundTitle(index, count, isMainBracket, strings) {
+  var fromEnd = count - 1 - index;
+  var names = [
+    ['final', 'Final'],
+    ['semifinal', 'Semifinal'],
+    ['quarterfinal', 'Quarterfinal']
+  ];
+  if (isMainBracket && fromEnd >= 0 && fromEnd < names.length) {
+    var key = names[fromEnd][0];
+    if (strings && strings[key] != null) return strings[key];
+    return names[fromEnd][1];
+  }
+  var round = (strings && strings.round != null) ? strings.round : 'Round';
+  return round + ' ' + (index + 1);
+}
+
+/**
+ * Add title/subtitle to each round; titles come from `roundTitle`.
+ */
+function _ltDecorateRounds(rounds, isMainBracket) {
   var i, round, matchCount, title, subtitle;
   for (i = 0; i < rounds.length; i++) {
     round = rounds[i];
     if (round.title) continue;  // already decorated (e.g. GF)
     matchCount = round.matches.length;
-    title = _t('round', 'Round') + ' ' + (i + 1);
+    title = roundTitle(i, rounds.length, isMainBracket, _ltStrings);
     subtitle = matchCount + ' ' + _tp(matchCount, 'matchSingular', 'matchPlural');
     round.title = title;
     round.subtitle = subtitle;
@@ -1219,12 +1247,14 @@ function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, place
       '</svg></span>'
     : '';
 
+  var originAttr = team.origin ? ' data-origin="' + _ltEscapeHtml(team.origin) + '"' : '';
+  var titleText = team.originTitle ? team.text + ' - ' + team.originTitle : team.text;
   var teamTextHtml;
   if (hoverHtml) {
-    teamTextHtml = '<span class="lt-hover-wrap lt-team-text" tabindex="0" title="' +
-      _ltEscapeHtml(team.text) + '">' + trophyHtml + _ltEscapeHtml(team.text) + hoverHtml + '</span>';
+    teamTextHtml = '<span class="lt-hover-wrap lt-team-text"' + originAttr + ' tabindex="0" title="' +
+      _ltEscapeHtml(titleText) + '">' + trophyHtml + _ltEscapeHtml(team.text) + hoverHtml + '</span>';
   } else {
-    teamTextHtml = '<span class="lt-team-text" title="' + _ltEscapeHtml(team.text) + '">' +
+    teamTextHtml = '<span class="lt-team-text"' + originAttr + ' title="' + _ltEscapeHtml(titleText) + '">' +
       trophyHtml + _ltEscapeHtml(team.text) + '</span>';
   }
 
@@ -1236,11 +1266,17 @@ function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, place
     '</div></div>';
 }
 
+/** Readiness statuses that are outcomes: the status tag speaks, not readiness. */
+var _LT_READINESS_OUTCOMES = {confirmed: 1, defwin: 1, completed: 1, cancelled: 1};
+
 /**
  * Create a complete match card element.
  *
  * If a URL is available for this match in matchUrls, it becomes
  * a clickable <a> tag. Otherwise it's a <div>.
+ *
+ * A card carries one status tag: the readiness badge for an unfinished
+ * match of a readiness format, the match status tag otherwise.
  */
 function createMatchEl(match, dims, options, matchUrls) {
   // Look up URL by ref first, then by UUID
@@ -1249,6 +1285,15 @@ function createMatchEl(match, dims, options, matchUrls) {
   var el = document.createElement(tagName);
   var statusMeta = _ltGetMatchStatusMetaFromMatch(match);
   var matchRefDisplay = _ltFormatMatchRefDisplay(match.ref);
+  // Payloads cached before label_long existed fall back to the short display.
+  var longLabel = match.longLabel || matchRefDisplay;
+  // The stage line already names a grand-final or third-place game, so its
+  // label keeps only the game number; the long name stays in title and ARIA.
+  var parsedRef = _ltParseMatchRef(match.ref);
+  var refLabel = (options.stageText && parsedRef &&
+    (parsedRef.bracket === 'GF' || parsedRef.bracket === 'P3'))
+    ? _t('game', 'Game') + ' ' + parsedRef.match
+    : matchRefDisplay;
   el.className = 'lt-match' + (url ? ' clickable' : '');
   el.style.left = match.geom.boxLeft + 'px';
   el.style.top = match.geom.boxTop + 'px';
@@ -1260,7 +1305,7 @@ function createMatchEl(match, dims, options, matchUrls) {
   el.setAttribute('data-match-ref', match.ref);
   el.setAttribute('data-match-id', match.id);
   el.setAttribute('data-players', _ltPackPlayerData(match.playerKeys));
-  el.title = matchRefDisplay + ' - ' + statusMeta.label;
+  el.title = longLabel + ' - ' + statusMeta.label;
   el.setAttribute('role', 'listitem');
 
   // Build descriptive ARIA label with contestant names
@@ -1285,14 +1330,29 @@ function createMatchEl(match, dims, options, matchUrls) {
     ? '<span class="lt-match-stage" title="' + _ltEscapeHtml(options.stageText) + '">' + _ltEscapeHtml(options.stageText) + '</span>'
     : '';
   var statusTag = '<span class="lt-match-status lt-match-status--' + _ltEscapeHtml(statusMeta.key) + '" title="' + _t('status', 'Status') + ': ' + _ltEscapeHtml(statusMeta.label) + '">' + _ltEscapeHtml(statusMeta.label) + '</span>';
+  var readinessTag = '';
+  var readiness = match.readiness;
+  var showReadiness = !!(readiness && readiness.supported && readiness.label &&
+    !Object.prototype.hasOwnProperty.call(_LT_READINESS_OUTCOMES, readiness.status));
+  if (showReadiness) {
+    statusTag = '';
+    el.setAttribute('data-readiness-status', readiness.status);
+    el.setAttribute('data-ready-sides', (readiness.ready_sides || []).join(','));
+    readinessTag = '<span class="lt-match-readiness" data-readiness-status="' +
+      _ltEscapeHtml(readiness.status) + '" data-ready-sides="' +
+      _ltEscapeHtml((readiness.ready_sides || []).join(',')) + '">' +
+      _ltEscapeHtml(readiness.label) + '</span>';
+    el.title += ' - ' + readiness.label;
+    el.setAttribute('aria-label', el.getAttribute('aria-label') + ' (' + readiness.label + ')');
+  }
 
   el.innerHTML =
     '<div class="lt-match-label" style="font-size:' + (0.72 * dims.fontScale) + 'rem">' +
-    '<span class="lt-match-ref-wrap" title="' + _ltEscapeHtml(matchRefDisplay) + ' - ' + _ltEscapeHtml(statusMeta.label) + '">' +
+    '<span class="lt-match-ref-wrap" title="' + _ltEscapeHtml(longLabel) + ' - ' + _ltEscapeHtml(statusMeta.label) + '">' +
     '<span class="lt-match-state-dot lt-match-state-dot--' + _ltEscapeHtml(statusMeta.key) + '" aria-hidden="true"></span>' +
-    '<span class="lt-match-ref-text">' + _ltEscapeHtml(matchRefDisplay) + '</span>' +
+    '<span class="lt-match-ref-text">' + _ltEscapeHtml(refLabel) + '</span>' +
     '</span>' +
-    '<span class="lt-match-meta">' + stageText + statusTag + '</span>' +
+    '<span class="lt-match-meta">' + stageText + statusTag + readinessTag + '</span>' +
     '</div>' +
     buildTeamRow(match.topResolved.entrant, match.winnerIndex === 1, match.scores[0], dims, match.ref, options.hoverData, match.topPlacement || null, match.trophyMatch) +
     buildTeamRow(match.bottomResolved.entrant, match.winnerIndex === 2, match.scores[1], dims, match.ref, options.hoverData, match.bottomPlacement || null, match.trophyMatch);

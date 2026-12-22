@@ -1,4 +1,5 @@
 {% extends 'layout/admin/lan_tournament.html' %}
+{% from 'admin/lan_tournament/_subnav.html' import render_admin_subnav %}
 {% from 'macros/admin.html' import render_backlink %}
 {% from 'macros/icons.html' import render_icon %}
 {% from 'macros/misc.html' import render_tag %}
@@ -6,9 +7,9 @@
 {% set current_page_party = party %}
 {% set current_tab = 'tournaments' %}
 {% set page_title = [_('Match'), tournament.name, party.title] %}
-{% set is_ffa = tournament.game_format and tournament.game_format.uses_placements %}
 
 {% block head %}{{ super() }}{{ hover_card_styles() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_seeding.css') }}">
   {%- if is_ffa %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_ffa_admin.css') }}">
   {%- endif %}
@@ -16,14 +17,20 @@
 {%- endblock %}
 
 {% block before_body %}
+{{ super() }}
 {{ render_backlink(url_for('.matches_for_tournament',
                            tournament_id=tournament.id), _('Matches')) }}
+{%- if dashboard_back|default(none) %}
+<p class="block" data-dashboard-return><a href="{{ dashboard_back.url }}">{{ dashboard_back.label }}</a> <span class="dimmed">{{ dashboard_back.context }}</span></p>
+{%- endif %}
 {%- endblock %}
 
 {% block body %}
 
-  <h1 class='title'>{{ render_match_ref(match) }}</h1>
+  <h1 class='title'>{{ _('Match') }} {{ render_match_ref(match) }}</h1>
   <p class='lt-match__position'>{{ match_label }}</p>
+
+  {{ render_admin_subnav(tournament, 'matches') }}
 
   {# Match status #}
   <div class='block'>
@@ -39,12 +46,72 @@
     {%- endif %}
   </div>
 
+  {% set ready_sides = readiness.ready_sides | map(attribute='value') | list %}
+  <section class="box block" aria-labelledby="readiness-title"
+           data-readiness-status="{{ readiness.display_status }}"
+           data-original-occupied-since="{{ readiness.original_occupied_since.isoformat() if readiness.original_occupied_since else '' }}"
+           data-pairing-started-at="{{ readiness.pairing_started_at.isoformat() if readiness.pairing_started_at else '' }}">
+    <h2 id="readiness-title">{{ _('Readiness') }}</h2>
+    <p class="readiness-status readiness-status--{{ readiness.display_status }}">
+      {% if readiness.outcome == 'confirmed' %}{{ _('Confirmed') }}
+      {% elif readiness.outcome == 'defwin' %}{{ _('DEFWIN') }}
+      {% elif readiness.outcome == 'bye' %}{{ _('Bye') }}
+      {% elif readiness.outcome == 'completed' %}{{ _('Tournament completed') }}
+      {% elif readiness.outcome == 'cancelled' %}{{ _('Tournament cancelled') }}
+      {% elif not readiness.supports_readiness %}{{ _('Readiness is not available for this match format.') }}
+      {% elif readiness.status.value == 'not_yet_occupied' %}{{ _('Waiting for opponent') }}
+      {% elif readiness.status.value == 'open' %}<span aria-hidden="true">○</span> {{ _('Not ready') }}
+      {% elif readiness.status.value == 'partially_ready' %}<span aria-hidden="true">◐</span> {{ _('Partially ready') }} — {{ _('Side A ready') if 'a' in ready_sides else _('Side B ready') }}
+      {% elif readiness.status.value == 'both_ready' %}<span aria-hidden="true">✓</span> {{ _('Both ready') }}
+      {% endif %}
+    </p>
+    {% if readiness.supports_readiness and readiness.assignment_complete and not readiness.outcome %}
+    <p class="readiness-hint">{{ _('Assignment does not indicate physical presence or that play has started.') }}</p>
+    {% endif %}
+    {% if readiness.original_occupied_since or readiness.pairing_started_at or readiness_contestants_by_side %}
+    <dl class="readiness-details lt-seed-dl">
+      {% for label, timestamp in [
+          (_('Originally occupied since'), readiness.original_occupied_since),
+          (_('Current pairing since'), readiness.pairing_started_at)] %}
+        {% if timestamp %}
+      <dt>{{ label }}</dt>
+      <dd><time datetime="{{ timestamp.isoformat() }}">{{ timestamp|dateformat }}, {{ timestamp|timeformat('short') }}</time></dd>
+        {% endif %}
+      {% endfor %}
+      {% for declared_side in readiness_contestants_by_side | sort(attribute='value') %}
+        {% set c = readiness_contestants_by_side[declared_side] %}
+        {% set side = declared_side.value %}
+        {% set side_ready_at = readiness.ready_at_a if side == 'a' else readiness.ready_at_b %}
+        {% set team = teams_by_id.get(c.team_id) if c.team_id else none %}
+        {% set participant = participants_by_id.get(c.participant_id) if c.participant_id else none %}
+      <dt>{{ _('Side A') if side == 'a' else _('Side B') }}</dt>
+      <dd data-side-state="{{ side }}">{{ team.name if team else participant.screen_name if participant else (c.team_id or c.participant_id)|string }} · <span aria-hidden="true">{{ '✓' if side_ready_at else '○' }}</span> {{ _('Ready') if side_ready_at else _('Not ready') }}</dd>
+      {% endfor %}
+      {% if readiness.supports_readiness and readiness.pairing_valid %}
+        {% for side, label, timestamp in [
+            ('a', _('Side A ready since'), readiness.ready_at_a),
+            ('b', _('Side B ready since'), readiness.ready_at_b)] %}
+          {% if timestamp %}
+      <dt>{{ label }}</dt>
+      <dd data-side="{{ side }}" data-ready-at="{{ timestamp.isoformat() }}"><time datetime="{{ timestamp.isoformat() }}">{{ timestamp|dateformat }}, {{ timestamp|timeformat('short') }}</time></dd>
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    </dl>
+    {% endif %}
+    {% if tournament.tournament_status.name == 'PAUSED' %}
+    <p>{{ _('Tournament paused; readiness is read-only.') }}</p>
+    {% elif readiness.outcome %}
+    <p>{{ _('This match is finished; readiness is read-only.') }}</p>
+    {% endif %}
+  </section>
+
   {%- if is_ffa %}
   {# ── FFA Placement Entry ───────────────────────────────────── #}
   <div class='box block'>
     <h2>{{ _('Contestants & Placements') }}</h2>
 
-    {%- if not match.confirmed_by and g.user.has_permission('lan_tournament.update') %}
+    {%- if not match.confirmed_by and g.user.has_permission('lan_tournament.administrate') %}
     {# Drag-and-drop placement editor (JS-enhanced) #}
     <form action='{{ url_for('.set_ffa_placements_action', match_id=match.id) }}'
           method='post'>
@@ -225,19 +292,7 @@
     {%- endif %}
   </div>
 
-  {# FFA Confirm / Unconfirm buttons #}
-  {%- if not match.confirmed_by and
-         g.user.has_permission('lan_tournament.administrate') %}
-  <div class='block'>
-    <form action='{{ url_for('.confirm_ffa_match_action', match_id=match.id) }}'
-          method='post'>
-      <button type='submit' class='button color-success'>
-        {{ render_icon('success') }} {{ _('Confirm FFA Match') }}
-      </button>
-    </form>
-  </div>
-  {%- endif %}
-
+  {# FFA Unconfirm button; the confirm button sits in the comment form #}
   {%- if match.confirmed_by and
          g.user.has_permission('lan_tournament.administrate') %}
   <div class='block'>
@@ -266,12 +321,6 @@
   {# ── Standard 1v1 Score Entry ──────────────────────────────── #}
   <div class='box block'>
     <h2>{{ _('Contestants') }}</h2>
-
-    {%- if not match.confirmed_by and
-           g.user.has_permission('lan_tournament.administrate') %}
-    <form action='{{ url_for('.confirm_match_with_scores', match_id=match.id) }}'
-          method='post'>
-    {%- endif %}
 
     {%- for contestant in contestants %}
     <div class='row row--space-between' style='margin-bottom: 1rem; flex-wrap: nowrap;'>
@@ -302,6 +351,7 @@
         {%- if not match.confirmed_by and
                g.user.has_permission('lan_tournament.administrate') %}
         <input type='number' name='score_{{ contestant.team_id or contestant.participant_id }}'
+               form='lt-admin-match-comment-form'
                min='0' value='{{ contestant.score or 0 }}'
                style='width: 80px;' required>
         {%- else %}
@@ -311,18 +361,31 @@
       </div>
     </div>
     {%- endfor %}
-
-    {%- if not match.confirmed_by and
-           g.user.has_permission('lan_tournament.administrate') %}
-    <div style='margin-top: 1rem; text-align: right;'>
-      <button type='submit' class='button color-success'>
-        {{ render_icon('success') }} {{ _('Confirm Match') }}
-      </button>
-    </div>
-    </form>
-    {%- endif %}
   </div>
 
+  {#- After the release, a group result is locked: the correction forms give way to a notice. #}
+  {%- set phase1_locked = tournament.has_playoffs and tournament.playoff_released_at is not none and match.phase == 1 %}
+  {%- if phase1_locked and match.confirmed_by and not is_walkover and
+         g.user.has_permission('lan_tournament.administrate') %}
+  <div class='block' id='phase-lock'>
+    <div class='lt-seed-nt nt-info' role='status'>
+      {%- if can_unrelease is defined and not can_unrelease %}
+      <p class='lt-seed-nth'><i aria-hidden='true'>i</i><span>{{ _('The playoffs are running. Group results are locked for good.') }}</span></p>
+      <div class='lt-seed-ntb'>
+        <p>{{ _('A playoff result is confirmed, the release can no longer be undone. A correction of this result is no longer possible.') }}</p>
+        <p><b><a href='{{ url_for('.qualification', tournament_id=tournament.id) }}'>{{ _('To qualification and release') }} →</a></b></p>
+        <p>{{ _('This is where "Correct Result" and "Unconfirm Match" used to be.') }}</p>
+      </div>
+      {%- else %}
+      <p class='lt-seed-nth'><i aria-hidden='true'>i</i><span>{{ _('The playoffs are released. Group results are locked. Take the release back first.') }}</span></p>
+      <div class='lt-seed-ntb'>
+        <p><b><a href='{{ url_for('.qualification', tournament_id=tournament.id, _anchor='unrelease') }}'>{{ _('To qualification and release') }} →</a></b></p>
+        <p>{{ _('This is where "Correct Result" and "Unconfirm Match" used to be.') }}</p>
+      </div>
+      {%- endif %}
+    </div>
+  </div>
+  {%- else %}
   {%- if match.confirmed_by and is_walkover and
          g.user.has_permission('lan_tournament.administrate') %}
   <div class='block'>
@@ -464,7 +527,8 @@
       </button>
     </form>
   </div>
-  {%- endif %}
+  {%- endif %}{# end of the walkover/correction chain #}
+  {%- endif %}{# end of the phase lock #}
 
   {%- endif %}{# end is_ffa/standard branch #}
 
@@ -485,7 +549,8 @@
             {%- else -%}
               {{ comment.created_by|string }}
             {%- endif -%}
-          </strong></div>
+          </strong>
+          {%- if comment.context == 'orga_confirmation' %} · {{ render_icon('success') }} {{ _('Match confirmation by the tournament orga') }}{%- endif %}</div>
           <div style='margin-top: 0.25rem;'>{{ comment.comment }}</div>
           <div class='dimmed' style='margin-top: 0.25rem; font-size: 0.875rem;'>
             {{ comment.created_at|dateformat }},
@@ -511,10 +576,13 @@
     <p class='dimmed'>{{ _('No comments yet.') }}</p>
     {%- endif %}
 
-    {# Add comment form #}
-    {%- if g.user.has_permission('lan_tournament.update') %}
+    {# Add comment form; the orga confirm button sits in it too #}
+    {%- if g.user.has_permission('lan_tournament.update') or
+           (not match.confirmed_by and
+            g.user.has_permission('lan_tournament.administrate')) %}
     <div style='margin-top: 1rem;'>
-      <form action='{{ url_for('.add_match_comment', match_id=match.id) }}'
+      <form id='lt-admin-match-comment-form'
+            action='{{ url_for('.add_match_comment', match_id=match.id) }}'
             method='post'>
         <div class='form-group'>
           <label for='comment'>{{ _('Add Comment') }}</label>
@@ -522,9 +590,26 @@
                     maxlength='1000' required
                     style='width: 100%;'></textarea>
         </div>
-        <button type='submit' class='button'>
+        {#- The confirm button comes first: Enter in a score input submits it. #}
+        {%- if not match.confirmed_by and
+               g.user.has_permission('lan_tournament.administrate') %}
+        {%- if is_ffa %}
+        <button type='submit' class='button color-success'
+                formaction='{{ url_for('.confirm_ffa_match_action', match_id=match.id) }}'>
+          {{ render_icon('success') }} {{ _('Confirm FFA Match') }}
+        </button>
+        {%- else %}
+        <button type='submit' class='button color-success'
+                formaction='{{ url_for('.confirm_match_with_scores', match_id=match.id) }}'>
+          {{ render_icon('success') }} {{ _('Confirm Match') }}
+        </button>
+        {%- endif %}
+        {%- endif %}
+        {%- if g.user.has_permission('lan_tournament.update') %}
+        <button type='submit' class='button' formnovalidate>
           {{ _('Add Comment') }}
         </button>
+        {%- endif %}
       </form>
     </div>
     {%- endif %}
@@ -533,7 +618,7 @@
 {%- endblock %}
 
 {% block scripts %}
-{%- if is_ffa and not match.confirmed_by and g.user.has_permission('lan_tournament.update') %}
+{%- if is_ffa and not match.confirmed_by and g.user.has_permission('lan_tournament.administrate') %}
 <script src="{{ url_for('static', filename='behavior/sortable.min.js') }}"></script>
 <script src="{{ url_for('static', filename='behavior/lan_tournament_ffa.js') }}"></script>
 {%- endif %}

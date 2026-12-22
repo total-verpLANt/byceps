@@ -1,23 +1,38 @@
+import json
+from urllib.parse import urlparse
+
 from flask_babel import lazy_gettext
 from wtforms import (
     BooleanField,
     DateTimeLocalField,
+    FileField,
+    HiddenField,
     IntegerField,
     SelectField,
     StringField,
     TextAreaField,
 )
 from wtforms.validators import (
+    DataRequired,
     InputRequired,
     Length,
-    NumberRange,
     Optional,
+    StopValidation,
     ValidationError,
 )
 
 from byceps.services.user import screen_name_validator, user_service
 from byceps.util.l10n import LocalizedForm
 
+from byceps.services.lan_tournament import (
+    tournament_config_domain_service,
+    tournament_domain_service,
+    tournament_request_domain_service,
+)
+from byceps.services.lan_tournament.form_validators import (
+    SafeNumberRange,
+    storable_text,
+)
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
@@ -25,7 +40,66 @@ from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
 from byceps.services.lan_tournament.models.game_format import GameFormat
+from byceps.services.lan_tournament.models.playoff import PlayoffReleaseMode
 from byceps.services.lan_tournament.models.score_ordering import ScoreOrdering
+from byceps.services.lan_tournament.models.tournament_category import (
+    TournamentCategory,
+)
+
+
+MAX_COUNT = tournament_config_domain_service.MAX_COUNT
+
+_LENGTH_MESSAGE = lazy_gettext(
+    'At most %(max)d characters – currently %(length)d.'
+)
+
+
+def _strip(value):
+    return value.strip() if isinstance(value, str) else value
+
+
+def _normalize_newlines(value):
+    if not isinstance(value, str):
+        return value
+    return value.replace('\r\n', '\n').replace('\r', '\n')
+
+
+class _CountField(IntegerField):
+    """Integer field whose parse error reads like the wizard's."""
+
+    def process_formdata(self, valuelist):
+        try:
+            super().process_formdata(valuelist)
+        except ValueError as e:
+            raise ValueError(lazy_gettext('Whole numbers from 1 only.')) from e
+
+
+def _stop_on_parse_error(form, field):
+    """Keep the parse error alone; range checks need a parsed value."""
+    if field.data is None and field.errors:
+        raise StopValidation
+
+
+def min_above_max_error(form, field, min_field_name):
+    """Return the message if the min field's value exceeds the max's."""
+    min_field = getattr(form, min_field_name)
+    if (
+        field.data is not None
+        and min_field.data is not None
+        and min_field.data > field.data
+    ):
+        return lazy_gettext(
+            'Must be at least "%(other)s" (%(n)s).',
+            other=str(min_field.label.text),
+            n=min_field.data,
+        )
+    return None
+
+
+def _validate_min_not_above_max(form, field, min_field_name):
+    message = min_above_max_error(form, field, min_field_name)
+    if message is not None:
+        raise ValidationError(message)
 
 
 def _get_contestant_type_choices() -> list[tuple[str, str]]:
@@ -70,19 +144,75 @@ def _get_score_ordering_choices() -> list[tuple[str, str]]:
 
 
 class _BaseForm(LocalizedForm):
-    name = StringField(lazy_gettext('Name'), [InputRequired(), Length(max=80)])
-    game = StringField(lazy_gettext('Game'), [Optional(), Length(max=80)])
+    category = SelectField(
+        lazy_gettext('Tournament category'),
+        validators=[
+            InputRequired(
+                message=lazy_gettext('Please choose a valid tournament category.')
+            )
+        ],
+        choices=lambda: [
+            (category.value, category.label) for category in TournamentCategory
+        ],
+        default=TournamentCategory.MAIN.value,
+    )
+    name = StringField(
+        lazy_gettext('Name'),
+        filters=[_strip],
+        validators=[
+            DataRequired(message=lazy_gettext('Please enter a name.')),
+            Length(
+                max=tournament_config_domain_service.MAX_NAME_LENGTH,
+                message=_LENGTH_MESSAGE,
+            ),
+            storable_text,
+        ],
+    )
+    game = StringField(
+        lazy_gettext('Game'),
+        [
+            Optional(),
+            Length(
+                max=tournament_config_domain_service.MAX_GAME_LENGTH,
+                message=_LENGTH_MESSAGE,
+            ),
+            storable_text,
+        ],
+    )
     description = TextAreaField(
-        lazy_gettext('Description'), [Optional(), Length(max=10000)]
+        lazy_gettext('Description'),
+        [
+            Optional(),
+            Length(
+                max=tournament_config_domain_service.MAX_TEXT_LENGTH,
+                message=_LENGTH_MESSAGE,
+            ),
+            storable_text,
+        ],
+        filters=[_normalize_newlines],
     )
     image_url = StringField(
-        lazy_gettext('Image URL'), [Optional(), Length(max=256)]
+        lazy_gettext('Image URL'),
+        [Optional(), Length(max=256), storable_text],
     )
     ruleset = TextAreaField(
-        lazy_gettext('Ruleset'), [Optional(), Length(max=10000)]
+        lazy_gettext('Ruleset'),
+        [
+            Optional(),
+            Length(
+                max=tournament_config_domain_service.MAX_TEXT_LENGTH,
+                message=_LENGTH_MESSAGE,
+            ),
+            storable_text,
+        ],
+        filters=[_normalize_newlines],
     )
     start_time = DateTimeLocalField(
-        lazy_gettext('Start time'), validators=[Optional()]
+        lazy_gettext('Start time'),
+        validators=[
+            Optional(),
+            tournament_request_domain_service.year_in_range_validator,
+        ],
     )
     contestant_type = SelectField(
         lazy_gettext('Contestant type'), validators=[Optional()]
@@ -96,15 +226,83 @@ class _BaseForm(LocalizedForm):
     score_ordering = SelectField(
         lazy_gettext('Score ordering'), validators=[Optional()]
     )
-    min_players = IntegerField(lazy_gettext('Min. players'), [Optional()])
-    max_players = IntegerField(lazy_gettext('Max. players'), [Optional()])
-    min_teams = IntegerField(lazy_gettext('Min. teams'), [Optional()])
-    max_teams = IntegerField(lazy_gettext('Max. teams'), [Optional()])
-    min_players_in_team = IntegerField(
-        lazy_gettext('Min. players per team'), [Optional()]
+    min_players = _CountField(
+        lazy_gettext('Min. players'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
     )
-    max_players_in_team = IntegerField(
-        lazy_gettext('Max. players per team'), [Optional()]
+    max_players = _CountField(
+        lazy_gettext('Max. players'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
+    )
+    min_teams = _CountField(
+        lazy_gettext('Min. teams'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
+    )
+    max_teams = _CountField(
+        lazy_gettext('Max. teams'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
+    )
+    min_players_in_team = _CountField(
+        lazy_gettext('Min. players per team'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
+    )
+    max_players_in_team = _CountField(
+        lazy_gettext('Max. players per team'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
     )
     point_table = StringField(
         lazy_gettext('Points by placement'),
@@ -112,19 +310,118 @@ class _BaseForm(LocalizedForm):
     )
     group_size_min = IntegerField(
         lazy_gettext('Min. group size'),
-        [Optional(), NumberRange(min=2)],
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(min=2, message=lazy_gettext('At least 2.')),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
     )
     group_size_max = IntegerField(
         lazy_gettext('Max. group size'),
-        [Optional(), NumberRange(min=2)],
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(min=2, message=lazy_gettext('At least 2.')),
+            SafeNumberRange(
+                max=tournament_domain_service.MAX_LOBBY_SIZE,
+                message=lazy_gettext('At most %(max)s.'),
+            ),
+        ],
     )
     advancement_count = IntegerField(
         lazy_gettext('Advance per group'),
-        [Optional(), NumberRange(min=1)],
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(min=1),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
     )
     points_carry_to_losers = BooleanField(
         lazy_gettext('Points carry to losers pool'),
     )
+    playoff_enabled = BooleanField(lazy_gettext('Add playoff phase'))
+    playoff_group_count = _CountField(
+        lazy_gettext('Number of groups'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=tournament_domain_service.MAX_PLAYOFF_GROUP_COUNT,
+                message=lazy_gettext('At most %(max)s.'),
+            ),
+        ],
+    )
+    playoff_qualifiers_per_group = _CountField(
+        lazy_gettext('Qualifiers per group'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
+    )
+    playoff_qualifier_count = _CountField(
+        lazy_gettext('Qualifying places'),
+        [
+            Optional(),
+            _stop_on_parse_error,
+            SafeNumberRange(
+                min=1, message=lazy_gettext('Whole numbers from 1 only.')
+            ),
+            SafeNumberRange(
+                max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
+            ),
+        ],
+    )
+    playoff_elimination_mode = SelectField(
+        lazy_gettext('Playoff mode'),
+        choices=[
+            ('', lazy_gettext('– select –')),
+            (
+                EliminationMode.SINGLE_ELIMINATION.name,
+                lazy_gettext('Single knockout'),
+            ),
+            (
+                EliminationMode.DOUBLE_ELIMINATION.name,
+                lazy_gettext('Double knockout'),
+            ),
+        ],
+        validators=[Optional()],
+    )
+    playoff_release_mode = SelectField(
+        lazy_gettext('Release mode'),
+        choices=[
+            ('', lazy_gettext('– select –')),
+            (PlayoffReleaseMode.AUTOMATIC.name, lazy_gettext('Automatic')),
+            (PlayoffReleaseMode.MANUAL.name, lazy_gettext('Manual')),
+        ],
+        validators=[Optional()],
+    )
+
+    @staticmethod
+    def validate_max_players(form, field):
+        _validate_min_not_above_max(form, field, 'min_players')
+
+    @staticmethod
+    def validate_max_teams(form, field):
+        _validate_min_not_above_max(form, field, 'min_teams')
+
+    @staticmethod
+    def validate_max_players_in_team(form, field):
+        _validate_min_not_above_max(form, field, 'min_players_in_team')
 
     def set_contestant_type_choices(self):
         self.contestant_type.choices = _get_contestant_type_choices()
@@ -139,11 +436,58 @@ class _BaseForm(LocalizedForm):
         self.score_ordering.choices = _get_score_ordering_choices()
 
 
-class TournamentCreateForm(_BaseForm):
-    pass
+class _ImageFieldsMixin:
+    image_id = HiddenField()
+    image = FileField(lazy_gettext('Tournament image'))
+    image_alt_text = StringField(
+        lazy_gettext('Image description'),
+        filters=[_strip],
+        validators=[Optional(), Length(max=200), storable_text],
+    )
 
 
-class TournamentUpdateForm(_BaseForm):
+class TournamentCreateForm(_ImageFieldsMixin, _BaseForm):
+    # Set by `create_form` when opened from an accepted tournament
+    # request (`?from_request=<uuid>`); read back by `create`, which
+    # passes it to `tournament_service.create_tournament` to link the
+    # tournament to that request in the same transaction.
+    from_request_id = HiddenField()
+    submission_token = HiddenField()
+
+    @staticmethod
+    def validate_image_url(form, field):
+        # Mirrors `tournament_service._validate_image_url`.
+        if not field.data:
+            return
+
+        try:
+            parsed = urlparse(field.data)
+            valid = parsed.scheme in ('http', 'https') and bool(parsed.netloc)
+        except ValueError:
+            valid = False
+
+        if not valid:
+            raise ValidationError(
+                lazy_gettext(
+                    'Only complete http or https addresses, '
+                    'e.g. https://example.org/image.png'
+                )
+            )
+
+
+class TournamentImportForm(LocalizedForm):
+    config_file = FileField(lazy_gettext('Configuration file'))
+    config_document = HiddenField()
+    submission_token = HiddenField()
+    image = FileField(lazy_gettext('Tournament image'))
+    image_alt_text = StringField(
+        lazy_gettext('Image description'),
+        filters=[_strip],
+        validators=[Optional(), Length(max=200), storable_text],
+    )
+
+
+class TournamentUpdateForm(_ImageFieldsMixin, _BaseForm):
     pass
 
 
@@ -158,16 +502,23 @@ class TeamCreateForm(LocalizedForm):
             ),
         ],
     )
-    name = StringField(lazy_gettext('Name'), [InputRequired(), Length(max=80)])
-    tag = StringField(lazy_gettext('Tag'), [Optional(), Length(max=20)])
+    name = StringField(
+        lazy_gettext('Name'), [InputRequired(), Length(max=80), storable_text]
+    )
+    tag = StringField(
+        lazy_gettext('Tag'), [Optional(), Length(max=20), storable_text]
+    )
     description = TextAreaField(
-        lazy_gettext('Description'), [Optional(), Length(max=2000)]
+        lazy_gettext('Description'),
+        [Optional(), Length(max=2000), storable_text],
     )
     image_url = StringField(
-        lazy_gettext('Image URL'), [Optional(), Length(max=256)]
+        lazy_gettext('Image URL'),
+        [Optional(), Length(max=256), storable_text],
     )
     join_code = StringField(
-        lazy_gettext('Join code'), [Optional(), Length(max=80)]
+        lazy_gettext('Join code'),
+        [Optional(), Length(max=80), storable_text],
     )
 
     @staticmethod
@@ -213,16 +564,23 @@ class AddParticipantForm(LocalizedForm):
 
 
 class TeamUpdateForm(LocalizedForm):
-    name = StringField(lazy_gettext('Name'), [InputRequired(), Length(max=80)])
-    tag = StringField(lazy_gettext('Tag'), [Optional(), Length(max=20)])
+    name = StringField(
+        lazy_gettext('Name'), [InputRequired(), Length(max=80), storable_text]
+    )
+    tag = StringField(
+        lazy_gettext('Tag'), [Optional(), Length(max=20), storable_text]
+    )
     description = TextAreaField(
-        lazy_gettext('Description'), [Optional(), Length(max=2000)]
+        lazy_gettext('Description'),
+        [Optional(), Length(max=2000), storable_text],
     )
     image_url = StringField(
-        lazy_gettext('Image URL'), [Optional(), Length(max=256)]
+        lazy_gettext('Image URL'),
+        [Optional(), Length(max=256), storable_text],
     )
     join_code = StringField(
-        lazy_gettext('Join code'), [Optional(), Length(max=80)]
+        lazy_gettext('Join code'),
+        [Optional(), Length(max=80), storable_text],
     )
 
 
@@ -257,6 +615,17 @@ class AddTeamMemberForm(LocalizedForm):
         form.user = user
 
 
+class TournamentOrgaAssignForm(LocalizedForm):
+    screen_name = StringField(
+        lazy_gettext('Username'),
+        [InputRequired(), Length(max=80), storable_text],
+    )
+    duties = StringField(
+        lazy_gettext('Duties'),
+        [Optional(), Length(max=200), storable_text],
+    )
+
+
 class MatchCorrectionForm(LocalizedForm):
     """Validate the non-score fields of a result correction.
 
@@ -264,7 +633,8 @@ class MatchCorrectionForm(LocalizedForm):
     """
 
     reason = TextAreaField(
-        lazy_gettext('Reason'), validators=[InputRequired(), Length(max=2000)]
+        lazy_gettext('Reason'),
+        validators=[InputRequired(), Length(max=2000), storable_text],
     )
     ack_critical = BooleanField(
         lazy_gettext(
@@ -277,14 +647,207 @@ class MatchCorrectionForm(LocalizedForm):
 
 class MatchUnconfirmForm(LocalizedForm):
     reason = TextAreaField(
-        lazy_gettext('Reason'), validators=[InputRequired(), Length(max=2000)]
+        lazy_gettext('Reason'),
+        validators=[InputRequired(), Length(max=2000), storable_text],
     )
+
+
+class TournamentRequestRejectForm(LocalizedForm):
+    reason = TextAreaField(
+        lazy_gettext('Reason'),
+        [
+            InputRequired(),
+            Length(
+                max=2000,
+                message=lazy_gettext(
+                    'The reason must not exceed 2000 characters.'
+                ),
+            ),
+        ],
+    )
+
+    @staticmethod
+    def validate_reason(form, field):
+        """Mirror `tournament_request_service.reject_request`'s check.
+
+        Without this, a reason containing a disallowed control
+        character (NUL foremost) only fails once it reaches the
+        service, at which point the view's form-error re-render path
+        is the one preserving the submitted text -- so the same check
+        belongs here too, with the identical message, rather than the
+        request only failing downstream.
+        """
+        if field.data is not None and (
+            tournament_request_domain_service.contains_disallowed_control_char(
+                field.data
+            )
+        ):
+            raise ValidationError(
+                lazy_gettext('The reason must not contain control characters.')
+            )
+
+
+_REQUEST_ELIMINATION_MODE_LABELS = {
+    EliminationMode.SINGLE_ELIMINATION: lazy_gettext('Single knockout'),
+    EliminationMode.DOUBLE_ELIMINATION: lazy_gettext('Double knockout'),
+    EliminationMode.ROUND_ROBIN: lazy_gettext('Everyone plays everyone'),
+    EliminationMode.NONE: lazy_gettext('No knockout'),
+}
+
+
+def _describe_request_elimination_mode_reason(reason: str):
+    """Turn an `allowed_elimination_modes` reason code into text."""
+    if reason.startswith('only_'):
+        game_format = GameFormat[reason.removeprefix('only_').upper()]
+        return lazy_gettext('only %(format)s', format=game_format.label)
+    if reason.startswith('invalid_for_'):
+        game_format = GameFormat[reason.removeprefix('invalid_for_').upper()]
+        return lazy_gettext('not with %(format)s', format=game_format.label)
+    return reason
+
+
+def _reasons_by_format(
+    mode: EliminationMode,
+    modes_by_format: dict[GameFormat, dict[EliminationMode, str | None]],
+) -> dict[str, str | None]:
+    """Map every `GameFormat` value to `mode`'s reason for that format.
+
+    Mirrors the identically-named helper in `blueprints/site/forms.py`.
+    ``None`` marks `mode` as valid for that format. Serialized to the
+    `<option>`'s `data-reasons` JSON so `lan_tournament_request.js` can
+    re-disable/re-enable options after a client-side game-format
+    switch, with no server round trip and no hardcoded copy of its own.
+    """
+    result: dict[str, str | None] = {}
+    for fmt, modes in modes_by_format.items():
+        reason = modes[mode]
+        result[fmt.value] = (
+            str(_describe_request_elimination_mode_reason(reason))
+            if reason is not None
+            else None
+        )
+    return result
+
+
+class TournamentRequestUpdateForm(LocalizedForm):
+    """Edit an open tournament request. Admin surface.
+
+    Same field set as the site's `TournamentProposeForm`
+    (`blueprints/site/forms.py`). Compromise C2 is the one deliberate
+    difference: `game_format`/`elimination_mode` render as
+    `SelectField`s here rather than the site's `RadioField`s, per the
+    admin design. Invalid elimination modes are rendered `disabled`,
+    with the reason folded into the option label -- decision D10:
+    never hidden.
+    """
+
+    name = StringField(lazy_gettext('Name'), [InputRequired(), Length(max=80)])
+    game = StringField(lazy_gettext('Game'), [InputRequired(), Length(max=80)])
+    game_format = SelectField(lazy_gettext('Game format'), [InputRequired()])
+    elimination_mode = SelectField(
+        lazy_gettext('Tournament mode'), [InputRequired()]
+    )
+    team_size = IntegerField(
+        lazy_gettext('Team size'),
+        [InputRequired(), SafeNumberRange(min=1, max=64)],
+    )
+    participant_limit = IntegerField(
+        lazy_gettext('Participant limit'),
+        [
+            InputRequired(),
+            SafeNumberRange(
+                min=2,
+                max=tournament_request_domain_service.MAX_PARTICIPANT_LIMIT,
+            ),
+        ],
+    )
+    preferred_start_time = DateTimeLocalField(
+        lazy_gettext('Preferred start'),
+        validators=[
+            InputRequired(),
+            tournament_request_domain_service.year_in_range_validator,
+        ],
+    )
+    preferred_end_time = DateTimeLocalField(
+        lazy_gettext('Preferred end'),
+        validators=[
+            InputRequired(),
+            tournament_request_domain_service.year_in_range_validator,
+        ],
+    )
+    description = TextAreaField(
+        lazy_gettext('Short description'), [InputRequired(), Length(max=2000)]
+    )
+    special_rules = TextAreaField(
+        lazy_gettext('Special rules'), [Optional(), Length(max=2000)]
+    )
+    notes = TextAreaField(
+        lazy_gettext('Notes for the orga'), [Optional(), Length(max=2000)]
+    )
+    desired_template = StringField(
+        lazy_gettext('Desired template'), [Optional(), Length(max=200)]
+    )
+
+    def set_format_choices(self) -> None:
+        """Populate `game_format` and `elimination_mode` choices.
+
+        Mirrors `TournamentProposeForm.set_format_choices`: every
+        elimination mode is listed regardless of the selected game
+        format, so a stale POST never trips a bare "invalid choice"
+        error; only the *rendering* marks the currently-invalid modes
+        disabled. Every `<option>` also carries a `data-reasons` JSON
+        mapping (every `GameFormat` value to that mode's reason, or
+        `None`) and a `data-label-base` (the plain label, no reason
+        suffix), so `lan_tournament_request.js` can rewrite the
+        disabled state and option text after a client-side game-format
+        switch. `validate_request_fields`/`is_valid_combination`
+        (called again in the view) is the real enforcement point.
+        """
+        self.game_format.choices = [
+            (fmt.value, fmt.label) for fmt in GameFormat
+        ]
+
+        try:
+            selected_format = GameFormat(self.game_format.data)
+        except (ValueError, TypeError):
+            selected_format = GameFormat.ONE_V_ONE
+
+        modes_by_format = {
+            fmt: dict(
+                tournament_request_domain_service.allowed_elimination_modes(fmt)
+            )
+            for fmt in GameFormat
+        }
+
+        choices: list[tuple[str, str, dict[str, object]]] = []
+        for mode, reason in modes_by_format[selected_format].items():
+            label = _REQUEST_ELIMINATION_MODE_LABELS[mode]
+            label_text = str(label)
+            render_kw: dict[str, object] = {
+                'data_label_base': label_text,
+                'data_reasons': json.dumps(
+                    _reasons_by_format(mode, modes_by_format)
+                ),
+            }
+            if reason is None:
+                choices.append((mode.value, label_text, render_kw))
+            else:
+                reason_text = _describe_request_elimination_mode_reason(reason)
+                render_kw['disabled'] = True
+                choices.append(
+                    (
+                        mode.value,
+                        f'{label_text} ({reason_text})',
+                        render_kw,
+                    )
+                )
+        self.elimination_mode.choices = choices
 
 
 class HighscoreSubmitForm(LocalizedForm):
     contestant = SelectField(lazy_gettext('Contestant'))
     score = IntegerField(
         lazy_gettext('Score'),
-        validators=[InputRequired(), NumberRange(min=0)],
+        validators=[InputRequired(), SafeNumberRange(min=0)],
     )
-    note = StringField(lazy_gettext('Note'))
+    note = StringField(lazy_gettext('Note'), [storable_text])
