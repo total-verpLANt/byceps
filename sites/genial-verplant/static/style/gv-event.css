@@ -130,15 +130,56 @@
 .gv-pan {
   max-height: 85svh;
   overflow: auto;
-  padding: 112px 16px 16px;
+  padding: 16px;
   overscroll-behavior-x: contain;
   background: var(--gv-paper);
   border: 1px solid var(--gv-line);
   border-radius: var(--gv-radius);
 }
 
+.gv-pan {
+  display: flex;
+}
+
+.gv-pan.gv-fitted {
+  overflow: hidden;
+}
+
 .gv-pan .area {
-  margin: 0 auto;
+  flex: none;
+  margin: auto;
+}
+
+/* Beside the plan the zoom buttons sit inside the pane. */
+@container (min-width: 721px) {
+  .gv-hall-plan {
+    position: relative;
+  }
+
+  .gv-zoom {
+    position: absolute;
+    top: 12px;
+    right: 24px;
+    z-index: 3;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .gv-zoom .button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .gv-zoom [data-gv-zoom='fit'] {
+    font-size: 0.8rem;
+  }
+
+  .gv-zoom-level {
+    background: var(--gv-paper);
+    font-size: 0.85rem;
+  }
 }
 
 @container (max-width: 720px) {
@@ -195,6 +236,16 @@
   font-size: 0.85rem;
   pointer-events: none;
   zoom: calc(1 / var(--gv-zoom, 1));
+}
+
+.seat-with-tooltip.gv-below .seat-tooltip {
+  top: 2rem;
+  bottom: auto;
+}
+
+.seat-with-tooltip.gv-left .seat-tooltip {
+  right: -0.5rem;
+  left: auto;
 }
 
 .seat-tooltip .dimmed {
