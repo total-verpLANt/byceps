@@ -1,0 +1,158 @@
+/* Account pages: settings, tickets and orders. */
+
+
+/* my tickets */
+
+.gv-tickets,
+.gv-orders {
+  list-style: none;
+  margin: 24px 0;
+  padding: 0;
+}
+
+.gv-ticket {
+  border-top: 1px solid var(--gv-line);
+  padding: 20px 0;
+}
+
+.gv-ticket:last-child {
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-ticket-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+}
+
+.gv-copy .gv-ticket-head h2 {
+  font-size: 1.6rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gv-ticket-rows {
+  margin: 12px 0 0;
+}
+
+.gv-ticket-rows > div {
+  border-top: 1px solid var(--gv-line);
+  display: grid;
+  gap: 4px 20px;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  padding: 10px 0;
+}
+
+.gv-ticket-rows dt {
+  color: var(--gv-sub);
+  font-weight: 600;
+}
+
+.gv-ticket-rows dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gv-ticket-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+}
+
+.gv-ticket-line > span {
+  min-width: 0;
+}
+
+/* actions keep to the right edge, so that their menus open inwards */
+.gv-ticket-line > .button,
+.gv-ticket-line > .dropdown {
+  margin-left: auto;
+}
+
+.gv-ticket-sub {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  margin-top: 8px;
+}
+
+/* core keeps avatar and name on one line, which long names outgrow */
+.gv-ticket .nowrap,
+.gv-ticket .button,
+.gv-ticket .dropdown-item {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.gv-ticket-warning {
+  border-left: 3px solid var(--gv-warn);
+  padding-left: 12px;
+}
+
+
+/* orders */
+
+.gv-orders li {
+  border-top: 1px solid var(--gv-line);
+  display: grid;
+  gap: 4px 20px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 12px 0;
+}
+
+.gv-orders li:last-child {
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-orders--open li {
+  border-left: 3px solid var(--gv-warn);
+  padding-left: 12px;
+}
+
+.gv-order-number {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.gv-order-date {
+  color: var(--gv-sub);
+  grid-row: 2;
+}
+
+.gv-order-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.gv-order-state {
+  text-align: right;
+}
+
+/* cancellation choices carry an inline max-content width */
+.gv-bp-shop_orders .main-body-box > div[style] {
+  width: auto !important;
+}
+
+.gv-bp-shop_orders .main-body-box > div[style] .button {
+  white-space: normal;
+}
+
+
+@media (max-width: 560px) {
+  .gv-ticket-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gv-orders li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .gv-order-state {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

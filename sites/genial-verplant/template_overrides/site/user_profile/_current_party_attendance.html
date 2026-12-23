@@ -25,6 +25,8 @@
     {%- if g.user.authenticated and g.user.id == user.id and chair_source_label is defined %}
   <h2>{{ _('Chair information') }}</h2>
 
+  <p>Nur für dich. Die Stuhlangabe ist privat.</p>
+
   <table class="itemlist is-compact is-vcentered is-wide gv-chairs">
     <tbody>
       {%- for ticket in current_party_tickets %}

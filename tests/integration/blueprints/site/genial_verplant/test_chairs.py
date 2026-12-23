@@ -3,6 +3,8 @@ tests.integration.blueprints.site.genial_verplant.test_chairs
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+from datetime import datetime
+
 from flask_babel import force_locale, gettext
 import pytest
 
@@ -24,7 +26,11 @@ from .conftest import update_party
 def ticketing_enabled(gv_app, gv_party):
     party = party_service.get_party(gv_party.id)
     update_party(
-        party, ticket_management_enabled=True, seat_management_enabled=True
+        party,
+        starts_at=datetime(2038, 4, 2, 15, 0),
+        ends_at=datetime(2038, 4, 4, 8, 0),
+        ticket_management_enabled=True,
+        seat_management_enabled=False,
     )
     yield
     update_party(party)
@@ -90,6 +96,13 @@ def test_profile_shows_chair_data_to_owner_only(
 
     for value in (ticket.code, state, f'/tickets/mine#ticket-{ticket.id}'):
         assert (value in html) == (viewer == 'owner'), value
+
+
+def test_seating_plan_meter_counts_places(hall, anonymous):
+    html = _get_html(anonymous, '/seating/areas/gv-chair-hall')
+
+    assert '<span class="gv-remaining">1 Platz frei</span>' in html
+    assert 'noch nicht vergeben' not in html
 
 
 @pytest.mark.parametrize('url', ['/dashboard', '/seating/areas/gv-chair-hall'])

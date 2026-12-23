@@ -4,6 +4,7 @@ tests.integration.blueprints.site.genial_verplant.test_pages
 """
 
 from datetime import datetime
+from pathlib import Path
 import re
 from types import SimpleNamespace
 
@@ -52,6 +53,26 @@ from .test_pizza import BEAMERSHOW_RULE
 
 
 SERVER_NAME = 'gv-kontur.test'
+
+STYLE_PATH = Path(__file__).parents[5] / 'sites/genial-verplant/static/style'
+# The page bodies live in the CMS; the shell reads only the page name.
+CONTENT_PAGE_NAMES = [
+    'agb',
+    'anfahrt',
+    'ausstattung',
+    'erste-lan',
+    'event infos',
+    'faq',
+    'gaming night',
+    'impressum',
+    'lan',
+    'packliste',
+    'privacy',
+    'tickets',
+    'verein',
+    'zeitplan',
+]
+CONTENT_BODY = '<h2>Abschnitt</h2>\n<p>Text der Seite.</p>'
 
 # GET rules of the site app that render no page inside the site shell.
 SKIPPED_RULES = {
@@ -142,8 +163,8 @@ def site_data(
     original_party = party_service.get_party(gv_party.id)
     update_party(
         original_party,
-        starts_at=datetime(2027, 4, 2, 15, 0),
-        ends_at=datetime(2027, 4, 4, 8, 0),
+        starts_at=datetime(2038, 4, 2, 15, 0),
+        ends_at=datetime(2038, 4, 4, 8, 0),
         ticket_management_enabled=True,
         seat_management_enabled=True,
     )
@@ -292,7 +313,6 @@ def site_data(
         product=product,
         open_order=open_order,
         paid_order=paid_order,
-        news_count=len(news_items),
         tokens=SimpleNamespace(
             consent=verification_token_service.create_for_consent(buddy).token,
             password=verification_token_service.create_for_password_reset(
@@ -687,9 +707,6 @@ def _check(app, data, rule, who, path):
 
     if rule == '/':
         headings = 'hero'
-    elif rule == '/news/':
-        # Every item keeps its own heading below the page title.
-        headings = 1 + data.news_count
     else:
         headings = 1
 
@@ -704,6 +721,15 @@ def test_public_page(gv_app, site_data, rule, who, path):
 @pytest.mark.parametrize(('rule', 'who', 'path'), _params(LOGGED_IN_PAGES))
 def test_logged_in_page(gv_app, site_data, rule, who, path):
     _check(gv_app, site_data, rule, who, path)
+
+
+@pytest.mark.parametrize('name', CONTENT_PAGE_NAMES)
+def test_content_page(gv_app, content_page, anonymous, name):
+    url = content_page(name)
+
+    assert_rule(gv_app, url, '/<path:url_path>')
+    html = assert_page(anonymous.get(url), url)
+    assert CONTENT_BODY in html
 
 
 @pytest.mark.parametrize(
@@ -747,3 +773,92 @@ def test_every_get_route_is_covered(gv_app):
     assert routes - covered - SKIPPED_RULES == set()
     assert (covered | SKIPPED_RULES) - routes == set()
     assert covered & SKIPPED_RULES == set()
+
+
+@pytest.fixture
+def content_page(gv_site, make_user):
+    versions = []
+
+    def _wrapper(name):
+        url = f'/inhalt/{name.replace(" ", "-")}'
+        version, _ = page_service.create_page(
+            site_service.get_site(gv_site.id),
+            name,
+            'de',
+            url,
+            make_user(),
+            name,
+            CONTENT_BODY,
+        )
+        versions.append(version)
+        return url
+
+    yield _wrapper
+
+    for version in versions:
+        page_service.delete_page(version.page.id)
+
+
+@pytest.fixture
+def party_state(gv_site, gv_party):
+    """Put the site's party into a phase, or take it away."""
+    original = party_service.get_party(gv_party.id)
+    dates = {
+        'before': (2038, 2038),
+        'running': (2020, 2038),
+        'over': (2020, 2020),
+    }
+
+    def _wrapper(phase):
+        if phase is None:
+            update_site(gv_site.id, party_id=None)
+            return
+        start, end = dates[phase]
+        update_party(
+            original,
+            starts_at=datetime(start, 4, 2, 15, 0),
+            ends_at=datetime(end, 4, 4, 8, 0),
+        )
+
+    yield _wrapper
+
+    update_party(original)
+    update_site(gv_site.id, party_id=gv_party.id)
+
+
+@pytest.mark.parametrize('phase', ['before', 'running', 'over', None])
+def test_lan_page_carries_the_party_phase(
+    content_page, party_state, anonymous, phase
+):
+    url = content_page('lan')
+    party_state(phase)
+
+    html = anonymous.get(url).get_data(as_text=True)
+
+    body = re.search(r'<body [^>]*>', html).group()
+    assert re.findall(r'data-gv-phase="(\w+)"', body) == (
+        [phase] if phase else []
+    )
+
+
+def test_other_pages_carry_no_party_phase(content_page, anonymous):
+    html = anonymous.get(content_page('faq')).get_data(as_text=True)
+
+    assert 'data-gv-phase' not in html
+
+
+def test_lan_seating_row_hides_without_a_released_plan():
+    css = (STYLE_PATH / 'gv-content.css').read_text(encoding='utf-8')
+
+    assert re.search(
+        r"body\[data-gv-seating='none'\] \.gv-needs-plan \{\s*display: none;",
+        css,
+    )
+
+
+def test_faq_topic_links_keep_wrapping_on_phones():
+    css = (STYLE_PATH / 'gv-base.css').read_text(encoding='utf-8')
+
+    assert re.search(
+        r'\.gv-copy \.gv-actionRow\.gv-topics \{\s*flex-direction: row;', css
+    )

@@ -150,21 +150,28 @@
   margin: auto;
 }
 
-/* Beside the plan the zoom buttons sit inside the pane. */
+/* On wide layouts the zoom buttons get their own column in the frame. */
 @container (min-width: 721px) {
   .gv-hall-plan {
-    position: relative;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    background: var(--gv-paper);
+    border: 1px solid var(--gv-line);
+    border-radius: var(--gv-radius);
+  }
+
+  .gv-pan {
+    flex: 1;
+    min-width: 0;
+    border: 0;
   }
 
   .gv-zoom {
-    position: absolute;
-    top: 12px;
-    right: 24px;
-    z-index: 3;
+    flex: none;
     flex-direction: column;
-    align-items: center;
     gap: 6px;
-    margin: 0;
+    margin: 12px 12px 0 0;
   }
 
   .gv-zoom .button {
@@ -177,7 +184,6 @@
   }
 
   .gv-zoom-level {
-    background: var(--gv-paper);
     font-size: 0.85rem;
   }
 }
@@ -197,8 +203,27 @@
   border-radius: 2px;
 }
 
-.seat:hover {
+.seat-with-tooltip:hover .seat {
   background-color: var(--gv-ink);
+}
+
+.seat-with-tooltip:not([data-label='None'])::after {
+  content: attr(data-label);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.seat-with-tooltip:has(.seat--occupied, .seat--managed, .seat--managed-current)::after,
+.seat-with-tooltip:is(:hover, :target, .gv-found)::after {
+  color: #10100f;
 }
 
 .seat--occupied {
@@ -390,26 +415,72 @@
 
 /* dashboard */
 
-.dashboard-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: 32px 48px;
+.gv-dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  overflow-wrap: anywhere;
 }
 
-.dashboard-item {
+.gv-dash-head span {
+  color: var(--gv-sub);
+}
+
+.gv-copy .gv-prompt p {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gv-todo,
+.gv-dash-list {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.gv-todo {
+  border-top: 1px solid var(--gv-line);
+}
+
+.gv-todo li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-todo li > span {
+  min-width: 0;
+}
+
+.gv-todo small,
+.gv-dash-list small {
+  display: block;
+  color: var(--gv-sub);
+  font-size: 0.85rem;
+}
+
+.gv-copy .gv-dash-section {
+  max-width: none;
+}
+
+.gv-dash-section {
+  margin: 32px 0 0;
   padding-top: 16px;
   border-top: 1px solid var(--gv-line);
 }
 
-.gv-copy .dashboard-item h2 {
+.gv-copy .gv-dash-section h2 {
   margin: 0 0 12px;
   font-size: 1.45rem;
 }
 
-.dashboard-item-meta {
-  color: var(--gv-sub);
-  font-size: 0.8rem;
+.gv-dash-list li {
+  padding: 6px 0;
 }
 
 

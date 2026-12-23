@@ -124,6 +124,15 @@ def reaches_shell(env: Environment, name: str) -> bool:
     return bool(parents) and all(reaches_shell(env, p) for p in parents)
 
 
+CLUB_KICKER = (
+    '<p class="gv-kicker"><a href="/verein">total verpLANt e.V.</a></p>'
+)
+
+
+def find_kickers(html: str) -> list[str]:
+    return re.findall(r'<p class="gv-kicker">.*?</p>', html, re.DOTALL)
+
+
 def find_headings(html: str) -> list[str]:
     return re.findall(r'<h1[\s>].*?</h1>', html, re.DOTALL)
 
@@ -174,7 +183,7 @@ def test_shell_renders_without_party_and_stats():
         '<h1 class="gv-band-title">Page Not Found</h1>'
     ]
     assert 'gv-layout--wide' in html
-    assert 'gv-kicker' not in html
+    assert find_kickers(html) == [CLUB_KICKER]
     assert 'data-starts' not in html
     assert 'aria-controls="gv-community"' not in html
     assert 'href="/authn_login.log_in_form/"' in html
@@ -214,7 +223,7 @@ def test_shell_renders_party_rail_and_account_menu():
 
     assert '<div class="gv-rail"><nav>rail</nav></div>' in html
     assert 'data-starts="2027-04-02T15:00:00Z"' in html
-    assert 'genial &lt;verpLANt&gt;</a>' in html
+    assert find_kickers(html) == [CLUB_KICKER]
     assert '&lt;b&gt;Eule&lt;/b&gt;' in html
     assert '<b>Eule' not in html
     assert '<a href="/board" aria-current="page">&lt;Forum&gt;</a>' in html
@@ -261,6 +270,30 @@ def test_shell_leaves_homepage_without_band():
     assert find_headings(html) == ['<h1 class="title">Start</h1>']
     assert 'gv-home.css' in html
     assert 'gv-home.js' in html
+
+
+@pytest.mark.parametrize(
+    ('current_page', 'context', 'marked'),
+    [
+        ('page_lan', {'has_seating_plan': lambda: False}, True),
+        ('page_lan', {'has_seating_plan': lambda: True}, False),
+        ('page_lan', {}, False),
+        ('page_faq', {'has_seating_plan': lambda: False}, False),
+    ],
+)
+def test_shell_marks_missing_seating_plan_on_lan_page(
+    current_page, context, marked
+):
+    pages = page(
+        '<h1 class="title">x</h1>',
+        head=f"{{% set current_page = '{current_page}' %}}",
+    )
+
+    html = render('page.html', pages, **context)
+
+    body = re.search(r'<body [^>]*>', html).group()
+    assert ('data-gv-seating="none"' in body) == marked
+    assert ('data-gv-seating' in body) == marked
 
 
 def create_tournament(**overrides) -> SimpleNamespace:
@@ -365,6 +398,217 @@ def test_shell_ignores_tournament_of_other_blueprints():
     assert 'Rocket Cup' not in html
 
 
+def create_party() -> SimpleNamespace:
+    return SimpleNamespace(
+        title='genial <verpLANt>',
+        starts_at=datetime(2027, 4, 2, 15, 0),
+        ends_at=datetime(2027, 4, 4, 8, 0),
+    )
+
+
+def render_kind_page(current_page: str, blueprint: str, **context) -> str:
+    return render(
+        'page.html',
+        page(
+            '<h1 class="title">x</h1>',
+            head=f"{{% set current_page = '{current_page}' %}}",
+        ),
+        g=create_request_globals(party=create_party()),
+        request=SimpleNamespace(blueprint=blueprint),
+        **context,
+    )
+
+
+@pytest.mark.parametrize(
+    ('current_page', 'blueprint'),
+    [
+        ('page_event infos', 'page'),
+        ('page_tickets', 'page'),
+        ('page_zeitplan', 'page'),
+        ('page_anfahrt', 'page'),
+        ('page_ausstattung', 'page'),
+        ('page_packliste', 'page'),
+        ('page_faq', 'page'),
+        ('page_lan', 'page'),
+        ('page_erste-lan', 'page'),
+        ('seating', 'seating'),
+        ('', 'lan_tournament'),
+        ('shop_order', 'shop_order'),
+        ('pizza_delivery', 'pizza_delivery'),
+    ],
+)
+def test_event_page_shows_party_and_date(current_page, blueprint):
+    [kicker] = find_kickers(render_kind_page(current_page, blueprint))
+
+    assert 'genial &lt;verpLANt&gt;</a>' in kicker
+    assert '2027' in kicker
+
+
+@pytest.mark.parametrize(
+    ('current_page', 'blueprint'),
+    [
+        ('news', 'news'),
+        ('page_impressum', 'page'),
+        ('ticket', 'ticketing'),
+        ('', 'shop_orders'),
+        ('dashboard', 'dashboard'),
+        ('', 'user_settings'),
+        ('', 'user_creation'),
+        ('', 'authn_login'),
+        ('', 'authn_password'),
+        ('', 'user_email_address'),
+        ('', None),
+    ],
+)
+def test_neutral_page_names_the_club(current_page, blueprint):
+    html = render_kind_page(current_page, blueprint)
+
+    assert find_kickers(html) == [CLUB_KICKER]
+
+
+def test_youth_page_has_no_party_date():
+    html = render_kind_page('page_gaming night', 'page')
+
+    assert find_kickers(html) == [
+        '<p class="gv-kicker">Jugendveranstaltung von total verpLANt e.V.</p>'
+    ]
+
+
+@pytest.mark.parametrize(
+    'body', ['<p>content</p>', '<h1 class="title">In the page</h1>']
+)
+def test_shell_uses_and_escapes_the_page_title(body):
+    pages = page(
+        body, head='{% set page_title = "Tab" %}{% set gv_page_title = topic %}'
+    )
+
+    html = render('page.html', pages, topic='x</h1><script>alert(1)</script>')
+
+    escaped = 'x&lt;/h1&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
+    tag = 'p' if '<h1' in body else 'h1'
+    assert '<script>alert' not in html
+    assert f'<{tag} class="gv-band-title">{escaped}</{tag}>' in html
+    assert body in html
+    assert len(find_headings(html)) == 1
+
+
+ACCOUNT_LABELS = [
+    'Übersicht',
+    'Meine Tickets',
+    'Bestellungen',
+    'Meine Turniere',
+    'Profil',
+    'Einstellungen',
+]
+
+
+def render_account_page(
+    blueprint: str,
+    endpoint: str,
+    *,
+    authenticated: bool = True,
+    head: str = '',
+    party=None,
+    **context,
+) -> str:
+    user = SimpleNamespace(
+        authenticated=authenticated,
+        id='u1',
+        as_user=lambda: SimpleNamespace(deleted=False, screen_name='Eule'),
+    )
+    return render(
+        'page.html',
+        page('<h1 class="title">x</h1>', head=head),
+        g=create_request_globals(
+            user=user, party=create_party() if party is None else party
+        ),
+        request=SimpleNamespace(blueprint=blueprint, endpoint=endpoint),
+        **context,
+    )
+
+
+@pytest.mark.parametrize(
+    ('blueprint', 'endpoint', 'current'),
+    [
+        ('dashboard', 'dashboard.index', 'Übersicht'),
+        ('ticketing', 'ticketing.index_mine', 'Meine Tickets'),
+        ('ticketing', 'ticketing.appoint_user_form', 'Meine Tickets'),
+        ('shop_orders', 'shop_orders.view', 'Bestellungen'),
+        ('lan_tournament', 'lan_tournament.my_tournaments', 'Meine Turniere'),
+        ('user_profile', 'user_profile.view', 'Profil'),
+        ('user_settings', 'user_settings.view', 'Einstellungen'),
+        ('user_avatar', 'user_avatar.update_form', 'Einstellungen'),
+        (
+            'user_email_address',
+            'user_email_address.request_confirmation_email_form',
+            'Einstellungen',
+        ),
+        ('authn_password', 'authn_password.update_form', 'Einstellungen'),
+    ],
+)
+def test_account_rail_marks_the_current_section(blueprint, endpoint, current):
+    html = render_account_page(
+        blueprint, endpoint, user=SimpleNamespace(id='u1')
+    )
+
+    [rail] = re.findall(r'<div class="gv-rail">.*?</div>', html, re.DOTALL)
+    assert '<ol class="tabs">' in rail
+    assert re.findall(r'<a [^>]*>([^<]*)</a>', rail) == ACCOUNT_LABELS
+    assert re.findall(r'<a [^>]*aria-current="page">([^<]*)</a>', rail) == [
+        current
+    ]
+    assert rail.count('tabs-tab--current') == 1
+    assert 'gv-layout--wide' not in html
+
+
+def test_account_rail_without_party_drops_party_pages():
+    html = render_account_page('dashboard', 'dashboard.index', party=False)
+
+    [rail] = re.findall(r'<div class="gv-rail">.*?</div>', html, re.DOTALL)
+    assert re.findall(r'<a [^>]*>([^<]*)</a>', rail) == [
+        'Übersicht',
+        'Bestellungen',
+        'Profil',
+        'Einstellungen',
+    ]
+
+
+def test_account_rail_only_for_own_pages():
+    foreign = render_account_page(
+        'user_profile',
+        'user_profile.view',
+        user=SimpleNamespace(id='u2'),
+    )
+    logged_out = render_account_page(
+        'user_profile',
+        'user_profile.view',
+        authenticated=False,
+        user=SimpleNamespace(id='u1'),
+    )
+    others = [
+        render_account_page('lan_tournament', 'lan_tournament.index'),
+        render_account_page('shop_order', 'shop_order.order_form'),
+        render_account_page('authn_password', 'authn_password.reset_form'),
+        render_account_page('news', 'news.index'),
+    ]
+
+    for html in (foreign, logged_out, *others):
+        assert 'Mein Bereich</a>' in html or 'gv-login' in html
+        assert 'aria-label="Mein Bereich"' not in html
+        assert 'class="gv-rail"' not in html
+
+
+def test_account_rail_yields_to_a_page_rail():
+    html = render_account_page(
+        'ticketing',
+        'ticketing.index_mine',
+        head='{% block subnav %}<nav>own</nav>{% endblock %}',
+    )
+
+    assert '<div class="gv-rail"><nav>own</nav></div>' in html
+    assert 'aria-label="Mein Bereich"' not in html
+
+
 def test_every_page_template_reaches_the_shell():
     env = Environment(
         loader=create_loader(),
@@ -396,4 +640,4 @@ def test_every_page_template_reaches_the_shell():
     assert len(pages) >= 90
     assert not {name for name in pages if not reaches_shell(env, name)}
     assert standalone == STANDALONE_DOCUMENTS
-    assert len(overrides) <= 9
+    assert len(overrides) <= 14

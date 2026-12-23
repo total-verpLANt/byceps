@@ -91,7 +91,13 @@
 
     const SVG = 'http://www.w3.org/2000/svg';
     const MARGIN = 2;
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Asked anew for every scroll.
+    const scrollBehavior = () => {
+      const reduced = window.gvMotion
+        ? window.gvMotion.reduced
+        : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      return reduced ? 'auto' : 'smooth';
+    };
 
     const stepButton = (direction, icon, label) => {
       const button = create('button', 'gv-step', {
@@ -242,7 +248,7 @@
       card?.scrollIntoView({
         block: 'center',
         inline: 'center',
-        behavior: calm.matches ? 'auto' : 'smooth',
+        behavior: scrollBehavior(),
       });
     };
 
@@ -637,7 +643,7 @@
       if (!scroller) return;
       const left = target(scroller, direction);
       if (left === undefined) return;
-      scroller.scrollTo({ left, behavior: calm.matches ? 'auto' : 'smooth' });
+      scroller.scrollTo({ left, behavior: scrollBehavior() });
     };
 
     const update = () => {

@@ -238,6 +238,16 @@ def _find_own_match(tournament_id=None):
     )
 
 
+@blueprint.app_template_global('find_own_lan_tasks')
+def _find_own_tasks():
+    """Return the current tasks of the user, for pages outside this module."""
+    if not g.user.authenticated or not g.party:
+        return []
+    return tournament_personal_service.get_own_tasks(
+        g.party.id, g.user.id, g.user.screen_name
+    )
+
+
 @blueprint.get('/')
 @templated
 def index():

@@ -7,8 +7,16 @@
 {%- set gv_raw = self.body() -%}
 {%- set gv_blueprint = request.blueprint if request is defined else none -%}
 {%- set gv_tour = tournament|default(none) if gv_blueprint == 'lan_tournament' else none -%}
+{%- set gv_own_title = gv_page_title|default(none) -%}
+{%- if request is defined and request.endpoint|default('') in [
+    'lan_tournament.my_requests', 'lan_tournament.propose_form', 'lan_tournament.propose',
+    'lan_tournament.update_request_form', 'lan_tournament.update_request',
+  ] -%}
+  {%- set gv_own_title = 'Turniervorschläge' -%}
+{%- endif -%}
+{%- set gv_kind = gv_data.page_kinds.get(current_page) or gv_data.page_kinds.get(gv_blueprint) or 'neutral' -%}
 {%- set gv_mark = '<h1 class="title">' if '<h1 class="title">' in gv_raw else "<h1 class='title'>" -%}
-{%- if not gv_home and gv_mark in gv_raw -%}
+{%- if not gv_home and not gv_own_title and gv_mark in gv_raw -%}
   {%- set gv_a = gv_raw.split(gv_mark, 1) -%}
   {%- set gv_b = gv_a[1].split('</h1>', 1) -%}
   {%- set gv_title, gv_main = gv_b[0], gv_a[0] ~ gv_b[1] -%}
@@ -19,14 +27,28 @@
   {%- endif -%}
 {%- else -%}
   {%- set gv_segments = page_title|default('') -%}
-  {%- set gv_title = gv_segments if gv_segments is string or not gv_segments else gv_segments[0] -%}
+  {%- set gv_title = gv_own_title or (gv_segments if gv_segments is string or not gv_segments else gv_segments[0]) -%}
   {%- set gv_main = gv_raw -%}
 {%- endif -%}
 {%- if gv_tour -%}
   {%- set gv_title = gv_tour.name -%}
 {%- endif -%}
-{%- set gv_title_tag = 'p' if gv_mark not in gv_raw and '<h1' in gv_raw else 'h1' -%}
+{%- set gv_title_tag = 'p' if (gv_own_title or gv_mark not in gv_raw) and '<h1' in gv_raw else 'h1' -%}
 {%- set gv_party = g.party|default(none) -%}
+{#- Which entry of the account rail is the current page; none hides the rail. -#}
+{%- set gv_account = none -%}
+{%- if request is defined and g.user.authenticated -%}
+  {%- if gv_blueprint in ['dashboard', 'ticketing', 'shop_orders'] -%}
+    {%- set gv_account = gv_blueprint -%}
+  {%- elif gv_blueprint in ['user_settings', 'user_avatar', 'user_email_address']
+      or request.endpoint in ['authn_password.update_form', 'authn_password.update'] -%}
+    {%- set gv_account = 'user_settings' -%}
+  {%- elif request.endpoint == 'lan_tournament.my_tournaments' -%}
+    {%- set gv_account = 'lan_tournament' -%}
+  {%- elif gv_blueprint == 'user_profile' and user is defined and user.id == g.user.id -%}
+    {%- set gv_account = 'user_profile' -%}
+  {%- endif -%}
+{%- endif -%}
 
 
 <!DOCTYPE html>
@@ -45,7 +67,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style/site.css') }}">
 {% block head %}{% endblock %}
 {#- Site styles follow the page's head block so that they win at equal specificity. #}
-    {%- for gv_sheet in ['base', 'components', 'community', 'event', 'pizza', 'lan-tournament', 'lan-bracket', 'lan-match', 'lan-pages', 'lan-overview', 'lan-orga'] %}
+    {%- for gv_sheet in ['base', 'components', 'community', 'news', 'account', 'content', 'event', 'pizza', 'lan-tournament', 'lan-bracket', 'lan-match', 'lan-pages', 'lan-overview', 'lan-orga'] %}
     <link rel="stylesheet" href="{{ url_for_site_file('style/gv-' ~ gv_sheet ~ '.css') }}">
     {%- endfor %}
     {%- if gv_home %}
@@ -53,7 +75,13 @@
     {%- endif %}
   </head>
   <body class="page-{{ current_page|replace('.', '-') }}{% if request is defined and request.blueprint %} gv-bp-{{ request.blueprint }}{% endif %}{% if gv_tour %} gv-tour{% endif %}"
-    {%- if gv_party %} data-party-title="{{ gv_party.title }}" data-starts="{{ gv_party.starts_at.isoformat() ~ 'Z' }}" data-ends="{{ gv_party.ends_at.isoformat() ~ 'Z' }}"{% endif %}>
+    {%- if gv_party %} data-party-title="{{ gv_party.title }}" data-starts="{{ gv_party.starts_at.isoformat() ~ 'Z' }}" data-ends="{{ gv_party.ends_at.isoformat() ~ 'Z' }}"{% endif %}
+    {#- Display only: the style sheet hides the live blocks of /lan outside the party. #}
+    {%- if current_page == 'page_lan' and get_ticket_sale is defined %}
+      {%- set gv_sale = get_ticket_sale() %}
+      {%- if gv_sale %} data-gv-phase="{{ gv_sale.phase.name }}"{% endif %}
+    {%- endif %}
+    {%- if current_page == 'page_lan' and has_seating_plan is defined and not has_seating_plan() %} data-gv-seating="none"{% endif %}>
 
     <a class="gv-skip" href="#gv-content">Zum Inhalt</a>
 {% include 'layout/_gv_icons.html' %}
@@ -67,6 +95,10 @@
         <div class="gv-wrap">
           {%- if gv_tour %}
           <p class="gv-kicker"><a href="{{ url_for('lan_tournament.index') }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> {{ _('Tournaments') }}</a><span>/</span>{{ gv_tour_mode(gv_tour) or gv_tour.game or gv_tour.category.label }}</p>
+          {%- elif gv_kind == 'youth' %}
+          <p class="gv-kicker">Jugendveranstaltung von total verpLANt e.V.</p>
+          {%- elif gv_kind == 'neutral' %}
+          <p class="gv-kicker"><a href="/verein">total verpLANt e.V.</a></p>
           {%- elif gv_party %}
           {%- set gv_same_month = (gv_party.starts_at.year, gv_party.starts_at.month) == (gv_party.ends_at.year, gv_party.ends_at.month) %}
           <p class="gv-kicker"><a href="/">{{ gv_party.title }}</a><span>/</span>{{ gv_party.starts_at|dateformat('d.' if gv_same_month else 'd. MMMM') }}–{{ gv_party.ends_at|dateformat('d. MMMM yyyy') }}</p>
@@ -83,6 +115,9 @@
 {{ gv_main }}
 {%- else %}
 {%- set gv_subnav %}{% block subnav %}{% endblock %}{% endset %}
+{%- if gv_account and not gv_subnav|trim %}
+  {%- set gv_subnav %}{% include 'layout/_gv_account_nav.html' %}{% endset %}
+{%- endif %}
 {%- set gv_state %}
   {%- if gv_tour %}
     {%- set gv_stamp = gv_tour_stamp(gv_tour) %}
@@ -94,14 +129,36 @@
     {%- endif %}
   {%- endif %}
 {%- endset %}
+{%- set gv_panel %}
+  {%- if current_page == 'page_tickets' %}
+    {%- from 'layout/_gv_sale.html' import panel as gv_sale_panel %}
+    {{- gv_sale_panel(get_ticket_sale() if get_ticket_sale is defined else none) }}
+  {%- endif %}
+{%- endset %}
+{#- The tickets page places the panel itself; without the marker it stays on top. #}
+{%- set gv_marker = '<!-- gv-sale -->' %}
+{%- if current_page == 'page_tickets' and gv_marker in gv_main %}
+  {%- set gv_parts = gv_main.split(gv_marker, 1) %}
+  {%- set gv_main = gv_parts[0] ~ gv_panel ~ gv_parts[1] %}
+  {%- set gv_panel = '' %}
+{%- endif %}
+{%- if request is defined and not g.user.authenticated and request.endpoint|default('') in [
+    'user_creation.create_form', 'user_creation.create',
+    'authn_password.request_reset_form', 'authn_password.request_reset',
+    'user_email_address.request_confirmation_email_form',
+    'user_email_address.request_confirmation_email',
+  ] %}
+  {%- set gv_back %}<p class="gv-back"><a class="gv-quick" href="{{ url_for('authn_login.log_in_form') }}">Zurück zur Anmeldung</a></p>{% endset %}
+  {%- set gv_main = gv_main ~ gv_back %}
+{%- endif %}
 {%- if gv_subnav|trim %}
       <div class="gv-wrap gv-layout">
         <div class="gv-rail">{{ gv_subnav }}</div>
-        <div class="gv-copy">{{ gv_state }}{{ gv_main }}</div>
+        <div class="gv-copy">{{ gv_state }}{{ gv_panel }}{{ gv_main }}</div>
       </div>
 {%- else %}
       <div class="gv-wrap gv-layout gv-layout--wide">
-        <div class="gv-copy">{{ gv_state }}{{ gv_main }}</div>
+        <div class="gv-copy">{{ gv_state }}{{ gv_panel }}{{ gv_main }}</div>
       </div>
 {%- endif %}
 {%- endif %}

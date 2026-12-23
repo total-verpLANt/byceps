@@ -1,0 +1,46 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/shop/orders.html' import render_order_payment_state, render_order_overdue_tag %}
+{% set current_page = 'shop_orders' %}
+{% set page_title = _('Your orders') %}
+{% block body %}
+
+  <nav class="breadcrumbs">
+    <ol>
+      <li>{{ _('Shop') }}</li>
+    </ol>
+  </nav>
+  <h1 class="title">{{ page_title }}</h1>
+
+  {%- set open_orders = orders|selectattr('payment_state.name', 'equalto', 'open')|list %}
+  {%- set past_orders = orders|rejectattr('payment_state.name', 'equalto', 'open')|list %}
+
+  {%- if open_orders %}
+  <h2>Offene Bestellungen</h2>
+{{ render_orders(open_orders, 'gv-orders gv-orders--open') }}
+  <p>{{ _('You can cancel orders with status %(payment_state)s yourself.', payment_state=render_order_payment_state(PaymentState.open)) }}</p>
+  {%- endif %}
+
+  {%- if past_orders %}
+  <h2>Bestellhistorie</h2>
+{{ render_orders(past_orders, 'gv-orders') }}
+  {%- endif %}
+
+  {%- if not orders %}
+  <p>{{ _('You have not placed any orders.') }}</p>
+  {%- endif %}
+
+{%- endblock %}
+
+
+{% macro render_orders(items, classes) -%}
+  <ol class="{{ classes }}">
+    {%- for order in items|sort(attribute='created_at', reverse=true) %}
+    <li>
+      <a class="gv-order-number" href="{{ url_for('.view', order_id=order.id) }}">{{ order.order_number }}</a>
+      <span class="gv-order-date">{{ order.created_at|dateformat }}, {{ order.created_at|timeformat('short') }}</span>
+      <span class="gv-order-amount">{{ order.total_amount|moneyformat }}</span>
+      <span class="gv-order-state">{{ render_order_payment_state(order.payment_state) }} {{ render_order_overdue_tag(order) }}</span>
+    </li>
+    {%- endfor %}
+  </ol>
+{%- endmacro %}

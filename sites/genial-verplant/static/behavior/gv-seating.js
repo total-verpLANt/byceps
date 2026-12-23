@@ -38,11 +38,8 @@
 
   const fit = () => {
     const style = getComputedStyle(pane);
-    let width = pane.clientWidth
+    const width = pane.clientWidth
       - px(style, 'paddingLeft') - px(style, 'paddingRight');
-    if (getComputedStyle(controls).position === 'absolute') {
-      width -= 2 * controls.offsetWidth;
-    }
     const height = boxHeight - borders();
     const scale = Math.min(1, width / areaWidth,
       height > 0 ? height / (last - first) : 1);

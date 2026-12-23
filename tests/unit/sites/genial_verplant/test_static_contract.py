@@ -42,6 +42,9 @@ STATIC_LOADS = [
 ]
 
 
+PAGE_OVERRIDE_LIMIT = 14
+
+
 def _read_templates() -> dict[str, str]:
     return {
         path.relative_to(TEMPLATE_PATH).as_posix(): path.read_text(
@@ -282,3 +285,47 @@ def test_no_foreign_hosts_in_static_and_no_party_number_in_templates():
         for name, source in templates.items()
         for match in re.finditer(r'\b37\b|\bgv-?37\b', source, re.IGNORECASE)
     ]
+
+
+def _rules(sheet: str) -> list[tuple[str, str]]:
+    css = (STYLE_PATH / sheet).read_text(encoding='utf-8')
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    return [
+        (' '.join(selector.split()), ' '.join(body.split()))
+        for selector, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css)
+    ]
+
+
+def test_figure_pictures_keep_their_ratio():
+    assert (
+        ':where(.gv-bp-page .gv-copy) figure img',
+        'max-width: 100%; height: auto;',
+    ) in _rules('gv-content.css')
+
+
+def test_live_blocks_follow_the_party_phase():
+    rules = dict(_rules('gv-content.css'))
+
+    assert rules['.gv-lan-off'].startswith('display: none;')
+    assert (
+        rules[
+            "body[data-gv-phase='before'] .gv-live, "
+            "body[data-gv-phase='over'] .gv-live"
+        ]
+        == 'display: none;'
+    )
+    assert rules[
+        "body[data-gv-phase='before'] .gv-lan-off, "
+        "body[data-gv-phase='over'] .gv-lan-off"
+    ].startswith('display: block;')
+
+
+def test_page_override_limit():
+    overrides = [
+        name
+        for name, source in _read_templates().items()
+        if re.search(r'extends\s+["\']layout/base(_auto)?\.html["\']', source)
+    ]
+
+    assert 'site/homepage/index.html' in overrides
+    assert len(overrides) <= PAGE_OVERRIDE_LIMIT, sorted(overrides)

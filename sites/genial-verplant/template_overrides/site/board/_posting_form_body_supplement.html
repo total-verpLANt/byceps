@@ -1,0 +1,7 @@
+{%- if is_last_page is defined and is_last_page %}
+  <label class="gv-reply-label" for="{{ form.body.id }}">Deine Antwort</label>
+{%- endif %}
+{%- if form is defined and form.title is defined %}
+  <p class="gv-title-hint">Ein guter Titel sagt, worum es geht, zum Beispiel: „Suche zwei Mitspieler für Rocket League am Samstag“.</p>
+{%- endif %}
+  <p class="gv-bbcode-hint">BBCode: <code>[b]fett[/b]</code> <code>[i]kursiv[/i]</code> <code>[url=https://example.org]Link[/url]</code> <code>[quote]Zitat[/quote]</code>. <a href="https://de.wikipedia.org/wiki/BBCode" target="_blank" rel="noopener">Mehr zu BBCode</a></p>

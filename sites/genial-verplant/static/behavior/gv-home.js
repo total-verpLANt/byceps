@@ -2,9 +2,6 @@
   'use strict';
 
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const setIcon = (button, name) =>
-    button.querySelector('use').setAttribute('href', `#gv-i-${name}`);
 
   // Arrow keys and horizontal swipes step through pictures.
   const steps = (element, move) => {
@@ -38,11 +35,26 @@
 
   // hero slides
 
+  const motion = window.gvMotion;
   const hero = document.querySelector('.gv-hero');
   const photos = hero ? all('.gv-photo img', hero) : [];
   if (photos.length > 1) {
-    let index = 0;
-    const at = (number) => (number + photos.length) % photos.length;
+    const arrows = hero.querySelector('.gv-arrows');
+    const caption = hero.querySelector('.gv-caption');
+    const bar = hero.querySelector('.gv-track b');
+    const broken = new Set();
+    let current = photos[0];
+    let wanted = current;
+    let timer = 0;
+
+    const usable = () => photos.filter((photo) => !broken.has(photo));
+    const near = (photo, move) => {
+      let index = photos.indexOf(photo);
+      do {
+        index = (index + move + photos.length) % photos.length;
+      } while (broken.has(photos[index]));
+      return photos[index];
+    };
     const load = (photo) => {
       for (const element of [...all('source', photo.parentElement), photo]) {
         for (const name of ['srcset', 'src']) {
@@ -53,32 +65,111 @@
         }
       }
     };
-    const neighbours = () => [at(index + 1), at(index - 1)].forEach((k) => load(photos[k]));
-    const slide = (move) => {
-      index = at(index + move);
-      const target = index;
-      load(photos[target]);
-      // Keep the old photo until the new one can be painted.
-      const show = () => {
-        if (index !== target) return;
-        photos.forEach((photo, k) => photo.classList.toggle('gv-show', k === index));
-        neighbours();
-      };
-      photos[target].decode().then(show, show);
-      hero.querySelector('.gv-current').textContent = String(index + 1).padStart(2, '0');
-      hero.querySelector('.gv-track b').style.transform = `translateX(${index * 100}%)`;
-      hero.querySelector('.gv-caption').textContent =
-        `${index + 1} von ${photos.length}. ${photos[index].dataset.gvCaption}`;
+    // True once the picture can be painted, false if it cannot be loaded.
+    const ready = (photo) => {
+      load(photo);
+      return photo.decode().then(
+        () => true,
+        // decode() also rejects when the source changes under it.
+        () =>
+          new Promise((resolve) => {
+            if (photo.complete) {
+              resolve(photo.naturalWidth > 0);
+              return;
+            }
+            photo.addEventListener('load', () => resolve(true), { once: true });
+            photo.addEventListener('error', () => resolve(false), { once: true });
+          })
+      );
     };
-    hero.querySelector('.gv-track b').style.width = `${100 / photos.length}%`;
-    hero.querySelector('.gv-next').addEventListener('click', () => slide(1));
-    hero.querySelector('.gv-prev').addEventListener('click', () => slide(-1));
-    const arrows = hero.querySelector('.gv-arrows');
+
+    const two = (number) => String(number).padStart(2, '0');
+    const count = () => {
+      const list = usable();
+      const index = list.indexOf(current);
+      if (index < 0) return;
+      hero.querySelector('.gv-current').textContent = two(index + 1);
+      hero.querySelector('.gv-num em').textContent = two(list.length);
+      bar.style.width = `${100 / list.length}%`;
+      bar.style.transform = `translateX(${index * 100}%)`;
+    };
+
+    const stop = () => {
+      window.clearTimeout(timer);
+      timer = 0;
+    };
+    const drop = (photo) => {
+      if (broken.has(photo)) return;
+      broken.add(photo);
+      const list = usable();
+      if (list.length < 2) {
+        stop();
+        arrows.hidden = true;
+      }
+      count();
+      if (broken.has(current) && list.length) {
+        const next = list[0];
+        ready(next).then((ok) => (ok ? show(next) : drop(next)));
+      }
+    };
+    // One timer at most; a full interval from now.
+    const wait = () => {
+      stop();
+      if (motion.reduced || document.hidden || usable().length < 2) return;
+      const next = near(current, 1);
+      ready(next).then((ok) => ok || drop(next));
+      timer = window.setTimeout(() => go(1, false), 7000);
+    };
+    const show = (photo, manual) => {
+      current = wanted = photo;
+      photos.forEach((other) => other.classList.toggle('gv-show', other === photo));
+      count();
+      // Only a manual step is announced.
+      const list = usable();
+      caption.textContent = manual
+        ? `${list.indexOf(photo) + 1} von ${list.length}. ${photo.dataset.gvCaption}`
+        : '';
+      if (manual && list.length > 1) ready(near(photo, -1));
+      wait();
+    };
+    // The old photo stays until the new one can be painted.
+    const go = (move, manual) => {
+      stop();
+      if (usable().length < 2) return;
+      const target = near(wanted, move);
+      wanted = target;
+      ready(target).then((ok) => {
+        if (wanted !== target) return;
+        if (!ok) {
+          drop(target);
+          go(move, manual);
+        } else if (manual || !(motion.reduced || document.hidden)) {
+          show(target, manual);
+        } else {
+          wanted = current;
+        }
+      });
+    };
+
+    photos.forEach((photo) => photo.addEventListener('error', () => drop(photo)));
+    hero.querySelector('.gv-next').addEventListener('click', () => go(1, true));
+    hero.querySelector('.gv-prev').addEventListener('click', () => go(-1, true));
     for (const type of ['pointerenter', 'focusin']) {
-      arrows.addEventListener(type, neighbours, { once: true });
+      arrows.addEventListener(
+        type,
+        () => [1, -1].forEach((move) => usable().length > 1 && ready(near(current, move))),
+        { once: true }
+      );
     }
+    bar.style.width = `${100 / photos.length}%`;
     arrows.hidden = false;
-    steps(hero, slide);
+    steps(hero, (move) => go(move, true));
+    document.addEventListener('gv:motion', wait);
+    document.addEventListener('visibilitychange', wait);
+    // The rotation starts once the first photo is there.
+    if (!current.complete) current.addEventListener('load', wait, { once: true });
+    else if (current.naturalWidth) wait();
+    else drop(current);
   }
 
 
@@ -90,15 +181,12 @@
   if (run && run.children.length && album) {
     const film = ribbon.querySelector('.gv-reel');
     const viewport = ribbon.querySelector('.gv-window');
-    const motion = ribbon.querySelector('.gv-motion');
     const topics = [...run.children];
     let pos = 0;
     let period = 0;
     let last = 0;
     let frame = 0;
     let current = 0;
-    let paused = reduced.matches;
-    let over = false;
     let focused = false;
     let visible = false;
     let drag = null;
@@ -145,7 +233,7 @@
 
     const play = () => {
       const allowed =
-        visible && !paused && !over && !drag && !focused && !album.open && !document.hidden;
+        visible && !motion.reduced && !drag && !focused && !album.open && !document.hidden;
       if (!allowed) {
         window.cancelAnimationFrame(frame);
         last = 0;
@@ -155,23 +243,7 @@
       }
     };
 
-    const mark = () => {
-      const label = paused ? 'Laufband starten' : 'Laufband pausieren';
-      motion.setAttribute('aria-label', label);
-      motion.title = label;
-      setIcon(motion, paused ? 'play' : 'pause');
-      play();
-    };
-
-    motion.addEventListener('click', () => {
-      paused = !paused;
-      mark();
-    });
-    motion.hidden = false;
-    reduced.addEventListener('change', () => {
-      paused = reduced.matches;
-      mark();
-    });
+    document.addEventListener('gv:motion', play);
     document.addEventListener('visibilitychange', play);
     const resize = new ResizeObserver(size);
     resize.observe(run);
@@ -181,16 +253,6 @@
       play();
     }).observe(viewport);
 
-    viewport.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse') {
-        over = true;
-        play();
-      }
-    });
-    viewport.addEventListener('pointerleave', () => {
-      over = false;
-      play();
-    });
     viewport.addEventListener('focusin', (event) => {
       if (!event.target.matches(':focus-visible')) return;
       focused = true;
@@ -275,12 +337,9 @@
       }
     });
     steps(album, (move) => show(current + move));
-    album.addEventListener('close', () => {
-      over = viewport.matches(':hover') && window.matchMedia('(hover: hover)').matches;
-      play();
-    });
+    album.addEventListener('close', play);
     size();
-    mark();
+    play();
   }
 
 
@@ -292,7 +351,7 @@
     const meter = box.querySelector('.gv-matrix');
     const lights = all('.gv-bank > i', box);
     const lit = lights.filter((led) => led.classList.contains('gv-on')).length;
-    if (reduced.matches || !taken || !window.IntersectionObserver) continue;
+    if (motion.reduced || !taken || !window.IntersectionObserver) continue;
 
     const texts = ['.gv-filled', '.gv-remaining', '.gv-percent'].map((selector) => {
       const element = box.querySelector(selector);
@@ -308,8 +367,7 @@
       });
       const free = Math.max(total - value, 0);
       filled.textContent = String(value);
-      remaining.textContent =
-        free === 0 ? 'Kein Platz frei' : free === 1 ? '1 Platz frei' : `${free} Plätze frei`;
+      remaining.textContent = free === 0 ? 'Alle vergeben' : `${free} noch nicht vergeben`;
       percent.textContent =
         `${((value * 100) / total).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
     };
@@ -342,8 +400,8 @@
       { threshold: 0.4 }
     );
     observer.observe(meter);
-    reduced.addEventListener('change', () => {
-      if (reduced.matches) {
+    document.addEventListener('gv:motion', () => {
+      if (motion.reduced) {
         observer.disconnect();
         finish();
       }
@@ -351,12 +409,15 @@
   }
 
 
-  // countdown: to the doors, then to the end, then the photo archive
+  // countdown: to the sale start, the doors, the end, then the photo archive
 
   const clock = document.querySelector('.gv-count[data-starts]');
   if (clock) {
     const start = Date.parse(clock.dataset.starts);
     const end = Date.parse(clock.dataset.ends);
+    const saleStart = Date.parse(clock.dataset.saleStarts);
+    const day = (time) =>
+      new Date(time).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
     const until = clock.closest('.gv-time').querySelector('.gv-until');
     const units = ['Tage', 'Stunden', 'Minuten', 'Sekunden'];
     let values = [];
@@ -390,17 +451,31 @@
         clock.append(link);
         return;
       }
-      const left = Math.ceil(((now < start ? start : end) - now) / 1000);
-      until.textContent = now < start ? 'Bis zum Einlass' : 'Bis zum Ende';
+      // NaN without an announced sale.
+      const toSale = now < saleStart;
+      const target = toSale ? saleStart : now < start ? start : end;
+      // Seconds only from the day of the doors on.
+      const seconds = day(now) >= day(start);
+      const exact = Math.ceil((target - now) / 1000);
+      const left = seconds ? exact : Math.ceil(exact / 60) * 60;
+      until.textContent = toSale
+        ? 'Bis zum Verkaufsstart'
+        : now < start
+          ? 'Bis zum Einlass'
+          : 'Bis zum Ende';
       const parts = [
         Math.floor(left / 86400),
         Math.floor(left / 3600) % 24,
         Math.floor(left / 60) % 60,
         left % 60,
       ];
+      clock.classList.toggle('gv-nosec', !seconds);
+      const spoken = `${parts[0]} Tage, ${parts[1]} Stunden`;
       clock.setAttribute(
         'aria-label',
-        `${parts[0]} Tage, ${parts[1]} Stunden, ${parts[2]} Minuten und ${parts[3]} Sekunden`
+        seconds
+          ? `${spoken}, ${parts[2]} Minuten und ${parts[3]} Sekunden`
+          : `${spoken} und ${parts[2]} Minuten`
       );
       values.forEach((element, k) => {
         const text = String(parts[k]).padStart(2, '0');

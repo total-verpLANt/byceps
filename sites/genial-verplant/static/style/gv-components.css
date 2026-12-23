@@ -606,10 +606,6 @@ nav.breadcrumbs a:hover {
 
 /* comments, events, profile, tickets */
 
-.board-index-item-link {
-  --board-index-item-hover-bg-color: var(--gv-raise);
-}
-
 :is(.news-item .meta, .user-comment footer) {
   color: var(--gv-sub);
   opacity: 1;
@@ -717,6 +713,121 @@ nav.breadcrumbs a:hover {
 
   .button {
     transition: none;
+  }
+
+}
+
+
+/* gv-community.css widens the forms of these two pages */
+
+:is(.page-user-create, .page-authn_password_request_reset)
+  .gv-layout--wide
+  .gv-copy
+  > .gv-back {
+  max-width: 46rem;
+}
+
+/* account forms: settings, avatar, e-mail address, registration, log-in */
+
+:where(
+  .gv-bp-user_settings,
+  .gv-bp-user_avatar,
+  .gv-bp-user_email_address,
+  .gv-bp-user_creation,
+  .gv-bp-authn_login,
+  .gv-bp-authn_password
+) {
+
+  .gv-copy form {
+    max-width: 32rem;
+  }
+
+  .gv-layout--wide .gv-copy > :is(form, .login-component) {
+    margin-inline: auto;
+    max-width: 32rem;
+  }
+
+  .gv-copy form:has(:required) > .main-body-box::before {
+    color: var(--gv-sub);
+    content: 'Felder mit * sind Pflichtfelder.';
+    display: block;
+    font-size: 0.875rem;
+    margin-bottom: 1rem;
+  }
+
+  .gv-copy .form-control-block:has(:required) > .form-label::after,
+  .gv-copy .form-check-label:has(:required) > span::after {
+    color: var(--gv-orange);
+    content: ' *';
+  }
+
+  /* the way back stands under the centred form */
+  .gv-layout--wide .gv-copy > .gv-back {
+    margin-inline: auto;
+    max-width: 32rem;
+  }
+
+  /* a bar at the field instead of a red box around it */
+  .gv-copy :is(.invalid, .form-form-errors) {
+    background: transparent;
+    border-radius: 0;
+    border-width: 0 0 0 3px;
+    margin: 0 0 1rem;
+    padding: 0 0 0 0.75rem;
+  }
+
+
+  /* settings overview */
+
+  /* form rows keep their own layout */
+  .gv-copy .main-body-box .row:not(.form-control-block) {
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .gv-copy .main-body-box > .row:not(.form-control-block) {
+    align-items: flex-start;
+  }
+
+  .gv-copy .main-body-box .row.mb {
+    border-bottom: 1px solid var(--gv-line);
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .gv-copy .main-body-box .row.mb:last-child {
+    border-bottom: 0;
+    margin-bottom: 0;
+  }
+
+  .gv-copy .column--grow {
+    min-width: 0;
+  }
+
+  .gv-copy .data-label {
+    font-size: 0.875rem;
+  }
+
+  .gv-copy .data-value {
+    font-size: 1rem;
+  }
+
+  .gv-copy .button.is-compact {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .gv-copy .main-body-box td {
+    padding: 0 1.5rem 0.75rem 0;
+    vertical-align: top;
+  }
+
+}
+
+@media (max-width: 560px) {
+
+  :where(.gv-bp-user_settings) .gv-copy .main-body-box :is(tr, td) {
+    display: block;
   }
 
 }

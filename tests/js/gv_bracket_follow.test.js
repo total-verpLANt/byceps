@@ -34,13 +34,29 @@ function element(className = '') {
   };
 }
 
-function load(ownEntrant, hash = '') {
+function load(ownEntrant, hash = '', globals = {}) {
   const created = [];
   const frames = [];
   const bracket = element();
   bracket.dataset.ownEntrant = ownEntrant;
+  const scrolls = [];
+  const record = (options) => scrolls.push(options.behavior);
+  const card = { ...element(), scrollIntoView: record };
+  const scroller = {
+    scrollWidth: 500,
+    clientWidth: 100,
+    scrollLeft: 0,
+    scrollTo: record,
+    closest: () => null,
+    getBoundingClientRect: () => ({ left: 0 }),
+    querySelectorAll: () => [
+      { getBoundingClientRect: () => ({ left: 300 }) }
+    ]
+  };
   bracket.querySelector = (selector) =>
-    selector === '.lt-match' ? element() : null;
+    selector.startsWith('.lt-match') ? card : null;
+  bracket.querySelectorAll = (selector) =>
+    selector === '.lt-bracket-scroll' ? [scroller] : [];
   const data = { textContent: JSON.stringify({ matches: MATCHES }) };
   const create = () => {
     const node = element();
@@ -60,14 +76,22 @@ function load(ownEntrant, hash = '') {
     window: {
       location: { hash },
       matchMedia: () => ({ matches: false }),
-      requestAnimationFrame: (callback) => frames.push(callback)
+      requestAnimationFrame: (callback) => frames.push(callback),
+      ...globals
     },
     MutationObserver: class { observe() {} },
     Option: function Option(text, value) { return { text, value }; }
   });
 
   const byClass = (name) => created.find((node) => node.className === name);
-  return { follow: byClass('gv-follow'), picker: byClass('gv-pick'), frames };
+  const steps = created.filter((node) => node.className === 'gv-step');
+  return {
+    follow: byClass('gv-follow'),
+    picker: byClass('gv-pick'),
+    frames,
+    scrolls,
+    step: () => steps.forEach((button) => button.listeners.click())
+  };
 }
 
 test('an entrant of the tree can follow their team', () => {
@@ -96,4 +120,36 @@ test('#verfolgen follows the own team only if it is in the tree', () => {
   assert.equal(outside.picker.value, '');
   assert.equal(outside.follow.attributes['aria-pressed'], 'false');
   assert.equal(outside.frames.length, 0);
+});
+
+// #verfolgen scrolls on load, the round buttons scroll on a click.
+function behaviors({ frames, scrolls, step }) {
+  frames.forEach((callback) => callback());
+  step();
+  return scrolls;
+}
+
+const system = (matches) => ({ matchMedia: () => ({ matches }) });
+
+test('the motion switch is read at every scroll', () => {
+  const gvMotion = { reduced: false };
+  const tree = load('team-a', '#verfolgen', { ...system(true), gvMotion });
+  // Changed after the script has loaded.
+  gvMotion.reduced = true;
+  assert.deepEqual(behaviors(tree), ['auto', 'auto']);
+  gvMotion.reduced = false;
+  tree.step();
+  assert.equal(tree.scrolls.at(-1), 'smooth');
+});
+
+test('the system setting counts only without the shell script', () => {
+  const stored = load('team-a', '#verfolgen', {
+    ...system(true),
+    gvMotion: { reduced: false }
+  });
+  assert.deepEqual(behaviors(stored), ['smooth', 'smooth']);
+  for (const [matches, expected] of [[true, 'auto'], [false, 'smooth']]) {
+    const tree = load('team-a', '#verfolgen', system(matches));
+    assert.deepEqual(behaviors(tree), [expected, expected]);
+  }
 });

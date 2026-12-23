@@ -1,0 +1,54 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/misc.html' import render_tag %}
+{% from 'macros/pagination.html' import render_pagination_nav %}
+{% from 'macros/subnav.html' import render_subnav_for_menu_id %}
+{% set current_page = 'news' %}
+{% set page_title = _('News Archive') %}
+
+{% block subnav %}
+  {%- if subnav_menu_id|default %}
+{{ render_subnav_for_menu_id(subnav_menu_id, current_page) }}
+  {%- endif %}
+{% endblock %}
+
+{%- macro entries(headlines) %}
+  <ul class="gv-news-archive">
+    {%- for item in headlines %}
+    <li>
+      {%- if item.published %}
+      <time datetime="{{ item.published_at.isoformat() ~ 'Z' }}">{{ item.published_at|dateformat('d. MMMM yyyy') }}</time>
+      {%- else %}
+      <span>{{ render_tag(_('Draft')) }}</span>
+      {%- endif %}
+      <a href="{{ url_for('news.view', slug=item.slug) }}">{{ item.title }}</a>
+    </li>
+    {%- endfor %}
+  </ul>
+{%- endmacro %}
+
+{% block body %}
+
+  <h1 class="title">{{ _('News Archive') }}</h1>
+
+  {#- Drafts have no date, so they cannot be grouped by year. #}
+  {%- set drafts = headlines.items|rejectattr('published_at')|list %}
+  {%- if drafts %}
+  <h2>Entwürfe</h2>
+  {{- entries(drafts) }}
+  {%- endif %}
+
+  {#- The year of the local date, which is the one shown. #}
+  {%- set ns = namespace(dated=[]) %}
+  {%- for item in headlines.items|selectattr('published_at') %}
+    {%- set ns.dated = ns.dated + [(item.published_at|dateformat('yyyy'), item)] %}
+  {%- endfor %}
+  {%- for year, group in ns.dated|groupby(0)|reverse %}
+  <h2>{{ year }}</h2>
+  {{- entries(group|map(attribute=1)|list) }}
+  {%- endfor %}
+
+{{ render_pagination_nav(headlines, 'news.archive', {
+  'per_page': per_page,
+}) }}
+
+{%- endblock %}

@@ -3,11 +3,18 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from byceps.services.lan_tournament.models.contestant_type import ContestantType
+from byceps.services.lan_tournament.models.elimination_mode import (
+    EliminationMode,
+)
+from byceps.services.lan_tournament.models.game_format import GameFormat
+from byceps.services.lan_tournament.models.score_ordering import ScoreOrdering
 from byceps.services.lan_tournament.models.tournament_status import (
     TournamentStatus,
 )
 from byceps.services.lan_tournament.tournament_personal_service import (
+    evaluate_participation,
     find_own_match,
+    find_own_tasks,
 )
 
 from .test_tournament_personal_service import (
@@ -118,3 +125,43 @@ def test_find_own_match_names_teams():
 
     assert found.own_name == 'Our Team'
     assert found.opponent_name == 'Their Team'
+
+
+def test_find_own_tasks_lists_every_open_match_then_highscores():
+    t = tournament()
+    p = participant(t)
+    m1, m2 = match(t, match_order=0), match(t, match_order=1)
+    two = evaluate(
+        t, p, (m1, [side(m1, p), side(m1)]), (m2, [side(m2, p), side(m2)])
+    )
+    score_t = tournament(
+        game_format=GameFormat.HIGHSCORE,
+        elimination_mode=EliminationMode.NONE,
+        score_ordering=ScoreOrdering.HIGHER_IS_BETTER,
+    )
+    score = evaluate(score_t, participant(score_t))
+
+    tasks = find_own_tasks(overview(score, two), 'Me')
+
+    assert [t.match and t.match.match for t in tasks] == [m1, m2, None]
+    assert tasks[-1].tournament == score_t
+
+
+def test_find_own_tasks_skips_what_is_not_up_now():
+    paused, _ = entry_with_match(tournament_status=TournamentStatus.PAUSED)
+    done, _ = entry_with_match(confirmed=True)
+    alone, _ = entry_with_match(opponents=0)
+    score_t = tournament(
+        game_format=GameFormat.HIGHSCORE,
+        elimination_mode=EliminationMode.NONE,
+        score_ordering=ScoreOrdering.HIGHER_IS_BETTER,
+    )
+    complete = evaluate_participation(
+        score_t,
+        participant(score_t),
+        [],
+        {},
+        highscore_results_complete=True,
+    )
+
+    assert find_own_tasks(overview(paused, done, alone, complete), 'Me') == []

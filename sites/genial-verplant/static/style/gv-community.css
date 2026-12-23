@@ -25,28 +25,124 @@
 
 /* forum */
 
-.board-index-item-link {
+.gv-forum-list {
+  margin: 0 0 32px;
+  padding: 0;
+  border-top: 1px solid var(--gv-line);
+  list-style: none;
+}
+
+.gv-forum-list > li {
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-forum-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 16rem);
+  gap: 8px 32px;
+  padding: 16px 12px;
   color: var(--gv-ink);
-}
-
-.board-index-item-link:hover .board-index-item-title strong {
-  color: var(--gv-orange);
-}
-
-.board-index-item-title strong {
-  font-size: 1.05rem;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.board-index-item-meta {
+.gv-forum-row:hover {
+  background: var(--gv-panel);
+  color: var(--gv-ink);
+  text-decoration: none;
+}
+
+.gv-forum-row:focus-visible {
+  outline: 3px solid var(--gv-focus);
+  outline-offset: -3px;
+}
+
+.gv-forum-row:hover .gv-forum-title {
+  color: var(--gv-orange);
+}
+
+.gv-forum-main > span,
+.gv-forum-latest > span {
+  display: block;
+}
+
+.gv-forum-title {
+  font-size: 1.16rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.gv-forum-main > .gv-forum-states,
+.gv-forum-main > .gv-forum-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.gv-forum-states {
+  column-gap: 6px;
+}
+
+.gv-forum-states:empty {
+  display: none !important;
+}
+
+.gv-forum-state {
+  margin-top: 4px;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--gv-line-ui);
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.gv-forum-state--new {
+  background: var(--gv-orange);
+  border-color: var(--gv-orange);
+  color: var(--gv-on-orange);
+}
+
+.gv-forum-purpose {
+  margin-top: 2px;
+  color: var(--gv-lead);
+}
+
+.gv-forum-meta,
+.gv-forum-latest {
+  color: var(--gv-sub);
+  font-size: 0.85rem;
+}
+
+.gv-forum-meta {
+  margin-top: 6px;
+}
+
+.gv-forum-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 18px;
+}
+
+.gv-forum-head nav.breadcrumbs,
+.gv-forum-head p {
+  margin: 0;
+}
+
+.gv-forum-login {
   color: var(--gv-sub);
   font-size: 0.9rem;
 }
 
-.board-category-tag {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+.gv-bp-board .button-row .button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.gv-bp-board nav.breadcrumbs {
+  overflow-wrap: anywhere;
 }
 
 
@@ -59,6 +155,16 @@
 
 .user-comment-main .body {
   background: var(--gv-paper);
+  overflow-wrap: anywhere;
+}
+
+/* long names wrap instead of widening the post */
+.user-comment-main {
+  min-width: 0;
+}
+
+.user-comment-main :is(.user-comment-meta-top, .user-comment-meta-top > *) {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -89,6 +195,11 @@
   font-size: 0.8rem;
 }
 
+.user-comment .body img {
+  max-width: 100%;
+  height: auto;
+}
+
 .button--reaction {
   border-radius: var(--gv-radius);
 }
@@ -99,6 +210,48 @@
 
 .board-posting-create-form-inline textarea {
   width: 100%;
+}
+
+
+/* forum forms */
+
+/* The hint for the title sits between the title and the text field. */
+.gv-bp-board .main-body-box:has(> .gv-title-hint) {
+  display: flex;
+  flex-direction: column;
+}
+
+.gv-bp-board .main-body-box > .gv-title-hint {
+  order: 1;
+}
+
+.gv-bp-board .main-body-box:has(> .gv-title-hint) > :is(.form-control-block ~ .form-control-block, .gv-bbcode-hint) {
+  order: 2;
+}
+
+.gv-title-hint,
+.gv-bbcode-hint {
+  margin: 0 0 12px;
+  color: var(--gv-sub);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+/* The label, the hint and both actions stay visible before the field has focus. */
+.gv-bp-board form.board-posting-create-form-inline {
+  position: relative;
+  padding-top: 1.8rem;
+}
+
+.gv-bp-board form.board-posting-create-form-inline textarea.collapsible.collapsed ~ .collapsible-neighbor {
+  display: block;
+}
+
+.gv-reply-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: 700;
 }
 
 
@@ -411,7 +564,6 @@ a.awardee:hover .avatar {
   /* these tables fit the screen, so they keep their full-width layout */
   :is(
     .page-attendees,
-    .page-board,
     .page-guest_server,
     .page-news,
     .page-user_badge
@@ -423,7 +575,6 @@ a.awardee:hover .avatar {
 
   :is(
     .page-attendees,
-    .page-board,
     .page-guest_server,
     .page-news,
     .page-user_badge
@@ -436,7 +587,31 @@ a.awardee:hover .avatar {
 
 }
 
+@media (max-width: 767px) {
+
+  /* one compact author line instead of the author column, which core hides */
+  .user-comment-meta-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+}
+
 @media (max-width: 770px) {
+
+  .gv-forum-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0;
+  }
+
+  .gv-forum-latest > span {
+    display: inline;
+    margin-right: 0.35em;
+  }
 
   .gallery-images {
     --column-min-width: 130px;

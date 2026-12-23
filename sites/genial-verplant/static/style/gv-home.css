@@ -4,7 +4,7 @@
   --gv-night: #0b0c0f;
 }
 
-.page-homepage :where(.gv-hero, .gv-status, .gv-news, .gv-faq, .gv-partners, .gv-album)
+.page-homepage :where(.gv-hero, .gv-status, .gv-news, .gv-weekend, .gv-faq, .gv-partners, .gv-album)
   :where(h1, h2, h3, p, figure) {
   margin: 0;
 }
@@ -42,7 +42,7 @@
   object-fit: cover;
   object-position: 55% 49%;
   opacity: 0;
-  transition: opacity 0.55s;
+  transition: opacity 0.4s;
 }
 
 .gv-photo img.gv-show {
@@ -145,11 +145,19 @@
   pointer-events: none;
 }
 
+.gv-hero .gv-hero-facts {
+  margin-top: 14px;
+  font-size: clamp(1.02rem, 1.36vw, 1.36rem);
+  font-weight: 700;
+  line-height: 1.35;
+  text-shadow: 0 1px 5px var(--gv-night);
+}
+
 .gv-meta {
   display: flex;
   align-items: center;
   gap: 19px;
-  margin-top: 18px;
+  margin-top: 8px;
   font-size: clamp(1rem, 1.27vw, 1.26rem);
   font-weight: 600;
 }
@@ -184,8 +192,40 @@
 
 .gv-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   margin-top: 21px;
+}
+
+.gv-hero .gv-hero-sale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 16px;
+  font-size: 1.05rem;
+  text-shadow: 0 1px 5px var(--gv-night);
+}
+
+.gv-live {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gv-ok);
+  animation: gv-blink 2s ease-in-out infinite;
+}
+
+@keyframes gv-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-live {
+    animation: none;
+  }
 }
 
 .gv-arrows {
@@ -259,7 +299,32 @@
   height: var(--gv-tape);
   overflow: hidden;
   background: var(--gv-orange);
-  color: var(--gv-on-orange);
+  color: #11110e;
+}
+
+.gv-archive-hint {
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  margin: 0;
+  padding: 0 clamp(14px, 1.5vw, 26px);
+  border-right: 1px solid color-mix(in srgb, var(--gv-on-orange) 35%, transparent);
+  box-shadow: 10px 0 14px -1px var(--gv-orange);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.gv-camera {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
 
 .gv-window {
@@ -332,34 +397,10 @@
   outline-offset: -5px;
 }
 
-.gv-motion {
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: var(--gv-tape);
-  height: 100%;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-left: 1px solid color-mix(in srgb, var(--gv-on-orange) 35%, transparent);
-  box-shadow: -10px 0 14px -1px var(--gv-orange);
-  color: inherit;
-  cursor: pointer;
-}
-
-.gv-motion .gv-i {
-  width: 21px;
-  height: 21px;
-}
-
-.gv-motion:hover {
-  background: var(--gv-orange-hi);
-}
-
 /* seats and countdown */
 
 .gv-status {
-  background: var(--gv-panel);
+  background: #191918;
   border-bottom: 1px solid var(--gv-line);
 }
 
@@ -447,6 +488,14 @@
   border-block: 5px solid var(--gv-orange);
 }
 
+.gv-count.gv-nosec {
+  grid-template-columns: 1.25fr 4px 1fr 4px 1fr;
+}
+
+.gv-count.gv-nosec > :nth-last-child(-n + 2) {
+  display: none;
+}
+
 .gv-status .gv-count-date {
   grid-column: 1 / -1;
   font: 400 clamp(2.1rem, 2.9vw, 3.2rem) / 1.13 var(--gv-heading);
@@ -494,6 +543,7 @@
 }
 
 .gv-news h2,
+.gv-weekend h2,
 .gv-faq h2,
 .gv-partners h2 {
   font-size: clamp(2.35rem, 3.55vw, 3.65rem);
@@ -529,35 +579,46 @@
   border-top: 1px solid var(--gv-line);
 }
 
-.gv-newslink figure {
-  overflow: hidden;
-  background: var(--gv-panel);
+.gv-newslink > div {
+  min-width: 0;
+}
+
+.gv-newslink.is-textonly {
+  display: block;
+}
+
+.gv-newslink .gv-news-photo {
+  flex: none;
+}
+
+.gv-lead .gv-news-photo {
+  aspect-ratio: 16 / 9;
+}
+
+.gv-mini .gv-news-photo {
+  width: 35%;
 }
 
 .gv-newslink img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
   transition: transform 0.45s;
-}
-
-.gv-lead figure {
-  aspect-ratio: 2.22;
-}
-
-.gv-lead img {
-  object-position: center 42%;
-}
-
-.gv-mini figure {
-  flex: none;
-  width: 35%;
-  aspect-ratio: 1.28;
 }
 
 .gv-newslink:hover img {
   transform: scale(1.04);
+}
+
+.gv-stories.gv-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gv-one .gv-lead {
+  flex-direction: row;
+  align-items: center;
+  gap: 4%;
+}
+
+.gv-one .gv-news-photo {
+  width: 58%;
 }
 
 .gv-newslink time,
@@ -584,6 +645,38 @@
 
 .gv-side {
   align-self: start;
+}
+
+.gv-news + .gv-weekend {
+  padding-top: 0;
+}
+
+.gv-weekend-body {
+  display: grid;
+  grid-template-columns: 0.75fr 1fr;
+  gap: 10%;
+  align-items: center;
+}
+
+.gv-weekend-body p {
+  max-width: 54ch;
+  font-size: 1.2rem;
+}
+
+.gv-weekend img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--gv-radius);
+}
+
+.gv-weekend figcaption {
+  margin-top: 8px;
+  color: var(--gv-sub);
+  font-size: 0.86rem;
+  font-weight: 600;
 }
 
 .gv-faq {
@@ -621,9 +714,24 @@
 }
 
 .gv-intro .gv-actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   grid-column: 1;
   grid-row: 3;
   margin-top: 18px;
+}
+
+.gv-faq .gv-youth {
+  padding-top: 19px;
+}
+
+.gv-youth a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--gv-cream-accent);
+  text-underline-offset: 3px;
 }
 
 .gv-sticker {
@@ -988,10 +1096,6 @@
     gap: 15px;
   }
 
-  .gv-mini figure {
-    aspect-ratio: 1.18;
-  }
-
   .gv-news .gv-mini h3 {
     font-size: 1.12rem;
   }
@@ -1091,7 +1195,7 @@
   }
 
   .gv-actions .gv-btn {
-    flex: 1;
+    flex: 1 1 9rem;
     gap: 8px;
     min-height: 49px;
     padding: 0 10px;
@@ -1100,6 +1204,21 @@
 
   .gv-ribbon {
     --gv-tape: 52px;
+  }
+
+  .gv-archive-hint {
+    gap: 7px;
+    padding: 0 9px;
+    font-size: 0.72rem;
+  }
+
+  .gv-archive-hint span {
+    width: 7.2em;
+  }
+
+  .gv-camera {
+    width: 19px;
+    height: 19px;
   }
 
   .gv-run > * {
@@ -1155,14 +1274,24 @@
   }
 
   .gv-stories,
+  .gv-weekend-body,
   .gv-guide {
     grid-template-columns: minmax(0, 1fr);
     gap: 26px;
   }
 
-  .gv-mini figure {
+  .gv-mini .gv-news-photo {
     width: 32%;
-    aspect-ratio: 1.4;
+  }
+
+  .gv-one .gv-lead {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .gv-one .gv-news-photo {
+    width: 100%;
   }
 
   .gv-news .gv-mini h3 {
@@ -1171,10 +1300,6 @@
 
   .gv-lead {
     gap: 14px;
-  }
-
-  .gv-lead figure {
-    aspect-ratio: 1.85;
   }
 
   .gv-side {

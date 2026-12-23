@@ -628,6 +628,18 @@ main#gv-content:focus {
   line-height: 1.6;
 }
 
+/* about 65 to 75 characters per line; a ch is wider than the average letter */
+.gv-copy > p:not([class]),
+.gv-copy > p.gv-standfirst {
+  max-width: 54ch;
+}
+
+/* lists and folded answers of CMS pages; no specificity, so a page's own width wins */
+:where(.gv-bp-page .gv-copy :is(ul, ol):not([class])) > li,
+:where(.gv-bp-page .gv-copy details) > p {
+  max-width: 54ch;
+}
+
 .gv-copy .gv-standfirst {
   max-width: 68ch;
   color: var(--gv-lead);
@@ -785,7 +797,9 @@ main#gv-content:focus {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  max-width: none;
   margin-top: 22px;
+  padding-right: 0;
 }
 
 .gv-copy [data-gv-checklist] > p strong {
@@ -1542,6 +1556,15 @@ main#gv-content:focus {
     );
   }
 
+  .gv-rail > nav {
+    flex: none;
+  }
+
+  /* the rail sticks to the top, so jump targets have to stop below it */
+  .gv-rail ~ .gv-copy :is(:target, [id]) {
+    scroll-margin-top: 56px;
+  }
+
   .gv-rail::-webkit-scrollbar {
     display: none;
   }
@@ -1650,6 +1673,11 @@ main#gv-content:focus {
     flex-direction: column;
     align-items: stretch;
   }
+
+  /* topic links are no buttons; they keep wrapping */
+  .gv-copy .gv-actionRow.gv-topics {
+    flex-direction: row;
+  }
 }
 
 @media (max-width: 360px) {
@@ -1681,5 +1709,14 @@ main#gv-content:focus {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+
+/* print: a dark canvas would stay behind the black text */
+
+@media print {
+  :root {
+    color-scheme: light;
   }
 }

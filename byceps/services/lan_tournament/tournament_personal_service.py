@@ -209,22 +209,18 @@ class OwnMatch:
     opponent_count: int
 
 
+@dataclass(frozen=True, kw_only=True)
+class OwnTask:
+    tournament: Tournament
+    match: OwnMatch | None  # None: submit a highscore
+
+
 def find_own_match(
     overview: dict,
     screen_name: str,
     tournament_id: TournamentID | None = None,
 ) -> OwnMatch | None:
     """Return the first open match of the user in a running tournament."""
-    teams_by_id = overview['teams_by_id']
-    participants_by_id = overview['participants_by_id']
-
-    def name_of(side):
-        if side.team_id is not None:
-            team = teams_by_id.get(side.team_id)
-            return team.name if team else None
-        user = participants_by_id.get(side.participant_id)
-        return user.screen_name if user else None
-
     for entry in overview['entries']:
         tournament = entry.tournament
         if (
@@ -237,22 +233,53 @@ def find_own_match(
             or not entry.ready_matches
         ):
             continue
-        encounter = entry.ready_matches[0]
-        opponents = encounter.opponents
-        return OwnMatch(
-            tournament=tournament,
-            match=encounter.match,
-            own_name=(
-                name_of(encounter.own_side)
-                if encounter.own_side.team_id is not None
-                else screen_name
-            ),
-            opponent_name=(
-                name_of(opponents[0]) if len(opponents) == 1 else None
-            ),
-            opponent_count=len(opponents),
+        return _own_match(
+            overview, screen_name, tournament, entry.ready_matches[0]
         )
     return None
+
+
+def find_own_tasks(overview: dict, screen_name: str) -> list[OwnTask]:
+    """Return the tasks listed as "Up now": open matches, then highscores."""
+    entries = [
+        e for e in overview['entries'] if e.group == PersonalGroup.ONGOING
+    ]
+    matches = [
+        OwnTask(
+            tournament=e.tournament,
+            match=_own_match(overview, screen_name, e.tournament, encounter),
+        )
+        for e in entries
+        for encounter in e.ready_matches
+    ]
+    highscores = [
+        OwnTask(tournament=e.tournament, match=None)
+        for e in entries
+        if e.show_score_submission_prompt
+    ]
+    return matches + highscores
+
+
+def _own_match(overview, screen_name, tournament, encounter) -> OwnMatch:
+    def name_of(side):
+        if side.team_id is not None:
+            team = overview['teams_by_id'].get(side.team_id)
+            return team.name if team else None
+        user = overview['participants_by_id'].get(side.participant_id)
+        return user.screen_name if user else None
+
+    opponents = encounter.opponents
+    return OwnMatch(
+        tournament=tournament,
+        match=encounter.match,
+        own_name=(
+            name_of(encounter.own_side)
+            if encounter.own_side.team_id is not None
+            else screen_name
+        ),
+        opponent_name=name_of(opponents[0]) if len(opponents) == 1 else None,
+        opponent_count=len(opponents),
+    )
 
 
 def _match_order(match):
@@ -450,17 +477,32 @@ def get_own_match(
     tournament_id: TournamentID | None = None,
 ) -> OwnMatch | None:
     """Load only what `find_own_match` needs, then apply it."""
+    overview = _load_own_overview(party_id, user_id, tournament_id)
+    return find_own_match(overview, screen_name, tournament_id)
+
+
+def get_own_tasks(
+    party_id: PartyID, user_id: UserID, screen_name: str
+) -> list[OwnTask]:
+    """Load the running tournaments, then list the user's tasks."""
+    return find_own_tasks(_load_own_overview(party_id, user_id), screen_name)
+
+
+def _load_own_overview(
+    party_id: PartyID,
+    user_id: UserID,
+    tournament_id: TournamentID | None = None,
+) -> dict:
     entries, teams_by_id, participants, _ = _load_entries(
         party_id, user_id, tournament_id, ongoing_only=True
     )
     user_ids = _opponent_user_ids(entries, participants)
     users = user_service.get_users_indexed_by_id(user_ids) if user_ids else {}
-    overview = {
+    return {
         'entries': entries,
         'teams_by_id': teams_by_id,
         'participants_by_id': _users_by_participant_id(participants, users),
     }
-    return find_own_match(overview, screen_name, tournament_id)
 
 
 def _load_entries(

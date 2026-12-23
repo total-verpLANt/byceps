@@ -13,6 +13,8 @@ from byceps.services.site_navigation import site_navigation_service
 from byceps.services.site_navigation.dbmodels import DbNavMenu
 from byceps.services.site_navigation.models import NavItemTargetType
 
+from .conftest import update_site
+
 
 @pytest.fixture
 def menus(gv_app, gv_site):
@@ -60,10 +62,43 @@ def test_header_renders_menus_escaped(anonymous, menus):
 
 
 @pytest.fixture
+def no_party(gv_app, gv_site):
+    update_site(gv_site.id, party_id=None)
+    yield
+    update_site(gv_site.id, party_id=gv_site.party_id)
+
+
+def _account_menu(client):
+    response = client.get('/dashboard')
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    menu = re.search(r'id="gv-account-menu".*?</div>', html, re.S).group()
+    return re.findall(r'href="([^"]+)"', menu)
+
+
+PARTY_LINKS = {'/tickets/mine', '/lan-tournaments/mine'}
+
+
+def test_account_menu_offers_party_links(reader):
+    _, client = reader
+
+    assert PARTY_LINKS <= set(_account_menu(client))
+
+
+def test_account_menu_without_party(reader, no_party):
+    _, client = reader
+
+    links = set(_account_menu(client))
+
+    assert not PARTY_LINKS & links
+    assert {'/dashboard', '/shop/orders'} <= links
+
+
+@pytest.fixture
 def section(gv_app, gv_site, make_user):
     creator = make_user()
     pages = []
-    for name in ('gv-section', 'gv-detail'):
+    for name in ('gv-section', 'gv-detail', 'gv-ticket'):
         version, _ = page_service.create_page(
             gv_site, name, 'de', f'/{name}', creator, name, '<p>Text</p>'
         )
@@ -84,6 +119,13 @@ def section(gv_app, gv_site, make_user):
                 'Infos',
                 'page_gv-section',
             ),
+            (
+                main,
+                NavItemTargetType.page,
+                'gv-ticket',
+                'Tickets',
+                'page_gv-ticket',
+            ),
             (main, NavItemTargetType.url, '/lan-tournaments', 'Turniere', 'x'),
             (
                 rail,
@@ -98,6 +140,13 @@ def section(gv_app, gv_site, make_user):
                 'gv-detail',
                 'Detail',
                 'page_gv-detail',
+            ),
+            (
+                rail,
+                NavItemTargetType.page,
+                'gv-ticket',
+                'Tickets',
+                'page_gv-ticket',
             ),
         ]
     ]
@@ -116,6 +165,7 @@ def section(gv_app, gv_site, make_user):
     [
         ('/gv-section', [('page', 'Infos')]),
         ('/gv-detail', [('true', 'Infos')]),
+        ('/gv-ticket', [('page', 'Tickets')]),
         ('/lan-tournaments/', [('true', 'Turniere')]),
         ('/authentication/log_in', []),
     ],

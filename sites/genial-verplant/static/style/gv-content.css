@@ -1,0 +1,236 @@
+/* Content pages from the CMS. */
+
+/* figures: the height attribute must not stretch a narrowed picture */
+
+:where(.gv-bp-page .gv-copy) figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+:where(.gv-bp-page .gv-copy) * + figure {
+  margin-top: 26px;
+}
+
+/* tickets page: the sale panel inside its section */
+
+.gv-bp-page .gv-copy p + .gv-prompt {
+  margin-top: 16px;
+}
+
+/* live blocks of /lan; display only, the shell names the party phase */
+
+.gv-lan-off {
+  display: none;
+  margin: 26px 0 0;
+}
+
+body[data-gv-phase='before'] .gv-live,
+body[data-gv-phase='over'] .gv-live {
+  display: none;
+}
+
+body[data-gv-phase='before'] .gv-lan-off,
+body[data-gv-phase='over'] .gv-lan-off {
+  display: block;
+}
+
+/* without a released seating plan the shell marks the body */
+
+body[data-gv-seating='none'] .gv-needs-plan {
+  display: none;
+}
+
+/* server addresses: the copy button is taller than the label */
+
+.gv-copy table.gv-live :is(th, td) {
+  vertical-align: baseline;
+}
+
+/* club page */
+
+.gv-club-photo {
+  max-width: 870px;
+  margin: 26px 0 40px;
+}
+
+.gv-club-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--gv-radius);
+}
+
+.gv-club p,
+.gv-club li {
+  max-width: 52ch;
+}
+
+.gv-statutes-toc ul {
+  max-width: 870px;
+  margin: 18px 0 32px;
+  padding: 10px 0;
+  border-block: 1px solid var(--gv-line);
+  columns: 22rem 2;
+  column-gap: 40px;
+  list-style: none;
+}
+
+.gv-statutes-toc a {
+  display: block;
+  padding: 6px 0;
+  break-inside: avoid;
+}
+
+/* imprint */
+
+.gv-imprint {
+  max-width: 870px;
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+}
+
+.gv-imprint > div {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 4px 32px;
+  padding: 16px 0;
+  border-top: 1px solid var(--gv-line);
+}
+
+.gv-imprint h2 {
+  grid-row: span 2;
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0;
+}
+
+.gv-imprint p {
+  grid-column: 2;
+  margin: 0;
+}
+
+/* privacy policy and terms */
+
+.gv-legal {
+  margin-top: 28px;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.gv-legal-text p,
+.gv-legal-text li {
+  max-width: 52ch;
+}
+
+.gv-legal-text section + section {
+  margin-top: 40px;
+}
+
+.gv-legal-text .gv-legal-sub {
+  margin-top: -8px;
+}
+
+.gv-toc {
+  margin-bottom: 32px;
+}
+
+.gv-toc summary {
+  padding: 12px 0;
+}
+
+.gv-toc details[open] .gv-toc-more {
+  display: none;
+}
+
+.gv-toc summary .gv-toc-more {
+  margin-right: auto;
+  margin-left: -15px;
+}
+
+.gv-toc ul {
+  margin: 0;
+  padding: 6px 0 12px;
+  list-style: none;
+}
+
+.gv-toc a {
+  display: block;
+  padding: 3px 0;
+  color: var(--gv-sub);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.gv-toc a:hover {
+  color: var(--gv-orange);
+}
+
+.gv-toc a:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (min-width: 981px) {
+  .gv-legal {
+    display: grid;
+    grid-template-columns: minmax(0, 310px) minmax(0, 1fr);
+    gap: clamp(40px, 5vw, 80px);
+    align-items: start;
+  }
+
+  .gv-toc {
+    margin: 0;
+    padding-right: 14px;
+    border-right: 1px solid var(--gv-line);
+  }
+
+  .gv-toc {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 770px) {
+  .gv-imprint > div {
+    display: block;
+  }
+
+  .gv-imprint h2 {
+    margin-bottom: 6px;
+  }
+}
+
+@media (max-width: 390px) {
+  .gv-legal-text h2 {
+    font-size: 1.3rem;
+    hyphens: manual;
+  }
+}
+
+@media print {
+  .gv-legal {
+    display: block;
+  }
+
+  .gv-toc {
+    position: static;
+    max-height: none;
+    margin: 0 0 24px;
+    overflow: visible;
+    border: 0;
+  }
+
+  .gv-toc details::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+
+  .gv-toc summary .gv-toc-more,
+  .gv-toc summary::after {
+    display: none;
+  }
+}

@@ -4,6 +4,61 @@
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 
+  // reduced motion: system setting
+
+  const system = window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+
+  window.gvMotion = {
+    get reduced() {
+      return Boolean(system && system.matches);
+    },
+  };
+
+  if (system && system.addEventListener) {
+    system.addEventListener('change', () => {
+      document.dispatchEvent(
+        new CustomEvent('gv:motion', {
+          detail: { reduced: window.gvMotion.reduced },
+        })
+      );
+    });
+  }
+
+
+  // news pictures: mark portraits, replace missing files
+
+  for (const img of all('img[data-news-fallback]')) {
+    const box = img.closest('figure');
+    const fallback = img.dataset.newsFallback;
+    const shape = () => {
+      if (img.getAttribute('src') === fallback) return;
+      if (img.naturalHeight > img.naturalWidth) box?.classList.add('is-poster');
+    };
+    const recover = () => {
+      if (img.getAttribute('src') === fallback) {
+        img.removeEventListener('error', recover);
+        if (box) box.hidden = true;
+        img.closest('a')?.classList.add('is-textonly');
+        return;
+      }
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
+      img.alt = '';
+      box?.classList.remove('is-poster');
+      box?.classList.add('is-fallback');
+      img.src = fallback;
+    };
+    img.addEventListener('load', shape);
+    img.addEventListener('error', recover);
+    if (img.complete) {
+      if (img.naturalWidth === 0) recover();
+      else shape();
+    }
+  }
+
+
   // header: dropdowns and mobile menu
 
   const header = document.querySelector('.gv-header');
@@ -209,7 +264,14 @@
   }
 
 
-  // calendar file for the current party
+  // contents list: folded on phones, open in the HTML for visitors without JS
+
+  if (window.matchMedia && window.matchMedia('(max-width: 980px)').matches) {
+    for (const list of all('.gv-toc details')) list.open = false;
+  }
+
+
+  // calendar file for the current party or an event of the button's own
 
   const icsDate = (time) =>
     new Date(time).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
@@ -217,26 +279,30 @@
     value.replace(/[\\;,]/g, '\\$&').replace(/\r\n|\r|\n/g, '\\n');
 
   const { partyTitle, starts, ends } = document.body.dataset;
-  const start = Date.parse(starts);
-  const end = Date.parse(ends);
 
   for (const link of all('[data-gv-ics]')) {
-    if (!partyTitle || Number.isNaN(start)) {
+    const own = link.dataset;
+    const title = own.gvTitle || partyTitle;
+    const start = Date.parse(own.gvStarts || starts);
+    // An event with its own start must not end with the party.
+    const end = Date.parse(own.gvStarts ? own.gvEnds : own.gvEnds || ends);
+    if (!title || Number.isNaN(start)) {
       link.hidden = true;
       continue;
     }
 
+    const uid = own.gvUid || `${icsDate(start)}@${window.location.hostname}`;
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//total verpLANt e.V.//LAN//DE',
       'BEGIN:VEVENT',
-      `UID:${icsDate(start)}@${window.location.hostname}`,
+      `UID:${icsText(uid)}`,
       `DTSTAMP:${icsDate(Date.now())}`,
       `DTSTART:${icsDate(start)}`,
     ];
     if (!Number.isNaN(end)) lines.push(`DTEND:${icsDate(end)}`);
-    lines.push(`SUMMARY:${icsText(partyTitle)}`);
+    lines.push(`SUMMARY:${icsText(title)}`);
     if (link.dataset.location) {
       lines.push(`LOCATION:${icsText(link.dataset.location)}`);
     }
@@ -245,7 +311,7 @@
     const href =
       'data:text/calendar;charset=utf-8,' +
       encodeURIComponent(lines.join('\r\n'));
-    const filename = partyTitle.replace(/[^\p{L}\p{N}]+/gu, '-') + '.ics';
+    const filename = title.replace(/[^\p{L}\p{N}]+/gu, '-') + '.ics';
 
     if (link.tagName === 'A') {
       link.href = href;
