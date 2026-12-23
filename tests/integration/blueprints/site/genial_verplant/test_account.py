@@ -11,6 +11,7 @@ import re
 from moneyed import EUR
 import pytest
 
+from byceps.services.chair_planning import chair_setting_service
 from byceps.services.party import party_service
 from byceps.services.seating import seat_service, seating_area_service
 from byceps.services.shop.cart.models import Cart
@@ -24,6 +25,7 @@ from byceps.services.ticketing import (
     ticket_seat_management_service,
     ticket_user_management_service,
 )
+from byceps.services.ticketing.models.ticket import ChairSource
 
 from tests.helpers import log_in_user
 
@@ -212,6 +214,62 @@ def test_several_tickets_with_and_without_seat(reader, make_ticket, seat):
     assert 'Platz ändern' in section
     assert 'kein Sitzplatz' in _section(html, unseated)
     assert 'nutzt derzeit kein Ticket' not in html
+
+
+@pytest.fixture
+def rental_selection(gv_party, request):
+    chair_setting_service.set_rental_selection_enabled(
+        gv_party.id, request.param
+    )
+    yield request.param
+    chair_setting_service.set_rental_selection_enabled(gv_party.id, False)
+
+
+@pytest.mark.parametrize('rental_selection', [False, True], indirect=True)
+def test_chair_picker_options(reader, make_user, make_ticket, rental_selection):
+    user, client = reader
+    buddy = make_user()
+    used = make_ticket(user=user)
+    foreign = make_ticket(user=buddy)
+    ticket_user_management_service.appoint_user_manager(
+        foreign.id, buddy, user
+    ).unwrap()
+
+    html = _get_html(client, '/tickets/mine')
+
+    section = _section(html, used)
+    expected = ['user', 'venue'] + (['rental'] if rental_selection else [])
+    assert re.findall(r'type="radio"[^>]*value="(\w+)"', section) == expected
+    for value in expected:
+        assert (
+            f'data-url="/tickets/tickets/{used.id}/chair_source/{value}"'
+            in section
+        )
+    assert 'data-current="unknown"' in section
+    assert ' checked>' not in section
+    assert re.search(r'<button type="submit"[^>]* disabled>', section)
+    assert 'aria-live="polite">Bitte eine Option auswählen.<' in section
+    assert 'data-gv-chair-reset' not in section
+    assert 'behavior/gv-chair.js' in html
+    # Neither user nor user manager of this ticket: no picker.
+    assert 'data-gv-chair' not in _section(html, foreign)
+
+
+def test_chair_picker_shows_saved_choice(reader, make_ticket):
+    user, client = reader
+    ticket = make_ticket(user=user)
+    ticket_seat_management_service.set_chair_source(
+        ticket.id, ChairSource.venue, user
+    ).unwrap()
+
+    section = _section(_get_html(client, '/tickets/mine'), ticket)
+
+    assert 'data-current="venue"' in section
+    assert re.search(r'value="venue"[^>]* checked>', section)
+    assert 'Gespeichert · Stuhl vor Ort' in section
+    assert f'data-url="/tickets/tickets/{ticket.id}/chair_source/unknown"' in (
+        section
+    )
 
 
 def test_no_ticket_gives_one_explanation_and_an_action(

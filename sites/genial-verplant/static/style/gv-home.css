@@ -4,7 +4,7 @@
   --gv-night: #0b0c0f;
 }
 
-.page-homepage :where(.gv-hero, .gv-status, .gv-news, .gv-weekend, .gv-faq, .gv-partners, .gv-album)
+.page-homepage :where(.gv-hero, .gv-status, .gv-news, .gv-faq, .gv-partners, .gv-album)
   :where(h1, h2, h3, p, figure) {
   margin: 0;
 }
@@ -145,19 +145,11 @@
   pointer-events: none;
 }
 
-.gv-hero .gv-hero-facts {
-  margin-top: 14px;
-  font-size: clamp(1.02rem, 1.36vw, 1.36rem);
-  font-weight: 700;
-  line-height: 1.35;
-  text-shadow: 0 1px 5px var(--gv-night);
-}
-
 .gv-meta {
   display: flex;
   align-items: center;
   gap: 19px;
-  margin-top: 8px;
+  margin-top: 14px;
   font-size: clamp(1rem, 1.27vw, 1.26rem);
   font-weight: 600;
 }
@@ -300,31 +292,6 @@
   overflow: hidden;
   background: var(--gv-orange);
   color: #11110e;
-}
-
-.gv-archive-hint {
-  z-index: 1;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-  height: 100%;
-  margin: 0;
-  padding: 0 clamp(14px, 1.5vw, 26px);
-  border-right: 1px solid color-mix(in srgb, var(--gv-on-orange) 35%, transparent);
-  box-shadow: 10px 0 14px -1px var(--gv-orange);
-  font-size: 0.86rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.gv-camera {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
 }
 
 .gv-window {
@@ -543,7 +510,6 @@
 }
 
 .gv-news h2,
-.gv-weekend h2,
 .gv-faq h2,
 .gv-partners h2 {
   font-size: clamp(2.35rem, 3.55vw, 3.65rem);
@@ -645,38 +611,6 @@
 
 .gv-side {
   align-self: start;
-}
-
-.gv-news + .gv-weekend {
-  padding-top: 0;
-}
-
-.gv-weekend-body {
-  display: grid;
-  grid-template-columns: 0.75fr 1fr;
-  gap: 10%;
-  align-items: center;
-}
-
-.gv-weekend-body p {
-  max-width: 54ch;
-  font-size: 1.2rem;
-}
-
-.gv-weekend img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: var(--gv-radius);
-}
-
-.gv-weekend figcaption {
-  margin-top: 8px;
-  color: var(--gv-sub);
-  font-size: 0.86rem;
-  font-weight: 600;
 }
 
 .gv-faq {
@@ -1206,21 +1140,6 @@
     --gv-tape: 52px;
   }
 
-  .gv-archive-hint {
-    gap: 7px;
-    padding: 0 9px;
-    font-size: 0.72rem;
-  }
-
-  .gv-archive-hint span {
-    width: 7.2em;
-  }
-
-  .gv-camera {
-    width: 19px;
-    height: 19px;
-  }
-
   .gv-run > * {
     gap: 13px;
     padding-inline: 20px;
@@ -1274,7 +1193,6 @@
   }
 
   .gv-stories,
-  .gv-weekend-body,
   .gv-guide {
     grid-template-columns: minmax(0, 1fr);
     gap: 26px;

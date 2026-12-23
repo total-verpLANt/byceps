@@ -40,7 +40,6 @@
       <svg class="gv-print" aria-hidden="true"><rect width="100%" height="100%" filter="url(#gv-grain)"/></svg>
     </div>
 
-    <p class="gv-hero-facts">LAN-Party ab 18 · Eigener PC oder Laptop</p>
     <div class="gv-meta">
       {%- if party %}
       <a href="/zeitplan">{{ icon('calendar') }}{{ date_range }}</a>
@@ -69,10 +68,6 @@
 </section>
 
 <section class="gv-ribbon" aria-label="Fotos aus dem LAN-Archiv">
-  <p class="gv-archive-hint">
-    <svg class="gv-camera" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
-    <span>Bilder aus dem Archiv</span>
-  </p>
   <div class="gv-window">
     <div class="gv-reel">
       <div class="gv-run">
@@ -152,42 +147,6 @@
     </div>
       {%- endif %}
     {%- endfor %}
-  </div>
-</section>
-{%- endif %}
-
-{%- if party %}
-  {#- Berlin is ahead of UTC, so the local date is the UTC date or the next one. #}
-  {%- set start_shift = 1 if party.starts_at|datetimeformat('d')|int != party.starts_at.day else 0 %}
-  {%- set end_shift = 1 if party.ends_at|datetimeformat('d')|int != party.ends_at.day else 0 %}
-  {%- set start_day = party.starts_at.weekday() + start_shift %}
-  {%- set nights = (party.ends_at.date() - party.starts_at.date()).days + end_shift - start_shift %}
-  {%- set weekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] %}
-  {%- set words = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'] %}
-  {%- set end_hour = party.ends_at|datetimeformat('H')|int %}
-  {%- set end_minute = party.ends_at|datetimeformat('mm') %}
-  {%- if end_minute != '00' %}
-    {%- set end_time = end_hour ~ ':' ~ end_minute ~ ' Uhr' %}
-  {%- elif 1 < end_hour < 13 %}
-    {%- set end_time = words[end_hour] %}
-  {%- else %}
-    {%- set end_time = end_hour ~ ' Uhr' %}
-  {%- endif %}
-  {%- set hours = ((party.ends_at - party.starts_at).total_seconds() / 3600)|round|int %}
-  {%- set mornings = [] %}
-  {%- for offset in range(1, nights + 1) %}
-    {%- set appended = mornings.append(weekdays[(start_day + offset) % 7]) %}
-  {%- endfor %}
-<section class="gv-wrap gv-section gv-weekend" aria-labelledby="gv-weekend-title">
-  <div class="gv-section-title"><h2 id="gv-weekend-title">Das Wochenende in Brake</h2></div>
-  <div class="gv-weekend-body">
-    <p>{{ weekdays[start_day % 7] }} bringst du deinen Rechner mit. Bis {{ weekdays[(start_day + nights) % 7] }} um {{ end_time }} bleiben dir {{ hours }} Stunden für Turniere, freie Runden und ein bisschen Schlaf.
-      {%- if mornings %} {{ mornings[:-1]|join(', ') ~ ' und ' ~ mornings[-1] if mornings|length > 1 else mornings[0] }} frühstücken wir zusammen. Das Frühstück ist im Ticket drin.{% endif %}</p>
-    {%- set shot = gv_data.album|selectattr('topic', 'equalto', 'Funturniere')|first %}
-    <figure>
-      <img src="{{ url_for_site_file('images/album-funturniere.webp') }}" alt="{{ shot.alt }}" width="1200" height="800" loading="lazy">
-      <figcaption>Aus dem Archiv: genial verpLANt #{{ shot.event }}</figcaption>
-    </figure>
   </div>
 </section>
 {%- endif %}

@@ -1,0 +1,333 @@
+/* Topic page: head, posts and reply form. */
+
+
+/* head */
+
+[data-gv-subpage] .gv-topic .gv-topic-back {
+  margin: 0 0 18px;
+  font-weight: 700;
+}
+
+[data-gv-subpage] .gv-topic .gv-topic-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gv-orange);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-topic .gv-topic-back .gv-i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+[data-gv-subpage] .gv-topic .gv-page-title {
+  margin: 0 0 14px;
+  font-family: inherit;
+  font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-transform: none;
+}
+
+[data-gv-subpage] .gv-topic .gv-page-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-topic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--gv-line);
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+}
+
+[data-gv-subpage] .gv-topic-meta > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-topic-meta .gv-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 3px 11px;
+}
+
+[data-gv-subpage] .gv-topic-jump .gv-i {
+  width: 14px;
+  height: 14px;
+  transform: rotate(90deg);
+}
+
+
+/* posts */
+
+[data-gv-subpage] .gv-topic .user-comments {
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-topic .gv-post {
+  display: block;
+  margin: 0;
+  padding: 21px 0;
+  border-bottom: 1px solid var(--gv-line);
+  scroll-margin-top: 15px;
+}
+
+[data-gv-subpage] .gv-topic .gv-post:target {
+  box-shadow: -12px 0 0 -9px var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-post-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 60px;
+  padding-left: 76px;
+}
+
+[data-gv-subpage] .gv-post-avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+[data-gv-subpage] .gv-post-avatar .avatar {
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+[data-gv-subpage] .gv-post-name {
+  min-width: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-post-name a {
+  color: var(--gv-ink);
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-post-name a:hover {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-post-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+}
+
+[data-gv-subpage] .gv-post-starter {
+  color: var(--gv-orange-hi);
+  font-weight: 700;
+}
+
+[data-gv-subpage] .gv-post-date {
+  color: var(--gv-sub);
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-post-date:hover {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-post-number {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-gv-subpage] .gv-post-info .user-comment-actions .dropdown-toggle {
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: var(--gv-radius);
+}
+
+[data-gv-subpage] .gv-post-marks {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+[data-gv-subpage] .gv-post-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+}
+
+[data-gv-subpage] .gv-marks + .gv-post-badges {
+  padding-left: 9px;
+  border-left: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-post-badges .user-badge {
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+[data-gv-subpage] .gv-post-badges .user-badge img {
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+
+[data-gv-subpage] .gv-post-more {
+  color: var(--gv-sub);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-post-body {
+  margin: 10px 0 0 76px;
+  color: var(--gv-lead);
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-post-body > :first-child {
+  margin-top: 0;
+}
+
+[data-gv-subpage] .gv-post-body pre code {
+  overflow-x: auto;
+}
+
+[data-gv-subpage] .gv-post-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+[data-gv-subpage] .gv-post-body .reactions:empty {
+  display: none;
+}
+
+[data-gv-subpage] .gv-post-body .reactions {
+  margin-top: 12px;
+}
+
+[data-gv-subpage] .gv-post-edit {
+  margin-left: 76px;
+  text-align: left;
+  color: var(--gv-sub);
+  font-size: 0.8rem;
+}
+
+
+/* reply */
+
+[data-gv-subpage] .gv-topic-reply {
+  scroll-margin-top: 15px;
+}
+
+[data-gv-subpage] .gv-topic-reply .button-row {
+  margin-top: 24px;
+  justify-content: flex-start;
+}
+
+[data-gv-subpage] .gv-topic-reply textarea.collapsible.collapsed {
+  height: 124px;
+}
+
+[data-gv-subpage] .gv-topic-reply textarea.collapsible:not(.collapsed) {
+  min-height: 180px;
+}
+
+[data-gv-subpage] .gv-topic-reply .gv-compose .button-row {
+  margin-top: 0;
+}
+
+[data-gv-subpage] .gv-topic-hint {
+  margin: 24px 0 0;
+  color: var(--gv-sub);
+}
+
+[data-gv-subpage] .gv-topic-list {
+  margin: 18px 0 0;
+  font-weight: 700;
+}
+
+[data-gv-subpage] .gv-topic-list a {
+  color: var(--gv-ink);
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-topic-list a:hover {
+  color: var(--gv-orange);
+}
+
+
+@media (max-width: 600px) {
+  [data-gv-subpage] .gv-topic .gv-post {
+    padding: 18px 0;
+  }
+
+  [data-gv-subpage] .gv-post-head {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 48px;
+    padding-left: 60px;
+  }
+
+  [data-gv-subpage] .gv-post-avatar .avatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  [data-gv-subpage] .gv-post-name {
+    font-size: 1.0625rem;
+  }
+
+  [data-gv-subpage] .gv-post-info {
+    justify-content: flex-start;
+    gap: 2px 8px;
+    font-size: 0.75rem;
+  }
+
+  [data-gv-subpage] .gv-post-head:has(.user-comment-actions) .gv-post-name {
+    padding-right: 52px;
+  }
+
+  [data-gv-subpage] .gv-post-info .user-comment-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  [data-gv-subpage] .gv-post-body {
+    margin: 12px 0 0;
+    font-size: 1rem;
+  }
+
+  [data-gv-subpage] .gv-post-edit {
+    margin-left: 0;
+  }
+}

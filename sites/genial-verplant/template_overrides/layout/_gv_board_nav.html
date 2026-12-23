@@ -1,0 +1,45 @@
+{#- The areas come from the admin menu `board`; without it the column is absent. #}
+{%- from 'layout/_gv_data.html' import gv_data %}
+{%- from 'layout/_gv_icons.html' import icon %}
+{%- set gv_areas = get_nav_menu_items('board') %}
+{%- if gv_areas %}
+{%- set gv_path = request.path %}
+{%- set gv_slug = none %}
+{%- if topic is defined and topic %}
+  {%- set gv_slug = topic.category.slug %}
+{%- elif category is defined and category %}
+  {%- set gv_slug = category.slug %}
+{%- endif %}
+{%- set gv_unseen = categories|selectattr('contains_unseen_postings')|map(attribute='slug')|list if categories is defined else [] %}
+{%- set gv_all = gv_path == '/board/' or gv_path == '/board/topics' or gv_path.startswith('/board/topics/pages/') %}
+{%- set gv_entries = [] %}
+{%- set gv_found = namespace(current=gv_all) %}
+{%- for item in gv_areas %}
+  {%- set gv_target = item.target.rstrip('/') %}
+  {%- set gv_key = gv_target.split('/')|last %}
+  {%- set gv_current = gv_target != '/board' and (gv_path == gv_target or gv_path.startswith(gv_target ~ '/') or gv_slug == gv_key) %}
+  {%- if gv_current %}{% set gv_found.current = true %}{% endif %}
+  {%- set _ignored = gv_entries.append((item, gv_key, gv_current)) %}
+{%- endfor %}
+<div class="gv-boardnav">
+  <label class="gv-area-switch" hidden><span class="gv-sr">Bereich</span>
+    <select data-gv-goto>
+      {%- if not gv_found.current %}
+      <option value="" selected>Bereich wählen</option>
+      {%- endif %}
+      <option value="/board/"{% if gv_all %} selected{% endif %}>Alle Themen</option>
+      {%- for item, key, current in gv_entries %}
+      <option value="{{ item.target }}"{% if current %} selected{% endif %}>{{ item.label }}</option>
+      {%- endfor %}
+    </select>
+  </label>
+  <nav class="gv-areas" aria-label="Bereiche">
+    <div class="gv-areas-head"><h2>Bereiche</h2><img src="{{ url_for_site_file('images/owl.png') }}" width="40" height="40" alt=""></div>
+    <a href="/board/"{% if gv_all %} aria-current="page"{% endif %}>{{ icon('topics') }}<span>Alle Themen</span></a>
+    {%- for item, key, current in gv_entries %}
+    <a href="{{ item.target }}"{% if current %} aria-current="page"{% endif %}>{{ icon(gv_data.board_icons.get(key, 'talk')) }}<span>{{ item.label }}</span>
+      {%- if key in gv_unseen %}<span class="gv-areas-new" title="Neue Beiträge"><span class="gv-sr">Neue Beiträge</span></span>{% endif %}</a>
+    {%- endfor %}
+  </nav>
+</div>
+{%- endif %}

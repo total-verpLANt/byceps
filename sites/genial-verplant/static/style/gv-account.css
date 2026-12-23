@@ -10,27 +10,29 @@
   padding: 0;
 }
 
-.gv-ticket {
+.gv-ticket + .gv-ticket {
   border-top: 1px solid var(--gv-line);
-  padding: 20px 0;
+  margin-top: 42px;
+  padding-top: 42px;
 }
 
-.gv-ticket:last-child {
-  border-bottom: 1px solid var(--gv-line);
+[data-gv-subpage] .gv-ticket-code {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
 }
 
-.gv-ticket-head {
-  align-items: center;
+[data-gv-subpage] .gv-ticket-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 16px 0 0;
 }
 
-.gv-copy .gv-ticket-head h2 {
-  font-size: 1.6rem;
-  margin: 0;
-  overflow-wrap: anywhere;
+[data-gv-subpage] .gv-ticket-manage {
+  border-bottom: 1px solid var(--gv-line);
+  margin-top: 18px;
 }
 
 .gv-ticket-rows {
@@ -94,6 +96,139 @@
 }
 
 
+/* chair picker, on the cream panel */
+
+[data-gv-subpage] .gv-chair fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+[data-gv-subpage] .gv-chair-option {
+  cursor: pointer;
+  display: block;
+  margin: 6px 0 11px;
+  position: relative;
+}
+
+[data-gv-subpage] .gv-chair-option input {
+  height: 1px;
+  opacity: 0;
+  position: absolute;
+  width: 1px;
+}
+
+[data-gv-subpage] .gv-chair-option > span {
+  align-items: center;
+  background: color-mix(in srgb, white 70%, var(--gv-cream));
+  border: 1px solid var(--gv-line);
+  border-radius: 6px;
+  display: flex;
+  gap: 12px;
+  min-height: 84px;
+  padding: 12px;
+}
+
+[data-gv-subpage] .gv-chair-option > span > .gv-i {
+  flex: none;
+  height: 40px;
+  width: 37px;
+}
+
+[data-gv-subpage] .gv-chair-option > span > span {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-chair-option b,
+[data-gv-subpage] .gv-chair-option small {
+  display: block;
+  line-height: 1.35;
+}
+
+[data-gv-subpage] .gv-chair-option small {
+  color: var(--gv-sub);
+  font-size: 0.82rem;
+  margin-top: 3px;
+}
+
+[data-gv-subpage] .gv-chair-option i {
+  border: 1px solid var(--gv-line-ui);
+  border-radius: 50%;
+  display: grid;
+  flex: none;
+  height: 21px;
+  place-items: center;
+  width: 21px;
+}
+
+[data-gv-subpage] .gv-chair-option i .gv-i {
+  color: var(--gv-orange);
+  height: 16px;
+  visibility: hidden;
+  width: 16px;
+}
+
+[data-gv-subpage] .gv-chair-option:hover > span {
+  border-color: var(--gv-line-ui);
+}
+
+[data-gv-subpage] .gv-chair-option input:checked + span {
+  background: color-mix(in srgb, var(--gv-orange) 34%, white);
+  border-color: var(--gv-cream-ink);
+  box-shadow: inset 0 0 0 1px var(--gv-cream-ink);
+}
+
+[data-gv-subpage] .gv-chair-option input:checked + span i {
+  background: var(--gv-cream-ink);
+  border-color: var(--gv-cream-ink);
+}
+
+[data-gv-subpage] .gv-chair-option input:checked + span i .gv-i {
+  visibility: visible;
+}
+
+[data-gv-subpage] .gv-chair-option input:focus-visible + span {
+  outline: 3px solid var(--gv-cream-focus);
+  outline-offset: 3px;
+}
+
+[data-gv-subpage] .gv-chair .gv-btn {
+  box-sizing: border-box;
+  margin-top: 10px;
+  width: 100%;
+}
+
+[data-gv-subpage] .gv-chair .gv-btn:disabled {
+  background: color-mix(in srgb, var(--gv-cream-ink) 11%, var(--gv-cream));
+  border-color: transparent;
+  color: var(--gv-sub);
+  cursor: default;
+}
+
+[data-gv-subpage] .gv-chair-status {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 12px 0 0;
+  text-align: center;
+}
+
+[data-gv-subpage] .gv-chair-reset {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  font-size: 0.875rem;
+  margin: 8px auto 0;
+  min-height: 32px;
+  text-decoration: underline;
+}
+
+
 /* orders */
 
 .gv-orders li {
@@ -143,6 +278,16 @@
 
 
 @media (max-width: 560px) {
+  [data-gv-subpage] .gv-chair-option > span {
+    gap: 9px;
+    min-height: 72px;
+    padding: 10px;
+  }
+
+  [data-gv-subpage] .gv-chair-option > span > .gv-i {
+    width: 30px;
+  }
+
   .gv-ticket-rows > div {
     grid-template-columns: minmax(0, 1fr);
   }

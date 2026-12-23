@@ -13,6 +13,12 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from byceps.services.board import (
+    board_category_command_service,
+    board_service,
+    board_topic_command_service,
+)
+from byceps.services.board.models import BoardID
 from byceps.services.lan_tournament import (
     tournament_personal_service,
     tournament_service,
@@ -196,7 +202,7 @@ def _dashboard(client) -> str:
 
 def _main(html: str) -> str:
     """Cut off the shell: only the page's own content."""
-    start = html.index('class="gv-dash-head"')
+    start = html.index('class="gv-split gv-dash"')
     return html[start : html.index('</main>', start)]
 
 
@@ -216,24 +222,26 @@ def _tasks(html: str) -> list[str]:
 def test_dashboard_without_ticket_has_no_empty_boxes(reader, make_party_state):
     user, client = reader
 
-    main = _main(_dashboard(client))
+    html = _dashboard(client)
+    main = _main(html)
 
     assert _tasks(main) == []
     assert 'class="gv-prompt"' not in main
     assert 'Gerade ist nichts offen.' in main
-    for href in (
-        '/tickets/mine',
-        '/lan-tournaments/',
-        '/event-infos',
-    ):
+    assert 'Du hast noch kein Ticket</h2>' in main
+    assert 'Dein Wochenende' in main
+    for href in ('/event-infos', '/anfahrt', '/tickets-info'):
         assert f'href="{href}"' in main
+    # The tabs and the header carry these two now.
+    assert 'href="/tickets/mine"' in html
+    assert re.search(r'href="/lan-tournaments/[^"]+">Meine Turniere<', html)
     assert 'class="gv-dash-section">\n    <h2>' not in main
     assert main.count('class="gv-dash-section"') == 1
     assert 'href="/guest_servers"' in main
     for text in EMPTY_TEXTS:
         assert text not in main
-    assert user.screen_name in main
-    assert str(escape('genial verpLANt #37')) in main
+    assert user.screen_name in html
+    assert str(escape('genial verpLANt #37')) in html
 
 
 def test_dashboard_without_party(reader, no_party):
@@ -334,7 +342,7 @@ def test_no_seat_task_without_seat_management(
 
     assert _tasks(main) == []
     assert f'Ticket {ticket.code}' in main
-    assert 'Noch kein Sitzplatz' in main
+    assert 'Noch kein Platz' in main
 
 
 def test_no_seat_task_if_someone_else_chooses_the_seat(
@@ -512,6 +520,82 @@ def news(gv_app, gv_site, brand, make_user):
     for item in items:
         news_item_service.delete_item(item.id)
     news_channel_service.delete_channel(channel.id)
+
+
+def test_card_shows_first_ticket_and_manage_row(
+    reader, make_party_state, make_own_ticket
+):
+    user, client = reader
+    make_party_state(chairs=True)
+    make_own_ticket(user, user)
+
+    main = _main(_dashboard(client))
+
+    assert '<span>#37</span>' in main
+    assert f'<dd>{user.screen_name}</dd>' in main
+    assert 'Ticket verwalten' in main
+    assert 'Stuhlauswahl noch offen' in main
+    assert 'href="/tickets/mine"' in main
+    assert 'Weitere Tickets' not in main
+
+
+def test_further_tickets_are_listed_below(
+    reader, make_party_state, make_own_ticket
+):
+    user, client = reader
+    tickets = [make_own_ticket(user, user), make_own_ticket(user, user)]
+
+    main = _main(_dashboard(client))
+
+    assert main.count('class="gv-admit"') == 1
+    further = main[main.index('Weitere Tickets') :]
+    shown = [t for t in tickets if f'Ticket {t.code}</b>' in further]
+    assert len(shown) == 1
+
+
+def test_buy_offer_takes_the_place_of_the_card(
+    reader, make_party_state, make_sale_product
+):
+    _, client = reader
+    make_sale_product()
+
+    main = _main(_dashboard(client))
+
+    left, right = main.split('class="gv-paper"')
+    assert 'Du hast noch kein Ticket.' in left
+    assert 'href="/shop/order"' in left
+    assert 'Dein Wochenende' in right
+    assert 'gv-primary' not in right
+    assert 'Gerade ist nichts offen.' not in main
+
+
+@pytest.fixture
+def topics(gv_app, gv_site, brand, make_user):
+    board = board_service.create_board(
+        brand, BoardID(f'dash-{generate_token()}')
+    )
+    site = site_service.get_site(gv_site.id)
+    update_site(gv_site.id, board_id=board.id)
+    category = board_category_command_service.create_category(
+        board.id, 'dash', 'Dashraum', 'Text'
+    )
+    creator = make_user()
+    for number in range(1, 4):
+        board_topic_command_service.create_topic(
+            category.id, creator, f'Thema {number} <b>', 'Text'
+        )
+    yield
+    update_site(gv_site.id, board_id=site.board_id)
+
+
+def test_forum_shows_two_topics(reader, make_party_state, topics):
+    _, client = reader
+
+    main = _main(_dashboard(client))
+
+    assert 'Aus dem Forum' in main
+    assert re.findall(r'Thema (\d) &lt;b&gt;', main) == ['3', '2']
+    assert '<small>Dashraum</small>' in main
 
 
 def test_news_is_a_short_link_list(reader, make_party_state, news):

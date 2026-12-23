@@ -235,7 +235,7 @@ def test_shell_renders_party_rail_and_account_menu():
     ('current_page', 'blueprint', 'expected'),
     [
         ('page_faq', 'page', 'faq'),
-        ('page_impressum', 'page', 'halle'),
+        ('page_impressum', 'page', 'publikum'),
         ('', 'lan_tournament', 'turniere'),
         ('tournaments', 'lan_tournament', 'turniere'),
         ('', None, 'halle'),
@@ -527,6 +527,20 @@ def render_account_page(
     )
 
 
+def find_tabs(html: str) -> list[str]:
+    return re.findall(
+        r'<nav class="gv-account-tabs"[^>]*>.*?</nav>', html, re.DOTALL
+    )
+
+
+def find_labels(html: str) -> list[str]:
+    return re.findall(r'<a [^>]*>([^<]*)</a>', html)
+
+
+def find_current_labels(html: str) -> list[str]:
+    return re.findall(r'<a [^>]*aria-current="page">([^<]*)</a>', html)
+
+
 @pytest.mark.parametrize(
     ('blueprint', 'endpoint', 'current'),
     [
@@ -551,21 +565,33 @@ def test_account_rail_marks_the_current_section(blueprint, endpoint, current):
         blueprint, endpoint, user=SimpleNamespace(id='u1')
     )
 
-    [rail] = re.findall(r'<div class="gv-rail">.*?</div>', html, re.DOTALL)
-    assert '<ol class="tabs">' in rail
-    assert re.findall(r'<a [^>]*>([^<]*)</a>', rail) == ACCOUNT_LABELS
-    assert re.findall(r'<a [^>]*aria-current="page">([^<]*)</a>', rail) == [
+    if current == 'Meine Turniere':
+        # tournament pages keep the rail
+        [rail] = re.findall(r'<div class="gv-rail">.*?</div>', html, re.DOTALL)
+        assert '<ol class="tabs">' in rail
+        assert find_labels(rail) == ACCOUNT_LABELS
+        assert find_current_labels(rail) == [current]
+        assert rail.count('tabs-tab--current') == 1
+        assert 'gv-layout--wide' not in html
+        assert not find_tabs(html)
+        return
+
+    [tabs] = find_tabs(html)
+    assert find_labels(tabs) == ACCOUNT_LABELS
+    assert find_current_labels(tabs) == [current]
+    assert 'gv-layout--wide' in html
+    assert 'class="gv-rail"' not in html
+    assert 'data-gv-subpage="account"' in html
+    assert re.findall(r'<option value="[^"]*" selected>([^<]*)<', html) == [
         current
     ]
-    assert rail.count('tabs-tab--current') == 1
-    assert 'gv-layout--wide' not in html
 
 
 def test_account_rail_without_party_drops_party_pages():
     html = render_account_page('dashboard', 'dashboard.index', party=False)
 
-    [rail] = re.findall(r'<div class="gv-rail">.*?</div>', html, re.DOTALL)
-    assert re.findall(r'<a [^>]*>([^<]*)</a>', rail) == [
+    [tabs] = find_tabs(html)
+    assert find_labels(tabs) == [
         'Übersicht',
         'Bestellungen',
         'Profil',
@@ -609,6 +635,51 @@ def test_account_rail_yields_to_a_page_rail():
     assert 'aria-label="Mein Bereich"' not in html
 
 
+@pytest.mark.parametrize(
+    ('blueprint', 'endpoint', 'party', 'kicker'),
+    [
+        ('dashboard', 'dashboard.index', None, 'party'),
+        ('shop_orders', 'shop_orders.index', None, 'party'),
+        ('dashboard', 'dashboard.index', False, 'club'),
+        ('user_profile', 'user_profile.view', None, 'community'),
+    ],
+)
+def test_subpage_kicker(blueprint, endpoint, party, kicker):
+    html = render_account_page(
+        blueprint,
+        endpoint,
+        party=party,
+        user=SimpleNamespace(id='u2' if kicker == 'community' else 'u1'),
+    )
+
+    found = find_kickers(html)
+    if kicker == 'party':
+        assert 'genial &lt;verpLANt&gt;</a>' in found[0]
+    elif kicker == 'community':
+        assert found == ['<p class="gv-kicker">Community</p>']
+    else:
+        assert found == [CLUB_KICKER]
+
+
+@pytest.mark.parametrize(
+    ('action', 'wrapped'),
+    [('<a class="gv-btn" href="/x">Neu</a>', True), ('   ', False)],
+)
+def test_band_action_sits_beside_the_title(action, wrapped):
+    pages = page(
+        '<h1 class="title">x</h1>',
+        head=(
+            "{% set current_page = 'board' %}"
+            '{% set gv_band_action %}' + action + '{% endset %}'
+        ),
+    )
+
+    html = render('page.html', pages)
+
+    assert ('<div class="gv-band-head">' in html) == wrapped
+    assert ('href="/x"' in html) == wrapped
+
+
 def test_every_page_template_reaches_the_shell():
     env = Environment(
         loader=create_loader(),
@@ -640,4 +711,4 @@ def test_every_page_template_reaches_the_shell():
     assert len(pages) >= 90
     assert not {name for name in pages if not reaches_shell(env, name)}
     assert standalone == STANDALONE_DOCUMENTS
-    assert len(overrides) <= 14
+    assert len(overrides) <= 20

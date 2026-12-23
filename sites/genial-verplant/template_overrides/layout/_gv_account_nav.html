@@ -8,6 +8,8 @@
   ('user_profile', 'Profil', url_for('user_profile.view', user_id=g.user.id)),
   ('user_settings', 'Einstellungen', url_for('user_settings.view')),
 ] -%}
+{#- Tournament pages keep the rail; the account pages use tabs. #}
+{%- if gv_account == 'lan_tournament' %}
 <nav aria-label="Mein Bereich">
   <ol class="tabs">
     {%- for key, label, href in gv_entries if gv_has_party or key not in ['ticketing', 'lan_tournament'] %}
@@ -15,3 +17,17 @@
     {%- endfor %}
   </ol>
 </nav>
+{%- else %}
+<label class="gv-account-switch" hidden>Konto
+  <select data-gv-goto>
+    {%- for key, label, href in gv_entries if gv_has_party or key not in ['ticketing', 'lan_tournament'] %}
+    <option value="{{ href }}"{% if key == gv_account %} selected{% endif %}>{{ label }}</option>
+    {%- endfor %}
+  </select>
+</label>
+<nav class="gv-account-tabs" aria-label="Mein Bereich">
+  {%- for key, label, href in gv_entries if gv_has_party or key not in ['ticketing', 'lan_tournament'] %}
+  <a href="{{ href }}"{% if key == gv_account %} aria-current="page"{% endif %}>{{ label }}</a>
+  {%- endfor %}
+</nav>
+{%- endif %}

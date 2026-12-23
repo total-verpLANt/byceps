@@ -109,6 +109,9 @@ def test_news_list_has_one_heading_and_fallback_owl(anonymous, add_item):
     assert re.search(r'<img src="[^"]*news-eule\.webp[^"]*" alt=""', copy)
     assert 'data-news-fallback=' in copy
     assert 'href="/news/archive"' in copy
+    row = copy.split('<a class="gv-news-row"', 1)[1].split('</a>', 1)[0]
+    assert '<use href="#gv-i-arrow"/>' in row
+    assert 'Donnerstag, 1. Oktober 2026' in row
 
 
 def test_news_list_shows_featured_picture(anonymous, add_item):

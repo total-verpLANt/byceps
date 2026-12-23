@@ -1,0 +1,162 @@
+/* Profile page: identity card, badge rows and the sections below them. */
+
+
+/* identity */
+
+[data-gv-subpage] .gv-profile .gv-who {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 26px 0 32px;
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-profile .gv-who > div {
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-who-avatar {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+[data-gv-subpage] .gv-profile .gv-who .gv-page-title {
+  margin: 0 0 12px;
+  font-family: var(--gv-body);
+  font-size: 2.06rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-who-teams {
+  margin: 8px 0 0;
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-profile-edit {
+  display: inline-block;
+  color: var(--gv-orange);
+  font-weight: 700;
+  text-underline-offset: 6px;
+}
+
+
+/* sections */
+
+[data-gv-subpage] .gv-profile-main > section {
+  margin-top: 32px;
+}
+
+[data-gv-subpage] .gv-profile .gv-profile-main .block {
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-profile .gv-profile-main section h2 {
+  margin: 0 0 8px;
+  font-family: var(--gv-heading);
+  font-size: 1.85rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+[data-gv-subpage] .gv-profile .gv-profile-seats table + h2 {
+  margin-top: 32px;
+}
+
+
+/* seat, chair and attended parties line up with the rows above */
+
+[data-gv-subpage] .gv-profile-main :is(td:first-child, li) {
+  padding-left: 0;
+}
+
+
+/* badges */
+
+[data-gv-subpage] .gv-awards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-gv-subpage] .gv-award {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-award > img {
+  flex: none;
+  width: 35px;
+  height: 38px;
+  object-fit: contain;
+}
+
+[data-gv-subpage] .gv-award > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-award a {
+  color: var(--gv-ink);
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-award a:hover {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-award-count,
+[data-gv-subpage] .gv-award-text,
+[data-gv-subpage] .gv-awards-none {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+}
+
+
+/* contact panel */
+
+[data-gv-subpage] .gv-contact .block {
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-contact .button {
+  box-sizing: border-box;
+  justify-content: center;
+  width: 100%;
+  background: var(--gv-orange);
+  border-color: var(--gv-orange);
+  color: var(--gv-on-orange);
+}
+
+[data-gv-subpage] .gv-contact .button:hover {
+  background: var(--gv-orange-hi);
+  color: var(--gv-on-orange);
+}
+
+
+@media (max-width: 880px) {
+  [data-gv-subpage] .gv-profile .gv-who {
+    gap: 16px;
+    margin-top: 4px;
+  }
+
+  [data-gv-subpage] .gv-who-avatar {
+    width: 75px;
+    height: 75px;
+  }
+
+  [data-gv-subpage] .gv-profile .gv-who .gv-page-title {
+    font-size: 1.56rem;
+  }
+}

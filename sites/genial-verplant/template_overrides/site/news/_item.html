@@ -7,12 +7,13 @@
   {{- gv_news_photo(item.featured_image) }}
   <div>
     {%- if item.published %}
-    <time datetime="{{ item.published_at.isoformat() ~ 'Z' }}">{{ item.published_at|datetimeformat('d. MMMM yyyy') }}</time>
+    <time datetime="{{ item.published_at.isoformat() ~ 'Z' }}">{{ item.published_at|datetimeformat('EEEE, d. MMMM yyyy') }}</time>
     {%- else %}
     {{ render_tag(_('Draft')) }}
     {%- endif %}
     <h2>{{ item.title }}</h2>
   </div>
+  <svg aria-hidden="true" class="gv-i"><use href="#gv-i-arrow"/></svg>
 </a>
 {%- else %}
 <p class="gv-news-back"><a href="{{ url_for('news.index') }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> Alle News</a></p>
@@ -20,7 +21,7 @@
   <h1 class="title">{{ item.title }}</h1>
   <footer class="meta">
     {%- if item.published %}
-    <time datetime="{{ item.published_at.isoformat() ~ 'Z' }}">{{ item.published_at|datetimeformat('d. MMMM yyyy') }}</time>
+    <time datetime="{{ item.published_at.isoformat() ~ 'Z' }}">{{ item.published_at|datetimeformat('EEEE, d. MMMM yyyy') }}</time>
     {%- else %}
     {{ render_tag(_('Draft')) }}
     {%- endif %}

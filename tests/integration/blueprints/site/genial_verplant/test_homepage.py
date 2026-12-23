@@ -176,10 +176,10 @@ def test_homepage_news_block(anonymous, make_news, count):
 def test_homepage_hero_text_and_marquee(anonymous, party_on_sale):
     html = _get_homepage(anonymous)
 
-    assert 'LAN-Party ab 18 · Eigener PC oder Laptop' in html
+    assert 'LAN-Party ab 18' not in html
     assert html.count('Fr. 17 Uhr') == 1
-    assert 'Bilder aus dem Archiv' in html
-    assert 'gv-camera' in html
+    assert 'class="gv-ribbon"' in html
+    assert 'Bilder aus dem Archiv' not in html
     assert 'Bewegung reduzieren' not in html
 
 
@@ -231,11 +231,6 @@ def _section(html: str, start: str, end: str) -> str:
     return html[html.index(start) : html.index(end)]
 
 
-def _weekend(html: str) -> str:
-    block = _section(html, 'gv-weekend-title', 'class="gv-faq"')
-    return ' '.join(re.search(r'<p>(.*?)</p>', block, re.S).group(1).split())
-
-
 @pytest.fixture
 def party_dates(gv_app, gv_party):
     party = party_service.get_party(gv_party.id)
@@ -247,56 +242,6 @@ def party_dates(gv_app, gv_party):
     update_party(party)
 
 
-# fmt: off
-@pytest.mark.parametrize(
-    ('starts_at', 'ends_at', 'text'),
-    [
-        (
-            datetime(2027, 4, 2, 15, 0),
-            datetime(2027, 4, 4, 8, 0),
-            'Freitag bringst du deinen Rechner mit. Bis Sonntag um zehn bleiben dir 41 Stunden für Turniere, freie Runden und ein bisschen Schlaf. Samstag und Sonntag frühstücken wir zusammen. Das Frühstück ist im Ticket drin.',
-        ),
-        (
-            datetime(2027, 4, 1, 14, 0),
-            datetime(2027, 4, 4, 10, 0),
-            'Donnerstag bringst du deinen Rechner mit. Bis Sonntag um zwölf bleiben dir 68 Stunden für Turniere, freie Runden und ein bisschen Schlaf. Freitag, Samstag und Sonntag frühstücken wir zusammen. Das Frühstück ist im Ticket drin.',
-        ),
-        # local date is one day after the UTC date; end with minutes
-        (
-            datetime(2027, 4, 1, 22, 30),
-            datetime(2027, 4, 3, 8, 30),
-            'Freitag bringst du deinen Rechner mit. Bis Samstag um 10:30 Uhr bleiben dir 34 Stunden für Turniere, freie Runden und ein bisschen Schlaf. Samstag frühstücken wir zusammen. Das Frühstück ist im Ticket drin.',
-        ),
-        (
-            datetime(2027, 4, 3, 8, 0),
-            datetime(2027, 4, 3, 20, 0),
-            'Samstag bringst du deinen Rechner mit. Bis Samstag um 22 Uhr bleiben dir 12 Stunden für Turniere, freie Runden und ein bisschen Schlaf.',
-        ),
-    ],
-)
-# fmt: on
-def test_weekend_text_follows_party_dates(
-    anonymous, party_dates, starts_at, ends_at, text
-):
-    party_dates(starts_at, ends_at)
-
-    html = _get_homepage(anonymous)
-
-    assert _weekend(html) == text
-    assert 'images/album-funturniere.webp' in _section(
-        html, 'gv-weekend-title', 'class="gv-faq"'
-    )
-
-
-def test_weekend_text_stays_german_for_other_browsers(anonymous, party_on_sale):
-    anonymous.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'en'
-
-    html = _get_homepage(anonymous)
-
-    assert _weekend(html).startswith('Freitag bringst du')
-    assert 'Samstag und Sonntag frühstücken' in html
-
-
 def test_homepage_section_order(anonymous, party_on_sale, news):
     html = _get_homepage(anonymous)
 
@@ -305,13 +250,13 @@ def test_homepage_section_order(anonymous, party_on_sale, news):
         'class="gv-ribbon"',
         'class="gv-status"',
         'id="gv-latest"',
-        'id="gv-weekend-title"',
         'id="gv-first"',
         'id="gv-partner-title"',
         '<footer',
     ]
     positions = [html.index(mark) for mark in marks]
     assert positions == sorted(positions)
+    assert 'Das Wochenende in Brake' not in html
 
 
 def test_homepage_first_lan_answers(anonymous, party_on_sale):

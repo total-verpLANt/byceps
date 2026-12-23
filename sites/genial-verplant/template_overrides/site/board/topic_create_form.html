@@ -1,0 +1,37 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/forms.html' import form_field %}
+{% from 'macros/subnav.html' import render_subnav_for_menu_id %}
+{% set current_page = 'board' %}
+{% set page_title = _('Create topic') %}
+
+{% block subnav %}
+  {%- if subnav_menu_id|default %}
+{{ render_subnav_for_menu_id(subnav_menu_id, current_page) }}
+  {%- endif %}
+{% endblock %}
+
+{% block body %}
+
+  {%- set list_url = url_for('.category_view', slug=category.slug) %}
+
+  <h1 class="title">{{ page_title }}</h1>
+
+  <div class="gv-prose">
+    <p><a class="gv-quick" href="{{ list_url }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> Zur Themenliste</a></p>
+    <p>Bereich: <b>{{ category.title }}</b> · <a href="{{ url_for('.category_index', _anchor='gv-new-topic') }}">Bereich ändern</a></p>
+
+    <form class="gv-compose" action="{{ url_for('.topic_create', category_id=category.id) }}" method="post">
+      <div class="main-body-box">
+        {{ form_field(form.title, autofocus='autofocus') }}
+        {{ form_field(form.body) }}
+{% include 'site/board/_posting_form_body_supplement.html' %}
+      </div>
+
+      <div class="gv-actionRow">
+        <button type="submit" class="gv-btn gv-primary">{{ _('Create topic') }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></button>
+        <a class="gv-info" href="{{ list_url }}">{{ _('Cancel') }}</a>
+      </div>
+    </form>
+  </div>
+
+{%- endblock %}

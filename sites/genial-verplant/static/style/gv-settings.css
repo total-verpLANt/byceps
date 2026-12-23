@@ -1,0 +1,194 @@
+/* Settings: rows with edit in place, profile panel. */
+
+
+/* rows */
+
+[data-gv-subpage] .gv-pref > summary,
+[data-gv-subpage] .gv-pref-row,
+[data-gv-subpage] .gv-setava {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-settings .gv-fill {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-settings .gv-fill > :is(small, b) {
+  display: block;
+}
+
+[data-gv-subpage] .gv-settings .gv-fill > small {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+[data-gv-subpage] .gv-settings .gv-fill > b {
+  font-size: 1.0625rem;
+}
+
+[data-gv-subpage] .gv-settings .gv-mini {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+[data-gv-subpage] .gv-settings .gv-pair > span {
+  flex: none;
+}
+
+
+/* avatar */
+
+[data-gv-subpage] .gv-setava {
+  padding-top: 0;
+}
+
+[data-gv-subpage] .gv-setava .avatar {
+  flex: none;
+  width: 74px;
+  height: 74px;
+}
+
+[data-gv-subpage] .gv-setava .avatar img {
+  width: 100%;
+  height: 100%;
+}
+
+[data-gv-subpage] .gv-setava h3 {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+}
+
+[data-gv-subpage] .gv-setava .gv-fill {
+  flex-basis: 12rem;
+}
+
+[data-gv-subpage] .gv-setava-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+[data-gv-subpage] .gv-setava-tools:has([open]) {
+  flex-basis: 100%;
+}
+
+
+/* edit in place */
+
+[data-gv-subpage] .gv-edit {
+  border-bottom: 0;
+}
+
+[data-gv-subpage] .gv-edit > summary {
+  cursor: pointer;
+  font-weight: 400;
+}
+
+[data-gv-subpage] .gv-edit:not(.gv-pref) > summary {
+  display: block;
+  width: fit-content;
+  padding: 0;
+}
+
+[data-gv-subpage] .gv-edit > summary::after {
+  content: none;
+}
+
+[data-gv-subpage] .gv-edit > summary:hover {
+  color: var(--gv-ink);
+}
+
+[data-gv-subpage] .gv-edit > summary:hover .gv-mini {
+  border-color: var(--gv-ink);
+}
+
+[data-gv-subpage] .gv-edit:not([open]) > summary .gv-edit-hide,
+[data-gv-subpage] .gv-edit[open] > summary .gv-edit-show {
+  display: none;
+}
+
+[data-gv-subpage] .gv-edit[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+
+[data-gv-subpage] .gv-edit-data {
+  margin-top: 20px;
+}
+
+[data-gv-subpage] .gv-edit .gv-compose {
+  max-width: none;
+  margin-top: 14px;
+  padding: clamp(18px, 2.4vw, 34px);
+  background: var(--gv-panel);
+  border-radius: 6px;
+}
+
+[data-gv-subpage] .gv-edit .gv-compose h3 {
+  margin: 0 0 16px;
+}
+
+[data-gv-subpage] .gv-edit label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+[data-gv-subpage] .gv-edit .gv-compose input {
+  display: block;
+  box-sizing: border-box;
+  background: var(--gv-base);
+}
+
+[data-gv-subpage] .gv-edit .gv-compose small {
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-edit .gv-compose .gv-btn {
+  margin-top: 20px;
+}
+
+[data-gv-subpage] .gv-edit .gv-twos {
+  gap: 0 20px;
+}
+
+
+/* profile panel */
+
+[data-gv-subpage] .gv-settings .gv-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-settings .gv-who .avatar {
+  flex: none;
+  width: 50px;
+  height: 50px;
+}
+
+[data-gv-subpage] .gv-settings .gv-who .avatar img {
+  width: 100%;
+  height: 100%;
+}
+
+[data-gv-subpage] .gv-settings .gv-who b {
+  min-width: 0;
+  font-size: 1.18rem;
+  overflow-wrap: anywhere;
+}

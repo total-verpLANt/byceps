@@ -1,0 +1,61 @@
+{%- from 'macros/board.html' import render_flag_hidden, render_flag_new %}
+{%- from 'macros/user.html' import render_user_avatar, render_user_link %}
+{%- from 'macros/user_badge.html' import render_user_badge_linked %}
+{%- from 'layout/_gv_ticket.html' import marks as gv_marks %}
+{%- set creator = posting.creator %}
+{%- set number = (postings.page - 1) * postings.per_page + postings.items.index(posting) + 1 %}
+{%- set badges = creator.badges|sort(attribute='label') %}
+{%- set party_title = creator.ticket.party_title if creator.ticket else none %}
+
+<article class="user-comment gv-post{% if posting.hidden %} dimmed{% endif %}" id="posting-{{ posting.id }}">
+  <header class="gv-post-head">
+    <div class="gv-post-avatar">{{ render_user_avatar(creator, size=96) }}</div>
+    <span class="gv-post-name">{{ render_user_link(creator) }}</span>
+
+    <div class="gv-post-info">
+      {%- if posting.creator_id == topic.creator_id %}
+      <span class="gv-post-starter">Themenstarter</span>
+      {%- endif %}
+      <a href="{{ url_for('.posting_view', posting_id=posting.id, _external=True) }}" class="gv-post-date" title="{{ _('Permalink to this post') }}">{{ posting.created_at|dateformat }}, {{ posting.created_at|timeformat('short') }}</a>
+      <span class="gv-post-number">#{{ number }}</span>
+      {%- if posting.unseen %}
+      <span>{{ render_flag_new() }}</span>
+      {%- endif %}
+      {%- if posting.hidden %}
+      <span>{{ render_flag_hidden(posting.hidden_by) }}</span>
+      {%- endif %}
+{% include 'site/board/_posting_view_actions.html' %}
+    </div>
+
+    {%- if creator.is_orga or party_title or badges %}
+    <div class="gv-post-marks">
+      {{- gv_marks(creator.is_orga, party_title) }}
+      {%- if badges %}
+      <span class="gv-post-badges">
+        {%- for badge in badges[:3] %}
+        {{ render_user_badge_linked(badge, 24) }}
+        {%- endfor %}
+        {%- if badges|length > 3 %}
+          {%- if creator.deleted %}
+        <span class="gv-post-more">+{{ badges|length - 3 }}</span>
+          {%- else %}
+        <a class="gv-post-more" href="{{ url_for('user_profile.view', user_id=creator.id) }}" title="Alle Abzeichen">+{{ badges|length - 3 }}</a>
+          {%- endif %}
+        {%- endif %}
+      </span>
+      {%- endif %}
+    </div>
+    {%- endif %}
+  </header>
+
+  <div class="body gv-post-body">
+{{ posting.body|bbcode|safe }}
+
+{% include 'site/board/_posting_view_reactions.html' %}
+  </div>
+  {%- if posting.edit_count %}
+  <footer class="gv-post-edit">
+    <p>{{ posting.edit_count }} {{ _('times edited') }}, {{ _('lastly') }}: {{ posting.last_edited_at|dateformat }}, {{ posting.last_edited_at|timeformat('short') }} {{ _('by') }} {{ render_user_link(posting.last_edited_by) }}</p>
+  </footer>
+  {%- endif %}
+</article>

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from byceps.database import db
 from byceps.services.board import (
     board_category_command_service,
     board_posting_command_service,
@@ -16,6 +17,9 @@ from byceps.services.board import (
 )
 from byceps.services.board.models import BoardID
 from byceps.services.site import site_setting_service
+from byceps.services.site_navigation import site_navigation_service
+from byceps.services.site_navigation.dbmodels import DbNavMenu
+from byceps.services.site_navigation.models import NavItemTargetType
 
 from tests.helpers import log_in_user
 
@@ -38,6 +42,15 @@ def _get(client, url, status=200):
 
 def _main(html):
     return html[html.index('<main') : html.index('</main>')]
+
+
+def _band_action(html):
+    band = html[html.index('gv-band-head') :]
+    return band[: band.index('gv-layout')]
+
+
+def _rows(html):
+    return re.findall(r'<a class="gv-forum-row".*?</a>', html, re.DOTALL)
 
 
 def _category(board, slug, title):
@@ -106,10 +119,29 @@ def full(gv_site, full_board):
         yield full_board
 
 
+@pytest.fixture
+def board_menu(gv_app, gv_site):
+    menu = site_navigation_service.create_menu(gv_site.id, 'board', 'de')
+    item = site_navigation_service.create_item(
+        menu.id,
+        NavItemTargetType.url,
+        '/board/categories/laber',
+        'Laber',
+        'gv-forum-nav',
+    ).unwrap()
+
+    yield menu
+
+    site_navigation_service.delete_item(item.id).unwrap()
+    db.session.delete(db.session.get(DbNavMenu, menu.id))
+    db.session.commit()
+
+
 def test_empty_forum_has_no_recent_topics(empty, writer_client):
     html = _main(_get(writer_client, '/board/'))
 
-    assert 'Zuletzt aktive Themen' not in html
+    assert 'gv-forum-topics' not in html
+    assert 'Noch gibt es keine Themen.' in html
     assert 'mark-all-topics' not in html
     assert html.count('class="gv-forum-row"') == 2
     assert html.count('Noch kein Beitrag') == 2
@@ -134,10 +166,94 @@ def test_empty_category_text(empty, writer_client, slug, expected, absent):
 def test_category_head_has_create_action(empty, writer_client):
     html = _main(_get(writer_client, '/board/categories/teamsuche'))
 
-    head = html[html.index('gv-forum-head') : html.index('main-body-box')]
-    assert f'/board/categories/{empty.team.id}/create' in head
-    assert 'Thema erstellen' in head
-    assert 'href="/board/"' in head
+    head = _band_action(html)
+    assert f'href="/board/categories/{empty.team.id}/create"' in head
+    assert 'Neues Thema' in head
+    assert 'href="/board/">' in html
+    assert '<p class="gv-forum-purpose">Zweck teamsuche</p>' in html
+
+
+def test_area_column_replaces_list_and_breadcrumb(
+    full, board_menu, writer_client
+):
+    index = _main(_get(writer_client, '/board/'))
+    area = _main(_get(writer_client, '/board/categories/laber'))
+
+    assert 'class="gv-areas"' in index
+    assert 'gv-forum-areas-title' not in index
+    assert len(_rows(index)) == 1
+    assert 'class="breadcrumbs"' not in area
+
+
+def test_areas_stay_listed_without_menu(full, anonymous):
+    html = _main(_get(anonymous, '/board/'))
+
+    assert 'gv-forum-areas-title' in html
+    assert 'href="/board/categories/laber"' in html
+
+
+def test_new_topic_list_names_areas(empty, writer_client):
+    html = _main(_get(writer_client, '/board/'))
+
+    head = _band_action(html)
+    assert 'id="gv-new-topic"' in head
+    links = re.findall(r'<a href="([^"]+)">([^<]+?) <svg', head)
+    assert links == [
+        (f'/board/categories/{empty.team.id}/create', 'Teamsuche'),
+        (f'/board/categories/{empty.other.id}/create', 'Orgateam'),
+    ]
+
+
+def test_new_topic_list_offers_login_to_guests(full, anonymous):
+    head = _band_action(_main(_get(anonymous, '/board/')))
+
+    assert 'id="gv-new-topic"' in head
+    assert '/authentication/log_in' in head
+    assert '/create' not in head
+
+
+@pytest.mark.parametrize(
+    'url', ['/board/', '/board/topics', '/board/categories/laber']
+)
+def test_no_new_topic_action_without_permission(full, reader, url):
+    _, client = reader
+
+    html = _main(_get(client, url))
+
+    assert '/create' not in html
+    assert 'gv-new-topic' not in html
+    assert ('gv-btn is-disabled' in html) == ('categories' in url)
+
+
+def test_all_topics_button_leads_to_area_list(full, writer_client):
+    head = _band_action(_main(_get(writer_client, '/board/topics')))
+
+    assert 'href="/board/#gv-new-topic"' in head
+    assert 'Neues Thema' in head
+
+
+@pytest.mark.parametrize(
+    'url', ['/board/', '/board/topics', '/board/categories/laber']
+)
+def test_row_has_avatar_and_reply_count(full, anonymous, url):
+    html = _main(_get(anonymous, url))
+
+    row = next(row for row in _rows(html) if 'gv-forum-avatar' in row)
+    assert re.search(
+        r'<img class="gv-forum-avatar" src="[^"]+" width="44" height="44" '
+        r'alt="">',
+        row,
+    )
+    assert 'aria-label="1 Antwort"' in row
+    assert 'GvForum&lt;b&gt;x' in row
+    assert ('<b>Laber &lt;gv-c&gt;</b>' in row) == ('categories' not in url)
+
+
+def test_recent_topics_link_to_all_topics(full, anonymous):
+    html = _main(_get(anonymous, '/board/'))
+
+    assert 'Aktuelle Themen' in html
+    assert 'href="/board/topics">Alle Themen anzeigen' in html
 
 
 def test_anonymous_sees_login_hint_not_action(full, anonymous):
@@ -154,7 +270,7 @@ def test_anonymous_sees_login_hint_not_action(full, anonymous):
 def test_rows_are_single_links_and_escaped(full, anonymous, url):
     html = _main(_get(anonymous, url))
 
-    rows = re.findall(r'<a class="gv-forum-row".*?</a>', html, re.DOTALL)
+    rows = _rows(html)
     assert rows
     for row in rows:
         assert row.count('<a ') == 1
@@ -276,8 +392,8 @@ def test_topic_list_shows_rows_with_state_text(full, anonymous, reader):
     assert 'class="gv-forum-row"' in html
     assert 'Thema &lt;gv-t&gt;' in html
     assert 'Laber &lt;gv-c&gt;' in html
-    assert 'begonnen von GvForum&lt;b&gt;x' in html
-    assert 'Antworten: 1' in html
+    assert re.search(r'class="gv-forum-meta">GvForum&lt;b&gt;x · <b>', html)
+    assert 'aria-label="1 Antwort"' in html
     assert 'Neue Beiträge' in html
     assert 'data-action="mark-all-topics-as-viewed"' in html
     assert 'mark-all-topics' not in guest_html

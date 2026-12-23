@@ -64,12 +64,14 @@ function load({ system = false, calendars = [], images = [],
   };
   const window = {
     location: { hostname: 'lan.example', pathname: '/' },
+    addEventListener() {},
     matchMedia: () => media
   };
 
   vm.runInNewContext(SOURCE, {
     window,
     document: {
+      getElementById: () => null,
       body: { dataset: body },
       querySelector: () => null,
       querySelectorAll: (selector) => found[selector] || [],

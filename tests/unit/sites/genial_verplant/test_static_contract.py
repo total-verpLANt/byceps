@@ -24,7 +24,7 @@ NOT_AN_OWN_COLOUR = re.compile(
 # Templates that build a site file name at render time, with the number of
 # such calls; `_find_computed_files` covers the names they can produce.
 COMPUTED_FILE_CALLS = {
-    'layout/base.html': 4,
+    'layout/base.html': 5,
     'site/homepage/index.html': 7,
 }
 
@@ -42,7 +42,7 @@ STATIC_LOADS = [
 ]
 
 
-PAGE_OVERRIDE_LIMIT = 14
+PAGE_OVERRIDE_LIMIT = 20
 
 
 def _read_templates() -> dict[str, str]:
@@ -64,9 +64,15 @@ def _find_computed_files(env: Environment) -> set[str]:
         for item in loop.iter.items
     ]
     assert sheets and data['partners'] and data['hero'] and data['album']
+    assert data['subpage_sheets']
 
     return {
         *(f'style/gv-{sheet}.css' for sheet in sheets),
+        *(
+            f'style/gv-{sheet}.css'
+            for names in data['subpage_sheets'].values()
+            for sheet in names
+        ),
         *(
             f'images/band-{name}-{width}.webp'
             for name in data['band_photos'].values()
