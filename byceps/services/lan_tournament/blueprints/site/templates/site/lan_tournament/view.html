@@ -1,9 +1,6 @@
 {% extends 'layout/site/lan_tournament.html' %}
-{% from 'macros/icons.html' import render_icon %}
 {% from 'macros/lan_tournament.html' import render_tournament_subnav %}
 {% from 'site/lan_tournament/orga_actions.html' import render_orga_tournament_status_actions %}
-{% from 'site/lan_tournament/_overview_icons.html' import render_overview_icon %}
-{% from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
 {% set page_title = [_('Tournament'), tournament.name] %}
 
 {% block head %}{{ super() }}
@@ -11,44 +8,6 @@
 {%- endblock %}
 
 {% block body %}
-
-  {%- macro render_list_head(name_label, last_label) %}
-  <div class="ov-th" aria-hidden="true">
-    <div class="ov-th__col"><span>#</span><span>{{ name_label }}</span><span>{{ last_label }}</span></div>
-    <div class="ov-th__col ov-th__col--second"><span>#</span><span>{{ name_label }}</span><span>{{ last_label }}</span></div>
-  </div>
-  {%- endmacro %}
-
-  {%- macro render_player_rows(rows) %}
-  <ul class="ov-list">
-    {%- for participant in rows %}
-    <li class="lt-player-row">
-      {%- set _user = users_by_id.get(participant.user_id) %}
-      <span class="ov-no">{{ '%02d'|format(loop.index) }}</span>
-      <span class="lt-player-name">
-        {{- render_overview_icon('person') -}}
-        <span class="ov-name-text">
-        {%- if _user -%}
-          {%- if not _user.deleted -%}
-            <a href="{{ url_for('user_profile.view', user_id=_user.id) }}" class="lt-hover-name-link">{{ _user.screen_name }}</a>
-          {%- else -%}
-            {{ _user.screen_name }}
-          {%- endif -%}
-        {%- else -%}
-          {{ participant.user_id|string }}
-        {%- endif -%}
-        </span>
-      </span>
-      {%- set _seat_links = seat_links_by_user_id.get(_user.id) if _user else none %}
-      {%- if _seat_links %}
-      <span class="ov-seat ov-seat--set">{{ render_seat_badge(_seat_links) }}</span>
-      {%- else %}
-      <span class="ov-seat" aria-hidden="true">–</span>
-      {%- endif %}
-    </li>
-    {%- endfor %}
-  </ul>
-  {%- endmacro %}
 
   <nav class="breadcrumbs">
     <ol>
@@ -82,209 +41,18 @@
     {%- set capacity_max = tournament.max_players %}
   {%- endif %}
 
-  <header class="ov-head">
-    <div class="ov-logo tournament-icon">
-      {%- if tournament.image_url %}
-        <div class="tournament-media tournament-media--hero">
-          <img src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
-        </div>
-      {%- else %}
-        {{ render_icon('trophy') }}
-      {%- endif %}
-    </div>
-
-    <div class="ov-title">
-      <h1 class="title">{{ tournament.name }}</h1>
-      {%- if tournament.game %}
-      <div class="dimmed">{{ tournament.game }}</div>
-      {%- endif %}
-      <div class="ov-tags">
-        <span>{{ tournament.category.label }}</span>
-        {%- if elimination_mode_label %}
-        <span>{{ elimination_mode_label }}</span>
-        {%- endif %}
-      </div>
-    </div>
-
-    <div class="ov-side">
-      {%- if stamp %}
-      <span class="ov-stamp ov-stamp--{{ stamp[1] }}">{{ stamp[0] }}</span>
-      {%- endif %}
-      <div class="ov-cap">
-        <div class="ov-cap__row">
-          <span class="ov-label">{{ render_overview_icon('group') }}{{ capacity_label }}</span>
-          <b class="ov-cap__num">{{ capacity_count }}{% if capacity_max %} <small>/ {{ capacity_max }}</small>{% endif %}</b>
-        </div>
-        {%- if capacity_max %}
-        {%- set percentage = [100 * capacity_count / capacity_max, 100]|min %}
-        <div class="ov-cap__bar ov-cap__bar--{{ 'full' if percentage >= 100 else 'scarce' if percentage >= 70 else 'available' }}" aria-hidden="true"><i style="width: {{ percentage|round|int }}%"></i></div>
-        <p class="ov-cap__pct">{{ percentage|round|int }} %</p>
-        {%- endif %}
-      </div>
-    </div>
-  </header>
+  {% include 'site/lan_tournament/_tournament_head.html' %}
 
   {{ render_orga_tournament_status_actions(tournament, may_administrate, start_gate, grand_final=grand_final, winner_tie=winner_tie) }}
 
-  {%- if tournament.tournament_status and tournament.tournament_status.name == 'COMPLETED' and winner_name %}
-  {%- set is_ffa = ffa_phase is defined and ffa_phase is not none %}
-  <div class="ffa-match-box">
-    <div class="podium">
-      <div class="podium__card podium__card--2nd">
-        <span class="podium__medal">🥈</span>
-        <span class="podium__rank">{{ _('2nd Place') if is_ffa else _('Runner-up') }}</span>
-        <span class="podium__name">{{ runner_up_name or '–' }}</span>
-      </div>
-      <div class="podium__card podium__card--1st">
-        <span class="podium__medal">🥇</span>
-        <span class="podium__rank">{{ _('Champion') }}</span>
-        <span class="podium__name">{{ winner_name }}</span>
-      </div>
-      <div class="podium__card podium__card--3rd{{ ' podium__card--empty' if not bronze_name }}">
-        <span class="podium__medal">🥉</span>
-        <span class="podium__rank">{{ _('3rd Place') }}</span>
-        <span class="podium__name">{{ bronze_name or '–' }}</span>
-      </div>
-    </div>
-  </div>
-  {%- endif %}
+  {%- include 'site/lan_tournament/_tournament_podium.html' %}
 
-  {# Tournament facts #}
-  {%- if tournament.start_time or tournament.game_format or tournament.contestant_type or orgas %}
-  <div class="ov-facts block">
-    {%- if tournament.start_time %}
-    <div class="ov-fact">
-      {{ render_overview_icon('calendar') }}
-      <div>
-        <span class="ov-label">{{ _('Start') }}</span>
-        <p>{{ tournament.start_time|dateformat('EEEE') }}, {{ tournament.start_time|timeformat('short') }}</p>
-      </div>
-    </div>
-    {%- endif %}
+  {% include 'site/lan_tournament/_own_match.html' ignore missing %}
 
-    {%- if tournament.game_format %}
-    <div class="ov-fact">
-      {{ render_overview_icon('gamepad') }}
-      <div>
-        <span class="ov-label">{{ _('Mode') }}</span>
-        <p>{{ tournament.game_format.label }}</p>
-        {%- if tournament.elimination_mode %}
-        <small>{{ elimination_mode_label }}</small>
-        {%- endif %}
-      </div>
-    </div>
-    {%- endif %}
+  {% include 'site/lan_tournament/_tournament_facts.html' %}
 
-    {%- if tournament.contestant_type %}
-    <div class="ov-fact">
-      {{ render_overview_icon('person') }}
-      <div>
-        <span class="ov-label">{{ _('Type') }}</span>
-        <p>{{ tournament.contestant_type.name|title }}</p>
-      </div>
-    </div>
-    {%- endif %}
+  {%- include 'site/lan_tournament/_participation.html' %}
 
-    {%- if orgas %}
-    <div class="ov-fact">
-      {{ render_overview_icon('award') }}
-      <div>
-        <span class="ov-label">{{ _('Organizers') }}</span>
-        <p>
-          {%- for orga in orgas %}
-          {{ orga.user.screen_name }}
-          {%- if orga.duties %} <em>({{ orga.duties }})</em>{% endif %}
-          {%- if not loop.last %}<br>{% endif %}
-          {%- endfor %}
-        </p>
-      </div>
-    </div>
-    {%- endif %}
-  </div>
-  {%- endif %}
-
-  {%- if tournament.description or tournament.ruleset %}
-  <div class="ov-txt">
-    {%- if tournament.description %}
-    <section>
-      <span class="ov-label ov-label--accent">{{ render_overview_icon('info') }}{{ _('Description') }}</span>
-      <p class="text-pre-wrap">{{ tournament.description }}</p>
-    </section>
-    {%- endif %}
-    {%- if tournament.ruleset %}
-    <section>
-      <span class="ov-label ov-label--accent">{{ render_overview_icon('document') }}{{ _('Ruleset') }}</span>
-      <p class="text-pre-wrap">{{ tournament.ruleset }}</p>
-    </section>
-    {%- endif %}
-  </div>
-  {%- endif %}
-
-  {# Join/Leave buttons #}
-  {%- if can_join %}
-  <div class="block">
-    <form action="{{ url_for('.join', tournament_id=tournament.id) }}" method="post">
-      <button type="submit" class="button color-info">{{ _('Join tournament') }}</button>
-    </form>
-  </div>
-  {%- elif can_leave %}
-  <div class="block">
-    <form action="{{ url_for('.leave', tournament_id=tournament.id) }}" method="post">
-      <button type="submit" class="button color-warning">{{ _('Leave tournament') }}</button>
-    </form>
-  </div>
-  {%- elif current_user_participant %}
-  <div class="block">
-    <p class="dimmed">{{ _('You are registered for this tournament.') }}</p>
-  </div>
-  {%- endif %}
-
-  {%- if is_team_tournament %}
-  {# Team tournament: show teams as primary, players collapsed #}
-  <section class="ov-players block">
-    <div class="ov-sec">
-      <h2 class="ov-sec__title">{{ _('Registered teams') }}</h2>
-      <span class="ov-sec__n">{{ render_overview_icon('group') }}{{ team_count }} {{ _('Teams') }}</span>
-    </div>
-  {%- if teams %}
-    {{ render_list_head(_('Team'), _('Members')) }}
-    <ul class="ov-list">
-      {%- for team in teams %}
-      <li class="lt-player-row">
-        <span class="ov-no">{{ '%02d'|format(loop.index) }}</span>
-        <span class="lt-player-name">
-          {{- render_overview_icon('group') -}}
-          <span class="ov-name-text"><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></span>
-        </span>
-        <span class="ov-seat ov-seat--text">{{ member_counts.get(team.id, 0) }} {{ _('members') }}</span>
-      </li>
-      {%- endfor %}
-    </ul>
-  {%- else %}
-    <p class="dimmed">{{ _('No teams have registered yet.') }}</p>
-  {%- endif %}
-  </section>
-  {%- if participants %}
-  <details class="ov-players ov-players--folded block">
-    <summary class="dimmed">{{ _('Show all players') }} ({{ participant_count }})</summary>
-    {{ render_list_head(_('Player'), _('Seat')) }}
-    {{ render_player_rows(participants) }}
-  </details>
-  {%- endif %}
-  {%- else %}
-  {# Solo tournament: show players as primary #}
-  <section class="ov-players block">
-    <div class="ov-sec">
-      <h2 class="ov-sec__title">{{ _('Checked-in players') }}</h2>
-      <span class="ov-sec__n">{{ render_overview_icon('group') }}{{ participant_count }} {{ _('Players') }}</span>
-    </div>
-  {%- if participants %}
-    {{ render_list_head(_('Player'), _('Seat')) }}
-    {{ render_player_rows(participants) }}
-  {%- else %}
-    <p class="dimmed">{{ _('No participants have registered yet.') }}</p>
-  {%- endif %}
-  </section>
-  {%- endif %}
+  {%- include 'site/lan_tournament/_tournament_players.html' %}
 
 {%- endblock %}

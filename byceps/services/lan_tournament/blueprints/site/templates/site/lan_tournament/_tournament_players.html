@@ -1,0 +1,87 @@
+{% from 'site/lan_tournament/_overview_icons.html' import render_overview_icon %}
+{% from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
+  {%- macro render_list_head(name_label, last_label) %}
+  <div class="ov-th" aria-hidden="true">
+    <div class="ov-th__col"><span>#</span><span>{{ name_label }}</span><span>{{ last_label }}</span></div>
+    <div class="ov-th__col ov-th__col--second"><span>#</span><span>{{ name_label }}</span><span>{{ last_label }}</span></div>
+  </div>
+  {%- endmacro %}
+
+  {%- macro render_player_rows(rows) %}
+  <ul class="ov-list">
+    {%- for participant in rows %}
+    <li class="lt-player-row">
+      {%- set _user = users_by_id.get(participant.user_id) %}
+      <span class="ov-no">{{ '%02d'|format(loop.index) }}</span>
+      <span class="lt-player-name">
+        {{- render_overview_icon('person') -}}
+        <span class="ov-name-text">
+        {%- if _user -%}
+          {%- if not _user.deleted -%}
+            <a href="{{ url_for('user_profile.view', user_id=_user.id) }}" class="lt-hover-name-link">{{ _user.screen_name }}</a>
+          {%- else -%}
+            {{ _user.screen_name }}
+          {%- endif -%}
+        {%- else -%}
+          {{ participant.user_id|string }}
+        {%- endif -%}
+        </span>
+      </span>
+      {%- set _seat_links = seat_links_by_user_id.get(_user.id) if _user else none %}
+      {%- if _seat_links %}
+      <span class="ov-seat ov-seat--set">{{ render_seat_badge(_seat_links) }}</span>
+      {%- else %}
+      <span class="ov-seat" aria-hidden="true">–</span>
+      {%- endif %}
+    </li>
+    {%- endfor %}
+  </ul>
+  {%- endmacro %}
+
+  {%- if is_team_tournament %}
+  {# Team tournament: show teams as primary, players collapsed #}
+  <section class="ov-players block">
+    <div class="ov-sec">
+      <h2 class="ov-sec__title">{{ _('Registered teams') }}</h2>
+      <span class="ov-sec__n">{{ render_overview_icon('group') }}{{ team_count }} {{ _('Teams') }}</span>
+    </div>
+  {%- if teams %}
+    {{ render_list_head(_('Team'), _('Members')) }}
+    <ul class="ov-list">
+      {%- for team in teams %}
+      <li class="lt-player-row">
+        <span class="ov-no">{{ '%02d'|format(loop.index) }}</span>
+        <span class="lt-player-name">
+          {{- render_overview_icon('group') -}}
+          <span class="ov-name-text"><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></span>
+        </span>
+        <span class="ov-seat ov-seat--text">{{ member_counts.get(team.id, 0) }} {{ _('members') }}</span>
+      </li>
+      {%- endfor %}
+    </ul>
+  {%- else %}
+    <p class="dimmed">{{ _('No teams have registered yet.') }}</p>
+  {%- endif %}
+  </section>
+  {%- if participants %}
+  <details class="ov-players ov-players--folded block">
+    <summary class="dimmed">{{ _('Show all players') }} ({{ participant_count }})</summary>
+    {{ render_list_head(_('Player'), _('Seat')) }}
+    {{ render_player_rows(participants) }}
+  </details>
+  {%- endif %}
+  {%- else %}
+  {# Solo tournament: show players as primary #}
+  <section class="ov-players block">
+    <div class="ov-sec">
+      <h2 class="ov-sec__title">{{ _('Checked-in players') }}</h2>
+      <span class="ov-sec__n">{{ render_overview_icon('group') }}{{ participant_count }} {{ _('Players') }}</span>
+    </div>
+  {%- if participants %}
+    {{ render_list_head(_('Player'), _('Seat')) }}
+    {{ render_player_rows(participants) }}
+  {%- else %}
+    <p class="dimmed">{{ _('No participants have registered yet.') }}</p>
+  {%- endif %}
+  </section>
+  {%- endif %}

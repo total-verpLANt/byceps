@@ -72,6 +72,18 @@ def _snippet(path: pathlib.Path) -> str:
     return src[start:end]
 
 
+def _request_partials() -> dict[str, str]:
+    """Return the included partials without their macro imports."""
+    return {
+        f'site/lan_tournament/{path.name}': ''.join(
+            line
+            for line in path.read_text().splitlines(keepends=True)
+            if not line.startswith('{% from ')
+        )
+        for path in _PROPOSE_TEMPLATE.parent.glob('_request_*.html')
+    }
+
+
 def _stub_form_field(field, **kwargs) -> Markup:
     caption = kwargs.get('caption')
     value = '' if field.data is None else field.data
@@ -112,6 +124,7 @@ def env():
             {
                 'propose_form': _snippet(_PROPOSE_TEMPLATE),
                 'my_requests': _snippet(_MY_REQUESTS_TEMPLATE),
+                **_request_partials(),
             }
         ),
     )

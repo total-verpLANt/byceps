@@ -1,0 +1,23 @@
+{% from 'macros/forms.html' import form_buttons, form_field %}
+  {% if rankings %}
+    {{ render_group_standings(rankings) }}
+    {% if playoff_lobby_rounds %}
+    {{ render_playoff_lobbies(playoff_lobby_rounds) }}
+    {% endif %}
+  {% else %}
+    {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id) }}
+  {% endif %}
+
+  {% if can_submit %}
+  <div class='score-submit'>
+    <h2>{{ _('Submit Your Score') }}</h2>
+    <form method='post' action='{{ url_for('.highscore_submit', tournament_id=tournament.id) }}'>
+      <div class="main-body-box">
+        {{ form_field(form.score, min=0, max=999999999) }}
+        {{ form_field(form.note, maxlength=200) }}
+      </div>
+
+      {{ form_buttons(_('Submit Score')) }}
+    </form>
+  </div>
+  {% endif %}

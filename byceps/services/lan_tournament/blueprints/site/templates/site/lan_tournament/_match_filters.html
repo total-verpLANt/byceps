@@ -1,0 +1,15 @@
+<nav class='match-filter-bar' aria-label='{{ _('Filter matches') }}'>
+    {%- for key, label, count in match_filter_options %}
+    <a class='button match-filter-bar__item'
+       href='{{ url_for('.matches', tournament_id=tournament.id, only=key) }}'
+       {%- if key == only %} aria-current='page'{% endif %}>
+      {{- label }}<span class='match-filter-bar__count'>{{ count }}</span></a>
+    {%- endfor %}
+    {%- if current_user_participant %}
+    <button type='button' id='match-filter-mine' class='button match-filter-bar__mine'
+            aria-pressed='false'
+            data-user-team-id='{{ current_user_participant.team_id or "" }}'
+            data-user-participant-id='{{ current_user_participant.id or "" }}'>
+      {{- _('My Matches') }}</button>
+    {%- endif %}
+  </nav>

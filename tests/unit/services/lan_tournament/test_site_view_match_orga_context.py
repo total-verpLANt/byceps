@@ -122,6 +122,7 @@ def _patched(app, tournament, match, contestants, *, may_administrate=True):
         ) as effective_format,
         patch(f'{_V}.get_readiness_csrf_token') as token,
         patch(f'{_V}.may_administrate_tournament', return_value=may_administrate),
+        patch(f'{_V}._match_position_context', return_value={}),
         patch(f'{_V}.g') as g,
     ):
         g.user.authenticated = False

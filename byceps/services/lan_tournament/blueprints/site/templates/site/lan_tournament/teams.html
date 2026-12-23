@@ -14,47 +14,8 @@
 
   {{ render_tournament_subnav(tournament, active_tab) }}
 
-  {%- if g.user.authenticated and tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
-  <div class="block">
-    <a href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}" class="button color-info">{{ render_icon('add') }} {{ _('Create team') }}</a>
-  </div>
-  {%- endif %}
+  {% include 'site/lan_tournament/_team_create.html' %}
 
-  <div class="main-body-box">
-  {%- if teams %}
-    <div class="table-scroll-wrap table-scroll-wrap--teams">
-    <table class="itemlist is-vcentered is-wide">
-      <thead>
-        <tr>
-          <th>{{ _('Name') }}</th>
-          <th>{{ _('Tag') }}</th>
-          <th>{{ _('Members') }}</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- for team in teams %}
-        <tr>
-          <td>
-            <a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a>
-          </td>
-          <td>
-            {%- if team.tag %}
-              <span class="dimmed">[{{ team.tag }}]</span>
-            {%- endif %}
-          </td>
-          <td>{{ member_counts.get(team.id, 0) }}</td>
-          <td class="bared">
-            <a href="{{ url_for('.view_team', team_id=team.id) }}" class="button is-compact secondary">{{ render_icon('view') }} {{ _('View') }}</a>
-          </td>
-        </tr>
-        {%- endfor %}
-      </tbody>
-    </table>
-    </div>
-  {%- else %}
-    <p class="dimmed">{{ _('No teams have been created yet.') }}</p>
-  {%- endif %}
-  </div>
+  {% include 'site/lan_tournament/_team_list.html' %}
 
 {%- endblock %}

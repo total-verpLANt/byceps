@@ -219,6 +219,8 @@ def index_template(request):
 _PARTIALS = {
     'site/lan_tournament/_overview_nav.html': _MODULE
     / 'site/templates/site/lan_tournament/_overview_nav.html',
+    'site/lan_tournament/_tournament_card.html': _MODULE
+    / 'site/templates/site/lan_tournament/_tournament_card.html',
     'lan_tournament/_category_empty.html': _COMMON
     / 'lan_tournament/_category_empty.html',
     'lan_tournament/_category_filter.html': _COMMON

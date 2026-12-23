@@ -189,6 +189,7 @@ def test_match_board_wraps_long_names():
     assert _rule('.podium__name')['overflow-wrap'] == 'anywhere'
 
     template = MATCH_TEMPLATE.read_text()
+    template += MATCH_TEMPLATE.with_name('_match_result.html').read_text()
     for hook in (
         'contestants-box',
         'contestant',

@@ -12,7 +12,7 @@
     </ol>
   </nav>
 
-  <h1 class="title">{{ _('Create team') }}</h1>
+  {% include 'site/lan_tournament/_team_create_head.html' %}
 
   <form action="{{ url_for('.create_team', tournament_id=tournament.id) }}" method="post">
     <div class="main-body-box">

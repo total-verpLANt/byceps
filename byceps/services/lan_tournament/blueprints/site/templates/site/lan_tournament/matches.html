@@ -15,21 +15,7 @@
 
   {{ render_tournament_subnav(tournament, active_tab) }}
 
-  <nav class='match-filter-bar' aria-label='{{ _('Filter matches') }}'>
-    {%- for key, label, count in match_filter_options %}
-    <a class='button match-filter-bar__item'
-       href='{{ url_for('.matches', tournament_id=tournament.id, only=key) }}'
-       {%- if key == only %} aria-current='page'{% endif %}>
-      {{- label }}<span class='match-filter-bar__count'>{{ count }}</span></a>
-    {%- endfor %}
-    {%- if current_user_participant %}
-    <button type='button' id='match-filter-mine' class='button match-filter-bar__mine'
-            aria-pressed='false'
-            data-user-team-id='{{ current_user_participant.team_id or "" }}'
-            data-user-participant-id='{{ current_user_participant.id or "" }}'>
-      {{- _('My Matches') }}</button>
-    {%- endif %}
-  </nav>
+  {% include 'site/lan_tournament/_match_filters.html' %}
 
   {#- Distinct brackets in display order, from the same labels as the
       group headings ("Winners bracket, round 1, match 1" -> "Winners bracket"). #}
@@ -86,67 +72,7 @@
        class='match-link-reset'
        data-team-ids='{{ contestants|selectattr("team_id")|map(attribute="team_id")|join(",") }}'
        data-participant-ids='{{ contestants|selectattr("participant_id")|map(attribute="participant_id")|join(",") }}'>
-      <div class='match-row'>
-        <div class='match-number'>
-          {{ (match_no[:1]|upper) ~ match_no[1:] }}
-        </div>
-        <div class='match-contestants'>
-          {%- for contestant in contestants %}
-            {%- if contestant.team_id %}
-              {%- set _team = teams_by_id.get(contestant.team_id) -%}
-              {%- if _team -%}
-                {{ _('Team') }} {{ render_hover_name(_team.name, team_id=_team.id, team_members_by_team_id=team_members_by_team_id, truncate_len=15, link_profiles=False) }}
-              {%- else -%}
-                {{ contestant.team_id|string }}
-              {%- endif -%}
-            {%- elif contestant.participant_id %}
-              {%- set _user = participants_by_id.get(contestant.participant_id) -%}
-              {%- if _user -%}
-                {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id, truncate_len=15, link_profiles=False) }}
-              {%- else -%}
-                {{ contestant.participant_id|string }}
-              {%- endif -%}
-            {%- else %}
-              {{ _('defwin') }}
-            {%- endif %}
-            {%- if not loop.last %} <strong>vs</strong> {% endif %}
-          {%- endfor %}
-        </div>
-        <div class='match-score'>
-          {%- for contestant in contestants %}
-            {{ contestant.score if contestant.score is not none else '–' }}
-            {%- if not loop.last %} : {% endif %}
-          {%- endfor %}
-        </div>
-        <div class='match-list-status'>
-          {%- set readiness = data.readiness %}
-          {%- set bucket = readiness.filter_bucket %}
-          {%- if bucket == 'finished' %}
-          <span class='readiness-badge readiness-badge--done'>
-            {{- _('DEFWIN') if readiness.outcome == 'defwin'
-                else _('Confirmed') if readiness.outcome == 'confirmed'
-                else _('Completed') if readiness.outcome == 'completed'
-                else _('Cancelled') if readiness.outcome == 'cancelled'
-                else _('Finished') -}}
-          </span>
-          {%- elif bucket == 'no_readiness' %}
-          <span class='readiness-badge readiness-badge--ffa'>{{ _('Open (no readiness)') }}</span>
-          {%- elif bucket == 'both_ready' %}
-          <span class='readiness-badge readiness-badge--both'><span aria-hidden='true'>✓</span> {{ _('Both ready') }}</span>
-          {%- elif bucket == 'partially_ready' %}
-          <span class='readiness-badge readiness-badge--part'><span aria-hidden='true'>◐</span> {{ _('Partially ready') }}</span>
-          {%- if readiness.ready_sides[0].value == 'a' %}
-          <small class='readiness-badge__detail'>{{ _('Side A ready') }} · {{ _('Side B not ready') }}</small>
-          {%- else %}
-          <small class='readiness-badge__detail'>{{ _('Side B ready') }} · {{ _('Side A not ready') }}</small>
-          {%- endif %}
-          {%- elif bucket == 'not_ready' %}
-          <span class='readiness-badge readiness-badge--none'><span aria-hidden='true'>○</span> {{ _('Not ready') }}</span>
-          {%- else %}
-          <span class='readiness-badge readiness-badge--wait'>{{ _('Waiting for opponent') }}</span>
-          {%- endif %}
-        </div>
-      </div>
+      {% include 'site/lan_tournament/_match_row.html' %}
     </a>
     {%- if loop.last %}
     </section>

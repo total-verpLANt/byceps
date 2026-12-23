@@ -1,0 +1,43 @@
+{% from 'macros/icons.html' import render_icon %}
+{% from 'site/lan_tournament/_overview_icons.html' import render_overview_icon %}
+  <header class="ov-head">
+    <div class="ov-logo tournament-icon">
+      {%- if tournament.image_url %}
+        <div class="tournament-media tournament-media--hero">
+          <img src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
+        </div>
+      {%- else %}
+        {{ render_icon('trophy') }}
+      {%- endif %}
+    </div>
+
+    <div class="ov-title">
+      <h1 class="title">{{ tournament.name }}</h1>
+      {%- if tournament.game %}
+      <div class="dimmed">{{ tournament.game }}</div>
+      {%- endif %}
+      <div class="ov-tags">
+        <span>{{ tournament.category.label }}</span>
+        {%- if elimination_mode_label %}
+        <span>{{ elimination_mode_label }}</span>
+        {%- endif %}
+      </div>
+    </div>
+
+    <div class="ov-side">
+      {%- if stamp %}
+      <span class="ov-stamp ov-stamp--{{ stamp[1] }}">{{ stamp[0] }}</span>
+      {%- endif %}
+      <div class="ov-cap">
+        <div class="ov-cap__row">
+          <span class="ov-label">{{ render_overview_icon('group') }}{{ capacity_label }}</span>
+          <b class="ov-cap__num">{{ capacity_count }}{% if capacity_max %} <small>/ {{ capacity_max }}</small>{% endif %}</b>
+        </div>
+        {%- if capacity_max %}
+        {%- set percentage = [100 * capacity_count / capacity_max, 100]|min %}
+        <div class="ov-cap__bar ov-cap__bar--{{ 'full' if percentage >= 100 else 'scarce' if percentage >= 70 else 'available' }}" aria-hidden="true"><i style="width: {{ percentage|round|int }}%"></i></div>
+        <p class="ov-cap__pct">{{ percentage|round|int }} %</p>
+        {%- endif %}
+      </div>
+    </div>
+  </header>

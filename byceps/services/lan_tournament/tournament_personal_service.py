@@ -20,7 +20,7 @@ from .models.bracket import Bracket
 from .models.contestant_type import ContestantType
 from .models.elimination_mode import EliminationMode
 from .models.game_format import GameFormat, VALID_COMBINATIONS
-from .models.tournament import Tournament
+from .models.tournament import Tournament, TournamentID
 from .models.tournament_match import TournamentMatch, TournamentMatchID
 from .models.tournament_match_to_contestant import TournamentMatchToContestant
 from .models.tournament_participant import TournamentParticipant
@@ -198,6 +198,61 @@ def evaluate_participation(
         needs_attention=needs_attention,
         awaiting_completion=awaiting_completion,
     )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OwnMatch:
+    tournament: Tournament
+    match: TournamentMatch
+    own_name: str
+    opponent_name: str | None  # None if there are several opponents
+    opponent_count: int
+
+
+def find_own_match(
+    overview: dict,
+    screen_name: str,
+    tournament_id: TournamentID | None = None,
+) -> OwnMatch | None:
+    """Return the first open match of the user in a running tournament."""
+    teams_by_id = overview['teams_by_id']
+    participants_by_id = overview['participants_by_id']
+
+    def name_of(side):
+        if side.team_id is not None:
+            team = teams_by_id.get(side.team_id)
+            return team.name if team else None
+        user = participants_by_id.get(side.participant_id)
+        return user.screen_name if user else None
+
+    for entry in overview['entries']:
+        tournament = entry.tournament
+        if (
+            (
+                tournament_id is not None
+                and str(tournament.id) != str(tournament_id)
+            )
+            or tournament.tournament_status != TournamentStatus.ONGOING
+            or entry.needs_attention
+            or not entry.ready_matches
+        ):
+            continue
+        encounter = entry.ready_matches[0]
+        opponents = encounter.opponents
+        return OwnMatch(
+            tournament=tournament,
+            match=encounter.match,
+            own_name=(
+                name_of(encounter.own_side)
+                if encounter.own_side.team_id is not None
+                else screen_name
+            ),
+            opponent_name=(
+                name_of(opponents[0]) if len(opponents) == 1 else None
+            ),
+            opponent_count=len(opponents),
+        )
+    return None
 
 
 def _match_order(match):
@@ -388,15 +443,52 @@ def _classify_ffa(tournament, own, matches, sides):
     return PersonalGroup.FINISHED, lazy_gettext('Eliminated'), False
 
 
-def get_personal_overview(party_id: PartyID, user_id: UserID) -> dict:
+def get_own_match(
+    party_id: PartyID,
+    user_id: UserID,
+    screen_name: str,
+    tournament_id: TournamentID | None = None,
+) -> OwnMatch | None:
+    """Load only what `find_own_match` needs, then apply it."""
+    entries, teams_by_id, participants, _ = _load_entries(
+        party_id, user_id, tournament_id, ongoing_only=True
+    )
+    user_ids = _opponent_user_ids(entries, participants)
+    users = user_service.get_users_indexed_by_id(user_ids) if user_ids else {}
+    overview = {
+        'entries': entries,
+        'teams_by_id': teams_by_id,
+        'participants_by_id': _users_by_participant_id(participants, users),
+    }
+    return find_own_match(overview, screen_name, tournament_id)
+
+
+def _load_entries(
+    party_id: PartyID,
+    user_id: UserID,
+    tournament_id: TournamentID | None = None,
+    *,
+    ongoing_only: bool = False,
+):
+    """Evaluate the user's participations and load the names they refer to."""
     tournaments = tournament_service.get_tournaments_for_party(party_id)
     visible = {
         t.id: t
         for t in tournaments
         if t.tournament_status not in (None, TournamentStatus.DRAFT)
+        and (
+            not ongoing_only or t.tournament_status == TournamentStatus.ONGOING
+        )
     }
     participants = repository.get_active_participations(party_id, user_id)
-    participants = [p for p in participants if p.tournament_id in visible]
+    participants = [
+        p
+        for p in participants
+        if p.tournament_id in visible
+        and (
+            tournament_id is None or str(p.tournament_id) == str(tournament_id)
+        )
+    ]
     teams = tournament_repository.get_teams_by_ids(
         {p.team_id for p in participants if p.team_id}
     )
@@ -453,15 +545,57 @@ def get_personal_overview(party_id: PartyID, user_id: UserID) -> dict:
         - set(teams_by_id)
     )
     teams_by_id.update({t.id: t for t in opponent_teams})
-    orgas = tournament_orga_service.get_public_orgas_for_tournaments(ids)
-    contact_ids = {o.user.id for assigned in orgas.values() for o in assigned}
-    opponent_participant_ids = {
+    return entries, teams_by_id, opponents, ids
+
+
+def _opponent_user_ids(entries, participants) -> set[UserID]:
+    participant_ids = {
         side.participant_id
         for entry in entries
         for encounter in entry.matches
         for side in encounter.opponents
         if side.participant_id
     }
+    return {p.user_id for p in participants if p.id in participant_ids}
+
+
+def _users_by_participant_id(participants, users) -> dict:
+    return {p.id: users[p.user_id] for p in participants if p.user_id in users}
+
+
+def get_own_entry_names(
+    party_id: PartyID, user_id: UserID, screen_name: str
+) -> dict[TournamentID, str]:
+    """Return the name the user plays under, by tournament."""
+    participants = repository.get_active_participations(party_id, user_id)
+    teams = tournament_repository.get_teams_by_ids(
+        {p.team_id for p in participants if p.team_id}
+    )
+    teams_by_id = {t.id: t for t in teams if t.removed_at is None}
+    return entry_names(participants, teams_by_id, screen_name)
+
+
+def entry_names(
+    participants: list[TournamentParticipant],
+    teams_by_id: dict,
+    screen_name: str,
+) -> dict[TournamentID, str]:
+    """Name each participation by its team, or else by the user."""
+    names = {}
+    for participant in participants:
+        if participant.team_id is None:
+            names[participant.tournament_id] = screen_name
+        else:
+            team = teams_by_id.get(participant.team_id)
+            if team and team.tournament_id == participant.tournament_id:
+                names[participant.tournament_id] = team.name
+    return names
+
+
+def get_personal_overview(party_id: PartyID, user_id: UserID) -> dict:
+    entries, teams_by_id, opponents, ids = _load_entries(party_id, user_id)
+    orgas = tournament_orga_service.get_public_orgas_for_tournaments(ids)
+    contact_ids = {o.user.id for assigned in orgas.values() for o in assigned}
     opponent_team_ids = {
         side.team_id
         for entry in entries
@@ -469,9 +603,7 @@ def get_personal_overview(party_id: PartyID, user_id: UserID) -> dict:
         for side in encounter.opponents
         if side.team_id
     }
-    contact_ids.update(
-        p.user_id for p in opponents if p.id in opponent_participant_ids
-    )
+    contact_ids.update(_opponent_user_ids(entries, opponents))
     captain_ids = {
         t.captain_user_id
         for t in teams_by_id.values()
@@ -491,9 +623,7 @@ def get_personal_overview(party_id: PartyID, user_id: UserID) -> dict:
         },
         'orgas_by_tournament': orgas,
         'teams_by_id': teams_by_id,
-        'participants_by_id': {
-            p.id: users[p.user_id] for p in opponents if p.user_id in users
-        },
+        'participants_by_id': _users_by_participant_id(opponents, users),
     }
 
 

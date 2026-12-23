@@ -86,60 +86,7 @@
 {% endmacro %}
 
 {% if overview_mode == 'personal' %}
-  {% set ns = namespace(shown=0) %}
-  {% for group, group_entries in personal_groups.items() %}
-  {% if group_entries %}
-  <section class="block" data-personal-group="{{ group.value }}">
-    <h2>{{ group.label }} <small>({{ group_entries|length }})</small></h2>
-    <div class="tournament-list personal-list">
-    {% for entry in group_entries %}
-      {% set ns.shown = ns.shown + 1 %}
-      {% set tournament = entry.tournament %}
-      <article class="tournament-card personal-card personal-card--{{ group.value }}" data-personal-tournament="{{ tournament.id }}">
-        <div class="personal-card-body">
-        <div>
-        {{ tournament_header(tournament, entry.status, entry.state) }}
-        {% if entry.participant.team_id in teams_by_id %}
-        <div class="personal-team-note"><p>{{ _('Current team') }}: <a href="{{ url_for('.view_team', team_id=entry.participant.team_id) }}">{{ teams_by_id[entry.participant.team_id].name }}</a></p>
-        <p class="dimmed">{{ _('Team matches reflect your current team, not historical player appearances.') }}</p></div>
-        {% endif %}
-        {% if group.value == 'finished' and entry.matches %}{{ result(entry.matches[-1].own_side) }}{% endif %}
-        </div>
-        <div class="{{ 'personal-details personal-match-box' if group.value in ('ongoing', 'waiting') else 'personal-compact-actions' }}">
-          {% if tournament.game_format and tournament.game_format.name == 'HIGHSCORE' %}
-            {{ format_link(tournament, leaderboard_only=not entry.show_score_submission_prompt) }}
-          {% elif group.value == 'registered' %}{{ format_link(tournament) }}
-          {% elif entry.matches %}
-            {% if entry.ready_matches %}{{ match_list(entry, entry.ready_matches) }}{% endif %}
-            {% if entry.waiting_matches %}
-            <section class="personal-waiting-matches" aria-label="{{ _('Waiting for a match') }}">
-              <h4>{{ _('Waiting for a match') }} ({{ entry.waiting_matches|length }})</h4>
-              {{ match_list(entry, entry.waiting_matches) }}
-            </section>
-            {% endif %}
-            {% if entry.confirmed_matches %}
-            <details class="personal-match-details"><summary>{{ _('Match history') }} ({{ entry.confirmed_matches|length }})</summary>
-              {{ match_list(entry, entry.confirmed_matches) }}
-            </details>
-            {% endif %}
-            {{ format_link(tournament) }}
-          {% else %}
-            {% if group.value == 'waiting' and not entry.needs_attention %}<p>{{ _('No own matches scheduled yet.') }}</p>{% endif %}
-            {{ format_link(tournament) }}
-          {% endif %}
-        </div>
-        </div>
-        {{ contact_footer(tournament) }}
-      </article>
-    {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-  {% endfor %}
-  {% if not ns.shown %}
-    {% if total_count %}{% include 'lan_tournament/_category_empty.html' %}
-    {% else %}<p class="no-data-message">{{ _('You are not participating in any tournaments at this party.') }}</p>{% endif %}
-  {% endif %}
+  {% include 'site/lan_tournament/_personal_groups.html' %}
 {% else %}
   {% for category, category_tournaments in tournament_groups.items() %}
   {% if category_tournaments %}

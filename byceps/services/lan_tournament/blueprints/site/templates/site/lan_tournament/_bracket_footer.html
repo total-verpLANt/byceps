@@ -1,0 +1,8 @@
+  {{ render_readiness_index(match_data, readiness_by_match_id, phase_view) }}
+
+  <div class='bracket-cta'>
+    <a href='{{ url_for('.matches', tournament_id=tournament.id) }}'
+       class='button'>
+      {{ _('View Matches List') }}
+    </a>
+  </div>

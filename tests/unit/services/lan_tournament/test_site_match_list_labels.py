@@ -72,6 +72,12 @@ def render_list(monkeypatch):
                     '{% block body %}{% endblock %}'
                 ),
                 'macros/lan_tournament.html': _MACROS,
+                'site/lan_tournament/_match_row.html': (
+                    _TEMPLATE.with_name('_match_row.html').read_text()
+                ),
+                'site/lan_tournament/_match_filters.html': (
+                    _TEMPLATE.with_name('_match_filters.html').read_text()
+                ),
             }
         ),
     )

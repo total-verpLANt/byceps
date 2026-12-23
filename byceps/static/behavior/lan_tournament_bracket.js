@@ -307,9 +307,12 @@ function _ltDetectWinner(confirmed, topEntrant, botEntrant, topScore, botScore) 
  * round arrays ready for layout.
  *
  * @param {Object} json  The server-provided bracket data.
+ * @param {Object} [settings]  Renderer settings; `voidLosers` and
+ *                             `namedDoubleRounds` are read here.
  * @returns {Object}  { tournament, winnerRounds, loserRounds, finalMatches, matchMap, matchUrls }
  */
-function parseBracketData(json) {
+function parseBracketData(json, settings) {
+  var opts = settings || {};
   var tournament = json.tournament || {};
   var rawMatches = json.matches || [];
   var rawMatchUrls = json.match_urls || {};
@@ -450,6 +453,16 @@ function parseBracketData(json) {
     }
   }
 
+  var voidIds = opts.voidLosers ? _ltFindVoidMatches(rawMatches) : {};
+  for (i = 0; i < rawMatches.length; i++) {
+    var empty = voidIds[rawMatches[i].id] && matchById[rawMatches[i].id];
+    if (!empty) continue;
+    empty.isVoid = empty.isDead = empty.isComplete = true;
+    empty.isWaitingForPlayers = false;
+    empty.topResolved.entrant.label = '\u2013';
+    empty.bottomResolved.entrant.label = '\u2013';
+  }
+
   // Third pass: classify with full source-ref knowledge.
   // Now that pass 2 has wired all sourceRefs, we can accurately decide
   // whether an empty slot is a true structural DEFWIN (no feeder) or a
@@ -465,6 +478,11 @@ function parseBracketData(json) {
     var botEnt = classify.bottomResolved.entrant;
     var topSrc = classify.topResolved.sourceRef;
     var botSrc = classify.bottomResolved.sourceRef;
+
+    // Its lone entrant stays alone once every other feeder has played.
+    var alone = !!opts.voidLosers && (m.contestants || []).length === 1 &&
+      _ltIsLoneBesideVoid(rawMatches, m.id, voidIds);
+    if (alone) topSrc = botSrc = null;
 
     // Convert placeholder to defwin ONLY if no pending feeder
     if (topEnt.type === 'placeholder' && m.contestants && m.contestants.length <= 1) {
@@ -559,6 +577,9 @@ function parseBracketData(json) {
 
   // Decorate round titles
   var isSingleElimination = loserRounds.length === 0;
+  if (opts.namedDoubleRounds && !isSingleElimination) {
+    _ltDecorateDoubleRounds(winnerRounds, loserRounds);
+  }
   winnerRounds = _ltDecorateRounds(winnerRounds, isSingleElimination);
   loserRounds = _ltDecorateRounds(loserRounds, false);
 
@@ -572,6 +593,199 @@ function parseBracketData(json) {
     matchUrls: matchUrls,
     hoverData: hoverData
   };
+}
+
+/**
+ * The losers-bracket matches that no entrant can reach: a bye has no loser,
+ * so a match fed only by byes stays empty for good.
+ */
+function _ltFindVoidMatches(rawMatches) {
+  var byId = {}, links = {}, reach = {}, result = {}, i, m;
+  function link(target, source, needed) {
+    if (!target) return;
+    (links[target] = links[target] || []).push({ id: source, needed: needed });
+  }
+  for (i = 0; i < rawMatches.length; i++) {
+    m = rawMatches[i];
+    byId[m.id] = m;
+    link(m.next_match_id, m.id, 1);
+    link(m.loser_next_match_id, m.id, 2);
+  }
+  // How many entrants the match can ever hold.
+  function count(id) {
+    if (reach[id] != null) return reach[id];
+    reach[id] = 0;
+    var present = (byId[id].contestants || []).filter(function(c) {
+      return c.team_id || c.participant_id;
+    }).length;
+    var feeds = links[id] || [];
+    var n = present;
+    if (feeds.length) {
+      var live = feeds.filter(function(f) { return count(f.id) >= f.needed; });
+      n = live.length + (feeds.length < 2 ? Math.min(present, 1) : 0);
+      n = Math.min(2, Math.max(present, n));
+    }
+    reach[id] = n;
+    return n;
+  }
+  for (i = 0; i < rawMatches.length; i++) {
+    m = rawMatches[i];
+    if (m.bracket === 'LB' && count(m.id) === 0) result[m.id] = true;
+  }
+  return result;
+}
+
+/** Whether a void match feeds `id` and all its other feeders have played. */
+function _ltIsLoneBesideVoid(rawMatches, id, voidIds) {
+  var besideVoid = false, open = false, i, m;
+  for (i = 0; i < rawMatches.length; i++) {
+    m = rawMatches[i];
+    if (m.next_match_id !== id && m.loser_next_match_id !== id) continue;
+    if (voidIds[m.id]) besideVoid = true;
+    else if (!m.confirmed) open = true;
+  }
+  return besideVoid && !open;
+}
+
+/**
+ * Name the rounds of a double elimination. Other rounds keep the round
+ * number of the data, so that they match the match list.
+ */
+function _ltDecorateDoubleRounds(winnerRounds, loserRounds) {
+  function name(round, title) {
+    var count = round.matches.length;
+    round.title = title || _t('round', 'Round') + ' ' + round.roundNo;
+    round.subtitle = count + ' ' + _tp(count, 'matchSingular', 'matchPlural');
+  }
+  var wb = winnerRounds.filter(function(r) { return r.bracket === 'WB'; });
+  var i, size;
+  for (i = 0; i < wb.length; i++) {
+    size = wb[i].matches.length;
+    name(wb[i], size === 1 && i === wb.length - 1
+      ? _t('winnersFinal', 'Winners Final')
+      : size === 2 ? _t('semifinal', 'Semifinal')
+      : size === 4 ? _t('quarterfinal', 'Quarterfinal') : '');
+  }
+  for (i = 0; i < loserRounds.length; i++) {
+    name(loserRounds[i], i === loserRounds.length - 1
+      ? _t('losersFinal', 'Losers Final') : '');
+  }
+  winnerRounds.forEach(function(r) {
+    if (r.bracket === 'GF') {
+      r.subtitle = r.matches.length + ' ' + _t('matchSingular', 'Match');
+    }
+  });
+}
+
+/**
+ * Move the reset game out of the winners tree into its own section, and
+ * announce it there while the grand final can still call for it.
+ */
+function _ltDetachReset(parsed) {
+  var moved = [];
+  parsed.winnerRounds = parsed.winnerRounds.filter(function(round) {
+    var reset = round.bracket === 'GF' && _ltIsGFResetMatch(round.matches[0]);
+    if (reset) moved = moved.concat(round.matches);
+    return !reset;
+  });
+  var final = parsed.matchMap['GF M1'];
+  var tournament = parsed.tournament;
+  if (!moved.length && final && !final.isComplete &&
+      tournament.use_bracket_reset && !_ltIsOver(tournament)) {
+    var slot = function(resolved) {
+      return {
+        entrant: {
+          type: 'placeholder', name: '', label: resolved.entrant.label,
+          key: '', score: null, id: null
+        },
+        sourceRef: null,
+        sourceOutcome: null
+      };
+    };
+    moved.push({
+      id: '', ref: 'GF M2', bracket: 'GF', matchNo: 2,
+      shortRef: final.shortRef ? 'G2' : undefined,
+      longLabel: _t('grandFinalBracketReset', 'Grand Final \u2013 Bracket Reset'),
+      topResolved: slot(final.topResolved),
+      bottomResolved: slot(final.bottomResolved),
+      scores: [null, null], winnerIndex: null, playerKeys: [],
+      isPossibleReset: true
+    });
+  }
+  parsed.finalMatches = moved.concat(parsed.finalMatches);
+}
+
+function _ltIsOver(tournament) {
+  return tournament.status === 'COMPLETED' || tournament.status === 'CANCELLED';
+}
+
+/** A bye stays a bye after the server has confirmed it. */
+function _ltMarkByes(parsed) {
+  var ref, match, top, bottom;
+  for (ref in parsed.matchMap) {
+    match = parsed.matchMap[ref];
+    top = match.topResolved.entrant.type;
+    bottom = match.bottomResolved.entrant.type;
+    match.isBye = (top === 'defwin' && bottom === 'player') ||
+      (top === 'player' && bottom === 'defwin');
+  }
+}
+
+/** A match of a finished tournament without a result was never played. */
+function _ltMarkUnplayed(parsed) {
+  if (!_ltIsOver(parsed.tournament)) return;
+  var ref, match;
+  for (ref in parsed.matchMap) {
+    match = parsed.matchMap[ref];
+    if (!match.confirmed && !match.isComplete) match.isUnplayed = true;
+  }
+}
+
+/** Number the matches of each bracket: W1.., L1.., G1.., P1.. */
+function _ltAssignShortRefs(parsed) {
+  var counts = {};
+  function assign(prefix, matches) {
+    var i;
+    for (i = 0; i < matches.length; i++) {
+      counts[prefix] = (counts[prefix] || 0) + 1;
+      matches[i].shortRef = prefix + counts[prefix];
+    }
+  }
+  var i;
+  for (i = 0; i < parsed.winnerRounds.length; i++) {
+    var round = parsed.winnerRounds[i];
+    assign(round.bracket === 'GF' ? 'G' : 'W', round.matches);
+  }
+  for (i = 0; i < parsed.loserRounds.length; i++) {
+    assign('L', parsed.loserRounds[i].matches);
+  }
+  assign('G', parsed.finalMatches);
+  assign('P', parsed.thirdPlaceMatches);
+}
+
+/** Name the open feeders in the empty slots; arrival order fills the slots. */
+function _ltLabelOpenSlots(parsed) {
+  var ref, match, slots, feeders, feeder, i, next;
+  for (ref in parsed.matchMap) {
+    if (!parsed.matchMap.hasOwnProperty(ref)) continue;
+    match = parsed.matchMap[ref];
+    slots = [match.topResolved, match.bottomResolved];
+    feeders = [];
+    for (i = 0; i < slots.length; i++) {
+      feeder = parsed.matchMap[slots[i].sourceRef];
+      if (feeder && !feeder.isDead && !feeder.isComplete) {
+        feeders.push({ match: feeder, outcome: slots[i].sourceOutcome });
+      }
+    }
+    next = 0;
+    for (i = 0; i < slots.length && next < feeders.length; i++) {
+      if (slots[i].entrant.type !== 'placeholder') continue;
+      feeder = feeders[next++];
+      slots[i].entrant.label =
+        (feeder.outcome === 'loser' ? _t('loser', 'Loser') : _t('winner', 'Winner')) +
+        ' ' + (feeder.match.shortRef || _ltFormatSourceRefDisplay(feeder.match.ref));
+    }
+  }
 }
 
 /**
@@ -846,6 +1060,10 @@ function _ltGetMatchStatusText(ref, matchMap) {
  */
 function _ltGetMatchStatusMetaFromMatch(match) {
   if (!match) return { key: 'pending', label: _t('statusPending', 'Pending') };
+  if (match.isVoid) return { key: 'void', label: _t('statusVoid', 'Void') };
+  if (match.isUnplayed) return { key: 'unplayed', label: _t('statusUnplayed', 'Not played') };
+  if (match.isPossibleReset) return { key: 'possible', label: _t('statusIfNeeded', 'If needed') };
+  if (match.isBye) return { key: 'auto', label: _t('statusDefwin', 'DEFWIN') };
   if (match.isAutoAdvanced) return { key: 'auto', label: _t('statusDefwin', 'DEFWIN') };
   if (match.isComplete) return { key: 'done', label: _t('statusDone', 'Done') };
   if (match.isReadyToPlay) return { key: 'open', label: _t('statusOpen', 'Open') };
@@ -890,6 +1108,7 @@ function _ltGetMaxSourceBadgeWidth(rounds, dims, matchMap, settings) {
  * Compute fitted dimensions that scale columns to the available width.
  */
 function getFittedDims(columnCount, rounds, matchMap, settings, appEl, options) {
+  if (settings && settings.fixedDims) return _ltGetFixedDims(columnCount, settings.fixedDims, appEl);
   var opts = options || {};
   var base = getBaseDims();
   var availableWidth = Math.max(320, Math.min(window.innerWidth - (base.mobile ? 22 : 44), appEl.clientWidth || window.innerWidth));
@@ -953,6 +1172,20 @@ function getFittedDims(columnCount, rounds, matchMap, settings, appEl, options) 
     sourceBadgeHeight: base.sourceBadgeHeight,
     fontScale: fontScale
   };
+}
+
+/** Fixed card sizes; the columns share the free width. */
+function _ltGetFixedDims(columnCount, fixed, appEl) {
+  var mobile = window.innerWidth <= 700;
+  var dims = {}, source = mobile ? fixed.mobile : fixed.desktop, key;
+  for (key in source) {
+    if (source.hasOwnProperty(key)) dims[key] = source[key];
+  }
+  var free = appEl.clientWidth - 2 * dims.leftInset - (columnCount - 1) * dims.connectorGap;
+  dims.mobile = mobile;
+  dims.matchWidth = Math.max(dims.minMatchWidth, Math.floor(free / columnCount));
+  if (columnCount === 1) dims.matchWidth = Math.min(dims.matchWidth, 320);
+  return dims;
 }
 
 /**
@@ -1036,7 +1269,7 @@ function layoutRounds(rounds, fieldSize, dims) {
     if (i < rounds.length - 1) x += dims.connectorGap;
   }
 
-  var rightSafety = Math.max(26, dims.padding + 18);
+  var rightSafety = dims.rightInset != null ? dims.rightInset : Math.max(26, dims.padding + 18);
 
   return {
     width: x + dims.leftInset + rightSafety,
@@ -1103,7 +1336,7 @@ function _ltAddSourceConnector(svg, options) {
 /**
  * Add a bracket connector between two match boxes.
  */
-function addConnector(svg, fromMatch, toMatch, dims, strong) {
+function addConnector(svg, fromMatch, toMatch, dims, strong, centerOnly) {
   var players = _ltOverlapPlayers(fromMatch.playerKeys, toMatch.playerKeys);
   var joinX = Math.round(fromMatch.geom.boxRight + (dims.connectorGap / 2));
 
@@ -1111,7 +1344,7 @@ function addConnector(svg, fromMatch, toMatch, dims, strong) {
   // one slot, route this internal connector to the OTHER slot so the two
   // entry lines are visually distinct instead of overlapping at centerY.
   var targetY = toMatch.geom.centerY;
-  if (toMatch.topResolved && toMatch.bottomResolved && toMatch.bracket) {
+  if (!centerOnly && toMatch.topResolved && toMatch.bottomResolved && toMatch.bracket) {
     var topSrc = toMatch.topResolved.sourceRef;
     var botSrc = toMatch.bottomResolved.sourceRef;
     var topIsExt = topSrc ? shouldShowExternalSource(topSrc, toMatch.bracket) : false;
@@ -1139,7 +1372,10 @@ function addConnector(svg, fromMatch, toMatch, dims, strong) {
       + ' V ' + targetY
       + ' H ' + toMatch.geom.boxLeft;
   }
-  svg.appendChild(_ltSvgPath(d, strong, 'lt-connector', players));
+  var path = _ltSvgPath(d, strong, 'lt-connector', players);
+  path.setAttribute('data-from', fromMatch.ref);
+  path.setAttribute('data-to', toMatch.ref);
+  svg.appendChild(path);
 }
 
 /**
@@ -1148,7 +1384,7 @@ function addConnector(svg, fromMatch, toMatch, dims, strong) {
  * Standard elimination pattern: if round N has 2x the matches of round N+1,
  * connect pairs. If equal match counts, connect 1:1 (LB same-size rounds).
  */
-function drawConnectorLines(svg, rounds, dims) {
+function drawConnectorLines(svg, rounds, dims, centerOnly) {
   var i, current, next, j;
   for (i = 0; i < rounds.length - 1; i++) {
     current = rounds[i];
@@ -1156,12 +1392,12 @@ function drawConnectorLines(svg, rounds, dims) {
 
     if (current.matches.length === next.matches.length * 2) {
       for (j = 0; j < next.matches.length; j++) {
-        addConnector(svg, current.matches[j * 2], next.matches[j], dims, true);
-        addConnector(svg, current.matches[(j * 2) + 1], next.matches[j], dims, true);
+        addConnector(svg, current.matches[j * 2], next.matches[j], dims, true, centerOnly);
+        addConnector(svg, current.matches[(j * 2) + 1], next.matches[j], dims, true, centerOnly);
       }
     } else if (current.matches.length === next.matches.length) {
       for (j = 0; j < next.matches.length; j++) {
-        addConnector(svg, current.matches[j], next.matches[j], dims, false);
+        addConnector(svg, current.matches[j], next.matches[j], dims, false, centerOnly);
       }
     }
   }
@@ -1200,16 +1436,22 @@ function createRoundTitle(round, dims) {
  * @param {Object}  hoverData  Hover/tooltip data.
  * @param {number|null} placement  Rank placement (1, 2, 3) or null.
  * @param {boolean}    trophyMatch Whether this match is a trophy-worthy match (final/GF/3rd-place).
+ * @param {boolean}    entrantBadges Whether to put a letter badge before the name.
+ * @param {Object}     [options]     `plainNames` leaves tooltips to the page,
+ *                                   `byeText` names an empty slot, `medals`
+ *                                   puts a medal in place of the badge.
  */
-function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, placement, trophyMatch) {
+function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, placement, trophyMatch, entrantBadges, options) {
+  var opts = options || {};
   var team = _ltFormatEntrantForView(entrant);
+  if (team.className === 'defwin' && opts.byeText) team.text = opts.byeText;
   var classes = ['lt-team'];
   if (team.className) classes.push(team.className);
   if (isWinner && team.className !== 'defwin') classes.push('winner');
   if (placement && team.className !== 'defwin') classes.push('lt-team-rank-' + placement);
   var scoreText = (score === 0 || score) ? String(score) : '-';
   var playerAttr = team.key ? ' data-player="' + _ltEscapeHtml(team.key) + '"' : '';
-  var scoreAttrs = team.key
+  var scoreAttrs = opts.plainNames ? '' : team.key
     ? ' data-player="' + _ltEscapeHtml(team.key) + '" data-hoverable="true" tabindex="0"'
     : matchRef
       ? ' data-match-ref="' + _ltEscapeHtml(matchRef) + '" data-hoverable="true" tabindex="0"'
@@ -1217,7 +1459,7 @@ function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, place
 
   // Build hover card tooltip if hover_data provides info for this entrant
   var hoverHtml = '';
-  if (hoverData && entrant && entrant.type === 'player') {
+  if (!opts.plainNames && hoverData && entrant && entrant.type === 'player') {
     var teamId = entrant.teamId || null;
     var participantId = entrant.participantId || null;
     var hoverMembers = teamId ? (hoverData.team_members || {})[teamId] : null;
@@ -1250,7 +1492,11 @@ function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, place
   var originAttr = team.origin ? ' data-origin="' + _ltEscapeHtml(team.origin) + '"' : '';
   var titleText = team.originTitle ? team.text + ' - ' + team.originTitle : team.text;
   var teamTextHtml;
-  if (hoverHtml) {
+  if (opts.plainNames) {
+    teamTextHtml = '<span class="lt-team-text"' + originAttr +
+      (team.originTitle ? ' data-origin-title="' + _ltEscapeHtml(team.originTitle) + '"' : '') +
+      (team.key ? ' tabindex="0"' : '') + '>' + _ltEscapeHtml(team.text) + '</span>';
+  } else if (hoverHtml) {
     teamTextHtml = '<span class="lt-hover-wrap lt-team-text"' + originAttr + ' tabindex="0" title="' +
       _ltEscapeHtml(titleText) + '">' + trophyHtml + _ltEscapeHtml(team.text) + hoverHtml + '</span>';
   } else {
@@ -1258,9 +1504,32 @@ function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, place
       trophyHtml + _ltEscapeHtml(team.text) + '</span>';
   }
 
-  return '<div class="' + classes.join(' ') + '"' + playerAttr +
+  var badgeHtml = '';
+  var entrantAttr = '';
+  if (entrantBadges && team.className !== 'defwin') {
+    var toneAttr = '';
+    var letter = '?';
+    if (!team.className) {
+      var id = String(entrant.id);
+      toneAttr = ' data-tone="' + (parseInt(id.slice(-1), 16) % 8) + '"';
+      entrantAttr = ' data-entrant="' + _ltEscapeHtml(id) + '"';
+      letter = (/^[\uD800-\uDBFF][\uDC00-\uDFFF]|^[\s\S]/.exec(team.text) || ['?'])[0].toUpperCase();
+    }
+    badgeHtml = '<span class="lt-badge"' + toneAttr + ' aria-hidden="true">' + _ltEscapeHtml(letter) + '</span>';
+    if (opts.medals && trophyHtml) {
+      var medals = { 1: '\uD83E\uDD47', 2: '\uD83E\uDD48', 3: '\uD83E\uDD49' };
+      badgeHtml = '<span class="lt-badge lt-medal" data-place="' + placement +
+        '" role="img" aria-label="' + _ltEscapeHtml(trophyLabels[placement]) + '">' +
+        medals[placement] + '</span>';
+      trophyHtml = '';
+      teamTextHtml = teamTextHtml.replace(/<span class="lt-trophy-icon"[\s\S]*?<\/span>/, '');
+    }
+  }
+
+  return '<div class="' + classes.join(' ') + '"' + playerAttr + entrantAttr +
     ' style="height:' + dims.teamHeight + 'px; min-height:' + dims.teamHeight + 'px; font-size:' + (0.93 * dims.fontScale) + 'rem">' +
     '<div class="lt-team-content">' +
+    badgeHtml +
     teamTextHtml +
     '<span class="lt-score-pill"' + scoreAttrs + '>' + _ltEscapeHtml(scoreText) + '</span>' +
     '</div></div>';
@@ -1290,10 +1559,10 @@ function createMatchEl(match, dims, options, matchUrls) {
   // The stage line already names a grand-final or third-place game, so its
   // label keeps only the game number; the long name stays in title and ARIA.
   var parsedRef = _ltParseMatchRef(match.ref);
-  var refLabel = (options.stageText && parsedRef &&
+  var refLabel = match.shortRef || ((options.stageText && parsedRef &&
     (parsedRef.bracket === 'GF' || parsedRef.bracket === 'P3'))
     ? _t('game', 'Game') + ' ' + parsedRef.match
-    : matchRefDisplay;
+    : matchRefDisplay);
   el.className = 'lt-match' + (url ? ' clickable' : '');
   el.style.left = match.geom.boxLeft + 'px';
   el.style.top = match.geom.boxTop + 'px';
@@ -1305,25 +1574,26 @@ function createMatchEl(match, dims, options, matchUrls) {
   el.setAttribute('data-match-ref', match.ref);
   el.setAttribute('data-match-id', match.id);
   el.setAttribute('data-players', _ltPackPlayerData(match.playerKeys));
-  el.title = longLabel + ' - ' + statusMeta.label;
+  if (!options.plainNames) el.title = longLabel + ' - ' + statusMeta.label;
   el.setAttribute('role', 'listitem');
 
   // Build descriptive ARIA label with contestant names
-  var topName = (match.topResolved && match.topResolved.entrant && match.topResolved.entrant.type === 'player')
-    ? match.topResolved.entrant.label : _t('tbd', 'TBD');
-  var botName = (match.bottomResolved && match.bottomResolved.entrant && match.bottomResolved.entrant.type === 'player')
-    ? match.bottomResolved.entrant.label : _t('tbd', 'TBD');
-  el.setAttribute('aria-label', matchRefDisplay + ': ' + topName + ' ' + _t('vs', 'vs') + ' ' + botName + ' (' + statusMeta.label + ')');
+  var sideName = function(resolved) {
+    var entrant = resolved && resolved.entrant;
+    if (entrant && entrant.type === 'defwin') return options.byeText || _t('tbd', 'TBD');
+    return (entrant && entrant.label) || _t('tbd', 'TBD');
+  };
+  el.setAttribute('aria-label', longLabel + ': ' + sideName(match.topResolved) + ' ' + _t('vs', 'vs') + ' ' + sideName(match.bottomResolved) + ' (' + statusMeta.label + ')');
 
-  if (url) {
-    el.href = url;
-    el.setAttribute('aria-label', _t('openMatch', 'Open') + ' ' + matchRefDisplay);
-  }
+  if (url) el.href = url;
 
   if (statusMeta.key === 'open') el.className += ' match-open';
   if (statusMeta.key === 'pending') el.className += ' match-pending';
   if (statusMeta.key === 'auto') el.className += ' match-auto';
   if (statusMeta.key === 'done') el.className += ' match-done';
+  if (statusMeta.key === 'void') el.className += ' match-void';
+  if (statusMeta.key === 'unplayed') el.className += ' match-unplayed';
+  if (statusMeta.key === 'possible') el.className += ' match-possible';
   el.setAttribute('data-match-status', statusMeta.key);
 
   var stageText = options.stageText
@@ -1333,6 +1603,7 @@ function createMatchEl(match, dims, options, matchUrls) {
   var readinessTag = '';
   var readiness = match.readiness;
   var showReadiness = !!(readiness && readiness.supported && readiness.label &&
+    !match.isVoid && !match.isUnplayed &&
     !Object.prototype.hasOwnProperty.call(_LT_READINESS_OUTCOMES, readiness.status));
   if (showReadiness) {
     statusTag = '';
@@ -1342,7 +1613,7 @@ function createMatchEl(match, dims, options, matchUrls) {
       _ltEscapeHtml(readiness.status) + '" data-ready-sides="' +
       _ltEscapeHtml((readiness.ready_sides || []).join(',')) + '">' +
       _ltEscapeHtml(readiness.label) + '</span>';
-    el.title += ' - ' + readiness.label;
+    if (el.title) el.title += ' - ' + readiness.label;
     el.setAttribute('aria-label', el.getAttribute('aria-label') + ' (' + readiness.label + ')');
   }
 
@@ -1354,8 +1625,8 @@ function createMatchEl(match, dims, options, matchUrls) {
     '</span>' +
     '<span class="lt-match-meta">' + stageText + statusTag + readinessTag + '</span>' +
     '</div>' +
-    buildTeamRow(match.topResolved.entrant, match.winnerIndex === 1, match.scores[0], dims, match.ref, options.hoverData, match.topPlacement || null, match.trophyMatch) +
-    buildTeamRow(match.bottomResolved.entrant, match.winnerIndex === 2, match.scores[1], dims, match.ref, options.hoverData, match.bottomPlacement || null, match.trophyMatch);
+    buildTeamRow(match.topResolved.entrant, match.winnerIndex === 1, match.scores[0], dims, match.ref, options.hoverData, match.topPlacement || null, match.trophyMatch, options.entrantBadges, options) +
+    buildTeamRow(match.bottomResolved.entrant, match.winnerIndex === 2, match.scores[1], dims, match.ref, options.hoverData, match.bottomPlacement || null, match.trophyMatch, options.entrantBadges, options);
 
   return el;
 }
@@ -1672,6 +1943,18 @@ function _ltCreateViewSelect(rootEl, currentMode) {
   return wrapper;
 }
 
+/** What a match card needs from the renderer settings. */
+function _ltCardOptions(settings, stageText, hoverData) {
+  return {
+    stageText: stageText,
+    hoverData: hoverData,
+    entrantBadges: settings.entrantBadges,
+    plainNames: settings.plainNames,
+    byeText: settings.byeText,
+    medals: settings.medals
+  };
+}
+
 /**
  * Render a complete bracket section (WB or LB) with round titles,
  * match cards, connectors, and source badges.
@@ -1746,7 +2029,8 @@ function renderBracketSection(options) {
   canvas.style.height = layout.height + 'px';
 
   var svg = _ltCreateSvg(layout.width, layout.height);
-  drawConnectorLines(svg, options.rounds, dims);
+  var inlineSources = !!options.settings.inlineSources;
+  drawConnectorLines(svg, options.rounds, dims, inlineSources);
   canvas.appendChild(svg);
 
   for (i = 0; i < options.rounds.length; i++) {
@@ -1757,19 +2041,30 @@ function renderBracketSection(options) {
       stageText = round.title;
       // SE brackets don't need source badges on regular matches — the bracket
       // structure is self-explanatory.  P3 inline matches (below) keep theirs.
-      if (options.isDE) {
+      if (options.isDE && !inlineSources) {
         appendExternalSources(canvas, svg, match, dims, round.displayBracket || match.bracket, options.matchMap, options.settings);
       }
-      canvas.appendChild(createMatchEl(match, dims, { stageText: stageText, hoverData: options.hoverData }, options.matchUrls));
+      canvas.appendChild(createMatchEl(match, dims, _ltCardOptions(options.settings, stageText, options.hoverData), options.matchUrls));
     }
   }
 
   // Render inline P3 matches
   for (i = 0; i < inlineP3Matches.length; i++) {
     match = inlineP3Matches[i];
-    appendExternalSources(canvas, svg, match, dims, 'P3', options.matchMap, options.settings);
-    var p3El = createMatchEl(match, dims, { stageText: _t('thirdPlace', '3rd Place'), hoverData: options.hoverData }, options.matchUrls);
+    if (!inlineSources) {
+      appendExternalSources(canvas, svg, match, dims, 'P3', options.matchMap, options.settings);
+    }
+    var p3El = createMatchEl(match, dims, _ltCardOptions(options.settings, _t('thirdPlace', '3rd Place'), options.hoverData), options.matchUrls);
     p3El.className += ' lt-p3-inline';
+    if (options.settings.thirdPlaceTitle) {
+      var p3Title = document.createElement('div');
+      p3Title.className = 'lt-p3-title';
+      p3Title.textContent = _t('thirdPlaceMatch', '3rd Place Match');
+      p3Title.style.left = match.geom.boxLeft + 'px';
+      p3Title.style.top = (match.geom.boxTop - 28) + 'px';
+      p3Title.style.width = dims.matchWidth + 'px';
+      canvas.appendChild(p3Title);
+    }
     canvas.appendChild(p3El);
   }
 
@@ -1820,7 +2115,7 @@ function renderFinalsSection(finalMatches, matchMap, settings, matchUrls, appEl,
     wrap = card.querySelector('.lt-final-match-wrap');
 
     _ltAssignCardGeom(match, dims);
-    matchEl = createMatchEl(match, dims, { stageText: titleText, hoverData: hoverData }, matchUrls);
+    matchEl = createMatchEl(match, dims, _ltCardOptions(settings, titleText, hoverData), matchUrls);
     matchEl.className += ' static';
     matchEl.style.height = matchHeight + 'px';
     wrap.appendChild(matchEl);
@@ -1882,7 +2177,7 @@ function renderThirdPlaceSection(thirdPlaceMatches, matchMap, settings, matchUrl
     wrap = card.querySelector('.lt-final-match-wrap');
 
     _ltAssignCardGeom(match, dims);
-    matchEl = createMatchEl(match, dims, { stageText: titleText, hoverData: hoverData }, matchUrls);
+    matchEl = createMatchEl(match, dims, _ltCardOptions(settings, titleText, hoverData), matchUrls);
     matchEl.className += ' static';
     matchEl.style.height = matchHeight + 'px';
     wrap.appendChild(matchEl);
@@ -2137,6 +2432,75 @@ function bindHoverHighlight(rootEl, appEl, scrollToMatchRefFn) {
 }
 
 
+/**
+ * Place a hover card above its row, or below if there is no room.
+ *
+ * @returns {{left: number, top: number}} Viewport position in pixels.
+ */
+function _ltHoverCardPosition(row, card, viewport) {
+  var margin = 8;
+  var gap = 6;
+  var top = row.top - card.height - gap;
+  if (top < margin) top = row.bottom + gap;
+  return {
+    left: Math.max(margin, Math.min(row.left, viewport.width - card.width - margin)),
+    top: Math.max(margin, Math.min(top, viewport.height - card.height - margin))
+  };
+}
+
+/**
+ * Show the hover card of a team row as a copy outside of the bracket,
+ * because match cards and scroll areas clip their content.
+ */
+function bindHoverCards(rootEl) {
+  var shown = null;
+  var shownRow = null;
+
+  function hide() {
+    if (!shown) return;
+    var wrap = shownRow.querySelector('.lt-hover-wrap');
+    if (wrap) wrap.removeAttribute('aria-describedby');
+    shown.parentNode.removeChild(shown);
+    shown = null;
+    shownRow = null;
+  }
+
+  function show(event) {
+    var row = event.target.closest ? event.target.closest('.lt-team') : null;
+    if (row && row === shownRow) return;
+    hide();
+    var source = row ? row.querySelector('.lt-hover-card') : null;
+    if (!source) return;
+
+    shown = source.cloneNode(true);
+    shownRow = row;
+    shown.id = 'lt-hover-card';
+    shown.className += ' lt-hover-card--floating';
+    shown.setAttribute('role', 'tooltip');
+    (document.fullscreenElement || document.body).appendChild(shown);
+    row.querySelector('.lt-hover-wrap').setAttribute('aria-describedby', shown.id);
+
+    var position = _ltHoverCardPosition(
+      row.getBoundingClientRect(),
+      shown.getBoundingClientRect(),
+      { width: document.documentElement.clientWidth, height: window.innerHeight }
+    );
+    shown.style.left = position.left + 'px';
+    shown.style.top = position.top + 'px';
+  }
+
+  rootEl.addEventListener('mouseover', show);
+  rootEl.addEventListener('focusin', show);
+  rootEl.addEventListener('mouseleave', hide);
+  rootEl.addEventListener('focusout', hide);
+  window.addEventListener('scroll', hide, true);
+  window.addEventListener('resize', hide);
+  document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') hide();
+  });
+}
+
+
 /* ===================================================================
  *  Keyboard navigation
  * =================================================================== */
@@ -2261,7 +2625,7 @@ function _ltRenderBracketResetSection(match, matchMap, settings, matchUrls, appE
 
   var wrap = card.querySelector('.lt-final-match-wrap');
   _ltAssignCardGeom(match, dims);
-  var matchEl = createMatchEl(match, dims, { stageText: titleText, hoverData: hoverData }, matchUrls);
+  var matchEl = createMatchEl(match, dims, _ltCardOptions(settings, titleText, hoverData), matchUrls);
   matchEl.className += ' static bracket-reset';
   matchEl.style.height = matchHeight + 'px';
   wrap.appendChild(matchEl);
@@ -2338,8 +2702,15 @@ function createBracketInstance(config) {
 
   function ensureParsed() {
     if (!parsed) {
-      parsed = parseBracketData(data);
+      // Site wording overrides the server strings.
+      for (var name in settings.strings || {}) _ltStrings[name] = settings.strings[name];
+      parsed = parseBracketData(data, settings);
       _ltComputePlacements(parsed);
+      if (settings.shortRefs) _ltAssignShortRefs(parsed);
+      if (settings.inlineSources) _ltLabelOpenSlots(parsed);
+      if (settings.byeText) _ltMarkByes(parsed);
+      if (settings.neutralUnplayed) _ltMarkUnplayed(parsed);
+      if (settings.resetSection) _ltDetachReset(parsed);
     }
     return parsed;
   }
@@ -2410,13 +2781,21 @@ function createBracketInstance(config) {
       rootEl.appendChild(_ltCreateViewSelect(rootEl, viewMode));
     }
 
+    // With fixed sizes each section is only as tall as its own matches.
+    function sectionSize(rounds) {
+      if (!settings.fixedDims) return fieldSize;
+      var most = 0, r;
+      for (r = 0; r < rounds.length; r++) most = Math.max(most, rounds[r].matches.length);
+      return Math.max(5.5, 2 * most);
+    }
+
     // Render winners bracket
     if (showWB && wbRounds.length > 0) {
       rootEl.appendChild(renderBracketSection({
         title: isDE ? _t('winnersBracket', 'Winners Bracket (WB)') : _t('bracket', 'Bracket'),
         subtitle: fieldSize + _t('slotField', '-slot field'),
         rounds: wbRounds,
-        fieldSize: fieldSize,
+        fieldSize: sectionSize(wbRounds),
         matchMap: p.matchMap,
         settings: settings,
         appEl: rootEl,
@@ -2434,7 +2813,7 @@ function createBracketInstance(config) {
         title: _t('losersBracket', 'Losers Bracket (LB)'),
         subtitle: _t('sourceLabelsCrossBracket', 'Source labels on cross-bracket entries with jump navigation'),
         rounds: lbRounds,
-        fieldSize: fieldSize,
+        fieldSize: sectionSize(lbRounds),
         matchMap: p.matchMap,
         settings: settings,
         appEl: rootEl,
@@ -2568,13 +2947,15 @@ document.addEventListener('DOMContentLoaded', function() {
   var instance = createBracketInstance({
     rootId: 'bracket-app',
     data: data,
-    matchUrls: data.match_urls || {}
+    matchUrls: data.match_urls || {},
+    settings: window.ltBracketSettings || {}
   });
 
   if (instance) {
     instance.render();
     // Expose instance on the root element so applyMode() can delegate
     rootEl._ltBracketInstance = instance;
+    if (!(window.ltBracketSettings || {}).plainNames) bindHoverCards(rootEl);
     // Re-init view switcher for dynamically created view-select dropdowns
     if (typeof initBracketViewSwitcher === 'function') {
       initBracketViewSwitcher();

@@ -455,6 +455,17 @@ def match_page_env():
                     '{% block body %}{% endblock %}'
                 ),
                 'site/lan_tournament/_match_readiness.html': '',
+                **{
+                    f'site/lan_tournament/{name}': (
+                        _VIEW_MATCH_TEMPLATE.with_name(name).read_text()
+                    )
+                    for name in ('_match_head.html', '_comment_submit.html')
+                },
+                'site/lan_tournament/_match_result.html': (
+                    _VIEW_MATCH_TEMPLATE.with_name(
+                        '_match_result.html'
+                    ).read_text()
+                ),
                 'site/lan_tournament/_seat_badge.html': (
                     '{% macro render_seat_badge(seats) %}{% endmacro %}'
                 ),

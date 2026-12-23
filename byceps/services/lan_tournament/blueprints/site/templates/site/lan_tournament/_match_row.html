@@ -1,0 +1,62 @@
+{% from 'macros/lan_tournament.html' import render_hover_name %}
+<div class='match-row'>
+  <div class='match-number'>
+    {{ (match_no[:1]|upper) ~ match_no[1:] }}
+  </div>
+  <div class='match-contestants'>
+    {%- for contestant in contestants %}
+      {%- if contestant.team_id %}
+        {%- set _team = teams_by_id.get(contestant.team_id) -%}
+        {%- if _team -%}
+          {{ _('Team') }} {{ render_hover_name(_team.name, team_id=_team.id, team_members_by_team_id=team_members_by_team_id, truncate_len=15, link_profiles=False) }}
+        {%- else -%}
+          {{ contestant.team_id|string }}
+        {%- endif -%}
+      {%- elif contestant.participant_id %}
+        {%- set _user = participants_by_id.get(contestant.participant_id) -%}
+        {%- if _user -%}
+          {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id, truncate_len=15, link_profiles=False) }}
+        {%- else -%}
+          {{ contestant.participant_id|string }}
+        {%- endif -%}
+      {%- else %}
+        {{ _('defwin') }}
+      {%- endif %}
+      {%- if not loop.last %} <strong>vs</strong> {% endif %}
+    {%- endfor %}
+  </div>
+  <div class='match-score'>
+    {%- for contestant in contestants %}
+      {{ contestant.score if contestant.score is not none else '–' }}
+      {%- if not loop.last %} : {% endif %}
+    {%- endfor %}
+  </div>
+  <div class='match-list-status'>
+    {%- set readiness = data.readiness %}
+    {%- set bucket = readiness.filter_bucket %}
+    {%- if bucket == 'finished' %}
+    <span class='readiness-badge readiness-badge--done'>
+      {{- _('DEFWIN') if readiness.outcome == 'defwin'
+          else _('Confirmed') if readiness.outcome == 'confirmed'
+          else _('Completed') if readiness.outcome == 'completed'
+          else _('Cancelled') if readiness.outcome == 'cancelled'
+          else _('Finished') -}}
+    </span>
+    {%- elif bucket == 'no_readiness' %}
+    <span class='readiness-badge readiness-badge--ffa'>{{ _('Open (no readiness)') }}</span>
+    {%- elif bucket == 'both_ready' %}
+    <span class='readiness-badge readiness-badge--both'><span aria-hidden='true'>✓</span> {{ _('Both ready') }}</span>
+    {%- elif bucket == 'partially_ready' %}
+    <span class='readiness-badge readiness-badge--part'><span aria-hidden='true'>◐</span> {{ _('Partially ready') }}</span>
+    {%- if readiness.ready_sides[0].value == 'a' %}
+    <small class='readiness-badge__detail'>{{ _('Side A ready') }} · {{ _('Side B not ready') }}</small>
+    {%- else %}
+    <small class='readiness-badge__detail'>{{ _('Side B ready') }} · {{ _('Side A not ready') }}</small>
+    {%- endif %}
+    {%- elif bucket == 'not_ready' %}
+    <span class='readiness-badge readiness-badge--none'><span aria-hidden='true'>○</span> {{ _('Not ready') }}</span>
+    {%- else %}
+    <span class='readiness-badge readiness-badge--wait'>{{ _('Waiting for opponent') }}</span>
+    {%- endif %}
+  </div>
+</div>

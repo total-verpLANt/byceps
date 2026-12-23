@@ -16291,7 +16291,7 @@ msgid "SD"
 msgstr "Diff."
 
 msgid "P"
-msgstr "Pkt."
+msgstr "Sp."
 
 msgid "invalid_dashboard_yellow_minutes"
 msgstr ""

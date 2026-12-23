@@ -1,0 +1,18 @@
+  {# Join/Leave buttons #}
+  {%- if can_join %}
+  <div class="block">
+    <form action="{{ url_for('.join', tournament_id=tournament.id) }}" method="post">
+      <button type="submit" class="button color-info">{{ _('Join tournament') }}</button>
+    </form>
+  </div>
+  {%- elif can_leave %}
+  <div class="block">
+    <form action="{{ url_for('.leave', tournament_id=tournament.id) }}" method="post">
+      <button type="submit" class="button color-warning">{{ _('Leave tournament') }}</button>
+    </form>
+  </div>
+  {%- elif current_user_participant %}
+  <div class="block">
+    <p class="dimmed">{{ _('You are registered for this tournament.') }}</p>
+  </div>
+  {%- endif %}

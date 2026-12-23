@@ -744,6 +744,7 @@ def serialize_bracket_json(
             'elimination_mode': elimination_mode.name if elimination_mode else None,
             'contestant_type': tournament.contestant_type.name if tournament.contestant_type else 'SOLO',
             'status': tournament.tournament_status.name if tournament.tournament_status else None,
+            'use_bracket_reset': tournament.use_bracket_reset,
         },
         'matches': [
             {
