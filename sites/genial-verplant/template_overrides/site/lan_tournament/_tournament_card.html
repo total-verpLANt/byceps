@@ -1,0 +1,123 @@
+{% from 'layout/_gv_tournament.html' import stamp %}
+{%- set gv_status = tournament.tournament_status.name if tournament.tournament_status else '' %}
+{%- set gv_team = tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
+{%- set gv_format = tournament.game_format.name if tournament.game_format else '' %}
+{%- set gv_mode = tournament.elimination_mode.name if tournament.elimination_mode else '' %}
+{%- if gv_format == 'HIGHSCORE' %}
+  {%- set gv_format_label = _('Highscore') %}
+{%- elif gv_format == 'FREE_FOR_ALL' %}
+  {%- set gv_format_label = _('Free for all') %}
+{%- else %}
+  {%- set gv_format_label = {'SINGLE_ELIMINATION': _('Single knockout'), 'DOUBLE_ELIMINATION': _('Double knockout'), 'ROUND_ROBIN': _('Everyone plays everyone')}.get(gv_mode) %}
+{%- endif %}
+{%- if not gv_team %}
+  {%- set gv_size = 'Solo' %}
+{%- elif tournament.max_players_in_team %}
+  {%- set gv_size = '%d vs. %d'|format(tournament.max_players_in_team, tournament.max_players_in_team) %}
+{%- else %}
+  {%- set gv_size = none %}
+{%- endif %}
+{%- set gv_counts = (team_counts if gv_team else participant_counts)|default(none) %}
+{%- set gv_count = gv_counts.get(tournament.id, 0) if gv_counts is not none else none %}
+{%- set gv_limit, gv_unit = (tournament.max_teams, _('Teams')) if gv_team else (tournament.max_players, _('Players')) %}
+{%- if gv_team and gv_count == 1 and not gv_limit %}{% set gv_unit = 'Team' %}{% endif %}
+{%- set gv_entry = gv_entry|default(none) %}
+{%- set gv_own = own_entries_by_tournament_id|default({}) %}
+{%- set gv_own_name = gv_own.get(tournament.id) %}
+{%- set gv_draft = not gv_status or gv_status == 'DRAFT' %}
+{%- set gv_follow = gv_mode in ('SINGLE_ELIMINATION', 'DOUBLE_ELIMINATION') and gv_format not in ('HIGHSCORE', 'FREE_FOR_ALL') %}
+{%- set gv_open = none %}
+{%- if gv_entry and gv_entry.group.value == 'ongoing' and not gv_entry.needs_attention and gv_format != 'HIGHSCORE' %}
+  {%- set gv_open = gv_entry.ready_matches|first|default(none) %}
+{%- endif %}
+{%- if gv_team and gv_status == 'REGISTRATION_OPEN' %}
+  {%- set gv_main, gv_main_label = '.teams', _('Teams') %}
+{%- elif gv_format == 'HIGHSCORE' %}
+  {%- set gv_main, gv_main_label = '.highscore', _('Leaderboard') %}
+{%- elif gv_format == 'FREE_FOR_ALL' or gv_mode == 'ROUND_ROBIN' %}
+  {%- set gv_main, gv_main_label = '.bracket', _('Standings') %}
+{%- else %}
+  {%- set gv_main, gv_main_label = '.bracket', _('Bracket') %}
+{%- endif %}
+<article class="tournament-card gv-event" data-status="{{ gv_status }}"{% if gv_entry %} data-personal-tournament="{{ tournament.id }}"{% endif %}>
+  {%- if tournament.image_url %}
+  <img class="gv-event-img" src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
+  {%- else %}
+  <span class="gv-event-no" aria-hidden="true"></span>
+  {%- endif %}
+  <div class="gv-event-info">
+    <small>{{ tournament.category.label }}{% if tournament.start_time %} · {{ tournament.start_time|dateformat('EE') }} · {{ tournament.start_time|timeformat('short') }}{% endif %}</small>
+    <h3 class="tournament-name">
+      {%- if gv_draft %}{{ tournament.name }}
+      {%- else %}<a href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ tournament.name }}</a>{% endif -%}
+    </h3>
+    {%- set gv_game = tournament.game if tournament.game and tournament.game|lower not in tournament.name|lower else none %}
+    <p>
+      {%- if gv_game %}<span class="tournament-game">{{ gv_game }}</span>{% endif %}
+      {%- for part in [gv_format_label, gv_size, gv_own_name]|select %}{% if gv_game or not loop.first %} · {% endif %}{{ part }}{% endfor -%}
+    </p>
+  </div>
+  <div class="gv-event-state">
+    {%- if gv_draft %}
+    <span class="gv-stamp">{{ _('In preparation') }}</span>
+    {%- else %}
+    {{ stamp(tournament) }}
+    {%- endif %}
+    {%- if gv_entry and gv_entry.state in ('open', 'waiting', 'notice') %}
+    <p class="gv-event-own gv-event-own--{{ gv_entry.state }}">{{ gv_entry.status }}</p>
+    {%- endif %}
+    {%- if gv_count is not none %}
+    <p>{{ gv_count }}{% if gv_limit %} / {{ gv_limit }}{% endif %} {{ gv_unit }}</p>
+      {%- if gv_limit %}
+    <span class="gv-fill" aria-hidden="true"><i style="width: {{ [gv_count * 100 // gv_limit, 100]|min }}%"></i></span>
+      {%- endif %}
+    {%- endif %}
+    {%- if gv_open %}
+    <a class="gv-event-go" href="{{ url_for('.view_match', match_id=gv_open.match.id) }}">Zum Match <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
+    {%- endif %}
+  </div>
+  {%- if not gv_draft %}
+  <div class="gv-event-actions">
+    <a class="gv-event-link" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ _('Overview') }}</a>
+    {%- set gv_action = 'gv-event-link' if gv_open else 'gv-event-main' %}
+    {%- if gv_entry and gv_follow and (gv_entry.matches or gv_status == 'ONGOING') %}
+    <a class="gv-event-link" href="{{ url_for('.bracket', tournament_id=tournament.id) }}#verfolgen">Mein Team verfolgen</a>
+    {%- elif gv_entry and gv_format == 'HIGHSCORE' and gv_entry.show_score_submission_prompt %}
+    <a class="{{ gv_action }}" href="{{ url_for('.highscore', tournament_id=tournament.id) }}">{{ _('Submit a score / Leaderboard') }}</a>
+    {%- elif gv_entry and not gv_follow and gv_format != 'HIGHSCORE' %}
+    <a class="{{ gv_action }}" href="{{ url_for('.bracket', tournament_id=tournament.id) }}">{{ _('Standings') }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
+    {%- else %}
+    <a class="{{ gv_action }}" href="{{ url_for(gv_main, tournament_id=tournament.id) }}">{{ gv_main_label }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
+    {%- endif %}
+  </div>
+  {%- endif %}
+  {%- if gv_entry %}
+  <details class="gv-more gv-event-more">
+    <summary>Details</summary>
+    {%- if gv_entry.participant.team_id in teams_by_id %}
+    <div class="personal-team-note"><p>{{ _('Current team') }}: <a href="{{ url_for('.view_team', team_id=gv_entry.participant.team_id) }}">{{ teams_by_id[gv_entry.participant.team_id].name }}</a></p>
+    <p class="dimmed">{{ _('Team matches reflect your current team, not historical player appearances.') }}</p></div>
+    {%- endif %}
+    {%- if gv_entry.group.value == 'finished' and gv_entry.matches %}{{ result(gv_entry.matches[-1].own_side) }}{% endif %}
+    {%- if gv_format != 'HIGHSCORE' and gv_entry.group.value != 'registered' %}
+      {%- if gv_entry.ready_matches %}{{ match_list(gv_entry, gv_entry.ready_matches) }}{% endif %}
+      {%- if gv_entry.waiting_matches %}
+    <section class="personal-waiting-matches" aria-label="{{ _('Waiting for a match') }}">
+      <h4>{{ _('Waiting for a match') }} ({{ gv_entry.waiting_matches|length }})</h4>
+      {{ match_list(gv_entry, gv_entry.waiting_matches) }}
+    </section>
+      {%- endif %}
+      {%- if gv_entry.confirmed_matches %}
+    <section class="personal-match-details">
+      <h4>{{ _('Match history') }} ({{ gv_entry.confirmed_matches|length }})</h4>
+      {{ match_list(gv_entry, gv_entry.confirmed_matches) }}
+    </section>
+      {%- endif %}
+      {%- if not gv_entry.matches and gv_entry.group.value == 'waiting' and not gv_entry.needs_attention %}
+    <p>{{ _('No own matches scheduled yet.') }}</p>
+      {%- endif %}
+    {%- endif %}
+    {{ contact_footer(tournament) }}
+  </details>
+  {%- endif %}
+</article>

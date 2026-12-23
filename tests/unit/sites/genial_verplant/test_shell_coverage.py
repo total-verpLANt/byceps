@@ -73,6 +73,9 @@ def render(name: str, pages: dict[str, str] | None = None, **context) -> str:
     env.filters['dateformat'] = lambda value, pattern: (
         f'{value:%d.%m.%Y}[{pattern}]'
     )
+    env.filters['timeformat'] = lambda value, pattern: (
+        f'{value:%H:%M}[{pattern}]'
+    )
     env.globals.update(
         {
             '_': lambda msgid: msgid,
@@ -258,6 +261,108 @@ def test_shell_leaves_homepage_without_band():
     assert find_headings(html) == ['<h1 class="title">Start</h1>']
     assert 'gv-home.css' in html
     assert 'gv-home.js' in html
+
+
+def create_tournament(**overrides) -> SimpleNamespace:
+    values = {
+        'name': 'Rocket Cup',
+        'game': 'Rocket League',
+        'category': SimpleNamespace(label='Fun tournaments'),
+        'start_time': datetime(2027, 4, 2, 20, 0),
+        'tournament_status': SimpleNamespace(name='ONGOING'),
+    }
+    return SimpleNamespace(**(values | overrides))
+
+
+def render_tournament_page(
+    body: str, tournament, blueprint: str = 'lan_tournament', head: str = ''
+) -> str:
+    return render(
+        'page.html',
+        page(body, head=head),
+        tournament=tournament,
+        request=SimpleNamespace(blueprint=blueprint),
+    )
+
+
+def test_shell_shows_tournament_name_in_band():
+    html = render_tournament_page(
+        '<h1 class="title">Teams</h1><p>list</p>', create_tournament()
+    )
+
+    assert find_headings(html) == ['<h1 class="gv-band-title">Rocket Cup</h1>']
+    assert '<h2 class="gv-page-title">Teams</h2><p>list</p>' in html
+    kicker = re.search(r'<p class="gv-kicker">.*?</p>', html).group()
+    assert 'href="/lan_tournament.index/"' in kicker
+    assert 'href="#gv-i-back"' in kicker
+    assert kicker.endswith('<span>/</span>Rocket League</p>')
+    state = re.search(
+        r'<div class="gv-copy">\s*<div class="gv-tour-state">.*?</div>',
+        html,
+        re.DOTALL,
+    ).group()
+    assert '02.04.2027[EE] · 20:00[short]' in state
+    assert '<span class="gv-stamp gv-stamp--ok">Ongoing</span>' in state
+    assert '<body class="page- gv-bp-lan_tournament gv-tour">' in html
+
+
+def test_shell_drops_page_title_that_repeats_the_tournament_name():
+    html = render_tournament_page(
+        '<h1 class="title">{{ tournament.name }}</h1>',
+        create_tournament(name="Owl's <Cup>", game=None, start_time=None),
+    )
+
+    assert find_headings(html) == [
+        '<h1 class="gv-band-title">Owl&#39;s &lt;Cup&gt;</h1>'
+    ]
+    assert 'gv-page-title' not in html
+    assert '<span>/</span>Fun tournaments</p>' in html
+    state = re.search(r'<div class="gv-tour-state">.*?</div>', html, re.DOTALL)
+    assert 'gv-stamp' in state.group()
+    assert '·' not in state.group()
+
+
+def test_shell_keeps_plain_heading_of_a_match_page():
+    html = render_tournament_page('<h1>A vs. B</h1>', create_tournament())
+
+    assert '<p class="gv-band-title">Rocket Cup</p>' in html
+    assert find_headings(html) == ['<h1>A vs. B</h1>']
+
+
+def test_shell_escapes_hostile_tournament_name():
+    hostile = 'x</h1><script>alert(1)</script>'
+
+    html = render_tournament_page(
+        '<h1 class="title">{{ tournament.name }}</h1>',
+        create_tournament(name=hostile, game=hostile),
+    )
+    html_with_title = render(
+        'page.html',
+        page('<h1 class="title">{{ topic }}</h1>'),
+        tournament=create_tournament(name=hostile),
+        topic=hostile,
+        request=SimpleNamespace(blueprint='lan_tournament'),
+    )
+
+    escaped = 'x&lt;/h1&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
+    for output in (html, html_with_title):
+        assert '<script>alert' not in output
+        assert find_headings(output) == [
+            f'<h1 class="gv-band-title">{escaped}</h1>'
+        ]
+    assert f'<span>/</span>{escaped}</p>' in html
+
+
+def test_shell_ignores_tournament_of_other_blueprints():
+    html = render_tournament_page(
+        '<h1 class="title">News</h1>', create_tournament(), blueprint='news'
+    )
+
+    assert find_headings(html) == ['<h1 class="gv-band-title">News</h1>']
+    assert '<body class="page- gv-bp-news">' in html
+    assert 'gv-tour-state' not in html
+    assert 'gv-page-title' not in html
+    assert 'Rocket Cup' not in html
 
 
 def test_every_page_template_reaches_the_shell():

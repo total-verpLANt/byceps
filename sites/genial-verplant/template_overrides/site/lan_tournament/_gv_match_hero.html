@@ -1,0 +1,105 @@
+{% from 'layout/_gv_tournament.html' import badge %}
+{%- from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
+
+{%- set gv_real = contestants|selectattr('team_id')|list + contestants|selectattr('participant_id')|list %}
+{%- set gv_confirmed = match.confirmed_by is not none %}
+{%- set gv_scores = contestants|map(attribute='score')|reject('none')|list %}
+{%- set gv_best = gv_scores|max if gv_scores else none %}
+{%- set gv_decided = gv_confirmed and gv_scores|unique|list|length > 1 %}
+{%- set gv_bye = readiness.outcome in ('defwin', 'bye') or (gv_confirmed and gv_real|length < 2) %}
+{%- set gv_unplayed = is_unplayed|default(false) %}
+{%- set gv_labels = open_slot_labels|default([]) %}
+{%- set gv_next = next_match_labels|default(none) %}
+{%- set gv_over = tournament.tournament_status.name in ('COMPLETED', 'CANCELLED') %}
+{#- Slots that neither hold nor await an entrant. #}
+{%- set gv_dead = 2 - gv_real|length - gv_labels|length if has_bracket|default(false) and not gv_confirmed else 0 %}
+{%- set gv_mode = tournament.playoff_elimination_mode if match.phase == 2 else tournament.elimination_mode %}
+{%- set gv_bracket = '' %}
+{%- if match.bracket %}
+  {%- set gv_bracket = {'LB': 'Verliererrunde', 'GF': 'Großes Finale', 'P3': 'Spiel um Platz 3'}.get(match.bracket.value, 'Gewinnerrunde' if gv_mode and gv_mode.name == 'DOUBLE_ELIMINATION' else '') %}
+{%- endif %}
+
+{%- macro side_name(contestant) %}
+  {%- if contestant.team_id %}
+    {%- set _team = teams_by_id.get(contestant.team_id) %}{{ _team.name if _team else contestant.team_id }}
+  {%- else %}
+    {%- set _user = participants_by_id.get(contestant.participant_id) %}{{ (_user.screen_name or '?') if _user else contestant.participant_id }}
+  {%- endif %}
+{%- endmacro %}
+
+{%- macro duel_side(contestant, label) %}
+  <div class="gv-duel-side{{ ' gv-duel-side--lost' if contestant and gv_decided and contestant.score != gv_best }}">
+    {%- if contestant and (contestant.team_id or contestant.participant_id) %}
+      {%- set _id = contestant.team_id or contestant.participant_id %}
+      {%- set _team = teams_by_id.get(contestant.team_id) if contestant.team_id else none %}
+      {%- set _user = participants_by_id.get(contestant.participant_id) if contestant.participant_id else none %}
+      {{ badge(_id, _team.name if _team else (_user.screen_name or '?') if _user else '?') }}
+      {#- No hover card here: the line-ups and the seat stand on the page. #}
+      <span class="gv-duel-name">
+        {%- if _user and not _user.deleted %}<a href="{{ url_for('user_profile.view', user_id=_user.id) }}">{{ side_name(contestant) }}</a>
+        {%- else %}{{ side_name(contestant) }}
+        {%- endif %}
+        {%- if _user %}{{ render_seat_badge(seat_links_by_user_id.get(_user.id)) }}{% endif -%}
+      </span>
+      {%- if contestant.participant_id and not seat_links_by_user_id.get(_user.id if _user else none) %}
+      <small class="gv-duel-seat">Sitzplatz <b>–</b></small>
+      {%- endif %}
+      {%- if own_contestant and own_contestant.id == contestant.id %}
+      <small class="gv-duel-own">{{ 'Dein Team' if contestant.team_id else 'Du' }}</small>
+      {%- endif %}
+    {%- else %}
+      <span class="gv-duel-name gv-duel-name--none">{{ label or ('Freilos' if gv_bye or (gv_dead == 1 and not gv_over) else '–') }}</span>
+    {%- endif %}
+  </div>
+{%- endmacro %}
+
+<div class="gv-duel">
+  <p class="gv-duel-state">
+    {%- if gv_bracket %}{{ gv_bracket }} <span aria-hidden="true">/</span> {% endif %}
+    {%- if gv_dead == 2 %}Entfällt
+    {%- elif gv_bye %}Freilos
+    {%- elif gv_unplayed or (gv_over and not gv_confirmed) %}Nicht gespielt
+    {%- elif gv_dead == 1 and gv_real %}Freilos
+    {%- elif gv_confirmed %}{{ _('Confirmed') }}
+    {%- else %}Offen
+    {%- endif -%}
+  </p>
+  <div class="gv-duel-board">
+    {%- set gv_first = gv_real[0] if gv_real else none %}
+    {%- set gv_second = gv_real[1] if gv_real|length > 1 else none %}
+    {{- duel_side(gv_first, gv_labels[0] if gv_labels and not gv_first else none) }}
+    <p class="gv-duel-score">
+      {%- set _a = gv_first.score if gv_first else none %}
+      {%- set _b = gv_second.score if gv_second else none %}
+      {{- _a if _a is not none else '–' }} : {{ _b if _b is not none else '–' -}}
+    </p>
+    {%- set gv_at = 0 if gv_first else 1 %}
+    {{- duel_side(gv_second, gv_labels[gv_at] if gv_labels|length > gv_at else none) }}
+  </div>
+  {%- if gv_next is not none and has_bracket|default(false) and not gv_bye and not gv_unplayed
+      and not gv_dead and (gv_confirmed or not gv_over) %}
+  {%- set gv_kind = match.bracket.value if match.bracket else none %}
+  {%- set gv_double = gv_mode and gv_mode.name == 'DOUBLE_ELIMINATION' %}
+  {#- Grand final, game 1: if the losers bracket side wins, a decider follows. #}
+  {%- set gv_reset_open = gv_kind == 'GF' and match.match_order == 0 and gv_double
+      and tournament.use_bracket_reset|default(false) and not gv_confirmed %}
+  {%- set gv_places = ('3. Platz', '4. Platz') if gv_kind == 'P3' else ('Turniersieg', '2. Platz') %}
+  {%- set gv_terminal = not gv_next.winner and not gv_next.loser %}
+  {%- if gv_kind == 'GF' and gv_next.winner %}
+  <p class="gv-duel-next">Entscheidungsspiel <span class="gv-arrow" aria-hidden="true"></span><span class="gv-sr">:</span> {{ gv_next.winner }}</p>
+  {%- elif gv_terminal and gv_confirmed %}
+    {%- if gv_decided %}
+    {%- for c in gv_real if c.score == gv_best %}
+  <p class="gv-duel-next">{{ side_name(c) }} {{ 'wird 3.' if gv_kind == 'P3' else 'gewinnt das Turnier' }}</p>
+    {%- endfor %}
+    {%- endif %}
+  {%- elif not gv_reset_open %}
+  <p class="gv-duel-next">
+    {%- set gv_win = gv_next.winner or (gv_places[0] if gv_terminal else none) %}
+    {%- set gv_lose = gv_next.loser or (gv_places[1] if gv_terminal else 'Aus') %}
+    {%- if gv_win %}Sieg <span class="gv-arrow" aria-hidden="true"></span><span class="gv-sr">nach</span> {{ gv_win }} <span aria-hidden="true">·</span> {% endif -%}
+    Niederlage <span class="gv-arrow" aria-hidden="true"></span><span class="gv-sr">nach</span> {{ gv_lose }}
+  </p>
+  {%- endif %}
+  {%- endif %}
+</div>

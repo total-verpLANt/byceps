@@ -1,0 +1,38 @@
+{#- Line-ups with seats. Solo duels show the seat in the hero instead. #}
+{%- set gv_lineups = lineups|default({}) %}
+{%- set gv_entrants = contestants|selectattr('team_id')|list + contestants|selectattr('participant_id')|list %}
+{%- if gv_lineups and gv_entrants and (is_ffa or gv_entrants|selectattr('team_id')|list) %}
+{%- macro entrant_name(c) %}
+  {%- if c.team_id %}
+    {%- set _team = teams_by_id.get(c.team_id) %}{{ _team.name if _team else c.team_id }}
+  {%- else %}
+    {%- set _user = participants_by_id.get(c.participant_id) %}{{ (_user.screen_name or '?') if _user else c.participant_id }}
+  {%- endif %}
+{%- endmacro %}
+
+{%- macro seat_rows(rows) %}
+  {%- for name, seat in rows %}
+  <li><span>{{ name or '?' }}</span><b>{{ seat or '–' }}</b></li>
+  {%- endfor %}
+{%- endmacro %}
+{%- if is_ffa and not gv_entrants|selectattr('team_id')|list %}
+<section class="gv-lineups gv-startlist">
+  <div class="gv-lineup">
+    <h2 class="title">Startliste</h2>
+    <ul>
+      {%- for c in gv_entrants %}{{ seat_rows(gv_lineups.get(c.id, [])) }}{% endfor %}
+    </ul>
+  </div>
+</section>
+{%- else %}
+<section class="gv-lineups{{ ' gv-startlist' if is_ffa }}" aria-label="Aufstellungen">
+  {%- for c in gv_entrants %}
+  <div class="gv-lineup">
+    <h2 class="title">{{ entrant_name(c) }}</h2>
+    <ul>{{ seat_rows(gv_lineups.get(c.id, [])) }}
+    </ul>
+  </div>
+  {%- endfor %}
+</section>
+{%- endif %}
+{%- endif %}

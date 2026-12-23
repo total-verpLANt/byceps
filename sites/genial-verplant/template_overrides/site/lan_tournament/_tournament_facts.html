@@ -1,0 +1,64 @@
+{#- genial-verplant panel for the tournament facts -#}
+{%- set gv_highscore = tournament.game_format and tournament.game_format.name == 'HIGHSCORE' %}
+{%- set gv_standings = tournament.game_format and tournament.game_format.name == 'FREE_FOR_ALL' or tournament.elimination_mode and tournament.elimination_mode.name == 'ROUND_ROBIN' %}
+<section class="gv-panel gv-panel-facts">
+  <h2>Turnierinfos</h2>
+  <dl class="gv-facts">
+    {%- if tournament.start_time %}
+    <div>
+      <dt>{{ _('Start') }}</dt>
+      <dd>{{ tournament.start_time|dateformat('EEEE') }}, {{ tournament.start_time|timeformat('short') }}</dd>
+    </div>
+    {%- endif %}
+    {%- if tournament.game_format %}
+    <div>
+      <dt>{{ _('Mode') }}</dt>
+      <dd>
+        {%- set gv_duel = tournament.game_format.name == 'ONE_V_ONE' %}
+        {%- if tournament.elimination_mode and tournament.elimination_mode.name != 'NONE' %}{{ elimination_mode_label }}{% if gv_duel and not is_team_tournament %} · 1v1{% endif %}
+          {%- if not gv_duel %}<small>{{ tournament.game_format.label }}</small>{% endif %}
+        {%- else %}{{ tournament.game_format.label }}{% endif -%}
+      </dd>
+    </div>
+    {%- endif %}
+    {%- if is_team_tournament and tournament.max_players_in_team %}
+    <div>
+      <dt>{{ _('Team size') }}</dt>
+      <dd>{% if tournament.min_players_in_team and tournament.min_players_in_team != tournament.max_players_in_team %}{{ tournament.min_players_in_team }}–{% endif %}{{ tournament.max_players_in_team }} pro Seite</dd>
+    </div>
+    {%- endif %}
+    {%- if orgas %}
+    {%- set gv_orga_seats = orga_seats_by_user_id|default({}) %}
+    <div>
+      <dt>Leitung</dt>
+      <dd>
+        {%- for orga in orgas %}
+        <span class="gv-orga">{{ orga.user.screen_name }}{% if gv_orga_seats.get(orga.user.id) %} · {{ gv_orga_seats[orga.user.id] }}{% endif %}
+          {%- if orga.duties %} <small>{{ orga.duties }}</small>{% endif %}</span>
+        {%- endfor %}
+      </dd>
+    </div>
+    {%- endif %}
+  </dl>
+
+  {%- if tournament.description %}
+  <h3>{{ _('Description') }}</h3>
+  <p class="gv-prose">{{ tournament.description }}</p>
+  {%- endif %}
+  {%- if tournament.ruleset %}
+  <h3>{{ _('Ruleset') }}</h3>
+  <p class="gv-prose">{{ tournament.ruleset }}</p>
+  {%- endif %}
+
+  {%- set gv_final = final_match_id|default(none) %}
+  <div class="gv-panel-actions">
+    <a class="gv-btn gv-primary" href="{{ url_for('.highscore' if gv_highscore else '.bracket', tournament_id=tournament.id) }}">
+      {{- _('Leaderboard') if gv_highscore else _('Standings') if gv_standings else _('Bracket') }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
+    {%- if is_team_tournament %}
+    <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
+    {%- endif %}
+    {%- if gv_final %}
+    <a class="gv-btn" href="{{ url_for('.view_match', match_id=gv_final) }}">Finale ansehen</a>
+    {%- endif %}
+  </div>
+</section>

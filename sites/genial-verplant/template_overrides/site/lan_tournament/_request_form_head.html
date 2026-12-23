@@ -1,0 +1,9 @@
+<div class="gv-titlerow gv-req">
+  <h2>
+    {%- if mode == 'create' %}{{ _('Propose a tournament') }}
+    {%- elif mode == 'edit' %}{{ _('Edit request') }} <span class="gv-team-tag">{{ '#%04d'|format(tournament_request.number) }}</span>
+    {%- else %}{{ tournament_request.name }} <span class="gv-team-tag">{{ '#%04d'|format(tournament_request.number) }}</span>
+    {%- endif -%}
+  </h2>
+  <a class="gv-btn" href="{{ url_for('.my_requests') }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> Vorschläge</a>
+</div>

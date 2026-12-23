@@ -1,0 +1,21 @@
+{#- genial-verplant rows of the own tournaments, one card per entry -#}
+{%- set gv_shown = personal_groups.values()|map('length')|sum %}
+<div class="gv-mine">
+ <div class="gv-mine-list">
+  {%- for group, group_entries in personal_groups.items() %}
+  {%- if group_entries %}
+  <section data-personal-group="{{ group.value }}">
+    <h2 class="gv-sr">{{ group.label }} ({{ group_entries|length }})</h2>
+    {%- for gv_entry in group_entries %}
+      {%- set tournament = gv_entry.tournament %}
+      {%- include 'site/lan_tournament/_tournament_card.html' %}
+    {%- endfor %}
+  </section>
+  {%- endif %}
+  {%- endfor %}
+</div>
+</div>
+{%- if not gv_shown %}
+  {%- if total_count %}{% include 'lan_tournament/_category_empty.html' %}
+  {%- else %}<p class="no-data-message">{{ _('You are not participating in any tournaments at this party.') }}</p>{% endif %}
+{%- endif %}

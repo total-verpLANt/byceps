@@ -1,0 +1,55 @@
+{#- genial-verplant free-for-all lobby -#}
+{%- from 'layout/_gv_tournament.html' import stamp as gv_stamp %}
+{%- from 'site/lan_tournament/_gv_rows.html' import contestant_name as gv_name %}
+{%- set gv_entrants = entrants|default([]) %}
+{%- set gv_seats = {} %}
+{%- for e in gv_entrants %}{% set _x = gv_seats.update({e.id: e.seat}) %}{% endfor %}
+{%- set gv_ranked = ffa_standings|map(attribute='contestant_id')|map('string')|list %}
+{%- set gv_rest = gv_entrants|rejectattr('id', 'in', gv_ranked)|list %}
+{%- set gv_ns = namespace(matches=0, open=0) %}
+{%- for entry in match_data if not phase_view or entry.match.phase == phase_view %}
+  {%- set gv_ns.matches = gv_ns.matches + 1 %}
+  {%- if not entry.match.confirmed_by %}{% set gv_ns.open = gv_ns.open + 1 %}{% endif %}
+{%- endfor %}
+{%- if not playoff_lobby_rounds %}
+<div class="gv-titlerow">
+  <h2>Lobby</h2>
+  <span class="gv-stamps">
+    {{ gv_stamp(tournament) }}
+    {%- if gv_ns.matches and not gv_ns.open %}
+    <span class="gv-stamp gv-stamp--ok">{{ _('Confirmed') }}</span>
+    {%- else %}
+    <span class="gv-stamp">Offen</span>
+    {%- endif %}
+  </span>
+</div>
+{%- endif %}
+<section class="gv-panel">
+  <h3 class="gv-panel-title">{% if not ffa_standings %}Startliste{% elif tournament.tournament_status.name == 'COMPLETED' %}Endstand{% else %}Rangliste{% endif %}</h3>
+  {%- if ffa_standings or gv_rest %}
+  <ol class="gv-st-list">
+    {%- for s in ffa_standings %}
+    <li class="gv-st-row">
+      <em class="gv-st-rank">{{ loop.index }}</em>
+      <span class="gv-st-name">{{ gv_name(s.contestant_id, s.contestant_id, teams_by_id, participants_by_id) }}
+        <small class="gv-st-sub">
+          {%- for pts in s.per_round %}R{{ loop.index }} {{ pts }} · {% endfor -%}
+          {{ s.rounds_played }} {{ 'Runde' if s.rounds_played == 1 else 'Runden' }} · Ø {{ s.avg_points }}
+        </small>
+      </span>
+      <span class="gv-st-seat">{{ gv_seats.get(s.contestant_id|string) or '–' }}</span>
+      <b class="gv-st-value">{{ s.total_points }} {{ _('Pts') }}</b>
+    </li>
+    {%- endfor %}
+    {%- for entrant in gv_rest %}
+    <li class="gv-st-row">
+      <em class="gv-st-rank">–</em>
+      <span class="gv-st-name">{{ gv_name(entrant.id, entrant.name, teams_by_id, participants_by_id) }}</span>
+      <span class="gv-st-seat">{{ entrant.seat or '–' }}</span>
+    </li>
+    {%- endfor %}
+  </ol>
+  {%- else %}
+  <p class="dimmed">{{ _('No confirmed rounds yet.') }}</p>
+  {%- endif %}
+</section>

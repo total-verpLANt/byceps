@@ -1,0 +1,906 @@
+/* match list */
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-table {
+  border-top-color: var(--gv-line);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-row {
+  border-bottom: 1px solid var(--gv-line);
+  font-size: 1.06rem;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-row--head,
+:where(.gv-bp-lan_tournament) .gv-copy .match-number,
+:where(.gv-bp-lan_tournament) .gv-copy .match-bracket-bar__label {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-number {
+  white-space: normal;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-row--head {
+  border-bottom: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-group {
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-group__title {
+  margin: 0;
+  padding: 10px 10px 4px;
+  border-bottom: 1px solid var(--gv-line);
+  color: var(--gv-sub);
+  font-family: var(--gv-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-group__kicker {
+  color: var(--gv-orange);
+  font-size: inherit;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-score {
+  font-family: var(--gv-body);
+  font-weight: 700;
+}
+
+/* two-sided rows: number, side A, score, side B, status, arrow */
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture {
+  grid-template-columns: 6.5rem minmax(0, 1fr) 80px minmax(0, 1fr) minmax(8rem, 12rem) 16px;
+  gap: 6px 16px;
+  min-height: 64px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-table:has(.gv-fixture) .match-row--head {
+  display: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-link-reset:hover .gv-fixture,
+:where(.gv-bp-lan_tournament) .gv-copy .match-link-reset:focus-visible .gv-fixture {
+  background: var(--gv-panel);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture .match-number {
+  color: var(--gv-orange);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture .match-contestants {
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture .match-contestants:not(.gv-fixture-a, .gv-fixture-b) {
+  grid-column: 2;
+  text-align: right;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture-a {
+  text-align: right;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture .match-score {
+  grid-column: 3;
+  font-family: var(--gv-heading);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture-b {
+  grid-column: 4;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture .match-list-status {
+  grid-column: 5;
+  justify-content: flex-end;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture-go {
+  grid-column: 6;
+  width: 16px;
+  height: 16px;
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-slot {
+  color: var(--gv-sub);
+  font-weight: 400;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* heading row: title left, filters right */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-list-head h2 {
+  margin: 0;
+  font-family: var(--gv-heading);
+  font-size: 28px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-list-head .match-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-filter-bar .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  color: var(--gv-ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-filter-bar .button:hover {
+  border-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-filter-bar .button[aria-current="page"],
+:where(.gv-bp-lan_tournament) .gv-copy .match-filter-bar .button.match-filter-bar__mine[aria-pressed="true"] {
+  background: var(--gv-orange);
+  border-color: transparent;
+  color: var(--gv-on-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-filter-bar__count {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-bracket-bar {
+  margin: 0 0 8px;
+  border: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-bracket-bar__item {
+  min-height: 38px;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-bracket-bar__item[aria-pressed="true"] {
+  border-bottom-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+/* stamps: open and ready states orange, finished and waiting neutral */
+
+:where(.gv-bp-lan_tournament) .gv-copy .readiness-badge {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 3px 6px;
+  background: none;
+  color: var(--gv-sub);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy :is(.readiness-badge--none, .readiness-badge--part, .readiness-badge--both, .readiness-badge--ffa) {
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .readiness-badge__detail {
+  display: none;
+}
+
+
+/* match page */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-match-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-detail > .gv-match-head h1 {
+  min-width: 0;
+  margin: 0 auto 0 0;
+  font-family: var(--gv-heading);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.16;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 12px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  color: var(--gv-ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-box:is(:hover, :focus-visible) {
+  border-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-box .gv-i {
+  width: 14px;
+  height: 14px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-match-badge {
+  padding: 3px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--gv-sub);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-match-badge--open {
+  color: var(--gv-orange);
+}
+
+/* readiness */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .readiness-state {
+  display: inline-block;
+  margin: 0;
+  padding: 3px 6px;
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--gv-sub);
+  font-family: var(--gv-body);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready :is(.readiness-state--part, .readiness-state--both) {
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready form {
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .button.readiness-btn {
+  min-height: 38px;
+  width: auto;
+  margin: 0;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  color: var(--gv-ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .button.readiness-btn:hover {
+  border-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .readiness-sides {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .readiness-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .readiness-side__name {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .readiness-side__state {
+  color: var(--gv-sub);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .readiness-side--ready .readiness-side__state {
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .readiness-hint {
+  margin: 8px 0 0;
+  color: var(--gv-sub);
+  font-size: 14px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .gv-more {
+  margin-top: 10px;
+  color: var(--gv-sub);
+  font-size: 13px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .gv-more summary {
+  min-height: 38px;
+  align-items: center;
+  cursor: pointer;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-ready .gv-more p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-copy {
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .contestants-box,
+:where(.gv-bp-lan_tournament) .gv-copy .ffa-match-box,
+:where(.gv-bp-lan_tournament) .gv-copy .readiness-card,
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-card {
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  box-shadow: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-side {
+  background: var(--gv-raise);
+  border-color: var(--gv-line);
+  border-radius: var(--gv-radius);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-input {
+  background: var(--gv-base);
+  border-color: var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-input:focus-visible {
+  background: var(--gv-base);
+  border-color: var(--gv-orange);
+  box-shadow: 0 0 0 2px var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .comment {
+  border-left-color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .ffa-match-box .podium {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .podium__card,
+:where(.gv-bp-lan_tournament) .gv-copy .match-result-1v1__card {
+  border-color: var(--gv-line);
+  border-radius: var(--gv-radius);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .podium__card--1st,
+:where(.gv-bp-lan_tournament) .gv-copy .match-result-1v1__card--winner {
+  border-color: var(--gv-gold);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .podium__card--2nd {
+  border-color: var(--gv-silver);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .podium__card--3rd {
+  border-color: var(--gv-bronze);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .podium__card--1st::before,
+:where(.gv-bp-lan_tournament) .gv-copy .match-result-1v1__card--winner::before {
+  background: linear-gradient(135deg, var(--gv-gold), transparent 70%);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .podium__card--2nd::before {
+  background: linear-gradient(135deg, var(--gv-silver), transparent 70%);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .podium__card--3rd::before {
+  background: linear-gradient(135deg, var(--gv-bronze), transparent 70%);
+}
+
+/* score hero */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel {
+  padding: 24px 18px 30px;
+  background: radial-gradient(ellipse at 50% 0%, var(--gv-duel-glow), transparent 75%), var(--gv-panel);
+  border: 1px solid var(--gv-duel-line);
+  border-radius: var(--gv-radius);
+  text-align: center;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-state {
+  max-width: none;
+  margin: 0;
+  color: var(--gv-orange);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-top: 30px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel .gv-badge {
+  width: 62px;
+  height: 68px;
+  margin-bottom: 12px;
+  font-size: 40px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-name {
+  max-width: 100%;
+  font-family: var(--gv-heading);
+  font-size: clamp(16px, 2vw, 26px);
+  line-height: 1.16;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+/* The hidden hover card still counts for the page width. */
+:where(.gv-bp-lan_tournament) .gv-copy :is(.gv-duel, .match-row) .lt-hover-card {
+  width: max-content;
+  max-width: min(320px, 55vw);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy :is(.gv-duel-score ~ .gv-duel-side, .gv-fixture-b) .lt-hover-card {
+  right: 0;
+  left: auto;
+}
+
+/* seat links sit on their own line below the name */
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-name .lt-seat-badge {
+  display: block;
+  margin: 4px 0 0;
+  font-family: var(--gv-body);
+  font-size: 13px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-seat {
+  display: block;
+  margin-top: 6px;
+  color: var(--gv-sub);
+  font-size: 13px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-seat b,
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-name .lt-seat-badge a {
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-next {
+  max-width: none;
+  margin: 30px 0 0;
+  color: var(--gv-sub);
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-arrow {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.6em;
+  margin: 0 0.35em;
+  background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+  position: relative;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-arrow::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 0.35em;
+  height: 0.35em;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-name--none,
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-side--lost .gv-duel-name {
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-own {
+  margin-top: 6px;
+  color: var(--gv-orange);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-score {
+  margin: 0;
+  color: var(--gv-ink);
+  font-family: var(--gv-heading);
+  font-size: clamp(32px, 5vw, 68px);
+  line-height: 1.16;
+  white-space: nowrap;
+}
+
+/* panels */
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-match-main > * {
+  min-width: 0;
+  margin: 0 0 16px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-match-main > .score-submit-card {
+  width: auto;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .comments-section {
+  padding: 22px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .comments-section textarea {
+  background: var(--gv-base);
+  border-color: var(--gv-line-ui);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-match-main .button {
+  min-height: 38px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-actions .button,
+:where(.gv-bp-lan_tournament) .gv-copy .comment-form button[type="submit"]:not(.lt-default-submit) {
+  background: var(--gv-orange);
+  border-color: var(--gv-orange);
+  color: var(--gv-on-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-actions .button:hover,
+:where(.gv-bp-lan_tournament) .gv-copy .comment-form button[type="submit"]:not(.lt-default-submit):hover {
+  background: var(--gv-orange-hi);
+  border-color: var(--gv-orange-hi);
+}
+
+
+/* score form */
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-card {
+  padding: 22px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-card .score-submit-side {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .score-submit-card .score-submit-actions {
+  justify-content: flex-start;
+}
+
+/* result panel and line-ups */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-result,
+:where(.gv-bp-lan_tournament) .gv-copy .gv-lineup {
+  padding: 22px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  min-width: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-result p {
+  margin: 0;
+  color: var(--gv-sub);
+  line-height: 1.55;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-lineups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-lineups.gv-startlist:has(> .gv-lineup:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-lineup ul {
+  margin: 0;
+  padding: 5px 0 0;
+  border-top: 1px solid var(--gv-line);
+  list-style: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-lineup li {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 0;
+  line-height: 24px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-lineup li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-lineup li b {
+  color: var(--gv-orange);
+  font-variant-numeric: tabular-nums;
+}
+
+/* a seated start list replaces the plain list of names */
+:where(.gv-bp-lan_tournament) .gv-copy .lt-match-main:has(> .gv-startlist) > .ffa-match-box:has(.ffa-unconfirmed-row) {
+  display: none;
+}
+
+
+/* two columns; the source order is the order on phones */
+
+@media (min-width: 901px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-match-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+    grid-template-rows: repeat(5, min-content) 1fr;
+    align-items: start;
+    column-gap: 16px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-match-main > * {
+    grid-column: 1;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-match-main > :is(.score-submit-card, .gv-result) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-match-main > .comments-section {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-match-main > :is(.score-submit-card, .gv-result) ~ .comments-section {
+    grid-row: 2 / -1;
+  }
+
+  /* The hero spans the result panel and the start of the comments, so the
+     comments follow the result panel directly. */
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-match-main > .gv-duel {
+    grid-row: 1 / span 2;
+  }
+}
+
+
+/* phones */
+
+@media (max-width: 600px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture {
+    grid-template-columns: 4.5rem minmax(0, 1fr) 54px minmax(0, 1fr) 16px;
+    gap: 6px;
+    padding: 9px 4px;
+    font-size: 13px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture .match-list-status {
+    grid-column: 2 / 5;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-fixture-go {
+    grid-column: 5;
+    grid-row: 1;
+  }
+
+  /* Names of open slots are sentences: give each the full width. */
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) {
+    grid-template-columns: 4.5rem minmax(0, 1fr) 16px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) .match-contestants {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) .gv-fixture-a {
+    grid-row: 1;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) .gv-fixture-b {
+    grid-row: 2;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) .match-score {
+    display: none;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) .match-list-status {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) .gv-fixture-go {
+    grid-column: 3;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-duel {
+    padding: 18px 6px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-duel-board {
+    margin-top: 20px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-duel .gv-badge {
+    width: 44px;
+    height: 48px;
+    font-size: 25px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-duel-score {
+    font-size: 30px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-match-main .button {
+    min-height: 40px;
+  }
+}
+
+
+/* panel titles and comment field, both widths */
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-match-main :is(.readiness-card__title, .score-submit-title, .comments-section .title, .ffa-match-box .title, .gv-result .title, .gv-lineup .title) {
+  margin-bottom: 12px;
+  font-family: var(--gv-heading);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .comments-section textarea.form-control {
+  height: auto;
+  min-height: 82px;
+}
+
+
+/* the name of an open slot is a sentence, not a contestant name */
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel .gv-duel-name--none {
+  font-family: var(--gv-body);
+  font-size: 14px;
+  line-height: 1.4;
+  text-transform: none;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+
+/* narrow phones: keep names whole */
+@media (max-width: 360px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture {
+    grid-template-columns: 3.6rem minmax(0, 1fr) 40px minmax(0, 1fr) 14px;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) {
+    grid-template-columns: 3.6rem minmax(0, 1fr) 14px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-fixture .match-score {
+    font-size: 17px;
+  }
+}
+
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-name a:is(:hover, :focus-visible) {
+  color: var(--gv-orange);
+}
+
+@media (max-width: 600px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-lineups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

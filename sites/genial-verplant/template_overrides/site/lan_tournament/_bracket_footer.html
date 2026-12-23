@@ -1,0 +1,17 @@
+{#- genial-verplant: table pages fold the readiness list and leave the match link to the tabs -#}
+{%- set gv_format = tournament.game_format.name if tournament.game_format else '' %}
+{%- set gv_mode = tournament.elimination_mode.name if tournament.elimination_mode else '' %}
+{%- if phase_view == 1 or (phase_view == 2 and (waiting_reason or playoff_lobby_rounds))
+    or (not phase_view and (gv_format == 'FREE_FOR_ALL' or gv_mode == 'ROUND_ROBIN')) %}
+{%- if match_data %}
+<details class="gv-more">
+  <summary>{{ _('Match readiness') }}</summary>
+  {{ render_readiness_index(match_data, readiness_by_match_id, phase_view) }}
+</details>
+{%- endif %}
+{%- else %}
+{{ render_readiness_index(match_data, readiness_by_match_id, phase_view) }}
+<div class='bracket-cta'>
+  <a href='{{ url_for('.matches', tournament_id=tournament.id) }}' class='button'>{{ _('View Matches List') }}</a>
+</div>
+{%- endif %}

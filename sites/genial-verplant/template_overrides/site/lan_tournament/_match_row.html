@@ -1,0 +1,113 @@
+{% from 'macros/lan_tournament.html' import render_hover_name %}
+
+{%- macro side_name(contestant) %}
+  {%- if contestant.team_id %}
+    {%- set _team = teams_by_id.get(contestant.team_id) -%}
+    {%- if _team -%}
+      {{ render_hover_name(_team.name, team_id=_team.id, team_members_by_team_id=team_members_by_team_id, truncate_len=15, link_profiles=False) }}
+    {%- else -%}
+      {{ contestant.team_id|string }}
+    {%- endif -%}
+  {%- elif contestant.participant_id %}
+    {%- set _user = participants_by_id.get(contestant.participant_id) -%}
+    {%- if _user -%}
+      {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id, truncate_len=15, link_profiles=False) }}
+    {%- else -%}
+      {{ contestant.participant_id|string }}
+    {%- endif -%}
+  {%- else %}
+    {{ _('defwin') }}
+  {%- endif %}
+{%- endmacro %}
+
+{#- An empty slot shows where its contestant comes from, a bye or nothing. #}
+{%- macro empty_side(label, bye) %}
+  {%- if label %}<span class="gv-slot">{{ label }}</span>
+  {%- elif bye %}<span class="gv-slot">Freilos</span>
+  {%- else %}<span class="gv-slot">–</span>
+  {%- endif %}
+{%- endmacro %}
+
+{#- FFA rows keep the module layout: more than two contestants do not fit. #}
+{%- set gv_fixture = data.readiness.supports_readiness %}
+<div class='match-row{{ ' gv-fixture' if gv_fixture }}'>
+  <div class='match-number'>
+    {{ (match_no[:1]|upper) ~ match_no[1:] }}
+  </div>
+  {%- if gv_fixture %}
+  {%- set real = contestants|selectattr('team_id')|list + contestants|selectattr('participant_id')|list %}
+  {%- set slot_labels = (open_slot_labels|default({})).get(match.id|string, []) %}
+  {%- set bye = data.readiness.outcome in ('defwin', 'bye') %}
+  {#- One slot is dead, the other one holds or awaits an entrant. #}
+  {%- set lonely = open_slot_labels is defined and match.bracket and not match.confirmed_by
+      and data.readiness.filter_bucket != 'finished' and 2 - real|length - slot_labels|length == 1 %}
+  <div class='match-contestants gv-fixture-a'>
+    {%- if real %}{{ side_name(real[0]) }}{% else %}{{ empty_side(slot_labels[0] if slot_labels else none, bye and not real) }}{% endif -%}
+  </div>
+  {%- else %}
+  <div class='match-contestants'>
+    {%- for contestant in contestants %}
+      {%- if contestant.team_id %}{{ _('Team') }} {% endif %}{{ side_name(contestant) }}
+      {%- if not loop.last %} <strong>vs</strong> {% endif %}
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  <div class='match-score'>
+    {%- if gv_fixture and not contestants|rejectattr('score', 'none')|list %}
+      – : –
+    {%- else %}
+    {%- for contestant in contestants %}
+      {{ contestant.score if contestant.score is not none else '–' }}
+      {%- if not loop.last %} : {% endif %}
+    {%- endfor %}
+    {%- endif %}
+  </div>
+  {%- if gv_fixture %}
+  <div class='match-contestants gv-fixture-b'>
+    {%- if real|length > 1 %}{{ side_name(real[1]) }}
+    {%- else %}
+    {%- set at = 0 if real else 1 %}
+    {{- empty_side(slot_labels[at] if slot_labels|length > at else none, bye or lonely) }}
+    {%- endif -%}
+  </div>
+  {%- endif %}
+  <div class='match-list-status'>
+    {%- set readiness = data.readiness %}
+    {%- set bucket = readiness.filter_bucket %}
+    {%- set open_slot = gv_fixture and open_slot_labels is defined and match.bracket and not match.confirmed_by %}
+    {%- if open_slot and not real and not slot_labels %}
+    <span class='readiness-badge readiness-badge--done'>Entfällt</span>
+    {%- elif match.id in unplayed_match_ids|default([])
+        or (gv_fixture and not match.confirmed_by and readiness.outcome in ('cancelled', 'completed')) %}
+    <span class='readiness-badge readiness-badge--done'>Nicht gespielt</span>
+    {%- elif open_slot and real|length == 1 and not slot_labels and bucket != 'finished' %}
+    <span class='readiness-badge readiness-badge--done'>Freilos</span>
+    {%- elif bucket == 'finished' %}
+    <span class='readiness-badge readiness-badge--done'>
+      {{- 'Freilos' if readiness.outcome in ('defwin', 'bye')
+          else _('Confirmed') if readiness.outcome == 'confirmed'
+          else _('Completed') if readiness.outcome == 'completed'
+          else _('Cancelled') if readiness.outcome == 'cancelled'
+          else _('Finished') -}}
+    </span>
+    {%- elif bucket == 'no_readiness' %}
+    <span class='readiness-badge readiness-badge--ffa'>{{ _('Open (no readiness)') }}</span>
+    {%- elif bucket == 'both_ready' %}
+    <span class='readiness-badge readiness-badge--both'>{{ _('Both ready') }}</span>
+    {%- elif bucket == 'partially_ready' %}
+    <span class='readiness-badge readiness-badge--part'>{{ _('Partially ready') }}</span>
+    {%- if readiness.ready_sides[0].value == 'a' %}
+    <small class='readiness-badge__detail'>{{ _('Side A ready') }} · {{ _('Side B not ready') }}</small>
+    {%- else %}
+    <small class='readiness-badge__detail'>{{ _('Side B ready') }} · {{ _('Side A not ready') }}</small>
+    {%- endif %}
+    {%- elif bucket == 'not_ready' %}
+    <span class='readiness-badge readiness-badge--none'>{{ _('Not ready') }}</span>
+    {%- else %}
+    <span class='readiness-badge readiness-badge--wait'>{{ _('Waiting for opponent') }}</span>
+    {%- endif %}
+  </div>
+  {%- if gv_fixture %}
+  <svg aria-hidden="true" class="gv-i gv-fixture-go"><use href="#gv-i-next"/></svg>
+  {%- endif %}
+</div>

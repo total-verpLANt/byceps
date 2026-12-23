@@ -1,0 +1,99 @@
+{#- genial-verplant team page -#}
+<div class="gv-titlerow">
+  <h2>{{ team.name }}{% if team.tag %} <span class="gv-team-tag">[{{ team.tag }}]</span>{% endif %}</h2>
+  <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> {{ _('Teams') }}</a>
+</div>
+
+<div class="gv-st-split">
+  <section class="gv-panel">
+    <h3 class="gv-panel-title">Aufstellung</h3>
+    {%- if team_members %}
+    <ul class="gv-st-list">
+      {%- for member in team_members %}
+      {%- set _user = users_by_id.get(member.user_id) %}
+      {%- set seat_label = seats_by_user_id.get(member.user_id) %}
+      <li class="gv-st-row">
+        <span class="gv-st-name">
+          {%- if _user and not _user.deleted -%}
+            <a href="{{ url_for('user_profile.view', user_id=_user.id) }}" class="lt-hover-name-link">{{ _user.screen_name }}</a>
+          {%- elif _user %}{{ _user.screen_name }}
+          {%- else %}{{ member.user_id|string }}{% endif %}
+          {%- if member.user_id == team.captain_user_id %} <span class="gv-stamp gv-stamp--accent">{{ _('Captain') }}</span>{% endif %}
+          <small class="gv-st-sub">{{ _('Joined') }} {{ member.created_at|dateformat }}</small>
+        </span>
+        <b class="gv-st-value">{{ seat_label or '–' }}</b>
+        {%- if can_manage_team and member.user_id != team.captain_user_id %}
+        <form action="{{ url_for('.site_remove_member', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="inline">
+          <input type="hidden" name="user_id" value="{{ member.user_id }}">
+          <button type="submit" class="button is-compact secondary">{{ _('Remove') }}</button>
+        </form>
+        {%- endif %}
+      </li>
+      {%- endfor %}
+    </ul>
+    {%- else %}
+    <p class="dimmed">{{ _('No members in this team yet.') }}</p>
+    {%- endif %}
+  </section>
+
+  <section class="gv-panel">
+    <h3 class="gv-panel-title">Teamprofil</h3>
+    {%- if team.description %}
+    <p class="gv-prose">{{ team.description }}</p>
+    {%- endif %}
+    {%- if team.tag %}
+    <p>{{ _('Tag') }}: {{ team.tag }}</p>
+    {%- endif %}
+    <p>{{ team_members|length }}{% if tournament.max_players_in_team %} / {{ tournament.max_players_in_team }}{% endif %} Spieler</p>
+    <p class="gv-muted">{{ _('Created') }}: {{ team.created_at|dateformat }}</p>
+
+    {%- if can_join_team %}
+    <form action="{{ url_for('.join_team', team_id=team.id) }}" method="post" class="gv-team-join">
+      {%- if team.join_code %}
+      <label class="form-label" for="team_join_code">{{ _('Join code') }}</label>
+      <input class="form-control" type="password" name="join_code" id="team_join_code" size="20" maxlength="80" placeholder="{{ _('Join code required') }}" required>
+      {%- endif %}
+      <button type="submit" class="button color-primary">{{ _('Join team') }}</button>
+    </form>
+    {%- elif is_team_member %}
+    <p class="gv-muted">{{ _('You are a member of this team.') }}</p>
+    {%- endif %}
+
+    {%- set gv_follow = is_own_team_bracket|default(false) %}
+    {%- if can_leave_team or can_manage_team or gv_follow %}
+    <div class="gv-panel-actions">
+      {%- if gv_follow %}
+      <a class="gv-btn" href="{{ url_for('.bracket', tournament_id=tournament.id) }}#verfolgen">Mein Team verfolgen</a>
+      {%- endif %}
+      {%- if can_manage_team %}
+      <a class="gv-btn" href="{{ url_for('.update_team_form', tournament_id=tournament.id, team_id=team.id) }}">{{ _('Edit team') }}</a>
+      {%- endif %}
+      {%- if can_leave_team and not can_join_team %}
+      <form action="{{ url_for('.leave_team', team_id=team.id) }}" method="post">
+        <button type="submit" class="gv-btn">{{ _('Leave team') }}</button>
+      </form>
+      {%- endif %}
+    </div>
+    {%- endif %}
+
+    {%- if can_manage_team %}
+    <div class="team-management-ui">
+      <h4>{{ _('Transfer captain') }}</h4>
+      <form action="{{ url_for('.site_transfer_captain', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="gv-team-join">
+        <label class="form-label" for="new_captain">{{ _('New captain') }}</label>
+        <select class="form-control" id="new_captain" name="new_captain_id">
+          {%- for member in team_members %}
+          {%- if member.user_id != team.captain_user_id %}
+          {%- set _user = users_by_id.get(member.user_id) %}
+          <option value="{{ member.user_id }}">
+            {%- if _user %}{{ _user.screen_name }}{% else %}{{ member.user_id|string }}{% endif -%}
+          </option>
+          {%- endif %}
+          {%- endfor %}
+        </select>
+        <button type="submit" class="button color-warning">{{ _('Transfer') }}</button>
+      </form>
+    </div>
+    {%- endif %}
+  </section>
+</div>

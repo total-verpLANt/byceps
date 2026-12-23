@@ -181,6 +181,30 @@ def test_token_contrast(foreground, background, minimum):
     assert ratio >= minimum, f'{foreground} on {background}: {ratio:.2f}:1'
 
 
+@pytest.mark.parametrize('surface', SURFACES)
+@pytest.mark.parametrize('tone', range(8))
+def test_badge_tone_contrast(tone, surface):
+    css = (STYLE_PATH / 'gv-lan-tournament.css').read_text(encoding='utf-8')
+    tokens = _read_tokens() | dict(
+        re.findall(r'(--gv-tone-\d):\s*([^;]+);', css)
+    )
+    share = re.search(
+        r'color-mix\(in srgb, var\(--gv-tone\) (\d+)%, transparent\)', css
+    ).group(1)
+    name = f'var(--gv-tone-{tone})'
+
+    ratio = _contrast(
+        _resolve(tokens, name),
+        _resolve(
+            tokens,
+            f'color-mix(in srgb, {name} {share}%, var(--gv-{surface}))',
+        ),
+    )
+
+    assert f'.lt-badge[data-tone="{tone}"]' in css
+    assert ratio >= 3.0, f'tone {tone} on {surface}: {ratio:.2f}:1'
+
+
 def test_all_dashboard_colour_tokens_are_repointed():
     module_css = DASHBOARD_CSS_PATH.read_text(encoding='utf-8')
     site_css = (STYLE_PATH / 'gv-lan-orga.css').read_text(encoding='utf-8')

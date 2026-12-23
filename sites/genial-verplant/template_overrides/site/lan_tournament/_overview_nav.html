@@ -1,0 +1,70 @@
+{#- genial-verplant toolbar of the tournament lists -#}
+{%- set gv_mode_nav = overview_mode|default('all') %}
+{%- set category_filter_endpoint = '.my_tournaments' if gv_mode_nav == 'personal' else '.supervised_tournaments' if gv_mode_nav == 'supervised' else '.index' %}
+{%- macro gv_links() %}
+<nav class="gv-tnav" aria-label="{{ _('Tournaments') }}">
+  {%- if gv_mode_nav != 'all' %}
+  <a class="gv-box" href="{{ url_for('.index') }}">{{ _('All tournaments') }}</a>
+  {%- endif %}
+  {%- if g.user.authenticated %}
+    {%- if gv_mode_nav != 'personal' %}
+  <a class="gv-box" href="{{ url_for('.my_tournaments') }}">{{ _('My tournaments') }}</a>
+    {%- endif %}
+  <a class="gv-box" href="{{ url_for('.my_requests') }}">{{ _('My tournament requests') }}</a>
+  <a class="gv-box" href="{{ url_for('.propose_form') }}">{{ _('Propose a tournament') }}</a>
+    {%- if has_orga_assignments %}
+  <a class="gv-box" href="{{ url_for('.supervised_tournaments', assignment='mine') }}">{{ _('Tournaments I supervise') }}</a>
+    {%- endif %}
+    {%- if may_view_orga_dashboard|default(false) %}
+  <a class="gv-box" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}</a>
+    {%- endif %}
+  {%- endif %}
+</nav>
+{%- endmacro %}
+{%- if gv_mode_nav == 'supervised' %}
+<div class="tournament-overview-controls block">
+  <div class="tournament-overview-toolbar">
+    <nav class="button-row tournament-overview-nav" aria-label="{{ _('Tournaments') }}">
+      <a class="button is-outlined" href="{{ url_for('.index') }}">{{ _('All tournaments') }}</a>
+      <a class="button is-outlined" href="{{ url_for('.my_tournaments') }}">{{ _('My tournaments') }}</a>
+      {%- if has_orga_assignments %}
+      <a class="button color-primary" href="{{ url_for('.supervised_tournaments', assignment='mine') }}" aria-current="page">{{ _('Tournaments I supervise') }}</a>
+      {%- endif %}
+    </nav>
+    <div class="button-row tournament-overview-actions">
+      <a class="button is-outlined" href="{{ url_for('.my_requests') }}">{{ _('My tournament requests') }}</a>
+      <a class="button is-outlined" href="{{ url_for('.propose_form') }}">{{ _('Propose a tournament') }}</a>
+      {%- if may_view_orga_dashboard|default(false) %}
+      <a class="button color-primary" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}</a>
+      {%- endif %}
+    </div>
+  </div>
+  {%- set category_filter_dropdown = true %}
+  {% include 'lan_tournament/_category_filter.html' %}
+</div>
+{%- elif gv_mode_nav == 'personal' %}
+<div class="gv-toolbar">
+  <div class="gv-head">
+    <h2>{{ _('My tournaments') }}</h2>
+    {{ gv_links() }}
+  </div>
+  <details class="gv-more gv-filter"{% if category_filter %} open{% endif %}>
+    <summary>Filter</summary>
+    <div class="gv-head-tools" data-gv-tools></div>
+    {%- set category_filter_dropdown = false %}
+    {% include 'lan_tournament/_category_filter.html' %}
+  </details>
+</div>
+{%- else %}
+<div class="gv-toolbar">
+  <div class="gv-head">
+    <h2>{{ _('All tournaments') }}</h2>
+    <div class="gv-head-tools" data-gv-tools></div>
+  </div>
+  <div class="gv-tbar">
+    {%- set category_filter_dropdown = false %}
+    {% include 'lan_tournament/_category_filter.html' %}
+    {{ gv_links() }}
+  </div>
+</div>
+{%- endif %}

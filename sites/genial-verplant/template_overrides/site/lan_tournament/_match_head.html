@@ -1,0 +1,17 @@
+{%- from 'macros/misc.html' import render_tag %}
+{%- from 'macros/lan_tournament.html' import render_match_ref %}
+{%- set long_label = match_long_label|default(none) or match_label %}
+<div class="match-header gv-match-head">
+  <h1>{{ long_label or render_match_ref(match) }}</h1>
+  {%- if is_ffa %}
+  <span class="gv-match-badge{{ ' gv-match-badge--open' if not match.confirmed_by }}">
+    {{- 'Nicht gespielt' if is_unplayed|default(false) else _('Confirmed') if match.confirmed_by else 'Offen' }}</span>
+  <span class="gv-match-badge">{{ _('FFA') }}</span>
+  {%- endif %}
+  <div class="gv-match-actions">
+    <a class="gv-box" href="{{ url_for('.bracket' if has_bracket|default(false) else '.matches', tournament_id=tournament.id) }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> Zurück</a>
+    {%- if has_bracket|default(false) and own_entrant_id|default(none) %}
+    <a class="gv-box" href="{{ url_for('.bracket', tournament_id=tournament.id) }}#verfolgen">Mein Team verfolgen</a>
+    {%- endif %}
+  </div>
+</div>

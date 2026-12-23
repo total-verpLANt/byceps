@@ -1,0 +1,33 @@
+{#- genial-verplant summary panel of one tournament -#}
+{%- set gv_game_format = tournament.game_format.name if tournament.game_format else '' %}
+{%- set gv_knockout = tournament.elimination_mode and tournament.elimination_mode.name != 'NONE' %}
+{%- if not is_team_tournament %}
+  {%- set gv_size = '1v1' if gv_knockout and gv_game_format != 'FREE_FOR_ALL' else 'Solo' %}
+{%- elif tournament.max_players_in_team %}
+  {%- set gv_size = '%d vs. %d'|format(tournament.max_players_in_team, tournament.max_players_in_team) %}
+{%- else %}
+  {%- set gv_size = none %}
+{%- endif %}
+{%- set gv_heading = tournament.game or tournament.category.label %}
+<section class="gv-summary">
+  <div class="gv-summary-title">
+    {%- if tournament.image_url %}
+    <img src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
+    {%- endif %}
+    <div>
+      <h2>{{ gv_heading }}</h2>
+      <p>{{ [tournament.category.label if tournament.game else none, elimination_mode_label if gv_knockout else tournament.game_format.label if tournament.game_format else none, gv_size]|select|join(' · ') }}</p>
+    </div>
+  </div>
+  <div class="gv-summary-cap">
+    <small>{{ capacity_label }}</small>
+    <div>
+      <b>{{ capacity_count }}{% if capacity_max %} / {{ capacity_max }}{% endif %}</b>
+      {%- if capacity_max %}
+      {%- set gv_percent = [100 * capacity_count / capacity_max, 100]|min %}
+      <span class="gv-fill" aria-hidden="true"><i style="width: {{ gv_percent|round|int }}%"></i></span>
+      <span>{{ gv_percent|round|int }} %</span>
+      {%- endif %}
+    </div>
+  </div>
+</section>

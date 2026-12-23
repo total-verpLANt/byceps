@@ -1,0 +1,15 @@
+{#- The score hero is printed above the readiness panel; this slot holds the
+    result of a match that nobody can report any more. #}
+{%- set gv_unplayed = is_unplayed|default(false) %}
+{%- if not current_user_can_submit and (match.confirmed_by or gv_unplayed) %}
+{%- set gv_bye = match.confirmed_by and contestants|selectattr('team_id')|list|length + contestants|selectattr('participant_id')|list|length < 2 %}
+<section class="gv-result">
+  <h2 class="title">Ergebnis</h2>
+  <p>
+    {%- if gv_unplayed %}Diese Partie wurde nicht gespielt.
+    {%- elif gv_bye %}Freilos: Diese Partie wird nicht gespielt.
+    {%- else %}Ergebnis bestätigt. Bei einem Fehler bitte die Orga informieren.
+    {%- endif -%}
+  </p>
+</section>
+{%- endif %}
