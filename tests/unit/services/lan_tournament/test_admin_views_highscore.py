@@ -195,6 +195,21 @@ def _call_highscore_delete_all(app):
         return raw_fn(TOURNAMENT_ID_STR)
 
 
+@pytest.mark.parametrize(
+    'contestant_type', [ContestantType.SOLO, ContestantType.TEAM]
+)
+def test_empty_contestant_option_matches_other_forms(app, contestant_type):
+    from byceps.services.lan_tournament.blueprints.admin import views
+
+    form = MagicMock()
+    tournament = MagicMock(contestant_type=contestant_type)
+
+    with _patched_highscore_view():
+        views._populate_highscore_form_choices(form, tournament)
+
+    assert form.contestant.choices[0] == ('', '– select –')
+
+
 # ------------------------------------------------------------------ #
 # GET leaderboard renders
 # ------------------------------------------------------------------ #

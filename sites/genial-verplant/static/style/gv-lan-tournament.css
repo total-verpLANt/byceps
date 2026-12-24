@@ -1060,3 +1060,54 @@ body.gv-tour .gv-band .gv-band-title {
   margin: 0;
   font-size: 13px;
 }
+
+
+/* own check-in, inside "Meine Teilnahme" */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel .lt-checkin {
+  margin: 18px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--gv-line);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-checkin h3 {
+  margin: 0 0 8px;
+  color: var(--gv-ink);
+  font-family: var(--gv-heading);
+  font-size: 19px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel p.lt-checkin__state {
+  color: var(--gv-ink);
+  font-weight: 700;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel .lt-checkin p.dimmed {
+  font-size: 13px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-checkin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel .lt-checkin .gv-btn {
+  max-width: 100%;
+  white-space: normal;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-checked-mark {
+  color: var(--gv-ok);
+  font-weight: 700;
+}
+
+
+/* orga check-in panel */
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-orga-checkin .lt-orga-checkin__entry {
+  border-top-color: var(--gv-line);
+}

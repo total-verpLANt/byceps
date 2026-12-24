@@ -225,7 +225,7 @@ body {
 
 :where(.gv-bp-lan_tournament) .gv-copy .lt-match .lt-team.defwin {
   color: var(--gv-sub);
-  opacity: 0.6;
+  opacity: 0.75;
 }
 
 :where(.gv-bp-lan_tournament) .gv-copy .lt-team-content {

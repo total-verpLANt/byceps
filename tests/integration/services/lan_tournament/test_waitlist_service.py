@@ -27,6 +27,10 @@ from byceps.services.lan_tournament import (
     tournament_waitlist_service,
 )
 from byceps.services.lan_tournament.models import TournamentStatus
+from byceps.services.lan_tournament.models.tournament_details import (
+    CheckinMode,
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.waitlist_entry import (
     WaitlistCloseReason,
 )
@@ -977,3 +981,51 @@ def test_resume_does_not_expire_open_entries(ticketed_user):
 
     assert _entry_state(tournament, waiting) == 'open'
     assert _audit(tournament, 'participant-waitlist-expired') == []
+
+
+@pytest.mark.parametrize(
+    ('opens_at', 'reminded'),
+    [(datetime(2020, 1, 1), True), (None, False)],
+    ids=['open-window', 'no-start-time'],
+)
+def test_leave_during_the_checkin_reminds_the_promoted_player(
+    ticketed_user, sent_mails, monkeypatch, opens_at, reminded
+):
+    reminders = []
+
+    def remind(tournament_id, user_ids):
+        committed = all(
+            _committed_participant_count(tournament_id, i) == 1
+            for i in user_ids
+        )
+        reminders.append(
+            (list(user_ids), committed, len(_mails(sent_mails, 'promoted')))
+        )
+
+    monkeypatch.setattr(
+        tournament_notification_service,
+        'send_checkin_reminder_emails',
+        remind,
+    )
+    result = tournament_service.create_tournament(
+        PARTY_ID,
+        f'Waitlist Service {uuid4().hex[:8]}',
+        max_players=1,
+        details=TournamentDetails(
+            checkin_mode=CheckinMode.EVERYONE,
+            checkin_opens_at=opens_at,
+            reminders=True,
+        ),
+    )
+    assert result.is_ok(), result.unwrap_err()
+    tournament, _ = result.unwrap()
+    _set_status(tournament, S.REGISTRATION_OPEN)
+    first, second = ticketed_user(), ticketed_user()
+    participant = _join(tournament, first)
+    _wait(tournament, second)
+
+    _leave(tournament, participant)
+
+    assert len(_mails(sent_mails, 'promoted')) == 1
+    # After the commit and after the promotion mail.
+    assert reminders == ([([second.id], True, 1)] if reminded else [])

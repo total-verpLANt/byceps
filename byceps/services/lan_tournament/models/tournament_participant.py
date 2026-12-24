@@ -24,3 +24,5 @@ class TournamentParticipant:
     coin_overbooked_at: datetime | None = None
     coin_overbooked_by: UserID | None = None
     coin_overbook_reason: str | None = None
+    checked_in_at: datetime | None = None
+    checked_in_by: UserID | None = None

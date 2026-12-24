@@ -12,7 +12,7 @@
   <p id="{{ id }}-title"><strong>{{ render_icon('warning') }} {{ _('Coin overbooking') }}</strong></p>
   {%- if rows %}
   <p>{{ _('This action can leave a participant with more coins bound than they own. Check the balances and confirm the overbooking only if it is intended.') }}</p>
-  <div style="overflow-x: auto;">
+  <div class="lt-table-scroll" style="overflow-x: auto;">
     <table class="itemlist is-vcentered is-wide">
       <thead>
         <tr>
@@ -32,8 +32,8 @@
           <td>
             {%- if row.balance.free < 0 %}<span class="tag is-danger">{{ row.balance.free }}</span>{% else %}{{ row.balance.free }}{% endif -%}
           </td>
-          <td>
-            {%- for binding in row.balance.bindings %}{{ binding.tournament_name }} ({{ binding.cost }}){% if not loop.last %}, {% endif %}{% else %}<span class="dimmed">&ndash;</span>{% endfor -%}
+          <td class="lt-bindings">
+            {%- for binding in row.balance.bindings|selectattr('cost') %}{{ binding.tournament_name }} ({{ binding.cost }}){% if not loop.last %}, {% endif %}{% else %}<span class="dimmed">&ndash;</span>{% endfor -%}
           </td>
         </tr>
         {%- endfor %}

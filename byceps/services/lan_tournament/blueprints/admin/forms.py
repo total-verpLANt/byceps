@@ -228,7 +228,7 @@ class _BaseForm(LocalizedForm):
     # is not on the page.
     has_bracket_reset = BooleanField()
     category = SelectField(
-        lazy_gettext('Tournament category'),
+        lazy_gettext('Category'),
         validators=[
             InputRequired(
                 message=lazy_gettext('Please choose a valid tournament category.')

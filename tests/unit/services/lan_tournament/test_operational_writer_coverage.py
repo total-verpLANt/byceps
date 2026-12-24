@@ -219,6 +219,7 @@ WRITER_KINDS = {
         'remove_team_from_participants_flush', 'soft_delete_participants_by_ids',
         'soft_delete_team_flush', 'reactivate_participant',
         'rebind_live_participations_flush', 'set_participant_coin_overbooked_flush',
+        'set_checked_in_flush',
     },
     # Leaderboard submissions and the audit purge touch no match.
     'unrelated': {
@@ -436,6 +437,8 @@ NO_TIMING = {
     ('tournament_template_service.py', 'delete_template'): 'editor templates, no tournament row and no match',
     ('tournament_draft_service.py', 'save_draft'): 'editor drafts, no tournament row and no match',
     ('tournament_draft_service.py', 'delete_draft'): 'editor drafts, no tournament row and no match',
+    ('tournament_checkin_service.py', '_store'): 'the check-in is no match fact',
+    ('tournament_schedule_service.py', '_close'): 'closes a planned action; status changes go through change_status',
 }
 # fmt: on
 

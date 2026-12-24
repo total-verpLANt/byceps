@@ -276,6 +276,21 @@ def check_team_creation(
     )
 
 
+def _check_player_signup(
+    tournament: Tournament, user_id: UserID
+) -> Result[None, str]:
+    """Apply the sign-up rules to a player's own action, under the lock."""
+    # Function-local: keeps the module's import list free of the helpers.
+    from . import tournament_participant_service
+
+    if not tournament_participant_service.is_registration_open(tournament):
+        return Err('Registration is not open.')
+
+    return tournament_participant_service.check_onsite_signup(
+        tournament, user_id
+    )
+
+
 @_rollback_roster_on_failure
 def create_team(
     tournament_id: TournamentID,
@@ -286,10 +301,24 @@ def create_team(
     description: str | None = None,
     image_url: str | None = None,
     join_code: str | None = None,
+    by_player: bool = False,
 ) -> Result[tuple[TournamentTeam, TeamCreatedEvent], str]:
-    """Create a team in a tournament."""
+    """Create a team in a tournament.
+
+    `by_player` applies the sign-up rules; orgas are not limited by them.
+    """
+    if by_player:
+        from . import tournament_participant_service
+
+        tournament_participant_service.run_due_actions(tournament_id)
+
     # Use SELECT FOR UPDATE to prevent race conditions
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
+
+    if by_player:
+        allowed = _check_player_signup(tournament, captain_user_id)
+        if allowed.is_err():
+            return Err(allowed.unwrap_err())
 
     validated = _validate_new_team(
         tournament, name, tag, image_url, captain_user_id
@@ -788,8 +817,22 @@ def join_team(
     participant_id: TournamentParticipantID,
     team_id: TournamentTeamID,
     join_code: str | None = None,
+    *,
+    by_player: bool = False,
 ) -> Result[TeamMemberJoinedEvent, str]:
-    """Add a participant to a team."""
+    """Add a participant to a team.
+
+    `by_player` applies the sign-up rules; orgas are not limited by them.
+    """
+    if by_player:
+        from . import tournament_participant_service
+
+        unlocked = tournament_repository.find_team(team_id)
+        if unlocked is not None:
+            tournament_participant_service.run_due_actions(
+                unlocked.tournament_id
+            )
+
     team = _find_locked_team(team_id)
     if team is None:
         return Err('Unknown team.')
@@ -814,6 +857,11 @@ def join_team(
 
     # Get tournament to check team capacity limits (with lock)
     tournament = tournament_repository.get_tournament(team.tournament_id, fresh=True)
+
+    if by_player:
+        allowed = _check_player_signup(tournament, participant.user_id)
+        if allowed.is_err():
+            return Err(allowed.unwrap_err())
 
     # Check team capacity if max_players_in_team is set
     if tournament.max_players_in_team is not None:

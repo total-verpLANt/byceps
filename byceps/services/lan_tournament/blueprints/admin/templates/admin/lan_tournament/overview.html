@@ -7,6 +7,7 @@
 {% set page_title = [_('Overview'), _('LAN Tournaments'), party.title] %}
 
 {% block head %}
+{{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/admin_dashboard.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_category_filter.css') }}">
   <style>
@@ -119,66 +120,68 @@
   {%- if category_tournaments %}
   <section class="block" data-tournament-category="{{ category.value }}" data-tournament-count="{{ category_tournaments|length }}"{% if category_filter and category != category_filter %} hidden{% endif %}>
   <h3>{{ category.label }} {{ render_extra_in_heading(category_tournaments|length) }}</h3>
-  <table class="itemlist is-vcentered is-wide">
-    <thead>
-      <tr>
-        <th>{{ _('Name') }}</th>
-        <th>{{ _('Game') }}</th>
-        <th>{{ _('Status') }}</th>
-        <th class="centered">{{ _('Participants') }}</th>
-        <th>{{ _('Start') }}</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-    {%- for tournament in category_tournaments %}
-      <tr>
-        <td>
-          <a href="{{ url_for('.view', tournament_id=tournament.id) }}" class="disguised">
-            <strong>{{ tournament.name }}</strong>
-          </a>
-        </td>
-        <td>{{ tournament.game|default('', true) }}</td>
-        <td>
-          {%- if tournament.tournament_status %}
-            {%- if tournament.tournament_status.name == 'DRAFT' %}
-              {{ render_tag(_('Draft'), class='color-disabled') }}
-            {%- elif tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
-              {{ render_tag(_('Registration open'), class='color-info') }}
-            {%- elif tournament.tournament_status.name == 'REGISTRATION_CLOSED' %}
-              {{ render_tag(_('Registration closed'), class='color-warning') }}
-            {%- elif tournament.tournament_status.name == 'ONGOING' %}
-              {{ render_tag(_('Ongoing'), class='color-success') }}
-            {%- elif tournament.tournament_status.name == 'PAUSED' %}
-              {{ render_tag(_('Paused'), class='color-warning') }}
-            {%- elif tournament.tournament_status.name == 'COMPLETED' %}
-              {{ render_tag(_('Completed'), class='color-success') }}
-            {%- elif tournament.tournament_status.name == 'CANCELLED' %}
-              {{ render_tag(_('Cancelled'), class='color-danger') }}
+  <div class="lt-table-scroll">
+    <table class="itemlist is-vcentered is-wide">
+      <thead>
+        <tr>
+          <th>{{ _('Name') }}</th>
+          <th>{{ _('Game') }}</th>
+          <th>{{ _('Status') }}</th>
+          <th class="centered">{{ _('Participants') }}</th>
+          <th>{{ _('Start') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {%- for tournament in category_tournaments %}
+        <tr>
+          <td>
+            <a href="{{ url_for('.view', tournament_id=tournament.id) }}" class="disguised">
+              <strong>{{ tournament.name }}</strong>
+            </a>
+          </td>
+          <td>{{ tournament.game|default('', true) }}</td>
+          <td>
+            {%- if tournament.tournament_status %}
+              {%- if tournament.tournament_status.name == 'DRAFT' %}
+                {{ render_tag(_('Draft'), class='color-disabled') }}
+              {%- elif tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
+                {{ render_tag(_('Registration open'), class='color-info') }}
+              {%- elif tournament.tournament_status.name == 'REGISTRATION_CLOSED' %}
+                {{ render_tag(_('Registration closed'), class='color-warning') }}
+              {%- elif tournament.tournament_status.name == 'ONGOING' %}
+                {{ render_tag(_('Ongoing'), class='color-success') }}
+              {%- elif tournament.tournament_status.name == 'PAUSED' %}
+                {{ render_tag(_('Paused'), class='color-warning') }}
+              {%- elif tournament.tournament_status.name == 'COMPLETED' %}
+                {{ render_tag(_('Completed'), class='color-success') }}
+              {%- elif tournament.tournament_status.name == 'CANCELLED' %}
+                {{ render_tag(_('Cancelled'), class='color-danger') }}
+              {%- endif %}
             {%- endif %}
-          {%- endif %}
-        </td>
-        <td class="centered">
-          {%- set count = participant_counts.get(tournament.id, 0) %}
-          {%- if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
-            {%- set cap = tournament.max_teams %}
-          {%- else %}
-            {%- set cap = tournament.max_players %}
-          {%- endif %}
-          {{ count }}{% if cap %} / {{ cap }}{% endif %}
-        </td>
-        <td>
-          {%- if tournament.start_time %}
-            {{ tournament.start_time|dateformat }}, {{ tournament.start_time|timeformat('short') }}
-          {%- endif %}
-        </td>
-        <td>
-          <a href="{{ url_for('.view', tournament_id=tournament.id) }}" class="button button--compact" title="{{ _('View') }}">{{ render_icon('view') }}</a>
-        </td>
-      </tr>
-    {%- endfor %}
-    </tbody>
-  </table>
+          </td>
+          <td class="centered">
+            {%- set count = participant_counts.get(tournament.id, 0) %}
+            {%- if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
+              {%- set cap = tournament.max_teams %}
+            {%- else %}
+              {%- set cap = tournament.max_players %}
+            {%- endif %}
+            {{ count }}{% if cap %} / {{ cap }}{% endif %}
+          </td>
+          <td>
+            {%- if tournament.start_time %}
+              {{ tournament.start_time|dateformat }}, {{ tournament.start_time|timeformat('short') }}
+            {%- endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('.view', tournament_id=tournament.id) }}" class="button button--compact" title="{{ _('View') }}">{{ render_icon('view') }}</a>
+          </td>
+        </tr>
+      {%- endfor %}
+      </tbody>
+    </table>
+  </div>
   </section>
   {%- endif %}
   {%- endfor %}

@@ -18,7 +18,7 @@
 <div class="box block lt-orga-panel">
   <h2 class="title">{{ _('Orga Actions') }}</h2>
   <div class="button-row">
-    {%- if not (tournament.game_format is defined and tournament.game_format.name == 'HIGHSCORE') %}
+    {%- if not (tournament.game_format is defined and tournament.game_format and tournament.game_format.name == 'HIGHSCORE') %}
     <a class="button" href="{{ url_for('.orga_seeding', tournament_id=tournament.id) }}">{{ render_icon('clipboard') }} {{ _('Open seeding') }}</a>
     {%- endif %}
     {%- if (tournament.has_playoffs is defined and tournament.has_playoffs) or winner_tie %}
@@ -118,6 +118,46 @@
   {%- endif %}
 </div>
 {%- endif %}
+{%- endif %}
+{% endmacro %}
+
+
+{% macro render_orga_checkin_panel(tournament, checkin_panel=none, checkin_open=false) %}
+{%- if checkin_panel %}
+<div class="box block lt-orga-panel lt-orga-checkin" id="orga-checkin">
+  <h2 class="title">{{ _('Check-in') }}</h2>
+  <p class="dimmed">{{ _('%(count)s of %(total)s checked in', count=checkin_panel|sum(attribute='checked'), total=checkin_panel|map(attribute='participant_ids')|map('length')|sum) }}</p>
+  <details{% if checkin_open %} open{% endif %}>
+    <summary>{{ _('Manage check-in') }}</summary>
+    {%- for row in checkin_panel %}
+    {%- set _total = row.participant_ids|length %}
+    <form method="post" action="{{ url_for('.orga_check_in', tournament_id=tournament.id) }}" class="lt-orga-checkin__entry">
+      {%- for participant_id in row.participant_ids %}
+      <input type="hidden" name="participant_id" value="{{ participant_id }}">
+      {%- endfor %}
+      <p class="lt-orga-checkin__who">
+        <strong>{{ row.name }}</strong>
+        <span class="dimmed">
+          {%- if row.checked == _total %}{{ _('Checked in') }}
+          {%- elif not row.checked %}{{ _('Not checked in') }}
+          {%- else %}{{ _('%(checked)s of %(total)s', checked=row.checked, total=_total) }}
+          {%- if row.counts %}, {{ _('Checked in') }}{% endif %}
+          {%- endif -%}
+        </span>
+      </p>
+      <div class="button-row is-compact">
+        {%- if row.checked < _total %}
+        <button type="submit" class="button is-compact color-success" name="checked_in" value="1" aria-label="{{ _('Check in %(name)s', name=row.name) }}">{{ render_icon('success') }} {{ _('Check in') }}</button>
+        {%- endif %}
+        {%- if row.checked %}
+        <button type="submit" class="button is-compact color-warning" name="checked_in" value="0" aria-label="{{ _('Undo check-in of %(name)s', name=row.name) }}"
+                onclick="return confirm('{{ _('Undo this check-in?') }}');">{{ render_icon('warning') }} {{ _('Undo check-in') }}</button>
+        {%- endif %}
+      </div>
+    </form>
+    {%- endfor %}
+  </details>
+</div>
 {%- endif %}
 {% endmacro %}
 

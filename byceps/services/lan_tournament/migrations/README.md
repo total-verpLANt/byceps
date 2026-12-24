@@ -1078,6 +1078,53 @@ Deployment requires human approval: apply 031 (and any rollback) on the target
 database yourself, after a backup. It is a schema change; the application
 does not apply it.
 
+### 032_add_schedule_and_checkin.sql
+
+Adds the storage of the planned sign-up and check-in actions and of the
+tournament check-in.
+
+`lan_tournament_scheduled_actions` (`id`, `tournament_id`, `kind`, `due_at`,
+`done_at`, `outcome`) holds one open action per tournament and kind
+(`uq_lan_tournament_scheduled_actions_open`, partial on `done_at IS NULL`).
+`done_at` and `outcome` are set together. Unlike the convention above, the
+foreign key to `lan_tournaments` is `ON DELETE CASCADE`: the rows are only a
+plan and go with their tournament.
+
+`lan_tournament_participants` gets the nullable columns `checked_in_at` and
+`checked_in_by` (a user). Both are NULL or both are set
+(`ck_lan_tournament_participants_checked_in`). Existing rows stay NULL.
+
+The script is idempotent and `dbmodels/` names every constraint and index the
+same, so `create_all()` already builds the objects on a fresh schema. Apply
+after 031 and before the code that selects the check-in columns is deployed.
+
+**Deploy order:**
+
+1. Back up the database.
+2. Apply 032.
+3. Before the new code goes live, check the stored tournaments with open or
+   closed registration. Late sign-up, "on-site only" and the check-in mode act
+   at once after the deploy, without a save.
+4. Before the new code goes live, run `SHOW timezone;` as the application's
+   database user. If it is not UTC, sign-up times stored before are shifted.
+   Look at them first: the no-show removal compares them with the end of the
+   check-in.
+5. Deploy the new code.
+6. Restart the application and the worker together. An old worker cannot run
+   the jobs that the new application queues.
+7. Run the mail setup of each brand again, at once. A reminder that is due
+   before that is recorded as done but sends no mail.
+8. Save each tournament with future times once. Only a save plans the actions;
+   the admin page of such a tournament shows a notice until then.
+
+**Rollback:** `rollback_032.sql` drops the table, the two columns and their
+constraints. Every planned action and check-in is lost. Run the rollback only
+after the application no longer reads the columns.
+
+Deployment requires human approval: apply 032 (and any rollback) on the target
+database yourself, after a backup. It is a schema change; the application
+does not apply it.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:

@@ -69,6 +69,7 @@ from byceps.util.views import (
 
 from byceps.services.lan_tournament import (
     editor_values,
+    tournament_checkin_service,
     tournament_coin_repository,
     tournament_coin_service,
     tournament_config_document,
@@ -94,6 +95,8 @@ from byceps.services.lan_tournament import (
     tournament_request_repository,
     tournament_request_service,
     tournament_restart_service,
+    tournament_schedule_domain_service,
+    tournament_schedule_service,
     tournament_score_service,
     tournament_seeding_service,
     tournament_service,
@@ -212,6 +215,8 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_match_readiness_projections,
     build_request_refusal,
     build_round_robin_standings,
+    build_scheduled_action_rows,
+    build_unplanned_action_names,
     build_seat_lookup,
     build_team_members_lookup,
     compute_feed_counts,
@@ -226,6 +231,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     ffa_grand_final_refusal,
     ffa_phase,
     group_tournaments_by_category,
+    is_entry_checked_in,
     is_walkover_match,
     match_filter_options,
     match_uses_placements,
@@ -357,6 +363,12 @@ from .forms import (
 blueprint = create_blueprint('lan_tournament_admin', __name__)
 
 logger = logging.getLogger(__name__)
+
+
+@blueprint.before_request
+def repair_schedule_queue() -> None:
+    """Notice lost jobs of planned actions."""
+    tournament_schedule_service.repair_queue()
 
 MAX_ORGA_NAMES = 10
 
@@ -558,6 +570,7 @@ def _list_pane_context(tournament: Tournament) -> dict[str, Any]:
     return {
         'tournament': tournament,
         'row': row,
+        'check_in_count': _check_in_count(tournament),
         'orga_names': [
             orga.user.screen_name
             for orga in tournament_orga_service.get_public_orgas_for_tournament(
@@ -581,6 +594,60 @@ def _list_pane_context(tournament: Tournament) -> dict[str, Any]:
     }
 
 
+def _is_team_entry_list(tournament: Tournament) -> bool:
+    return (
+        tournament_domain_service.derive_contestant_type(
+            tournament.contestant_type,
+            tournament.max_players_in_team,
+            tournament.min_players_in_team,
+        )
+        == ContestantType.TEAM
+    )
+
+
+def _check_in_count(tournament: Tournament) -> tuple[int, int] | None:
+    """Return how many list entries are checked in, and of how many."""
+    if not tournament_schedule_domain_service.has_checkin(tournament):
+        return None
+
+    is_team = _is_team_entry_list(tournament)
+    participants = (
+        tournament_participant_service.get_participants_for_tournament(
+            tournament.id
+        )
+    )
+    states = []
+    if is_team:
+        states = [
+            is_entry_checked_in(
+                tournament,
+                [p for p in participants if p.team_id == team.id],
+                is_team=True,
+            )
+            for team in tournament_team_service.get_teams_for_tournament(
+                tournament.id
+            )
+        ]
+        participants = [p for p in participants if p.team_id is None]
+    states += [
+        is_entry_checked_in(tournament, [p], is_team=False)
+        for p in participants
+    ]
+    return sum(states), len(states)
+
+
+def _may_check_in(tournament: Tournament) -> bool:
+    return (
+        g.user.has_permission('lan_tournament.administrate')
+        and tournament_schedule_domain_service.has_checkin(tournament)
+        and tournament.tournament_status
+        in (
+            TournamentStatus.REGISTRATION_OPEN,
+            TournamentStatus.REGISTRATION_CLOSED,
+        )
+    )
+
+
 @blueprint.get('/tournaments/<tournament_id>/participation')
 @permission_required('lan_tournament.view')
 def participation(tournament_id):
@@ -599,14 +666,8 @@ def participation(tournament_id):
 
 def _participation_context(tournament: Tournament) -> dict[str, Any]:
     """Return what `_list_participation.html` shows about one tournament."""
-    is_team = (
-        tournament_domain_service.derive_contestant_type(
-            tournament.contestant_type,
-            tournament.max_players_in_team,
-            tournament.min_players_in_team,
-        )
-        == ContestantType.TEAM
-    )
+    is_team = _is_team_entry_list(tournament)
+    has_checkin = tournament_schedule_domain_service.has_checkin(tournament)
     participants = (
         tournament_participant_service.get_participants_for_tournament(
             tournament.id
@@ -660,6 +721,14 @@ def _participation_context(tournament: Tournament) -> dict[str, Any]:
             ),
             'out': out_states.get(str(entry_id), OutReason.NOT_OUT)
             is not OutReason.NOT_OUT,
+            'participant_ids': [str(p.id) for p in members],
+            'checked_in': has_checkin
+            and is_entry_checked_in(
+                tournament, members, is_team=kind == 'team'
+            ),
+            'checked_in_members': sum(
+                p.checked_in_at is not None for p in members
+            ),
         }
 
     entries = []
@@ -691,6 +760,9 @@ def _participation_context(tournament: Tournament) -> dict[str, Any]:
         'waitlist': [name(e.user_id) for e in waitlist],
         'coins_enabled': coins_enabled,
         'may_write': may_write,
+        'has_checkin': has_checkin,
+        'checked_in_count': sum(e['checked_in'] for e in entries + loose),
+        'may_check_in': _may_check_in(tournament),
         'may_delete_team': may_write
         and g.user.has_permission('lan_tournament.delete'),
         'may_add': may_write
@@ -716,6 +788,46 @@ def _redirect_to_participation(tournament: Tournament):
         party_id=tournament.party_id,
         selected=tournament.id,
         participation=1,
+    )
+
+
+@blueprint.post('/tournaments/<tournament_id>/check-in')
+@permission_required('lan_tournament.administrate')
+def check_in(tournament_id):
+    """Set or clear the check-in of the named participants."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    # A check box sends its value only while it is ticked.
+    value = request.form.get('checked_in', '0')
+    if value not in ('0', '1'):
+        abort(400)
+    try:
+        participant_ids = [
+            TournamentParticipantID(UUID(raw))
+            for raw in request.form.getlist('participant_id')
+        ]
+    except ValueError:
+        abort(400)
+    if not participant_ids:
+        abort(400)
+
+    match tournament_checkin_service.set_by_orga(
+        tournament.id, participant_ids, value == '1', g.user.id
+    ):
+        case Ok(_):
+            flash_success(gettext('The check-in has been saved.'))
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not save the check-in: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    if _from_participation_dialog():
+        return _redirect_to_participation(tournament)
+    return redirect_to(
+        '.participants_for_tournament', tournament_id=tournament.id
     )
 
 
@@ -927,9 +1039,12 @@ def view(tournament_id):
         and g.user.has_permission('lan_tournament.administrate')
     ):
         coin_stake = _coin_stake(
-            party.id,
+            tournament,
             lambda: {'reopen': {p.user_id for p in _coin_roster(tournament)}},
         )
+
+    scheduled_actions = tournament_schedule_service.get_actions(tournament.id)
+    now = datetime.now(UTC)
 
     return {
         'party': party,
@@ -946,6 +1061,12 @@ def view(tournament_id):
         'requires_bracket': tournament.game_format.requires_bracket_generation if tournament.game_format else False,
         'start_gate': gate,
         'layout_changed': layout_changed,
+        'scheduled_actions': build_scheduled_action_rows(
+            tournament, scheduled_actions, now
+        ),
+        'unplanned_action_names': build_unplanned_action_names(
+            tournament, scheduled_actions, now
+        ),
         **_coin_context(coin_stake),
         'can_delete': tournament_service.can_delete_tournament(tournament),
         'is_team_tournament': is_team_tournament,
@@ -4528,7 +4649,7 @@ def seeding(tournament_id):
             pass
 
     coin_stake = (
-        _coin_stake(party.id, lambda: _left_out_boxes(tournament))
+        _coin_stake(tournament, lambda: _left_out_boxes(tournament))
         if target == tournament_seeding_service.PLAYOFF_TARGET
         else None
     )
@@ -4679,7 +4800,7 @@ def qualification(tournament_id):
         'qualification': payload,
         **_coin_context(
             _coin_stake(
-                party.id,
+                tournament,
                 lambda: {
                     **_withdraw_boxes(tournament, payload['decisions']),
                     **_left_out_boxes(tournament),
@@ -4998,7 +5119,7 @@ def teams_for_tournament(tournament_id, coin_team_id=None):
     coin_stake = None
     if g.user.has_permission('lan_tournament.administrate'):
         coin_stake = _coin_stake(
-            party.id, lambda: _delete_team_boxes(tournament, teams)
+            tournament, lambda: _delete_team_boxes(tournament, teams)
         )
 
     return {
@@ -5059,7 +5180,7 @@ def view_team(team_id, erroneous_form=None, coin_member_user_id=None):
     added_user = getattr(add_member_form, 'user', None)
     coin_stake = (
         _coin_stake(
-            party.id,
+            tournament,
             lambda: {
                 'add': [added_user.id] if added_user is not None else [],
                 **(
@@ -5459,7 +5580,7 @@ def create_team_form(tournament_id, erroneous_form=None):
     captain = getattr(form, 'captain_user', None)
     coin_stake = (
         _coin_stake(
-            party.id,
+            tournament,
             lambda: {
                 'restart': {p.user_id for p in _coin_roster(tournament)}
                 | ({captain.id} if captain is not None else set())
@@ -5773,12 +5894,16 @@ def participants_for_tournament(
         else None
     )
     coin_stake = (
-        _coin_stake(party.id, lambda: _removal_boxes(tournament, coin_box))
+        _coin_stake(tournament, lambda: _removal_boxes(tournament, coin_box))
         if coin_box is not None
         else None
     )
 
     return {
+        'has_checkin': tournament_schedule_domain_service.has_checkin(
+            tournament
+        ),
+        'may_check_in': _may_check_in(tournament),
         'party': party,
         'tournament': tournament,
         'participants': participants,
@@ -5818,7 +5943,7 @@ def add_participant_form(tournament_id, erroneous_form=None):
         'form': form,
         **_coin_context(
             _coin_stake(
-                party.id,
+                tournament,
                 lambda: {
                     'add': [added_user.id] if added_user is not None else []
                 },
@@ -6897,14 +7022,33 @@ def _coin_ack(party_id: PartyID) -> _CoinAck:
     )
 
 
-def _coin_stake(party_id: PartyID, collect) -> dict[str, list[dict]] | None:
+def _may_bind_coins(tournament: Tournament) -> bool:
+    """Tell if an action on the tournament can bind coins.
+
+    A sign-up keeps its cost when the tournament becomes free.
+    """
+    return tournament.coin_cost > 0 or any(
+        p.coin_cost_bound > 0
+        for p in tournament_repository.get_participants_for_tournament(
+            tournament.id, include_removed=True
+        )
+    )
+
+
+def _coin_stake(
+    tournament: Tournament, collect
+) -> dict[str, list[dict]] | None:
     """Return the balances behind each acknowledgement box of a page.
 
     `collect` maps a box key to the users that box puts at stake. It runs
-    only while the party runs coins; without coins the result is `None`
-    and no box renders. A key without users still renders its box.
+    only if the party runs coins and the tournament can bind some; else
+    the result is `None` and no box renders. A key without users still
+    renders its box.
     """
-    if not tournament_coin_service.is_enabled(party_id):
+    party_id = tournament.party_id
+    if not tournament_coin_service.is_enabled(party_id) or not _may_bind_coins(
+        tournament
+    ):
         return None
 
     user_ids_by_box = collect()
@@ -7728,7 +7872,7 @@ def view_match(match_id):
         'lan_tournament.administrate'
     ):
         coin_stake = _coin_stake(
-            party.id,
+            tournament,
             lambda: _retraction_boxes(
                 tournament,
                 [contestants, *downstream_contestants_by_match_id.values()],
@@ -7988,7 +8132,7 @@ def _ffa_cut_tie_context(tournament):
         'js_strings': qualification_js_strings(),
         **_coin_context(
             _coin_stake(
-                tournament.party_id,
+                tournament,
                 lambda: _withdraw_boxes(tournament, cut_ties),
             )
             if cut_ties
@@ -8209,7 +8353,7 @@ def _populate_highscore_form_choices(
         )
         teams_by_id = {t.id: t for t in teams}
         form.contestant.choices = [
-            ('', gettext('-- select --')),
+            ('', gettext('– select –')),
         ] + [(str(t.id), t.name) for t in teams]
     else:
         participants_by_id = {
@@ -8218,7 +8362,7 @@ def _populate_highscore_form_choices(
             if p.user_id in users_by_id and p.removed_at is None
         }
         form.contestant.choices = [
-            ('', gettext('-- select --')),
+            ('', gettext('– select –')),
         ] + [
             (
                 str(p.id),

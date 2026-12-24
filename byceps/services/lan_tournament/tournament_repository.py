@@ -951,7 +951,7 @@ def create_participant(
         participant.id,
         participant.user_id,
         participant.tournament_id,
-        participant.created_at,
+        _naive_utc(participant.created_at),
         substitute_player=participant.substitute_player,
         team_id=participant.team_id,
         coin_cost_bound=participant.coin_cost_bound,
@@ -971,11 +971,18 @@ def update_participant(participant: TournamentParticipant) -> None:
 
 
 def update_participant_flush(participant: TournamentParticipant) -> None:
-    """Update membership; caller owns commit."""
+    """Update membership; caller owns commit.
+
+    A change of team clears the check-in.
+    """
     db_participant = db.session.get(DbTournamentParticipant, participant.id)
     if db_participant is None:
         raise ValueError(f'Unknown participant ID "{participant.id}"')
 
+    # IDs may arrive as strings.
+    if str(db_participant.team_id) != str(participant.team_id):
+        db_participant.checked_in_at = None
+        db_participant.checked_in_by = None
     db_participant.substitute_player = participant.substitute_player
     db_participant.team_id = participant.team_id
 
@@ -1226,6 +1233,7 @@ def reactivate_participant(
 
     `coin_cost_bound` of `None` keeps the stored snapshot. A stale
     overbook marker is reset unless `clear_coin_overbook` is `False`.
+    The check-in is always reset.
     """
     db_participant = db.session.get(DbTournamentParticipant, participant_id)
     if db_participant is None:
@@ -1234,13 +1242,32 @@ def reactivate_participant(
     db_participant.removed_at = None
     db_participant.substitute_player = substitute_player
     db_participant.team_id = team_id
-    db_participant.created_at = created_at
+    db_participant.created_at = _naive_utc(created_at)
     if coin_cost_bound is not None:
         db_participant.coin_cost_bound = coin_cost_bound
     if clear_coin_overbook:
         db_participant.coin_overbooked_at = None
         db_participant.coin_overbooked_by = None
         db_participant.coin_overbook_reason = None
+    db_participant.checked_in_at = None
+    db_participant.checked_in_by = None
+    db.session.flush()
+
+
+def set_checked_in_flush(
+    participant_ids: Collection[TournamentParticipantID],
+    *,
+    at: datetime | None,
+    by: UserID | None,
+) -> None:
+    """Set or clear (both `None`) the check-in; caller owns commit."""
+    if not participant_ids:
+        return
+    db.session.execute(
+        update(DbTournamentParticipant)
+        .where(DbTournamentParticipant.id.in_(participant_ids))
+        .values(checked_in_at=at, checked_in_by=by)
+    )
     db.session.flush()
 
 
@@ -1568,6 +1595,8 @@ def _db_participant_to_participant(
         coin_overbooked_at=db_participant.coin_overbooked_at,
         coin_overbooked_by=db_participant.coin_overbooked_by,
         coin_overbook_reason=db_participant.coin_overbook_reason,
+        checked_in_at=db_participant.checked_in_at,
+        checked_in_by=db_participant.checked_in_by,
     )
 
 

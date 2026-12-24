@@ -1,5 +1,4 @@
 {#- genial-verplant highscore: ranking and own result side by side -#}
-{%- from 'layout/_gv_tournament.html' import stamp as gv_stamp %}
 {%- from 'site/lan_tournament/_gv_rows.html' import contestant_name as gv_name %}
 {%- set gv_higher = tournament.score_ordering and tournament.score_ordering.name == 'HIGHER_IS_BETTER' %}
 {%- set gv_own = namespace(rank=none, entry=none) %}
@@ -15,7 +14,6 @@
 {%- if not rankings %}
 <div class="gv-titlerow">
   <h2>{{ _('Highscore') }}</h2>
-  {{ gv_stamp(tournament) }}
 </div>
 {%- endif %}
 <div class="gv-st-split">

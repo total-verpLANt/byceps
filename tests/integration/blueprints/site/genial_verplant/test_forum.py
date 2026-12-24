@@ -350,6 +350,7 @@ def test_filled_topic_keeps_moderation_and_reactions(full, writer_client):
     assert '/moderate" title="Diesen Beitrag moderieren"' in html
     assert '<strong>Text</strong>' in html
     assert 'class="gv-reply-label" for="body">Deine Antwort</label>' in html
+    assert html.count('Deine Antwort') == 1
     assert 'class="button is-outlined cancel"' in html
     assert TITLE_HINT not in html
     assert 'gv-bbcode-hint' in html

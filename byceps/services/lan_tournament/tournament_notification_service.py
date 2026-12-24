@@ -5,7 +5,10 @@ byceps.services.lan_tournament.tournament_notification_service
 Email notifications for tournament matches.
 """
 
-from flask_babel import force_locale, gettext
+from collections.abc import Collection
+from datetime import datetime
+
+from flask_babel import force_locale, format_datetime, gettext
 from sqlalchemy.exc import IntegrityError
 import structlog
 
@@ -38,6 +41,7 @@ from . import (
 from .models.match_readiness import ContestantIdentity
 from .models.substitution import SubstitutionID
 from .models.tournament import Tournament, TournamentID
+from .models.tournament_details import CheckinMode, NoShowRule
 from .models.tournament_match import TournamentMatch, TournamentMatchID
 from .models.tournament_match_to_contestant import TournamentMatchToContestant
 from .models.tournament_request import TournamentRequest
@@ -70,6 +74,16 @@ SNIPPET_NAME_SUBSTITUTE_ACTIVATED_BODY = 'email_substitute_activated_body'
 SNIPPET_NAME_SUBSTITUTE_ACTIVATED_SUBJECT = 'email_substitute_activated_subject'
 SNIPPET_NAME_SUBSTITUTE_RETURNED_BODY = 'email_substitute_returned_body'
 SNIPPET_NAME_SUBSTITUTE_RETURNED_SUBJECT = 'email_substitute_returned_subject'
+SNIPPET_NAME_CHECKIN_REMINDER_BODY = 'email_checkin_reminder_body'
+SNIPPET_NAME_CHECKIN_REMINDER_SUBJECT = 'email_checkin_reminder_subject'
+SNIPPET_NAME_START_REMINDER_BODY = 'email_start_reminder_body'
+SNIPPET_NAME_START_REMINDER_SUBJECT = 'email_start_reminder_subject'
+SNIPPET_NAME_CHECKIN_REMINDER_REMOVAL_BODY = (
+    'email_checkin_reminder_removal_body'
+)
+SNIPPET_NAME_CHECKIN_REMINDER_OPEN_END_BODY = (
+    'email_checkin_reminder_open_end_body'
+)
 
 
 def build_match_invitation_message(
@@ -629,6 +643,199 @@ def send_substitute_returned_email(
         )
 
 
+def get_checkin_reminder_recipients(
+    tournament_id: TournamentID,
+) -> list[UserID]:
+    """Return who still has to check in: every unchecked player, or in
+    captain mode unchecked captains and unchecked players without a team.
+    """
+    tournament = tournament_repository.get_tournament(tournament_id)
+    mode = tournament.details.checkin_mode
+    if mode not in (CheckinMode.CAPTAIN, CheckinMode.EVERYONE):
+        return []
+
+    participants = [
+        participant
+        for participant in tournament_repository.get_participants_for_tournament(
+            tournament_id
+        )
+        if participant.checked_in_at is None
+    ]
+    if mode == CheckinMode.CAPTAIN:
+        captains = {
+            team.id: team.captain_user_id
+            for team in tournament_repository.get_teams_for_tournament(
+                tournament_id
+            )
+        }
+        participants = [
+            participant
+            for participant in participants
+            if participant.team_id is None
+            or captains.get(participant.team_id) == participant.user_id
+        ]
+
+    return [participant.user_id for participant in participants]
+
+
+def get_start_reminder_recipients(
+    tournament_id: TournamentID,
+) -> list[UserID]:
+    """Return all active participants."""
+    return [
+        participant.user_id
+        for participant in tournament_repository.get_participants_for_tournament(
+            tournament_id
+        )
+    ]
+
+
+def send_checkin_reminder_emails(
+    tournament_id: TournamentID,
+    user_ids: Collection[UserID],
+) -> None:
+    """Remind participants that the check-in is open.
+
+    Fire-and-forget: call only after the commit that recorded the
+    reminder. Never raises; a failure is logged and the mail is lost.
+    """
+    try:
+        _send_checkin_reminder_emails(tournament_id, user_ids)
+    except Exception:
+        log.exception(
+            'Check-in reminder email failed',
+            tournament_id=str(tournament_id),
+        )
+
+
+def send_start_reminder_emails(
+    tournament_id: TournamentID,
+    user_ids: Collection[UserID],
+) -> None:
+    """Remind participants that the tournament starts soon.
+
+    Fire-and-forget: call only after the commit that recorded the
+    reminder. Never raises; a failure is logged and the mail is lost.
+    """
+    try:
+        _send_start_reminder_emails(tournament_id, user_ids)
+    except Exception:
+        log.exception(
+            'Start reminder email failed',
+            tournament_id=str(tournament_id),
+        )
+
+
+def _send_checkin_reminder_emails(
+    tournament_id: TournamentID,
+    user_ids: Collection[UserID],
+) -> None:
+    context = _load_tournament_mail_context(tournament_id, 'checkin-reminder')
+    if context is None:
+        return
+    tournament, brand, email_config = context
+
+    details = tournament.details
+    closes_at = details.checkin_closes_at
+    if closes_at is None:
+        body_snippet_name = SNIPPET_NAME_CHECKIN_REMINDER_OPEN_END_BODY
+    elif details.no_show_rule == NoShowRule.REMOVE:
+        body_snippet_name = SNIPPET_NAME_CHECKIN_REMINDER_REMOVAL_BODY
+    else:
+        body_snippet_name = SNIPPET_NAME_CHECKIN_REMINDER_BODY
+
+    _send_reminder_emails(
+        tournament,
+        brand,
+        email_config,
+        user_ids,
+        body_snippet_name=body_snippet_name,
+        subject_snippet_name=SNIPPET_NAME_CHECKIN_REMINDER_SUBJECT,
+        times={'checkin_end': closes_at},
+        notification_label='checkin-reminder',
+    )
+
+
+def _send_start_reminder_emails(
+    tournament_id: TournamentID,
+    user_ids: Collection[UserID],
+) -> None:
+    context = _load_tournament_mail_context(tournament_id, 'start-reminder')
+    if context is None:
+        return
+    tournament, brand, email_config = context
+
+    if tournament.start_time is None:
+        log.warning(
+            'Tournament has no start time, skipping start-reminder '
+            'notification',
+            tournament_id=str(tournament_id),
+        )
+        return
+
+    _send_reminder_emails(
+        tournament,
+        brand,
+        email_config,
+        user_ids,
+        body_snippet_name=SNIPPET_NAME_START_REMINDER_BODY,
+        subject_snippet_name=SNIPPET_NAME_START_REMINDER_SUBJECT,
+        times={'start_time': tournament.start_time},
+        notification_label='start-reminder',
+    )
+
+
+def _send_reminder_emails(
+    tournament: Tournament,
+    brand: Brand,
+    email_config: EmailConfig,
+    user_ids: Collection[UserID],
+    *,
+    body_snippet_name: str,
+    subject_snippet_name: str,
+    times: dict[str, datetime | None],
+    notification_label: str,
+) -> None:
+    """Mail each active participant among `user_ids` once, with the
+    naive UTC `times` shown in local time.
+    """
+    active_user_ids = {
+        participant.user_id
+        for participant in tournament_repository.get_participants_for_tournament(
+            tournament.id
+        )
+    }
+    for user_id in sorted(set(user_ids) & active_user_ids, key=str):
+        try:
+            locale = user_service.find_locale(user_id) or get_default_locale()
+            with force_locale(locale):
+                formatted_times = {
+                    key: format_datetime(value, 'short')
+                    for key, value in times.items()
+                    if value is not None
+                }
+            _send_formatted_email(
+                user_id=user_id,
+                sender=email_config.sender,
+                brand=brand,
+                body_snippet_name=body_snippet_name,
+                subject_snippet_name=subject_snippet_name,
+                format_kwargs={
+                    'tournament_name': tournament.name,
+                    **formatted_times,
+                },
+                notification_label=notification_label,
+                extra_log_fields={'tournament_id': str(tournament.id)},
+            )
+        except Exception:
+            log.exception(
+                'Reminder email failed for one recipient',
+                notification_label=notification_label,
+                tournament_id=str(tournament.id),
+                user_id=str(user_id),
+            )
+
+
 def _send_waitlist_promoted_email(
     tournament_id: TournamentID,
     user_id: UserID,
@@ -1004,6 +1211,19 @@ _REQUIRED_SNIPPET_PAIRS: tuple[tuple[str, str], ...] = (
     (SNIPPET_NAME_SUBSTITUTE_RETURNED_BODY,     'de'),
     (SNIPPET_NAME_SUBSTITUTE_RETURNED_SUBJECT,  'en'),
     (SNIPPET_NAME_SUBSTITUTE_RETURNED_SUBJECT,  'de'),
+
+    (SNIPPET_NAME_CHECKIN_REMINDER_BODY, 'en'),
+    (SNIPPET_NAME_CHECKIN_REMINDER_BODY, 'de'),
+    (SNIPPET_NAME_CHECKIN_REMINDER_REMOVAL_BODY, 'en'),
+    (SNIPPET_NAME_CHECKIN_REMINDER_REMOVAL_BODY, 'de'),
+    (SNIPPET_NAME_CHECKIN_REMINDER_OPEN_END_BODY, 'en'),
+    (SNIPPET_NAME_CHECKIN_REMINDER_OPEN_END_BODY, 'de'),
+    (SNIPPET_NAME_CHECKIN_REMINDER_SUBJECT, 'en'),
+    (SNIPPET_NAME_CHECKIN_REMINDER_SUBJECT, 'de'),
+    (SNIPPET_NAME_START_REMINDER_BODY, 'en'),
+    (SNIPPET_NAME_START_REMINDER_BODY, 'de'),
+    (SNIPPET_NAME_START_REMINDER_SUBJECT, 'en'),
+    (SNIPPET_NAME_START_REMINDER_SUBJECT, 'de'),
 )
 # fmt: on
 
@@ -1095,7 +1315,8 @@ def create_match_ready_email_snippets(
     creator: User,
 ) -> bool:
     """Idempotently create default email snippets for the match-ready,
-    opponent-ready, FFA-lobby, waitlist and substitution notifications.
+    opponent-ready, FFA-lobby, waitlist, substitution and reminder
+    notifications.
 
     Returns True if snippets were created, False if they already exist.
     """
@@ -1388,6 +1609,122 @@ def create_match_ready_email_snippets(
         (SNIPPET_NAME_SUBSTITUTE_RETURNED_SUBJECT, 'de'): (
             '[{tournament_name}] Der ursprüngliche Spieler ist zurück'
         ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f0 CHECK-IN OPEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'The check-in for {tournament_name} is open.\n'
+            '\n'
+            'Check-in ends: {checkin_end}\n'
+            '\n'
+            'Please check in on the tournament page. Contact the tournament staff if you run into any problems.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f0 CHECK-IN OFFEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Der Check-in für {tournament_name} ist offen.\n'
+            '\n'
+            'Ende des Check-ins: {checkin_end}\n'
+            '\n'
+            'Bitte checke auf der Turnierseite ein. Wende dich bei Problemen an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_REMOVAL_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f0 CHECK-IN OPEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'The check-in for {tournament_name} is open.\n'
+            '\n'
+            'Check-in ends: {checkin_end}\n'
+            '\n'
+            'Players and teams that have not checked in by then are removed from the tournament.\n'
+            '\n'
+            'Please check in on the tournament page. Contact the tournament staff if you run into any problems.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_REMOVAL_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f0 CHECK-IN OFFEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Der Check-in für {tournament_name} ist offen.\n'
+            '\n'
+            'Ende des Check-ins: {checkin_end}\n'
+            '\n'
+            'Wer bis dahin nicht eingecheckt ist, wird aus dem Turnier entfernt. Das gilt auch für Teams.\n'
+            '\n'
+            'Bitte checke auf der Turnierseite ein. Wende dich bei Problemen an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_OPEN_END_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f0 CHECK-IN OPEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'The check-in for {tournament_name} is open.\n'
+            '\n'
+            'Please check in on the tournament page. Contact the tournament staff if you run into any problems.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_OPEN_END_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f0 CHECK-IN OFFEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Der Check-in für {tournament_name} ist offen.\n'
+            '\n'
+            'Bitte checke auf der Turnierseite ein. Wende dich bei Problemen an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_SUBJECT, 'en'): (
+            '[{tournament_name}] Check in now'
+        ),
+        (SNIPPET_NAME_CHECKIN_REMINDER_SUBJECT, 'de'): (
+            '[{tournament_name}] Jetzt einchecken'
+        ),
+        (SNIPPET_NAME_START_REMINDER_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\U0001f3c1 STARTING SOON\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            '{tournament_name} starts soon.\n'
+            '\n'
+            'Start: {start_time}\n'
+            '\n'
+            'Please be ready in time. Contact the tournament staff if you run into any problems.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_START_REMINDER_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\U0001f3c1 GLEICH GEHT ES LOS\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            '{tournament_name} beginnt bald.\n'
+            '\n'
+            'Start: {start_time}\n'
+            '\n'
+            'Bitte halte dich rechtzeitig bereit. Wende dich bei Problemen an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_START_REMINDER_SUBJECT, 'en'): (
+            '[{tournament_name}] Starting soon'
+        ),
+        (SNIPPET_NAME_START_REMINDER_SUBJECT, 'de'): (
+            '[{tournament_name}] Gleich geht es los'
+        ),
     }
 
     return _create_missing_snippets(brand, creator, contents_by_pair)
@@ -1469,7 +1806,7 @@ def create_tournament_request_email_snippets(
 def email_templates_exist(brand: Brand) -> bool:
     """Check whether every required tournament-notification email
     snippet -- match-ready, opponent-ready, FFA-lobby, waitlist,
-    substitution and request-decision, en and de -- exists for the
+    substitution, reminder and request-decision, en and de -- exists for the
     brand. A single missing pair makes this False.
     """
     return not _find_missing_snippets(brand)

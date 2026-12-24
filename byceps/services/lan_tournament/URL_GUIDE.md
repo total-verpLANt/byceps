@@ -471,6 +471,17 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Description**: Closes an open waitlist entry as removed. The same ownership rule as Move Waitlist Entry to Head applies. Redirects to the participants page after every outcome
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/22222222-3333-4444-5555-666666666666/remove`
 
+### Check-in (Admin)
+
+#### Set Check-in (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/check-in`
+- **Endpoint**: `lan_tournament_admin.check_in`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Fields**: `participant_id` (repeated, at least one), `checked_in` (`1` sets; `0` or absent clears), `return_to` (`participation` returns to the participation dialog, anything else to the participants page)
+- **Errors**: `400` for a malformed ID, another `checked_in` value or no ID
+- **Description**: Sets or clears the check-in before the start. The check-in window and the on-site rule do not apply. The audit log records it
+
 ### Match Management (Admin)
 
 #### List Matches for Tournament
@@ -670,6 +681,30 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **Authentication**: Required (`@login_required`)
 - **Description**: Takes the current user off the waitlist. It works in every tournament status while the entry is open. If a promotion registered the user before the click, the page says so instead of reporting an error
 - **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/leave`
+
+### Check-in (User)
+
+#### Check In
+- **URL**: `/lan-tournaments/<tournament_id>/check-in`
+- **Method**: POST
+- **Permission**: logged in, participant of the tournament
+- **Fields**: none
+- **Description**: Checks in the current user within the check-in window. In captain mode the captain checks in the whole team, and other members are refused. With "on-site only", everyone checked in must be checked in at the party
+
+#### Undo Check-in
+- **URL**: `/lan-tournaments/<tournament_id>/check-in/undo`
+- **Method**: POST
+- **Permission**: logged in, participant of the tournament
+- **Fields**: none
+- **Description**: Clears the check-in of the current user, or of the team in captain mode
+
+#### Set Check-in (Orga)
+- **URL**: `/lan-tournaments/<tournament_id>/orga/check-in`
+- **Method**: POST
+- **Permission**: logged in, orga of this tournament
+- **Fields**: `participant_id` (repeated), `checked_in` (`1` sets, `0` clears)
+- **Errors**: `400` for another or a missing `checked_in` value
+- **Description**: Sets or clears the check-in before the start. The check-in window and the on-site rule do not apply
 
 ### Team Management (User)
 

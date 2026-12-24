@@ -3,6 +3,31 @@
 {% from 'macros/misc.html' import render_tag %}
 {% set current_page = 'lan_tournament_admin' %}
 
+{% block head %}
+{{ super() }}
+<style>
+  /* common.css sets 20rem on every text area; let `rows` decide. */
+  textarea.form-control[rows] {
+    height: auto;
+  }
+
+  /* Narrow screens: a wide table scrolls in its own box, not the page. */
+  @media (max-width: 60rem) {
+    .lt-table-scroll {
+      contain: inline-size;
+      overflow-x: auto;
+    }
+    .lt-table-scroll .lt-hover-card {
+      bottom: auto;
+      top: 100%;
+    }
+    td.lt-bindings {
+      min-width: 14rem;
+    }
+  }
+</style>
+{%- endblock %}
+
 {% block before_body %}
   {%- with party = current_page_party %}
   {%- set open_request_count = lan_tournament_pending_request_count(party.id) %}

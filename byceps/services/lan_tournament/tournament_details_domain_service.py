@@ -10,7 +10,10 @@ from enum import Enum
 from functools import partial
 from typing import Any
 
-from byceps.services.lan_tournament import tournament_request_domain_service
+from byceps.services.lan_tournament import (
+    tournament_request_domain_service,
+    tournament_schedule_domain_service,
+)
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
@@ -19,6 +22,7 @@ from byceps.services.lan_tournament.models.tournament import Tournament
 from byceps.services.lan_tournament.models.tournament_details import (
     Aggregation,
     CheckinMode,
+    ENFORCED_DETAIL_FIELDS,
     NoShowRule,
     PUBLIC_DETAIL_FIELDS,
     ResultKind,
@@ -354,11 +358,13 @@ class PublicDetail:
 
     `label` is a msgid. `value` is a msgid for the kinds `flag` and
     `choice`, else the number, text or naive UTC datetime itself.
+    `enforced` tells if the system acts on the value.
     """
 
     label: str
     value: Any
     kind: str
+    enforced: bool = False
 
 
 def build_public_details(tournament: Tournament) -> list[PublicDetail]:
@@ -382,9 +388,27 @@ def build_public_details(tournament: Tournament) -> list[PublicDetail]:
         else:
             kind = 'text'
 
-        entries.append(PublicDetail(label, value, kind))
+        enforced = _is_enforced(tournament, field)
+        entries.append(PublicDetail(label, value, kind, enforced))
 
     return entries
+
+
+def _is_enforced(tournament: Tournament, field: str) -> bool:
+    """Tell if the system acts on this set field of the tournament."""
+    if field not in ENFORCED_DETAIL_FIELDS:
+        return False
+
+    if field in ('checkin_opens_at', 'checkin_closes_at', 'no_show_rule'):
+        if not tournament_schedule_domain_service.has_checkin(tournament):
+            return False
+
+    # Without an end of the check-in nobody is removed.
+    return not (
+        field == 'no_show_rule'
+        and tournament.details.no_show_rule == NoShowRule.REMOVE
+        and tournament.details.checkin_closes_at is None
+    )
 
 
 def details_from_json(data: Mapping[str, Any] | None) -> TournamentDetails:

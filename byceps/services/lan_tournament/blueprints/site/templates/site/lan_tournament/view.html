@@ -1,6 +1,6 @@
 {% extends 'layout/site/lan_tournament.html' %}
 {% from 'macros/lan_tournament.html' import render_tournament_subnav %}
-{% from 'site/lan_tournament/orga_actions.html' import render_orga_tournament_status_actions, render_orga_waitlist_panel, render_orga_substitution_panel, render_orga_coin_conflicts %}
+{% from 'site/lan_tournament/orga_actions.html' import render_orga_tournament_status_actions, render_orga_waitlist_panel, render_orga_substitution_panel, render_orga_coin_conflicts, render_orga_checkin_panel %}
 {% set page_title = [_('Tournament'), tournament.name] %}
 
 {% block head %}{{ super() }}
@@ -46,6 +46,10 @@
   {%- include 'site/lan_tournament/_participant_notices.html' %}
 
   {{ render_orga_tournament_status_actions(tournament, may_administrate, start_gate, grand_final=grand_final, winner_tie=winner_tie, start_layout_changed=start_layout_changed|default(true)) }}
+
+  {%- if checkin_panel|default(none) %}
+  {{ render_orga_checkin_panel(tournament, checkin_panel, checkin_open|default(false)) }}
+  {%- endif %}
 
   {%- if waitlist_panel|default(none) %}
   {{ render_orga_waitlist_panel(tournament, waitlist_panel) }}

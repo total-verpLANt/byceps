@@ -3,10 +3,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, UTC
 from functools import wraps
+import logging
 from typing import Any, TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from byceps.database import db
 from byceps.services.party.models import PartyID
@@ -23,6 +25,7 @@ from . import (
     tournament_match_service,
     tournament_operational_service,
     tournament_repository,
+    tournament_schedule_domain_service as schedule_domain,
     tournament_substitute_repository,
     tournament_waitlist_repository,
 )
@@ -46,6 +49,9 @@ from .models.waitlist_entry import WaitlistCloseReason
 
 if TYPE_CHECKING:
     from .tournament_personal_repository import ContactSeat
+
+
+log = logging.getLogger(__name__)
 
 
 SUBSTITUTED_OUT_ERROR = (
@@ -295,6 +301,69 @@ def _create_or_reactivate_participant(
     return participant
 
 
+def run_due_actions(tournament_id: TournamentID) -> None:
+    """Run overdue planned actions before a sign-up; never raise.
+
+    It commits, so call it before any lock or pending change.
+    """
+    # Function-local: the schedule service imports this module indirectly.
+    from . import tournament_schedule_service
+
+    try:
+        now = datetime.now(UTC)
+        actions = tournament_schedule_service.get_open_actions(tournament_id)
+        if any(action.due_at <= now for action in actions):
+            tournament_schedule_service.run_due(tournament_id)
+    except Exception as e:
+        # `run_due` rolls back its own failed actions. Only a failed query
+        # leaves the session unusable.
+        if isinstance(e, SQLAlchemyError):
+            tournament_repository.rollback_session()
+        log.exception(
+            'Could not run the due actions of tournament %s', tournament_id
+        )
+
+
+def is_registration_open(tournament: Tournament) -> bool:
+    """Tell if players may sign up, late sign-up included.
+
+    A writer calls it under the tournament lock.
+    """
+    has_matches = (
+        tournament.tournament_status == TournamentStatus.REGISTRATION_CLOSED
+        and tournament.details.late_signup
+        and bool(
+            tournament_repository.get_matches_for_tournament(tournament.id)
+        )
+    )
+    return schedule_domain.accepts_registration(
+        tournament, has_matches=has_matches
+    )
+
+
+def check_onsite_signup(
+    tournament: Tournament, user_id: UserID
+) -> Result[None, str]:
+    """Refuse a user who is not on site, if sign-up is for those only.
+
+    With a tournament check-in, the check-in enforces the rule instead.
+    """
+    # Function-local: the check-in service imports this module.
+    from . import tournament_checkin_service
+
+    if not tournament.details.onsite_only or schedule_domain.has_checkin(
+        tournament
+    ):
+        return Ok(None)
+
+    if tournament_checkin_service.get_missing_on_site(
+        tournament.party_id, [user_id]
+    ):
+        return Err(tournament_checkin_service.NOT_ON_SITE_ERROR)
+
+    return Ok(None)
+
+
 @_rollback_roster_on_failure
 def join_tournament(
     tournament_id: TournamentID,
@@ -304,6 +373,8 @@ def join_tournament(
     team_id: TournamentTeamID | None = None,
 ) -> Result[tuple[TournamentParticipant, ParticipantJoinedEvent], str]:
     """Register a user as participant in a tournament."""
+    run_due_actions(tournament_id)
+
     # Waiting users take a free slot first. The pre-read is unlocked, the
     # promotion re-checks under the lock and commits before the join's own
     # transaction, which would roll the promotions back on an `Err`.
@@ -335,7 +406,7 @@ def join_tournament(
     # Use SELECT FOR UPDATE to prevent race conditions
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
 
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
+    if not is_registration_open(tournament):
         return Err('Registration is not open for this tournament.')
 
     has_ticket = ticket_service.uses_any_ticket_for_party(
@@ -343,6 +414,10 @@ def join_tournament(
     )
     if not has_ticket:
         return Err('You must have a valid ticket for this party to join.')
+
+    on_site = check_onsite_signup(tournament, user_id)
+    if on_site.is_err():
+        return Err(on_site.unwrap_err())
 
     existing = tournament_repository.find_participant_by_user(
         tournament_id, user_id

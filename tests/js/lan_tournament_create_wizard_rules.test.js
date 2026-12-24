@@ -1416,10 +1416,9 @@ test('controller: every write that can enable a field control goes through isCon
   // (paintCheckinMode), the scope toggle (applyScopes), the contestant, mode
   // and FFA mode selects with the mode options (paintModeSelects), the sort
   // order and playoff selects (paintChoiceSelects), the team
-  // size presets (paintTeamPresets), the limit switches (paintLimitSwitches), the
-  // quick setup button (paintQuickButton) and the participant view's join
-  // button (participantView).
-  assert.strictEqual(enabling.length, 12);
+  // size presets (paintTeamPresets), the limit switches (paintLimitSwitches) and
+  // the participant view's join button (participantView).
+  assert.strictEqual(enabling.length, 11);
   for (const [write, , value] of enabling) {
     assert.match(value.trim(), /^Rules\.isControlDisabled\(/, write);
   }
@@ -1929,7 +1928,14 @@ test('controller: a step left by a link or by Back is recorded as visited', () =
 test('controller: the quick setup leaves the simulation count unset', () => {
   const source = controller();
   const body = source.slice(source.indexOf('function setQuickTournament('));
-  assert.match(body.slice(0, body.indexOf('announce(')), /state\.sim = null;/);
+  assert.match(body.slice(0, body.indexOf("t('Quick tournament set.')")), /state\.sim = null;/);
+});
+
+test('controller: the quick setup changes nothing while the format is locked', () => {
+  const source = controller();
+  const body = source.slice(source.indexOf('function setQuickTournament('));
+  const guard = body.slice(0, body.indexOf('var preset'));
+  assert.match(guard, /isControlDisabled\([\s\S]*t\('Format locked'\)[\s\S]*return;/);
 });
 
 test('controller: the review and the preview box use the lobby words', () => {

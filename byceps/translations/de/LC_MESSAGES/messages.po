@@ -19080,7 +19080,7 @@ msgid "You do not have enough free coins. The waitlist skips you until enough co
 msgstr "Du hast nicht genug freie Coins. Beim Nachrücken wirst du übersprungen, bis genug Coins frei sind."
 
 msgid "The substitution binds %(cost)s coins, you have %(free)s free. It can only happen when enough coins are free."
-msgstr "Die Einwechslung bindet %(cost)s Coins, du hast %(free)s freie Coins. Sie ist erst möglich, wenn genug Coins frei sind."
+msgstr "Für die Einwechslung nötige Coins: %(cost)s. Deine freien Coins: %(free)s. Sie ist erst möglich, wenn genug Coins frei sind."
 
 msgid "Too few coins"
 msgstr "Zu wenige Coins"
@@ -19096,3 +19096,224 @@ msgstr "Zuletzt übersprungen am %(time)s: %(reason)s"
 
 msgid "Could not approve the substitution of %(name)s: %(error)s"
 msgstr "Die Einwechslung von %(name)s konnte nicht genehmigt werden: %(error)s"
+
+msgid "This tournament has no check-in."
+msgstr "Dieses Turnier hat keinen Check-in."
+
+msgid "Check-in is not possible in this tournament status."
+msgstr "In diesem Turnierstatus kannst du nicht einchecken."
+
+msgid "Check-in has not started yet."
+msgstr "Der Check-in hat noch nicht begonnen."
+
+msgid "Check-in has already ended."
+msgstr "Der Check-in ist schon beendet."
+
+msgid "Only the team captain can check in the team."
+msgstr "Nur der Teamkapitän kann das Team einchecken."
+
+msgid "Only the team captain can undo the check-in of the team."
+msgstr "Nur der Teamkapitän kann den Check-in des Teams zurücknehmen."
+
+msgid "You have not been checked in at the party yet."
+msgstr "Du bist auf der Party noch nicht eingecheckt."
+
+msgid "Not all team members have been checked in at the party yet."
+msgstr "Noch nicht alle Teammitglieder sind auf der Party eingecheckt."
+
+msgid "Check-in reminder"
+msgstr "Check-in-Erinnerung"
+
+msgid "End of check-in"
+msgstr "Ende des Check-ins"
+
+msgid "Start reminder"
+msgstr "Start-Erinnerung"
+
+msgid "Skipped: the tournament status did not fit."
+msgstr "Übersprungen: Der Turnierstatus hat nicht gepasst."
+
+msgid "Skipped: there are matches already."
+msgstr "Übersprungen: Es gibt schon Spiele."
+
+msgid "Skipped: it was too late."
+msgstr "Übersprungen: Es war zu spät."
+
+msgid "Nobody removed: you decide about missing players."
+msgstr "Niemand entfernt: Du entscheidest über fehlende Spieler."
+
+msgid "Refused: the action was not possible."
+msgstr "Abgelehnt: Die Aktion war nicht möglich."
+
+msgid "Checked in"
+msgstr "Eingecheckt"
+
+msgid "Not checked in"
+msgstr "Nicht eingecheckt"
+
+msgid "Check-in undone"
+msgstr "Check-in aufgehoben"
+
+msgid "Removed as missing"
+msgstr "Als fehlend entfernt"
+
+msgid "Automatic action"
+msgstr "Automatische Aktion"
+
+msgid "The check-in has been saved."
+msgstr "Der Check-in ist gespeichert."
+
+#, python-format
+msgid "Could not save the check-in: %(error)s"
+msgstr "Der Check-in konnte nicht gespeichert werden: %(error)s"
+
+#, python-format
+msgid "%(checked)s of %(total)s"
+msgstr "%(checked)s von %(total)s"
+
+#, python-format
+msgid "%(checked)s of %(total)s players"
+msgstr "%(checked)s von %(total)s Spielern"
+
+#, python-format
+msgid "Undo check-in of %(name)s"
+msgstr "Check-in von %(name)s aufheben"
+
+#, python-format
+msgid "Check in %(name)s"
+msgstr "%(name)s einchecken"
+
+msgid "Undo check-in"
+msgstr "Check-in aufheben"
+
+msgid "Planned actions"
+msgstr "Geplante Aktionen"
+
+msgid "planned"
+msgstr "geplant"
+
+msgid "The tournament is then published and opened."
+msgstr "Das Turnier wird dann veröffentlicht und geöffnet."
+
+msgid "More than 5 minutes overdue. Maybe the worker is not running."
+msgstr "Mehr als 5 Minuten überfällig. Vielleicht läuft der Worker nicht."
+
+#, python-format
+msgid "%(n)s participant is not checked in."
+msgid_plural "%(n)s participants are not checked in."
+msgstr[0] "%(n)s Teilnehmer ist nicht eingecheckt."
+msgstr[1] "%(n)s Teilnehmer sind nicht eingecheckt."
+
+msgid "Check-in saved."
+msgstr "Check-in gespeichert."
+
+msgid "The check-in has been undone."
+msgstr "Der Check-in wurde zurückgenommen."
+
+msgid "Not all team members have been checked in at the party yet. Missing: %(names)s"
+msgstr "Noch nicht alle Teammitglieder sind auf der Party eingecheckt. Es fehlen: %(names)s"
+
+msgid "Your team is checked in."
+msgstr "Dein Team ist eingecheckt."
+
+msgid "You are checked in."
+msgstr "Du bist eingecheckt."
+
+msgid "Your team is not checked in yet."
+msgstr "Dein Team ist noch nicht eingecheckt."
+
+msgid "You are not checked in yet."
+msgstr "Du bist noch nicht eingecheckt."
+
+msgid "%(count)s of %(total)s team members are checked in, %(required)s are needed."
+msgstr "%(count)s von %(total)s Teammitgliedern sind eingecheckt, nötig sind %(required)s."
+
+msgid "%(count)s of %(total)s team members are checked in."
+msgstr "%(count)s von %(total)s Teammitgliedern sind eingecheckt."
+
+msgid "Check-in starts on %(when)s."
+msgstr "Der Check-in beginnt am %(when)s."
+
+msgid "Check-in ends on %(when)s."
+msgstr "Der Check-in endet am %(when)s."
+
+msgid "Check-in is open until %(when)s."
+msgstr "Der Check-in ist bis %(when)s offen."
+
+msgid "Check-in is open."
+msgstr "Der Check-in ist offen."
+
+msgid "Your captain checks in the team."
+msgstr "Dein Teamkapitän checkt das Team ein."
+
+msgid "Players who are not checked in by then are removed from the tournament."
+msgstr "Wer bis dahin nicht eingecheckt ist, wird aus dem Turnier entfernt."
+
+msgid "Changing your team clears your check-in."
+msgstr "Ein Teamwechsel hebt deinen Check-in auf."
+
+msgid "Check in team"
+msgstr "Team einchecken"
+
+msgid "Undo team check-in"
+msgstr "Check-in des Teams zurücknehmen"
+
+msgid "%(count)s of %(total)s checked in"
+msgstr "%(count)s von %(total)s eingecheckt"
+
+msgid "Undo this check-in?"
+msgstr "Diesen Check-in wirklich aufheben?"
+
+msgid "The tournament is created as a draft. Registration is closed at first."
+msgstr "Das Turnier wird als Entwurf mit geschlossener Anmeldung angelegt."
+
+msgid "Minutes, parallel matches and the break are for information only. The system does not enforce them."
+msgstr "Minuten, parallele Matches und Pause sind nur zur Information. Das System setzt sie nicht durch."
+
+msgid "The desired end, the minutes, parallel matches and the break are for information only. The system does not enforce them."
+msgstr "Gewünschtes Ende, Minuten, parallele Matches und Pause sind nur zur Information. Das System setzt sie nicht durch."
+
+msgid "The system acts on these settings by itself."
+msgstr "Diese Einstellungen setzt das System selbst um."
+
+msgid "Registration opens by itself at this time. A draft is also published then. A time in the past does nothing."
+msgstr "Die Anmeldung öffnet dann von selbst. Ein Entwurf wird dann auch veröffentlicht. Eine Zeit in der Vergangenheit bewirkt nichts."
+
+msgid "Registration closes by itself at this time. A time in the past does nothing."
+msgstr "Die Anmeldung schließt dann von selbst. Eine Zeit in der Vergangenheit bewirkt nichts."
+
+msgid "Players can check in from this time. Without a time they can check in as soon as registration is open."
+msgstr "Ab dann kann man einchecken. Ohne Zeit geht das, sobald die Anmeldung offen ist."
+
+msgid "Check-in ends at this time. Without an end time nobody is removed. A time in the past removes nobody."
+msgstr "Dann endet der Check-in. Ohne Endzeit wird niemand entfernt. Eine Zeit in der Vergangenheit entfernt niemanden."
+
+msgid "Team captain: the captain checks in the whole team. Every player: each player checks in, and a team needs its minimum size. Without a minimum size all members have to check in. Without a choice there is no check-in."
+msgstr "Teamkapitän: Der Kapitän checkt das ganze Team ein. Alle Spieler: Jeder checkt selbst ein, und ein Team braucht seine Mindestgröße. Ohne Mindestgröße müssen alle Mitglieder einchecken. Ohne Auswahl gibt es keinen Check-in."
+
+msgid "Remove automatically: missing players are removed at the end of the check-in, but not once matches exist or the tournament is running. Without an end time nobody is removed."
+msgstr "Automatisch entfernen: Wer am Ende des Check-ins fehlt, wird entfernt. Nicht mehr, sobald es Matches gibt oder das Turnier läuft. Ohne Endzeit wird niemand entfernt."
+
+msgid "Sign-up stays possible after the closing time until the matches exist."
+msgstr "Anmelden geht auch nach dem Anmeldeschluss, bis es Matches gibt."
+
+msgid "A mail when the check-in starts and one 60 minutes before the tournament starts."
+msgstr "Eine Mail zum Start des Check-ins und eine 60 Minuten vor Turnierstart."
+
+msgid "Checked at the check-in. Without a check-in it is checked at sign-up."
+msgstr "Wird beim Check-in geprüft. Ohne Check-in wird es bei der Anmeldung geprüft."
+
+msgid "Manage check-in"
+msgstr "Check-in verwalten"
+
+msgid "Partly: not all missing players could be removed."
+msgstr "Teilweise: nicht alle fehlenden Spieler konnten entfernt werden."
+
+msgid "Not planned yet:"
+msgstr "Noch nicht geplant:"
+
+msgid "Save the tournament once, then they are planned."
+msgstr "Speichere das Turnier einmal, dann werden sie geplant."
+
+msgid "Format locked"
+msgstr "Format gesperrt"

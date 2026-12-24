@@ -8,6 +8,7 @@
 {% set page_title = [heading, party.title] %}
 
 {% block head %}
+{{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_sort.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_category_filter.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_admin_list.css') }}">

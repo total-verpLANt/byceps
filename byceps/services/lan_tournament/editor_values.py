@@ -63,6 +63,7 @@ EDITOR_FIELD_NAMES = (
             'point_table',
             'points_carry_to_losers',
             'ruleset',
+            'save_as_template',
             'score_ordering',
             'start_time',
             'use_bracket_reset',
@@ -71,10 +72,11 @@ EDITOR_FIELD_NAMES = (
     | _DETAIL_NAMES
 )
 
-_SCHEDULE_AND_REQUEST_NAMES = _DETAIL_DATETIME_NAMES | {
+_ONE_TIME_NAMES = _DETAIL_DATETIME_NAMES | {
     'draft_id',
     'draft_version',
     'from_request_id',
+    'save_as_template',
     'start_time',
     'submission_token',
 }
@@ -96,11 +98,11 @@ def clean_values(raw: Mapping[str, Any]) -> Result[dict[str, str], str]:
 
 
 def without_schedule(values: Mapping[str, str]) -> dict[str, str]:
-    """Return the values without date-times and the request link."""
+    """Return the values without those that belong to one tournament."""
     return {
         name: value
         for name, value in values.items()
-        if name not in _SCHEDULE_AND_REQUEST_NAMES
+        if name not in _ONE_TIME_NAMES
     }
 
 

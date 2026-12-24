@@ -24,6 +24,7 @@ from . import (
     tournament_lobby_mail_service,
     tournament_notification_service,
     tournament_request_repository,
+    tournament_schedule_service,
     tournament_waitlist_service,
 )
 
@@ -136,6 +137,9 @@ def _on_participant_promoted(sender, *, event=None) -> None:
         return
     tournament_notification_service.send_waitlist_promoted_email(
         event.tournament_id, event.user_id
+    )
+    tournament_schedule_service.remind_promoted(
+        event.tournament_id, event.user_id, event.occurred_at
     )
 
 

@@ -76,6 +76,7 @@ def make_env():
                     ).read_text()
                     for name in ('_participant_notices', '_waitlist')
                 },
+                'site/lan_tournament/_checkin.html': '',
                 'macros/seating.html': (
                     SEATING_MACROS / 'seating.html'
                 ).read_text(),

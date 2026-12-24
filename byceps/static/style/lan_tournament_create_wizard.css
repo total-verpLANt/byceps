@@ -114,6 +114,14 @@
   margin-bottom: 0.75rem;
 }
 
+.lt-wiz-backrow > nav > .button {
+  height: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+
 .lt-wiz-backlink:hover {
   color: #004a90;
   text-decoration: underline;
@@ -246,7 +254,8 @@
   opacity: 0.6;
 }
 
-:is(.lt-wiz-head, .lt-wiz-layout) .button:focus-visible {
+:is(.lt-wiz-head, .lt-wiz-layout) .button:focus-visible,
+.lt-wiz-layout summary:focus-visible {
   outline: var(--lt-wiz-focus);
   outline-offset: 2px;
 }
@@ -1040,8 +1049,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
-  justify-content: space-between;
   margin-bottom: 0.625rem;
+}
+
+.lt-wiz-lib__head > strong {
+  margin-right: auto;
+}
+
+/* The close button ends the header although the party switch follows it. */
+.lt-wiz-lib__head > .lt-wiz-lib__close {
+  order: 1;
 }
 
 .lt-wiz-lib__scopes {
@@ -2406,8 +2423,8 @@ main:has(.lt-wiz-layout) .lt-wiz-layout .notification.color-warning {
 }
 
 .lt-wiz-status.is-cancelled {
-  background-color: #ffe2de;
-  color: #a13430;
+  background-color: #eeeeee;
+  color: #555555;
 }
 
 /* Participant view without a picture: the white cup on slate. */
@@ -2631,6 +2648,13 @@ main:has(.lt-wiz-layout) .lt-wiz-layout .notification.color-warning {
 .lt-wiz-seeds::backdrop {
   backdrop-filter: blur(3px);
   background: #0d183d70;
+}
+
+@media (max-width: 680px) {
+  .lt-wiz-lib__head > .lt-wiz-lib__scopes {
+    flex-basis: 100%;
+    order: 2;
+  }
 }
 
 .lt-wiz-lib__list {

@@ -118,6 +118,12 @@
   {%- if row.maximum %}
   <progress class="lt-admin-list__progress" max="{{ row.maximum }}" value="{{ row.count }}"></progress>
   {%- endif %}
+  {%- if pane.check_in_count|default(none) %}
+  <div class="row row--space-between" data-list-check-in-line>
+    <span>{{ _('Checked in') }}</span>
+    <b>{{ _('%(checked)s of %(total)s', checked=pane.check_in_count[0], total=pane.check_in_count[1]) }}</b>
+  </div>
+  {%- endif %}
   <p><a class="button lt-admin-list__option" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}" data-list-participation="{{ tournament.id }}" data-fragment-url="{{ url_for('.participation', tournament_id=tournament.id) }}">{{ lt_icon('users') }} <span>{{ _('Manage participation') }}</span></a></p>
   <dialog class="lt-admin-list__dialog" data-list-participation-dialog aria-labelledby="lt-admin-list-participation-title">
     <form method="dialog"><button type="submit" class="button lt-admin-list__close" aria-label="{{ _('Close') }}">{{ lt_icon('close') }}</button></form>
@@ -133,10 +139,10 @@
     <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-simulation-title">{{ tournament.name }}</h2>
     <h3>{{ _('Tournament flow') }}</h3>
     <div class="row row--space-between" data-list-simulation-head>
-      <label for="lt-admin-list-count">{{ _('Simulate participation') }}</label>
+      <span>{{ _('Simulation') }}</span>
       <b data-list-simulation-value>{{ pane.simulation.count }} {{ pane.simulation.unit }}</b>
     </div>
-    <input type="range" id="lt-admin-list-count" min="2" max="{{ pane.simulation.max }}" value="{{ pane.simulation.count }}" data-list-simulation-count>
+    <input type="range" id="lt-admin-list-count" aria-label="{{ _('Simulate participation') }}" min="2" max="{{ pane.simulation.max }}" value="{{ pane.simulation.count }}" data-list-simulation-count>
     <div data-list-simulation-result></div>
     <template data-list-clock>{{ lt_icon('clock') }}</template>
   </dialog>

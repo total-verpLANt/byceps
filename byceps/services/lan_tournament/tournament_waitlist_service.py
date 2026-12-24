@@ -31,7 +31,6 @@ from .events import (
 )
 from .models.tournament import Tournament, TournamentID
 from .models.tournament_participant import TournamentParticipant
-from .models.tournament_status import TournamentStatus
 from .models.waitlist_entry import (
     WaitlistCloseReason,
     WaitlistEntry,
@@ -75,15 +74,23 @@ def join_waitlist(
     tournament_id: TournamentID, user_id: UserID
 ) -> Result[tuple[WaitlistEntry, ParticipantWaitlistedEvent], str]:
     """Put a user on the waitlist of a full tournament."""
+    tournament_participant_service.run_due_actions(tournament_id)
+
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
 
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
+    if not tournament_participant_service.is_registration_open(tournament):
         return Err(WAITLIST_NOT_OPEN_ERROR)
 
     if not ticket_service.uses_any_ticket_for_party(
         user_id, tournament.party_id
     ):
         return Err(WAITLIST_TICKET_REQUIRED_ERROR)
+
+    on_site = tournament_participant_service.check_onsite_signup(
+        tournament, user_id
+    )
+    if on_site.is_err():
+        return Err(on_site.unwrap_err())
 
     existing = tournament_repository.find_participant_by_user(
         tournament_id, user_id

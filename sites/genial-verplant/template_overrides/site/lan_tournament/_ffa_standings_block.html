@@ -1,5 +1,4 @@
 {#- genial-verplant free-for-all lobby -#}
-{%- from 'layout/_gv_tournament.html' import stamp as gv_stamp %}
 {%- from 'site/lan_tournament/_gv_rows.html' import contestant_name as gv_name %}
 {%- set gv_entrants = entrants|default([]) %}
 {%- set gv_seats = {} %}
@@ -15,7 +14,6 @@
 <div class="gv-titlerow">
   <h2>Lobby</h2>
   <span class="gv-stamps">
-    {{ gv_stamp(tournament) }}
     {%- if gv_ns.matches and not gv_ns.open %}
     <span class="gv-stamp gv-stamp--ok">{{ _('Confirmed') }}</span>
     {%- else %}

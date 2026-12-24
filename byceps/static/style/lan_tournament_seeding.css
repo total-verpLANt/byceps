@@ -137,7 +137,7 @@ form.lt-seed-inline:not(.lt-seed-segw) {
 }
 
 .lt-seed-tag.t-ok {
-  background: #3c8a00;
+  background: #357a00;
 }
 
 .lt-seed-tag.t-info {
@@ -154,7 +154,7 @@ form.lt-seed-inline:not(.lt-seed-segw) {
 }
 
 .lt-seed-tag.t-mute {
-  background: #8a8a8a;
+  background: #6f6f6f;
 }
 
 .lt-seed-tag.t-org {
@@ -1446,6 +1446,11 @@ textarea.lt-seed-inp {
     white-space: normal;
   }
 
+  /* Actor names stay whole; the log scrolls instead. */
+  .lt-seed-audit td:nth-child(2) {
+    overflow-wrap: normal;
+  }
+
   .lt-seed-audit td:first-child {
     white-space: nowrap;
   }
@@ -2638,6 +2643,10 @@ textarea.lt-seed-inp {
 
 .lt-seed-tieb .lt-seed-ntb > p:first-child {
   margin-top: 0;
+}
+
+.lt-seed-tieb [data-blocker] + [data-blocker] {
+  margin-top: 24px;
 }
 
 .lt-seed-gcards {

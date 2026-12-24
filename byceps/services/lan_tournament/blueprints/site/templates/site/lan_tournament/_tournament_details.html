@@ -1,10 +1,13 @@
-{#- information about the tournament that the system does not enforce -#}
+{#- settings the system acts on, then details that are only information -#}
 {%- set details = public_details|default([]) %}
-{%- if details %}
-  <div class="lt-details">
-    <span class="ov-label ov-label--accent">{{ _('Further details') }}</span>
+{%- set enforced_details = [] %}
+{%- set info_details = [] %}
+{%- for detail in details %}
+  {%- set unused = (enforced_details if detail.enforced|default(false) else info_details).append(detail) %}
+{%- endfor %}
+{%- macro detail_list(entries) %}
     <dl class="lt-details__list">
-      {%- for detail in details %}
+      {%- for detail in entries %}
       <div>
         <dt>{{ detail.label }}</dt>
         {%- if detail.kind == 'datetime' %}
@@ -17,6 +20,17 @@
       </div>
       {%- endfor %}
     </dl>
+{%- endmacro %}
+{%- if details %}
+  <div class="lt-details">
+    {%- if enforced_details %}
+    <span class="ov-label ov-label--accent">{{ _('Registration and check-in') }}</span>
+    {{- detail_list(enforced_details) }}
+    {%- endif %}
+    {%- if info_details %}
+    <span class="ov-label ov-label--accent">{{ _('Further details') }}</span>
+    {{- detail_list(info_details) }}
     <p class="lt-details__note">{{ _('These details are for information only. The system does not enforce them.') }}</p>
+    {%- endif %}
   </div>
 {%- endif %}

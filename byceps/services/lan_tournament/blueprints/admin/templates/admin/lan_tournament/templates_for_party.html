@@ -5,6 +5,7 @@
 {% set page_title = [_('Templates'), party.title] %}
 
 {% block head %}
+{{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_admin_list.css') }}">
 {%- endblock %}
 

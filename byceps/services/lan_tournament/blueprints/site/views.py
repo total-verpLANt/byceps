@@ -23,6 +23,7 @@ from flask_babel import (
 from byceps.services.lan_tournament import (
     dashboard_view_helpers,
     match_feeder_labels,
+    tournament_checkin_service,
     tournament_coin_service,
     tournament_dashboard_coordination_service,
     tournament_dashboard_service,
@@ -40,6 +41,8 @@ from byceps.services.lan_tournament import (
     tournament_personal_service,
     tournament_request_domain_service,
     tournament_request_service,
+    tournament_schedule_domain_service,
+    tournament_schedule_service,
     tournament_score_service,
     tournament_seeding_service,
     tournament_service,
@@ -85,6 +88,10 @@ from byceps.services.lan_tournament.models.tournament_match import (
 )
 from byceps.services.lan_tournament.models.tournament_match_to_contestant import (
     TournamentMatchToContestant,
+)
+from byceps.services.lan_tournament.models.tournament_details import (
+    CheckinMode,
+    NoShowRule,
 )
 from byceps.services.lan_tournament.models.tournament_team import (
     TournamentTeam,
@@ -237,6 +244,12 @@ blueprint = create_blueprint('lan_tournament', __name__)
 register_blueprints(
     blueprint, [('services.lan_tournament.blueprints.common', None)]
 )
+
+
+@blueprint.before_request
+def repair_schedule_queue() -> None:
+    """Notice lost jobs of planned actions."""
+    tournament_schedule_service.repair_queue()
 
 
 @blueprint.context_processor
@@ -536,6 +549,10 @@ def _waitlist_position(queue, user_id) -> int | None:
     return None
 
 
+_CHECKIN_PANEL_STATUSES = (
+    TournamentStatus.REGISTRATION_OPEN,
+    TournamentStatus.REGISTRATION_CLOSED,
+)
 _SUBSTITUTION_RUNNING = (TournamentStatus.ONGOING, TournamentStatus.PAUSED)
 _SUBSTITUTION_OPEN = (SubstitutionStatus.REQUESTED, SubstitutionStatus.ACCEPTED)
 
@@ -908,6 +925,167 @@ def _orga_coin_error(error_message: str) -> str:
     return error_message
 
 
+def _registration_open(tournament) -> bool:
+    """Tell if players may sign up, late sign-up included."""
+    return tournament_participant_service.is_registration_open(tournament)
+
+
+def _run_due_actions(tournament) -> Tournament:
+    """Run overdue planned actions and return the current tournament."""
+    tournament_participant_service.run_due_actions(tournament.id)
+    return _get_tournament_or_404(tournament.id)
+
+
+def _checkin_box(tournament, participants, teams, own) -> dict | None:
+    """Return what the check-in box shows to the participant `own`."""
+    if own is None or not tournament_schedule_domain_service.has_checkin(
+        tournament
+    ):
+        return None
+
+    refusal = tournament_schedule_domain_service.checkin_refusal(
+        tournament, datetime.now(UTC)
+    )
+    details = tournament.details
+    captain_mode = details.checkin_mode == CheckinMode.CAPTAIN
+    team = next((t for t in teams if t.id == own.team_id), None)
+    members = (
+        [p for p in participants if p.team_id == team.id] if team else [own]
+    )
+    team_wide = captain_mode and team is not None
+    is_captain = team is not None and team.captain_user_id == own.user_id
+    may_set = refusal is None and (not team_wide or is_captain)
+    selected = members if team_wide else [own]
+    checked = [p.checked_in_at is not None for p in selected]
+    state = {
+        None: 'open',
+        tournament_schedule_domain_service.CHECKIN_NOT_STARTED_ERROR: 'before',
+        tournament_schedule_domain_service.CHECKIN_ENDED_ERROR: 'over',
+    }.get(refusal, 'blocked')
+
+    required = None
+    if team and not captain_mode:
+        required = max(tournament.min_players_in_team or len(members), 1)
+
+    return {
+        'state': state,
+        'refusal': refusal,
+        'opens_at': details.checkin_opens_at,
+        'closes_at': details.checkin_closes_at,
+        'team_wide': team_wide,
+        'captain_does_it': team_wide and not is_captain,
+        # One checked member is enough for a team in captain mode.
+        'checked_in': any(checked),
+        'team_checked': sum(p.checked_in_at is not None for p in members),
+        'team_size': len(members) if team else None,
+        'team_required': required,
+        'can_check_in': may_set and not all(checked),
+        'can_undo': may_set and any(checked),
+        'removes_no_shows': details.no_show_rule == NoShowRule.REMOVE
+        and details.checkin_closes_at is not None
+        and state in ('before', 'open'),
+        'warns_team_change': state == 'open'
+        and tournament.contestant_type == ContestantType.TEAM,
+    }
+
+
+def _checkin_error(tournament, error_message) -> str:
+    """Translate a refusal; name the absent members to the captain only."""
+    if error_message != tournament_checkin_service.TEAM_NOT_ON_SITE_ERROR:
+        return gettext(error_message)
+
+    participants = (
+        tournament_participant_service.get_participants_for_tournament(
+            tournament.id
+        )
+    )
+    own = next((p for p in participants if p.user_id == g.user.id), None)
+    team = (
+        tournament_team_service.find_team(own.team_id)
+        if own is not None and own.team_id is not None
+        else None
+    )
+    if team is None or team.captain_user_id != g.user.id:
+        return gettext(error_message)
+
+    missing = tournament_checkin_service.get_missing_on_site(
+        tournament.party_id,
+        [
+            p.user_id
+            for p in participants
+            if p.team_id == team.id and p.checked_in_at is None
+        ],
+    )
+    if not missing:
+        return gettext(error_message)
+
+    return gettext(
+        'Not all team members have been checked in at the party yet. '
+        'Missing: %(names)s',
+        names=', '.join(sorted(_screen_names(missing).values())),
+    )
+
+
+@dataclass(frozen=True)
+class _OrgaCheckinRow:
+    name: str
+    participant_ids: list[TournamentParticipantID]
+    checked: int
+    is_team: bool
+    counts: bool
+
+
+def _get_orga_checkin_panel(
+    tournament, teams, participants, users_by_id
+) -> list[_OrgaCheckinRow] | None:
+    """Return one row per team and per player without one, or `None`."""
+    if (
+        not tournament_schedule_domain_service.has_checkin(tournament)
+        or tournament.tournament_status not in _CHECKIN_PANEL_STATUSES
+    ):
+        return None
+
+    members_by_team_id = {team.id: [] for team in teams}
+    solo = []
+    for p in participants:
+        members_by_team_id.get(p.team_id, solo).append(p)
+
+    def make_row(name, members, is_team):
+        return _OrgaCheckinRow(
+            name=name,
+            participant_ids=[p.id for p in members],
+            checked=sum(p.checked_in_at is not None for p in members),
+            is_team=is_team,
+            counts=tournament_schedule_domain_service.is_team_checked_in(
+                tournament, members
+            )
+            if is_team
+            else members[0].checked_in_at is not None,
+        )
+
+    rows = [
+        make_row(team.name, members_by_team_id[team.id], True)
+        for team in teams
+        if members_by_team_id[team.id]
+    ]
+    for p in solo:
+        user = users_by_id.get(p.user_id)
+        name = user.screen_name if user is not None else None
+        rows.append(make_row(name or str(p.user_id), [p], False))
+
+    # Entries that still need a check-in come first.
+    return (
+        sorted(
+            rows,
+            key=lambda row: (
+                row.checked == len(row.participant_ids),
+                row.name.casefold(),
+            ),
+        )
+        or None
+    )
+
+
 def _translate_public_details(tournament) -> list[dict]:
     return [
         {
@@ -918,6 +1096,7 @@ def _translate_public_details(tournament) -> list[dict]:
                 else entry.value
             ),
             'kind': entry.kind,
+            'enforced': entry.enforced,
         }
         for entry in tournament_details_domain_service.build_public_details(
             tournament
@@ -952,10 +1131,12 @@ def view(tournament_id):
                 current_user_participant = p
                 break
 
+    registration_open = _registration_open(tournament)
+
     can_join = (
         g.user.authenticated
         and current_user_participant is None
-        and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
+        and registration_open
         and (
             tournament.max_players is None
             or participant_count < tournament.max_players
@@ -982,7 +1163,7 @@ def view(tournament_id):
         g.user.authenticated
         and current_user_participant is None
         and current_user_waitlist_position is None
-        and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
+        and registration_open
         and tournament_domain_service.is_tournament_full(
             tournament, participant_count
         )
@@ -1083,6 +1264,16 @@ def view(tournament_id):
         'current_user_participant': current_user_participant,
         'can_join': can_join,
         'can_leave': can_leave,
+        'registration_open': registration_open,
+        'checkin_box': _checkin_box(
+            tournament, participants, teams, current_user_participant
+        ),
+        'checkin_enabled': tournament_schedule_domain_service.has_checkin(
+            tournament
+        ),
+        'checked_in_count': sum(
+            p.checked_in_at is not None for p in participants
+        ),
         'waitlist_count': waitlist_count,
         'current_user_waitlist_position': current_user_waitlist_position,
         'can_join_waitlist': can_join_waitlist,
@@ -1099,6 +1290,14 @@ def view(tournament_id):
         'runner_up_name': runner_up_name,
         'bronze_name': bronze_name,
         'may_administrate': may_administrate,
+        'checkin_panel': (
+            _get_orga_checkin_panel(
+                tournament, teams, participants, users_by_id
+            )
+            if may_administrate
+            else None
+        ),
+        'checkin_open': request.args.get('checkin') == 'open',
         'waitlist_panel': (
             _get_orga_waitlist_panel(waitlist_queue)
             if may_administrate
@@ -1213,9 +1412,9 @@ def _dashboard_back_link(tournament, match=None):
 @login_required
 def join(tournament_id):
     """Join the tournament."""
-    tournament = _get_tournament_or_404(tournament_id)
+    tournament = _run_due_actions(_get_tournament_or_404(tournament_id))
 
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
+    if not _registration_open(tournament):
         flash_error(gettext('Registration is not open.'))
         return redirect_to('.view', tournament_id=tournament.id)
 
@@ -1281,6 +1480,88 @@ def leave(tournament_id):
             )
 
     return redirect_to('.view', tournament_id=tournament.id)
+
+
+@blueprint.post('/<tournament_id>/check-in')
+@login_required
+def check_in(tournament_id):
+    """Check in for the tournament."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    match tournament_checkin_service.check_in(tournament.id, g.user.id):
+        case Ok(_count):
+            flash_success(gettext('Check-in saved.'))
+        case Err(error_message):
+            flash_error(_checkin_error(tournament, error_message))
+
+    return redirect_to('.view', tournament_id=tournament.id)
+
+
+@blueprint.post('/<tournament_id>/check-in/undo')
+@login_required
+def check_in_undo(tournament_id):
+    """Undo the check-in for the tournament."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    match tournament_checkin_service.undo_check_in(tournament.id, g.user.id):
+        case Ok(_count):
+            flash_success(gettext('The check-in has been undone.'))
+        case Err(error_message):
+            flash_error(_checkin_error(tournament, error_message))
+
+    return redirect_to('.view', tournament_id=tournament.id)
+
+
+@blueprint.post('/<tournament_id>/orga/check-in')
+@login_required
+@scoped_orga_required
+def orga_check_in(tournament_id):
+    """Set or clear the check-in of participants as an orga."""
+    tournament = _get_tournament_or_404(tournament_id)
+    checked_in = request.form.get('checked_in')
+    if checked_in not in ('0', '1'):
+        abort(400)
+
+    try:
+        participant_ids = [
+            TournamentParticipantID(uuid.UUID(value))
+            for value in request.form.getlist('participant_id')
+        ]
+    except ValueError:
+        participant_ids = []
+
+    if participant_ids:
+        result = tournament_checkin_service.set_by_orga(
+            tournament.id, participant_ids, checked_in == '1', g.user.id
+        )
+    else:
+        result = Err(tournament_checkin_service.FOREIGN_PARTICIPANT_ERROR)
+
+    match result:
+        case Ok(_count):
+            flash_success(
+                gettext('Check-in saved.')
+                if checked_in == '1'
+                else gettext('The check-in has been undone.')
+            )
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not save the check-in: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+            # Without the anchor: the message is at the top of the page.
+            return redirect_to(
+                '.view', tournament_id=tournament.id, checkin='open'
+            )
+
+    return redirect_to(
+        '.view',
+        tournament_id=tournament.id,
+        checkin='open',
+        _anchor='orga-checkin',
+    )
 
 
 @blueprint.post('/<tournament_id>/waitlist/join')
@@ -1382,7 +1663,7 @@ def teams(tournament_id):
         'member_counts': member_counts,
         'own_team_id': own_team_id,
         'can_create_team': g.user.authenticated
-        and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
+        and _registration_open(tournament)
         and tournament_team_service.check_team_creation(
             tournament, g.user.id
         ).is_ok(),
@@ -1399,7 +1680,7 @@ def create_team_form(tournament_id, erroneous_form=None):
 
     _require_team_tournament(tournament)
 
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
+    if not _registration_open(tournament):
         flash_error(gettext('Registration is not open.'))
         return redirect_to('.view', tournament_id=tournament.id)
 
@@ -1420,11 +1701,11 @@ def create_team_form(tournament_id, erroneous_form=None):
 @login_required
 def create_team(tournament_id):
     """Create a team."""
-    tournament = _get_tournament_or_404(tournament_id)
+    tournament = _run_due_actions(_get_tournament_or_404(tournament_id))
 
     _require_team_tournament(tournament)
 
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
+    if not _registration_open(tournament):
         flash_error(gettext('Registration is not open.'))
         return redirect_to('.view', tournament_id=tournament.id)
 
@@ -1444,6 +1725,7 @@ def create_team(tournament_id):
         tag=tag,
         description=description,
         join_code=join_code,
+        by_player=True,
     ):
         case Ok((team, _event)):
             flash_success(
@@ -1510,7 +1792,7 @@ def view_team(team_id):
         g.user.authenticated
         and current_user_participant is not None
         and current_user_participant.team_id is None
-        and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
+        and _registration_open(tournament)
     )
 
     can_leave_team = (
@@ -1579,11 +1861,13 @@ def view_team(team_id):
 def join_team(team_id):
     """Join a team."""
     team = _get_team_or_404(team_id)
-    tournament = _get_tournament_or_404(team.tournament_id)
+    tournament = _run_due_actions(
+        _get_tournament_or_404(team.tournament_id)
+    )
 
     _require_team_tournament(tournament)
 
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
+    if not _registration_open(tournament):
         flash_error(gettext('Registration is not open.'))
         return redirect_to('.view_team', team_id=team_id)
 
@@ -1611,7 +1895,10 @@ def join_team(team_id):
     join_code = request.form.get('join_code', '').strip() or None
 
     match tournament_team_service.join_team(
-        current_user_participant.id, team.id, join_code=join_code
+        current_user_participant.id,
+        team.id,
+        join_code=join_code,
+        by_player=True,
     ):
         case Ok(_event):
             flash_success(

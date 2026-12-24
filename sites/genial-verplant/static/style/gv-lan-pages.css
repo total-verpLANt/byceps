@@ -250,6 +250,10 @@
   box-shadow: none;
 }
 
+:where(.gv-bp-lan_tournament) .gv-copy .lt-lobby {
+  padding: 18px 20px;
+}
+
 :where(.gv-bp-lan_tournament) .gv-copy .lt-tag {
   border-radius: 3px;
 }

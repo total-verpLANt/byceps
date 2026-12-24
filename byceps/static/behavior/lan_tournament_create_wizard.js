@@ -1807,7 +1807,6 @@
       paintChoiceSelects(values);
       paintTeamPresets(values);
       paintLimitSwitches(values);
-      paintQuickButton();
       paintFormatUndo();
       paintSeedingAction(values);
     }
@@ -2178,15 +2177,14 @@
       render();
     }
 
-    function paintQuickButton() {
-      if (quickButton) {
-        quickButton.disabled = Rules.isControlDisabled(
-          'elimination_mode', lockedFields, locked('game_format')
-        );
-      }
-    }
-
     function setQuickTournament() {
+      if (Rules.isControlDisabled(
+        'elimination_mode', lockedFields, locked('game_format')
+      )) {
+        announce(t('Format locked'));
+        toast(t('Format locked'));
+        return;
+      }
       var team = readValues().contestant_type === 'TEAM';
       var preset = {
         match_minutes: '10', best_of: '1', best_of_semifinal: '1',
@@ -2230,7 +2228,7 @@
       summary = {
         head: el('div', 'lt-wiz-summary__head'),
         run: el('div'),
-        simLabel: el('label', null, t('Simulate participation')),
+        simLabel: el('span', null, t('Simulation')),
         simValue: el('b'),
         slider: el('input'),
         result: el('div'),
@@ -2239,7 +2237,7 @@
       summary.slider.type = 'range';
       summary.slider.id = 'wiz-simulation';
       summary.slider.min = '2';
-      summary.simLabel.setAttribute('for', summary.slider.id);
+      summary.slider.setAttribute('aria-label', t('Simulate participation'));
       var simLine = el('div', 'lt-wiz-line');
       simLine.appendChild(summary.simLabel);
       simLine.appendChild(summary.simValue);

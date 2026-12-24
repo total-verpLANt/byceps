@@ -40,6 +40,7 @@
   </nav>
 
   {%- if match_data %}
+  <div class="lt-table-scroll">
   <table class='table table--wide'>
     <thead>
       <tr>
@@ -66,7 +67,7 @@
             {# Defwin match: only one contestant, free advancement #}
             {%- set contestant = contestants[0] %}
             {%- if contestant.team_id %}
-              Team:
+              {{ _('Team') }}:
               {%- set _team = teams_by_id.get(contestant.team_id) -%}
               {%- if _team -%}
                 {{ render_hover_name(_team.name, team_id=_team.id, link_profiles=False, team_members_by_team_id=team_members_by_team_id, truncate_len=15) }}
@@ -74,7 +75,7 @@
                 {{ contestant.team_id|string }}
               {%- endif -%}
             {%- elif contestant.participant_id %}
-              Player:
+              {{ _('Player') }}:
               {%- set _user = participants_by_id.get(contestant.participant_id) -%}
               {%- if _user -%}
                 {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, link_profiles=False, seats_by_user_id=seats_by_user_id, truncate_len=15) }}
@@ -91,7 +92,7 @@
             {# Normal match: multiple contestants #}
             {%- for contestant in contestants %}
               {%- if contestant.team_id %}
-                Team:
+                {{ _('Team') }}:
                 {%- set _team = teams_by_id.get(contestant.team_id) -%}
                 {%- if _team -%}
                   {{ render_hover_name(_team.name, team_id=_team.id, link_profiles=False, team_members_by_team_id=team_members_by_team_id, truncate_len=15) }}
@@ -99,7 +100,7 @@
                   {{ contestant.team_id|string }}
                 {%- endif -%}
               {%- elif contestant.participant_id %}
-                Player:
+                {{ _('Player') }}:
                 {%- set _user = participants_by_id.get(contestant.participant_id) -%}
                 {%- if _user -%}
                   {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, link_profiles=False, seats_by_user_id=seats_by_user_id, truncate_len=15) }}
@@ -151,6 +152,7 @@
       {%- endfor %}
     </tbody>
   </table>
+  </div>
   {%- else %}
   <p class='dimmed'>
     {%- if only == 'all' %}

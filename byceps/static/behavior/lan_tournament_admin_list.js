@@ -249,7 +249,7 @@
       });
     }
 
-    function openParticipation(link, withMessages) {
+    function openParticipation(link, withMessages, done) {
       var dialog = page.querySelector('[data-list-participation-dialog]');
       var id = link.getAttribute('data-list-participation');
       var mine = ++participationRequest;
@@ -282,11 +282,61 @@
           if (!dialog.open) {
             showModal(dialog, link);
           }
+          if (done) {
+            done();
+          }
         })
         .catch(function () {
           if (mine === participationRequest) {
             window.location.assign(link.href);
           }
+        });
+    }
+
+    // Post a check box of the dialog and load the dialog again.
+    function submitCheckIn(input) {
+      var form = input.form;
+      var link = page.querySelector('[data-list-participation]');
+      var body = new URLSearchParams(new FormData(form));
+      var dialog = page.querySelector('[data-list-participation-dialog]');
+      all(dialog, '[data-list-check-in]').forEach(function (other) {
+        other.disabled = true;
+      });
+      fetch(form.getAttribute('action'),
+        {method: 'POST', body: body, credentials: 'same-origin'})
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+          }
+          return response.text();
+        })
+        .then(function (html) {
+          // The redirected page holds the message about the change.
+          var notes = all(
+            new DOMParser().parseFromString(html, 'text/html'),
+            '.notification.block-with-icon'
+          ).filter(function (note) {
+            return !note.closest('.lt-admin-list');
+          });
+          openParticipation(link, false, function () {
+            var messages = dialog.querySelector(
+              '[data-list-participation-messages]');
+            notes.forEach(function (note) {
+              messages.appendChild(document.importNode(note, true));
+            });
+            var count = dialog.querySelector('[data-list-check-in-count] b');
+            var line = page.querySelector('[data-list-check-in-line] b');
+            if (count && line) {
+              line.textContent = count.textContent;
+            }
+            var again = dialog.querySelector('#' + input.id);
+            if (again) {
+              again.focus();
+            }
+          });
+        })
+        .catch(function () {
+          window.location.assign(link.href);
         });
     }
 
@@ -338,7 +388,9 @@
 
     page.addEventListener('change', function (event) {
       var target = event.target;
-      if (target.hasAttribute('data-list-import-file')) {
+      if (target.hasAttribute('data-list-check-in')) {
+        submitCheckIn(target);
+      } else if (target.hasAttribute('data-list-import-file')) {
         if (target.value) {
           target.form.submit();
         }

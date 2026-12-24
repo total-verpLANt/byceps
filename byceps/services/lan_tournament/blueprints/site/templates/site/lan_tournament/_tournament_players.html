@@ -26,6 +26,9 @@
           {{ participant.user_id|string }}
         {%- endif -%}
         </span>
+        {%- if checkin_enabled|default(false) and participant.checked_in_at %}
+        <span class="lt-checked-mark" role="img" aria-label="{{ _('Checked in') }}" title="{{ _('Checked in') }}">✓</span>
+        {%- endif %}
       </span>
       {%- set _seat_links = seat_links_by_user_id.get(_user.id) if _user else none %}
       {%- if _seat_links %}
@@ -36,6 +39,12 @@
     </li>
     {%- endfor %}
   </ul>
+  {%- endmacro %}
+
+  {%- macro render_checkin_count() %}
+    {%- if checkin_enabled|default(false) and participants %}
+    <p class="dimmed lt-checked-count">{{ _('%(count)s of %(total)s checked in', count=checked_in_count, total=participant_count) }}</p>
+    {%- endif %}
   {%- endmacro %}
 
   {%- if is_team_tournament %}
@@ -66,6 +75,7 @@
   {%- if participants %}
   <details class="ov-players ov-players--folded block">
     <summary class="dimmed">{{ _('Show all players') }} ({{ participant_count }})</summary>
+    {{- render_checkin_count() }}
     {{ render_list_head(_('Player'), _('Seat')) }}
     {{ render_player_rows(participants) }}
   </details>
@@ -74,9 +84,10 @@
   {# Solo tournament: show players as primary #}
   <section class="ov-players block">
     <div class="ov-sec">
-      <h2 class="ov-sec__title">{{ _('Checked-in players') }}</h2>
+      <h2 class="ov-sec__title">{{ _('Participants') }}</h2>
       <span class="ov-sec__n">{{ render_overview_icon('group') }}{{ participant_count }} {{ _('Players') }}</span>
     </div>
+    {{- render_checkin_count() }}
   {%- if participants %}
     {{ render_list_head(_('Player'), _('Seat')) }}
     {{ render_player_rows(participants) }}

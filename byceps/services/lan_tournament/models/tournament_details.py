@@ -53,9 +53,10 @@ class NoShowRule(Enum):
 
 @dataclass(frozen=True, kw_only=True)
 class TournamentDetails:
-    """Information about a tournament that the engine does not enforce.
+    """Further settings and facts of a tournament.
 
-    Datetimes are naive UTC.
+    The system acts on `ENFORCED_DETAIL_FIELDS`; all others are shown as
+    information. Datetimes are naive UTC.
     """
 
     # Format
@@ -106,6 +107,20 @@ class TournamentDetails:
     contact: str | None = None
     discord: str | None = None
     internal_notes: str | None = None
+
+
+# The fields that the schedule, check-in and sign-up services act on.
+ENFORCED_DETAIL_FIELDS = (
+    'registration_opens_at',
+    'registration_closes_at',
+    'late_signup',
+    'checkin_opens_at',
+    'checkin_closes_at',
+    'checkin_mode',
+    'no_show_rule',
+    'onsite_only',
+    'reminders',
+)
 
 
 # Explicit, so that a new field is private until someone adds it here.

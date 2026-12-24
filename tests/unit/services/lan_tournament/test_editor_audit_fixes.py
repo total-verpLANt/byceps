@@ -187,6 +187,22 @@ def test_preview_says_off_without_checkin():
 
 
 @pytest.mark.parametrize(
+    ('mode', 'words'),
+    [
+        (CheckinMode.CAPTAIN, 'Team captain'),
+        (CheckinMode.EVERYONE, 'Every player'),
+        (None, 'Not set'),
+    ],
+)
+def test_preview_names_the_checkin_mode_without_times(mode, words):
+    details = TournamentDetails(checkin_mode=mode)
+
+    out = ' '.join(_preview(details=details).split())
+
+    assert f'<dt>Check-in</dt> <dd>{words}</dd>' in out
+
+
+@pytest.mark.parametrize(
     ('moment', 'outside'),
     [
         (datetime(2027, 3, 20, 9, 0), True),
@@ -339,3 +355,18 @@ def test_preview_box_keeps_a_gap_to_the_playoffs():
 
     rule = re.search(r'\n\.lt-wiz-preview \{(.*?)\}', css, re.S).group(1)
     assert 'margin-bottom: 1rem;' in rule
+
+
+def test_match_list_translates_the_contestant_prefix():
+    source = (_TEMPLATES / 'matches_for_tournament.html').read_text()
+
+    assert not re.search(r'^\s*(Team|Player):', source, re.M)
+
+
+def test_short_tournament_button_stays_active_when_the_format_is_locked():
+    script = (
+        _STATIC / 'behavior/lan_tournament_create_wizard.js'
+    ).read_text()
+
+    assert 'quickButton.disabled' not in script
+    assert "toast(t('Format locked'));" in script

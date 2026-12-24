@@ -8,6 +8,7 @@
 {% set page_title = [_('LAN'), party.title, _('Tournaments'), tournament.name, _('Teams'), team.name] %}
 
 {% block head %}
+{{ super() }}
   <style>
     .substitution-list .column-player {
       width: 14%;
@@ -24,6 +25,19 @@
     .substitution-list textarea {
       margin-bottom: 0.25rem;
     }
+    @media (max-width: 60rem) {
+      .substitution-list textarea {
+        min-width: 13rem;
+      }
+      /* A long team name breaks instead of widening the page. */
+      .lt-team-title {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+    }
+    .lt-member-form .lt-coin-ack {
+      margin-top: 1rem;
+    }
   </style>
 {%- endblock %}
 
@@ -38,7 +52,7 @@
   </nav>
 
   <div class="row row--space-between block">
-    <div>
+    <div class="lt-team-title">
       <h1 class="title">{{ team.name }}{% if team.tag %} <span class="dimmed">[{{ team.tag }}]</span>{% endif %}</h1>
     </div>
     <div>
@@ -92,55 +106,57 @@
   <h2>{{ _('Members') }}</h2>
 
   {%- if members %}
-  <table class="itemlist is-vcentered is-wide">
-    <thead>
-      <tr>
-        <th>{{ _('User') }}</th>
-        <th>{{ _('Seat') }}</th>
-        <th>{{ _('Joined') }}</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {%- for member in members %}
-      {%- set user = users_by_id.get(member.user_id) %}
-      <tr>
-        <td>
-          {%- if user %}
-            {{ user.screen_name }}
-            {%- if member.user_id == team.captain_user_id %}
-              <span class="tag color-info">{{ _('Captain') }}</span>
+  <div class="lt-table-scroll">
+    <table class="itemlist is-vcentered is-wide">
+      <thead>
+        <tr>
+          <th>{{ _('User') }}</th>
+          <th>{{ _('Seat') }}</th>
+          <th>{{ _('Joined') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for member in members %}
+        {%- set user = users_by_id.get(member.user_id) %}
+        <tr>
+          <td>
+            {%- if user %}
+              {{ user.screen_name }}
+              {%- if member.user_id == team.captain_user_id %}
+                <span class="tag color-info">{{ _('Captain') }}</span>
+              {%- endif %}
+            {%- else %}
+              {{ _('Unknown') }}
             {%- endif %}
-          {%- else %}
-            {{ _('Unknown') }}
-          {%- endif %}
-        </td>
-        <td>{{ seats_by_user_id.get(member.user_id, '–') }}</td>
-        <td>{{ member.created_at|dateformat }}</td>
-        <td class="bared">
-          {%- if g.user.has_permission('lan_tournament.administrate') %}
-          <div class="button-row is-compact is-right-aligned">
-            {%- if member.user_id != team.captain_user_id %}
-            <form action="{{ url_for('.admin_remove_team_member', team_id=team.id, user_id=member.user_id) }}" method="post" class="inline" id="remove-member-{{ member.user_id }}">
-              <button type="submit" class="button is-compact" title="{{ _('Remove') }}" onclick="return confirm('{{ _('Remove this member from the team?') }}');">{{ render_icon('delete') }}</button>
-            </form>
+          </td>
+          <td>{{ seats_by_user_id.get(member.user_id, '–') }}</td>
+          <td>{{ member.created_at|dateformat }}</td>
+          <td class="bared">
+            {%- if g.user.has_permission('lan_tournament.administrate') %}
+            <div class="button-row is-compact is-right-aligned">
+              {%- if member.user_id != team.captain_user_id %}
+              <form action="{{ url_for('.admin_remove_team_member', team_id=team.id, user_id=member.user_id) }}" method="post" class="inline" id="remove-member-{{ member.user_id }}">
+                <button type="submit" class="button is-compact" title="{{ _('Remove') }}" onclick="return confirm('{{ _('Remove this member from the team?') }}');">{{ render_icon('delete') }}</button>
+              </form>
+              {%- endif %}
+            </div>
             {%- endif %}
-          </div>
-          {%- endif %}
-        </td>
-      </tr>
-      {#- The box joins the remove form by its id; it renders after a refusal only. #}
-      {%- if coin_member_user_id|default(none) == member.user_id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ member.user_id) is not none %}
-      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
-      <tr>
-        <td colspan="4" class="bared">
-          {{ ack_coin_overbook(coin_stake, 'remove:' ~ member.user_id, coin_ack_form|default(none), 'coin-ack-remove-member', 'remove-member-' ~ member.user_id) }}
-        </td>
-      </tr>
-      {%- endif %}
-      {%- endfor %}
-    </tbody>
-  </table>
+          </td>
+        </tr>
+        {#- The box joins the remove form by its id; it renders after a refusal only. #}
+        {%- if coin_member_user_id|default(none) == member.user_id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ member.user_id) is not none %}
+        {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+        <tr>
+          <td colspan="4" class="bared">
+            {{ ack_coin_overbook(coin_stake, 'remove:' ~ member.user_id, coin_ack_form|default(none), 'coin-ack-remove-member', 'remove-member-' ~ member.user_id) }}
+          </td>
+        </tr>
+        {%- endif %}
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
   {%- else %}
   <div class="box">
     <div class="dimmed">{{ _('No members in this team.') }}</div>
@@ -151,10 +167,10 @@
   {%- if g.user.has_permission('lan_tournament.administrate') %}
   <h2>{{ _('Add member') }}</h2>
   <div class="box block">
-    <form action="{{ url_for('.admin_add_team_member', team_id=team.id) }}" method="post">
+    <form class="lt-member-form" action="{{ url_for('.admin_add_team_member', team_id=team.id) }}" method="post">
+      {{ add_member_form.screen_name.label(class='form-label') }}
       <div class="row row--space-between row--v-centered">
         <div>
-          {{ add_member_form.screen_name.label }}
           {{ add_member_form.screen_name(class='form-control') }}
         </div>
         <div>
@@ -174,9 +190,9 @@
   <h2>{{ _('Transfer captain') }}</h2>
   <div class="box block">
     <form action="{{ url_for('.transfer_captain', team_id=team.id) }}" method="post">
+      <label class="form-label" for="new_captain">{{ _('New captain') }}</label>
       <div class="row row--space-between row--v-centered">
         <div>
-          <label for="new_captain">{{ _('New captain') }}</label>
           {{ transfer_form.new_captain(class='form-control') }}
         </div>
         <div>
@@ -204,98 +220,100 @@
   {%- endif %}
 
   {%- if substitutions %}
-  <table class="itemlist is-vcentered is-wide substitution-list">
-    <thead>
-      <tr>
-        <th class="column-player">{{ _('Original') }}</th>
-        <th class="column-player">{{ _('Substitute') }}</th>
-        <th class="column-status">{{ _('Status') }}</th>
-        <th class="column-details">{{ _('Details') }}</th>
-        <th class="column-actions"></th>
-      </tr>
-    </thead>
-    <tbody>
-      {%- for substitution in substitutions %}
-      {%- set status = substitution.status.name %}
-      {%- set admin_offer = substitution.source.name == 'ADMIN_DIRECT' %}
-      <tr>
-        <td class="column-player">{{ substitution_user(substitution.outgoing_user_id) }}</td>
-        <td class="column-player">
-          {{ substitution_user(substitution.candidate_user_id) }}
-          {%- if status in ('REQUESTED', 'ACCEPTED') and substitution.candidate_user_id in coin_short_candidates|default([]) %}
-          <span class="tag is-danger">{{ render_icon('warning') }} {{ _('Too few coins') }}</span>
-          {%- endif %}
-        </td>
-        <td class="column-status">
-          {%- if status == 'REQUESTED' %}
-            <span class="tag color-info">{{ _('Awaiting candidate') }}</span>
-          {%- elif status == 'ACCEPTED' %}
-            <span class="tag color-info">{{ _('Awaiting review') }}</span>
-          {%- elif status == 'ACTIVE' %}
-            <span class="tag color-success">{{ _('Active') }}</span>
-          {%- elif status == 'RETURNED' %}
-            <span class="tag color-success">{{ _('Returned') }}</span>
-          {%- elif status == 'DECLINED' %}
-            <span class="tag color-danger">{{ _('Declined') }}</span>
-          {%- elif status == 'REJECTED' %}
-            <span class="tag color-danger">{{ _('Rejected') }}</span>
-          {%- else %}
-            <span class="tag color-disabled">{{ _('Cancelled') }}</span>
-          {%- endif %}
-        </td>
-        <td class="column-details">
-          <div>
-            <span class="dimmed">{{ _('Offered by') if admin_offer else _('Requested by') }}</span>
-            {{ substitution_user(substitution.requested_by) }}, {{ substitution.requested_at|dateformat }}, {{ substitution.requested_at|timeformat('short') }}
-          </div>
-          {%- if substitution.note %}
-          <div><span class="dimmed">{{ _('Reason') if admin_offer else _('Note') }}:</span> {{ substitution.note }}</div>
-          {%- endif %}
-          {%- if substitution.decline_reason %}
-          <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.decline_reason }}</div>
-          {%- endif %}
-          {%- if substitution.reviewed_by %}
-          <div>
-            <span class="dimmed">{{ _('Reviewed by') }}</span>
-            {{ substitution_user(substitution.reviewed_by) }}
-            {%- if substitution.reviewed_at %}, {{ substitution.reviewed_at|dateformat }}, {{ substitution.reviewed_at|timeformat('short') }}{% endif %}
-          </div>
-          {%- if substitution.review_reason %}
-          <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.review_reason }}</div>
-          {%- endif %}
-          {%- endif %}
-          {%- if substitution.returned_by %}
-          <div>
-            <span class="dimmed">{{ _('Returned by') }}</span>
-            {{ substitution_user(substitution.returned_by) }}
-            {%- if substitution.returned_at %}, {{ substitution.returned_at|dateformat }}, {{ substitution.returned_at|timeformat('short') }}{% endif %}
-          </div>
-          {%- if substitution.return_reason %}
-          <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.return_reason }}</div>
-          {%- endif %}
-          {%- endif %}
-        </td>
-        <td class="column-actions bared">
-          {%- if can_administrate and (status in ('REQUESTED', 'ACCEPTED') or (status == 'ACTIVE' and substitutions_running)) %}
-          <form action="{{ url_for('.admin_return_original' if status == 'ACTIVE' else '.admin_reject_substitution', team_id=team.id, substitution_id=substitution.id) }}" method="post">
-            {{ substitution_form.reason(id='substitution-reason-' ~ substitution.id, class='form-control', rows='2', maxlength='2000', placeholder=_('Reason (required to reject)') if status == 'ACCEPTED' else _('Reason (required)'), aria_label=_('Reason')) }}
-            <div class="button-row is-compact is-right-aligned">
-              {%- if status == 'ACCEPTED' and substitutions_running %}
-              <button type="submit" class="button is-compact" formaction="{{ url_for('.admin_approve_substitution', team_id=team.id, substitution_id=substitution.id) }}">{{ render_icon('success') }} {{ _('Approve') }}</button>
-              {%- endif %}
-              {%- if status == 'ACTIVE' %}
-              <button type="submit" class="button is-compact is-danger" onclick="return confirm('{{ _('Return the original player and remove the substitute?') }}');">{{ _('Return original') }}</button>
-              {%- else %}
-              <button type="submit" class="button is-compact is-danger" onclick="return confirm('{{ _('Reject this substitution?') }}');">{{ render_icon('delete') }} {{ _('Reject') }}</button>
-              {%- endif %}
+  <div class="lt-table-scroll">
+    <table class="itemlist is-vcentered is-wide substitution-list">
+      <thead>
+        <tr>
+          <th class="column-player">{{ _('Original') }}</th>
+          <th class="column-player">{{ _('Substitute') }}</th>
+          <th class="column-status">{{ _('Status') }}</th>
+          <th class="column-details">{{ _('Details') }}</th>
+          <th class="column-actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for substitution in substitutions %}
+        {%- set status = substitution.status.name %}
+        {%- set admin_offer = substitution.source.name == 'ADMIN_DIRECT' %}
+        <tr>
+          <td class="column-player">{{ substitution_user(substitution.outgoing_user_id) }}</td>
+          <td class="column-player">
+            {{ substitution_user(substitution.candidate_user_id) }}
+            {%- if status in ('REQUESTED', 'ACCEPTED') and substitution.candidate_user_id in coin_short_candidates|default([]) %}
+            <span class="tag is-danger">{{ render_icon('warning') }} {{ _('Too few coins') }}</span>
+            {%- endif %}
+          </td>
+          <td class="column-status">
+            {%- if status == 'REQUESTED' %}
+              <span class="tag color-info">{{ _('Awaiting candidate') }}</span>
+            {%- elif status == 'ACCEPTED' %}
+              <span class="tag color-info">{{ _('Awaiting review') }}</span>
+            {%- elif status == 'ACTIVE' %}
+              <span class="tag color-success">{{ _('Active') }}</span>
+            {%- elif status == 'RETURNED' %}
+              <span class="tag color-success">{{ _('Returned') }}</span>
+            {%- elif status == 'DECLINED' %}
+              <span class="tag color-danger">{{ _('Declined') }}</span>
+            {%- elif status == 'REJECTED' %}
+              <span class="tag color-danger">{{ _('Rejected') }}</span>
+            {%- else %}
+              <span class="tag color-disabled">{{ _('Cancelled') }}</span>
+            {%- endif %}
+          </td>
+          <td class="column-details">
+            <div>
+              <span class="dimmed">{{ _('Offered by') if admin_offer else _('Requested by') }}</span>
+              {{ substitution_user(substitution.requested_by) }}, {{ substitution.requested_at|dateformat }}, {{ substitution.requested_at|timeformat('short') }}
             </div>
-          </form>
-          {%- endif %}
-        </td>
-      </tr>
-      {%- endfor %}
-    </tbody>
-  </table>
+            {%- if substitution.note %}
+            <div><span class="dimmed">{{ _('Reason') if admin_offer else _('Note') }}:</span> {{ substitution.note }}</div>
+            {%- endif %}
+            {%- if substitution.decline_reason %}
+            <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.decline_reason }}</div>
+            {%- endif %}
+            {%- if substitution.reviewed_by %}
+            <div>
+              <span class="dimmed">{{ _('Reviewed by') }}</span>
+              {{ substitution_user(substitution.reviewed_by) }}
+              {%- if substitution.reviewed_at %}, {{ substitution.reviewed_at|dateformat }}, {{ substitution.reviewed_at|timeformat('short') }}{% endif %}
+            </div>
+            {%- if substitution.review_reason %}
+            <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.review_reason }}</div>
+            {%- endif %}
+            {%- endif %}
+            {%- if substitution.returned_by %}
+            <div>
+              <span class="dimmed">{{ _('Returned by') }}</span>
+              {{ substitution_user(substitution.returned_by) }}
+              {%- if substitution.returned_at %}, {{ substitution.returned_at|dateformat }}, {{ substitution.returned_at|timeformat('short') }}{% endif %}
+            </div>
+            {%- if substitution.return_reason %}
+            <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.return_reason }}</div>
+            {%- endif %}
+            {%- endif %}
+          </td>
+          <td class="column-actions bared">
+            {%- if can_administrate and (status in ('REQUESTED', 'ACCEPTED') or (status == 'ACTIVE' and substitutions_running)) %}
+            <form action="{{ url_for('.admin_return_original' if status == 'ACTIVE' else '.admin_reject_substitution', team_id=team.id, substitution_id=substitution.id) }}" method="post">
+              {{ substitution_form.reason(id='substitution-reason-' ~ substitution.id, class='form-control', rows='2', maxlength='2000', placeholder=_('Reason (required to reject)') if status == 'ACCEPTED' else _('Reason (required)'), aria_label=_('Reason')) }}
+              <div class="button-row is-compact is-right-aligned">
+                {%- if status == 'ACCEPTED' and substitutions_running %}
+                <button type="submit" class="button is-compact" formaction="{{ url_for('.admin_approve_substitution', team_id=team.id, substitution_id=substitution.id) }}">{{ render_icon('success') }} {{ _('Approve') }}</button>
+                {%- endif %}
+                {%- if status == 'ACTIVE' %}
+                <button type="submit" class="button is-compact is-danger" onclick="return confirm('{{ _('Return the original player and remove the substitute?') }}');">{{ _('Return original') }}</button>
+                {%- else %}
+                <button type="submit" class="button is-compact is-danger" onclick="return confirm('{{ _('Reject this substitution?') }}');">{{ render_icon('delete') }} {{ _('Reject') }}</button>
+                {%- endif %}
+              </div>
+            </form>
+            {%- endif %}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
   {%- else %}
   <div class="box">
     <div class="dimmed">{{ _('No substitutions yet.') }}</div>

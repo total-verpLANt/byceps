@@ -6,12 +6,15 @@
 {% set page_title = [_('LAN'), party.title, _('Coins')] %}
 
 {% macro render_bindings(bindings) -%}
-  {%- for binding in bindings -%}
+  {%- for binding in bindings|selectattr('cost') -%}
     <a href="{{ url_for('.view', tournament_id=binding.tournament_id) }}">{{ binding.tournament_name }}</a> ({{ binding.cost }}){% if not loop.last %}, {% endif %}
+  {%- else -%}
+    <span class="dimmed">&ndash;</span>
   {%- endfor -%}
 {%- endmacro %}
 
 {% block head %}
+{{ super() }}
   <style>
     .coins-num {
       text-align: right;
@@ -79,53 +82,57 @@
     {%- endif %}
     {%- if conflict_rows %}
     <p>{{ _('These participants have more coins bound than they own:') }}</p>
-    <table class="itemlist is-vcentered is-wide">
-      <thead>
-        <tr>
-          <th>{{ _('User') }}</th>
-          <th class="coins-num">{{ _('Total') }}</th>
-          <th class="coins-num">{{ _('Bound') }}</th>
-          <th class="coins-num">{{ _('Free') }}</th>
-          <th>{{ _('Bindings') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- for row in conflict_rows %}
-        <tr>
-          <td>{{ row.name }}</td>
-          <td class="coins-num">{{ row.total }}</td>
-          <td class="coins-num">{{ row.bound }}</td>
-          <td class="coins-num"><span class="tag is-danger">{{ render_icon('warning') }} {{ row.free }}</span></td>
-          <td>{{ render_bindings(row.bindings) }}</td>
-        </tr>
-        {%- endfor %}
-      </tbody>
-    </table>
+    <div class="lt-table-scroll">
+      <table class="itemlist is-vcentered is-wide">
+        <thead>
+          <tr>
+            <th>{{ _('User') }}</th>
+            <th class="coins-num">{{ _('Total') }}</th>
+            <th class="coins-num">{{ _('Bound') }}</th>
+            <th class="coins-num">{{ _('Free') }}</th>
+            <th>{{ _('Bindings') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for row in conflict_rows %}
+          <tr>
+            <td>{{ row.name }}</td>
+            <td class="coins-num">{{ row.total }}</td>
+            <td class="coins-num">{{ row.bound }}</td>
+            <td class="coins-num"><span class="tag is-danger">{{ render_icon('warning') }} {{ row.free }}</span></td>
+            <td class="lt-bindings">{{ render_bindings(row.bindings) }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
     {%- endif %}
     {%- if marked_rows %}
     <h3>{{ _('Confirmed overbookings') }}</h3>
-    <table class="itemlist is-vcentered is-wide">
-      <thead>
-        <tr>
-          <th>{{ _('User') }}</th>
-          <th>{{ _('Tournament') }}</th>
-          <th>{{ _('Confirmed by') }}</th>
-          <th>{{ _('Date') }}</th>
-          <th>{{ _('Reason') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- for row in marked_rows %}
-        <tr>
-          <td>{{ row.name }}</td>
-          <td><a href="{{ url_for('.view', tournament_id=row.tournament_id) }}">{{ row.tournament_name }}</a></td>
-          <td>{{ row.by if row.by else '' }}</td>
-          <td>{{ row.at|dateformat }}, {{ row.at|timeformat('short') }}</td>
-          <td>{{ row.reason if row.reason else '' }}</td>
-        </tr>
-        {%- endfor %}
-      </tbody>
-    </table>
+    <div class="lt-table-scroll">
+      <table class="itemlist is-vcentered is-wide">
+        <thead>
+          <tr>
+            <th>{{ _('User') }}</th>
+            <th>{{ _('Tournament') }}</th>
+            <th>{{ _('Confirmed by') }}</th>
+            <th>{{ _('Date') }}</th>
+            <th>{{ _('Reason') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for row in marked_rows %}
+          <tr>
+            <td>{{ row.name }}</td>
+            <td><a href="{{ url_for('.view', tournament_id=row.tournament_id) }}">{{ row.tournament_name }}</a></td>
+            <td>{{ row.by if row.by else '' }}</td>
+            <td>{{ row.at|dateformat }}, {{ row.at|timeformat('short') }}</td>
+            <td>{{ row.reason if row.reason else '' }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
     {%- endif %}
   </section>
 
@@ -163,36 +170,38 @@
   <section class="box coins-box" id="coin-balances">
     <h2>{{ _('Balances') }} {{ render_extra_in_heading(balance_rows|length) }}</h2>
     {%- if balance_rows %}
-    <table class="itemlist is-vcentered is-wide">
-      <thead>
-        <tr>
-          <th>{{ _('User') }}</th>
-          <th class="coins-num">{{ _('Total') }}</th>
-          <th class="coins-num">{{ _('Bound') }}</th>
-          <th class="coins-num">{{ _('Free') }}</th>
-          <th>{{ _('Bindings') }}</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- for row in balance_rows %}
-        <tr>
-          <td>{{ row.name }}</td>
-          <td class="coins-num">{{ row.total }}</td>
-          <td class="coins-num">{{ row.bound }}</td>
-          <td class="coins-num">
-            {%- if row.is_conflict %}<span class="tag is-danger">{{ render_icon('warning') }} {{ row.free }}</span>{% else %}{{ row.free }}{% endif -%}
-          </td>
-          <td>{{ render_bindings(row.bindings) }}</td>
-          <td class="bared">
-            {%- if may_administrate %}
-            <a class="button is-compact" href="{{ url_for('.coins_for_party', party_id=party.id, user=row.name) }}#coin-adjust">{{ _('Adjust') }}</a>
-            {%- endif %}
-          </td>
-        </tr>
-        {%- endfor %}
-      </tbody>
-    </table>
+    <div class="lt-table-scroll">
+      <table class="itemlist is-vcentered is-wide">
+        <thead>
+          <tr>
+            <th>{{ _('User') }}</th>
+            <th class="coins-num">{{ _('Total') }}</th>
+            <th class="coins-num">{{ _('Bound') }}</th>
+            <th class="coins-num">{{ _('Free') }}</th>
+            <th>{{ _('Bindings') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for row in balance_rows %}
+          <tr>
+            <td>{{ row.name }}</td>
+            <td class="coins-num">{{ row.total }}</td>
+            <td class="coins-num">{{ row.bound }}</td>
+            <td class="coins-num">
+              {%- if row.is_conflict %}<span class="tag is-danger">{{ render_icon('warning') }} {{ row.free }}</span>{% else %}{{ row.free }}{% endif -%}
+            </td>
+            <td class="lt-bindings">{{ render_bindings(row.bindings) }}</td>
+            <td class="bared">
+              {%- if may_administrate %}
+              <a class="button is-compact" href="{{ url_for('.coins_for_party', party_id=party.id, user=row.name) }}#coin-adjust">{{ _('Adjust') }}</a>
+              {%- endif %}
+            </td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
     {%- else %}
     <p class="dimmed">{{ _('Nobody holds coins or has an adjustment yet.') }}</p>
     {%- endif %}
@@ -201,28 +210,30 @@
   <section class="box coins-box" id="coin-adjustments">
     <h2>{{ _('Recent adjustments') }}</h2>
     {%- if adjustment_rows %}
-    <table class="itemlist is-vcentered is-wide">
-      <thead>
-        <tr>
-          <th>{{ _('Date') }}</th>
-          <th>{{ _('User') }}</th>
-          <th class="coins-num">{{ _('Adjustment') }}</th>
-          <th>{{ _('Reason') }}</th>
-          <th>{{ _('By') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- for row in adjustment_rows %}
-        <tr>
-          <td>{{ row.at|dateformat }}, {{ row.at|timeformat('short') }}</td>
-          <td>{{ row.name }}</td>
-          <td class="coins-num">{{ '%+d'|format(row.delta) }}</td>
-          <td>{{ row.reason }}</td>
-          <td>{{ row.by }}</td>
-        </tr>
-        {%- endfor %}
-      </tbody>
-    </table>
+    <div class="lt-table-scroll">
+      <table class="itemlist is-vcentered is-wide">
+        <thead>
+          <tr>
+            <th>{{ _('Date') }}</th>
+            <th>{{ _('User') }}</th>
+            <th class="coins-num">{{ _('Adjustment') }}</th>
+            <th>{{ _('Reason') }}</th>
+            <th>{{ _('By') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for row in adjustment_rows %}
+          <tr>
+            <td>{{ row.at|dateformat }}, {{ row.at|timeformat('short') }}</td>
+            <td>{{ row.name }}</td>
+            <td class="coins-num">{{ '%+d'|format(row.delta) }}</td>
+            <td>{{ row.reason }}</td>
+            <td>{{ row.by }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
     {%- else %}
     <p class="dimmed">{{ _('No adjustments yet.') }}</p>
     {%- endif %}

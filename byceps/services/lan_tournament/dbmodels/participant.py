@@ -37,6 +37,10 @@ class DbTournamentParticipant(db.Model):
             'coin_cost_bound >= 0',
             name='ck_lan_tournament_participants_coin_cost_bound',
         ),
+        db.CheckConstraint(
+            '(checked_in_at IS NULL) = (checked_in_by IS NULL)',
+            name='ck_lan_tournament_participants_checked_in',
+        ),
     )
 
     id: Mapped[TournamentParticipantID] = mapped_column(
@@ -79,6 +83,15 @@ class DbTournamentParticipant(db.Model):
         ),
     )
     coin_overbook_reason: Mapped[str | None] = mapped_column(db.UnicodeText)
+    checked_in_at: Mapped[datetime | None] = mapped_column(
+        db.DateTime(timezone=True), default=None
+    )
+    checked_in_by: Mapped[UserID | None] = mapped_column(
+        db.Uuid,
+        db.ForeignKey(
+            'users.id', name='fk_lan_tournament_participants_checked_in_by'
+        ),
+    )
 
     def __init__(
         self,

@@ -10,6 +10,13 @@
   </div>
   {%- endif %}
 
+  {%- if has_checkin %}
+  <div class="lt-admin-list__line" data-list-check-in-count>
+    <span>{{ _('Checked in') }}</span>
+    <b>{{ _('%(checked)s of %(total)s', checked=checked_in_count, total=entries|length + loose|length) }}</b>
+  </div>
+  {%- endif %}
+
   {%- if may_add %}
   {%- if is_team %}
   <form class="lt-admin-list__add" action="{{ url_for('.add_team_entry', tournament_id=tournament.id) }}" method="post">
@@ -49,6 +56,31 @@
   {%- endif %}
   {%- endmacro %}
 
+  {%- macro check_in_state(entry) %}
+  {%- if entry.participant_ids %}
+  <div class="lt-admin-list__check-in">
+    {%- if may_check_in %}
+    <form action="{{ url_for('.check_in', tournament_id=tournament.id) }}" method="post">
+      <input type="hidden" name="return_to" value="participation">
+      {%- for participant_id in entry.participant_ids %}
+      <input type="hidden" name="participant_id" value="{{ participant_id }}">
+      {%- endfor %}
+      <label>
+        <input type="checkbox" name="checked_in" value="1" id="lt-admin-list-check-in-{{ entry.id }}" data-list-check-in{% if entry.checked_in %} checked{% endif %}>
+        <span>{{ _('Checked in') }}<span class="lt-admin-list__sr">: {{ entry.name }}</span></span>
+      </label>
+      <noscript><button type="submit" class="button">{{ _('Save') }}</button></noscript>
+    </form>
+    {%- else %}
+    <span>{{ _('Checked in') if entry.checked_in else _('Not checked in') }}</span>
+    {%- endif %}
+    {%- if entry.kind == 'team' and 0 < entry.checked_in_members < entry.participant_ids|length %}
+    <span class="lt-admin-list__check-in-part">{{ _('%(checked)s of %(total)s players', checked=entry.checked_in_members, total=entry.participant_ids|length) }}</span>
+    {%- endif %}
+  </div>
+  {%- endif %}
+  {%- endmacro %}
+
   {%- macro entry_rows(rows, without_team=false) %}
   <ul class="lt-admin-list__entries">
     {%- for entry in rows %}
@@ -60,6 +92,7 @@
         </span>
         {{ remove_form(entry) }}
       </div>
+      {%- if has_checkin %}{{ check_in_state(entry) }}{% endif %}
       {%- if entry.kind == 'team' or coins_enabled %}
       <small>
         {%- if entry.kind == 'team' %}{{ entry.members|join(', ') }}{% if coins_enabled %} · {% endif %}{% endif %}

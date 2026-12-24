@@ -158,7 +158,7 @@
     'ONGOING': 'color-success',
     'PAUSED': 'color-warning',
     'COMPLETED': 'color-success',
-    'CANCELLED': 'color-danger',
+    'CANCELLED': 'color-disabled',
   } %}
   {%- set status_tag_class = status_tag_classes.get(tournament.tournament_status.name if tournament.tournament_status else '', 'color-disabled') %}
   {%- endif %}
@@ -197,7 +197,7 @@
     </div>
     {%- endif %}
     {%- if not is_edit %}
-    <p class="lt-wiz-hint">{{ _('The template is listed under "Templates". No tournament is created. You set the start times when you use the template.') if template_mode else _('The tournament is created as a draft. Registration stays closed.') }}</p>
+    <p class="lt-wiz-hint">{{ _('The template is listed under "Templates". No tournament is created. You set the start times when you use the template.') if template_mode else _('The tournament is created as a draft. Registration is closed at first.') }}</p>
     {%- endif %}
     <div class="lt-wiz-subline">{% if is_edit %}<span class="tag {{ status_tag_class }}">{{ wizard.tournament_status_label }}</span> {% endif %}{{ ([party.title] + ([_('%(seats)s seats', seats=capacity)] if capacity is not none else []) + [wizard.timezone_name])|join(' · ') }}</div>
   </div>
@@ -676,7 +676,7 @@
 
         <fieldset class="lt-wiz-step box" data-wiz-step="4">
           <legend><h2 tabindex="-1" data-wiz-step-heading>5 · {{ _('Schedule') }}</h2></legend>
-          {{ wiz_info() if template_mode else wiz_info(_('Except for the start time, these details are for information only. The system does not enforce them automatically.')) }}
+          {{ wiz_info(_('Minutes, parallel matches and the break are for information only. The system does not enforce them.') if template_mode else _('The desired end, the minutes, parallel matches and the break are for information only. The system does not enforce them.')) }}
           {%- if not template_mode %}
           <div class="lt-wiz-row">
             {%- if wizard.timezone_detail %}
@@ -699,24 +699,25 @@
           </div>
 
           <h3>{{ _('Registration and check-in') }}</h3>
+          <p class="lt-wiz-info">{{ _('The system acts on these settings by itself.') }}</p>
           {%- if not template_mode %}
           <div class="lt-wiz-row">
-            {{ wiz_field(form.registration_opens_at, optional=True) }}
-            {{ wiz_field(form.registration_closes_at, optional=True) }}
+            {{ wiz_field(form.registration_opens_at, optional=True, caption=_('Registration opens by itself at this time. A draft is also published then. A time in the past does nothing.')) }}
+            {{ wiz_field(form.registration_closes_at, optional=True, caption=_('Registration closes by itself at this time. A time in the past does nothing.')) }}
           </div>
           <div class="lt-wiz-row">
-            {{ wiz_field(form.checkin_opens_at, optional=True) }}
-            {{ wiz_field(form.checkin_closes_at, optional=True) }}
+            {{ wiz_field(form.checkin_opens_at, optional=True, caption=_('Players can check in from this time. Without a time they can check in as soon as registration is open.')) }}
+            {{ wiz_field(form.checkin_closes_at, optional=True, caption=_('Check-in ends at this time. Without an end time nobody is removed. A time in the past removes nobody.')) }}
           </div>
           {%- endif %}
           <div class="lt-wiz-row">
-            {{ wiz_field(form.checkin_mode, optional=True) }}
-            {{ wiz_field(form.no_show_rule, optional=True) }}
+            {{ wiz_field(form.checkin_mode, optional=True, caption=_('Team captain: the captain checks in the whole team. Every player: each player checks in, and a team needs its minimum size. Without a minimum size all members have to check in. Without a choice there is no check-in.')) }}
+            {{ wiz_field(form.no_show_rule, optional=True, caption=_('Remove automatically: missing players are removed at the end of the check-in, but not once matches exist or the tournament is running. Without an end time nobody is removed.')) }}
           </div>
           <div class="lt-wiz-row">
-            {{ wiz_check(form.late_signup, label=_('Allow late sign-ups')) }}
-            {{ wiz_check(form.reminders) }}
-            {{ wiz_check(form.onsite_only) }}
+            {{ wiz_check(form.late_signup, label=_('Allow late sign-ups'), caption=_('Sign-up stays possible after the closing time until the matches exist.')) }}
+            {{ wiz_check(form.reminders, caption=_('A mail when the check-in starts and one 60 minutes before the tournament starts.')) }}
+            {{ wiz_check(form.onsite_only, caption=_('Checked at the check-in. Without a check-in it is checked at sign-up.')) }}
           </div>
         </fieldset>
 

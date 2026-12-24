@@ -1,0 +1,62 @@
+{#- The player's own check-in, part of "my participation". -#}
+{%- set box = checkin_box|default(none) %}
+{%- if box %}
+{%- macro when(value) %}{{ value|dateformat('EEEE') }}, {{ value|dateformat }}, {{ value|timeformat('short') }}{% endmacro %}
+<div class="block lt-checkin">
+  <h3>{{ _('Check-in') }}</h3>
+
+  {%- if box.checked_in %}
+  <p class="lt-checkin__state"><span aria-hidden="true">✓</span> {{ _('Your team is checked in.') if box.team_wide else _('You are checked in.') }}</p>
+  {%- else %}
+  <p class="lt-checkin__state">{{ _('Your team is not checked in yet.') if box.team_wide else _('You are not checked in yet.') }}</p>
+  {%- endif %}
+
+  {%- if box.team_size is not none %}
+    {%- if box.team_required is not none %}
+  <p>{{ _('%(count)s of %(total)s team members are checked in, %(required)s are needed.', count=box.team_checked, total=box.team_size, required=box.team_required) }}</p>
+    {%- else %}
+  <p>{{ _('%(count)s of %(total)s team members are checked in.', count=box.team_checked, total=box.team_size) }}</p>
+    {%- endif %}
+  {%- endif %}
+
+  {%- if box.state == 'before' %}
+  <p>{{ _('Check-in starts on %(when)s.', when=when(box.opens_at)) }}</p>
+    {%- if box.closes_at %}
+  <p class="dimmed">{{ _('Check-in ends on %(when)s.', when=when(box.closes_at)) }}</p>
+    {%- endif %}
+  {%- elif box.state == 'open' %}
+    {%- if box.closes_at %}
+  <p>{{ _('Check-in is open until %(when)s.', when=when(box.closes_at)) }}</p>
+    {%- else %}
+  <p>{{ _('Check-in is open.') }}</p>
+    {%- endif %}
+  {%- else %}
+  <p>{{ gettext(box.refusal) }}</p>
+  {%- endif %}
+
+  {%- if box.captain_does_it %}
+  <p class="dimmed">{{ _('Your captain checks in the team.') }}</p>
+  {%- endif %}
+  {%- if box.removes_no_shows %}
+  <p class="dimmed">{{ _('Players who are not checked in by then are removed from the tournament.') }}</p>
+  {%- endif %}
+  {%- if box.warns_team_change %}
+  <p class="dimmed">{{ _('Changing your team clears your check-in.') }}</p>
+  {%- endif %}
+
+  {%- if box.can_check_in or box.can_undo %}
+  <div class="lt-checkin__actions">
+    {%- if box.can_check_in %}
+    <form action="{{ url_for('.check_in', tournament_id=tournament.id) }}" method="post">
+      <button type="submit" class="{{ checkin_primary_class|default('button color-info') }}">{{ _('Check in team') if box.team_wide else _('Check in') }}</button>
+    </form>
+    {%- endif %}
+    {%- if box.can_undo %}
+    <form action="{{ url_for('.check_in_undo', tournament_id=tournament.id) }}" method="post">
+      <button type="submit" class="{{ checkin_secondary_class|default('button color-warning') }}">{{ _('Undo team check-in') if box.team_wide else _('Undo check-in') }}</button>
+    </form>
+    {%- endif %}
+  </div>
+  {%- endif %}
+</div>
+{%- endif %}

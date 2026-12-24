@@ -273,7 +273,7 @@ def test_page_without_kind(clients, url):
         (
             '/board/categories/{category}/create',
             'writer',
-            'Thema erstellen',
+            'Neues Thema',
             'Community',
             None,
         ),

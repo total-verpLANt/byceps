@@ -647,6 +647,7 @@ def test_scoped_orga_cannot_trigger_random_defwin():
         'orga_correct_match_result',
         'orga_submit_ffa_result',
         'orga_change_tournament_status',
+        'orga_check_in',
         'orga_seeding',
         'orga_seeding_action',
         'orga_seeding_generate',

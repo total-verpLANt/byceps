@@ -952,6 +952,13 @@ def test_create_form_renders_staged_image_preview(env, ctx):
     assert 'data-wiz-image-staged' not in _render(env, _make_form())
 
 
+def test_create_form_labels_the_category_field_category(env, ctx):
+    out = _render(env, _make_form())
+
+    label = re.search(r'<label[^>]*for="category"[^>]*>(.*?)</label>', out, re.S)
+    assert label.group(1).split()[0] == 'Category'
+
+
 def test_create_form_image_block_hooks(env, ctx):
     out = _render(env, _make_form())
 

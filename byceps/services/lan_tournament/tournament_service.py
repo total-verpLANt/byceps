@@ -25,6 +25,7 @@ from . import (
     tournament_request_repository,
     tournament_request_service,
     tournament_qualification_repository,
+    tournament_schedule_service,
     tournament_score_service,
     tournament_seeding_repository,
     tournament_seeding_service,
@@ -453,8 +454,12 @@ def create_tournament(
     if tournament_domain_service.ffa_cut_missing(_settings_of(tournament)):
         return Err(tournament_domain_service.FFA_CUT_REQUIRED_MSGID)
 
-    defer_commit = created_from_request_id is not None or (
-        log_event_type is not None
+    now = datetime.now(UTC)
+    plans_actions = tournament_schedule_service.plans_actions(tournament, now)
+    defer_commit = (
+        created_from_request_id is not None
+        or log_event_type is not None
+        or plans_actions
     )
 
     try:
@@ -527,12 +532,22 @@ def create_tournament(
             tournament_repository.rollback_session()
             raise
 
+    if plans_actions:
+        try:
+            tournament_schedule_service.sync_flush(tournament, now)
+        except Exception:
+            tournament_repository.rollback_session()
+            raise
+
     if defer_commit:
         try:
             tournament_repository.commit_session()
         except Exception:
             tournament_repository.rollback_session()
             raise
+
+    if plans_actions:
+        tournament_schedule_service.enqueue_next(tournament.id)
 
     signals.tournament_created.send(None, event=event)
 
@@ -900,6 +915,11 @@ def update_tournament(
     )
     waitlist_outcome = tournament_waitlist_service.PromotionOutcome()
 
+    # Without any time before and after, there are no actions to touch.
+    has_schedule = tournament_schedule_service.has_configured_times(
+        tournament
+    ) or tournament_schedule_service.has_configured_times(updated)
+
     try:
         # The repository writer commits, so the promotion goes first: both
         # land in one transaction, and a rollback takes both back.
@@ -909,6 +929,8 @@ def update_tournament(
                     updated, now=datetime.now(UTC), initiator_id=initiator_id
                 )
             )
+        if has_schedule:
+            tournament_schedule_service.sync_flush(updated, datetime.now(UTC))
         tournament_repository.update_tournament(updated)
     except IntegrityError as e:
         tournament_repository.rollback_session()
@@ -919,6 +941,8 @@ def update_tournament(
         tournament_repository.rollback_session()
         raise
 
+    if has_schedule:
+        tournament_schedule_service.enqueue_next(tournament_id)
     tournament_waitlist_service.dispatch_promotion_signals(
         tournament_id, waitlist_outcome, initiator=None
     )

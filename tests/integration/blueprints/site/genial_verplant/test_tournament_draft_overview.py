@@ -179,7 +179,7 @@ def test_long_player_panel_is_reachable_by_keyboard(lan, crowded):
 
     assert (
         '<div class="gv-roster" tabindex="0" role="region" '
-        'aria-label="Eingecheckte Spieler">' in html
+        'aria-label="Teilnehmer">' in html
     )
     assert '<em>40</em>' in html
     assert 'Highscore · Solo' in html

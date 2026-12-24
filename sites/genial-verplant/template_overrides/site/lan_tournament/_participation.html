@@ -1,6 +1,11 @@
 {#- genial-verplant right column: own participation, then teams or players -#}
 {%- from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
-{%- set gv_open = tournament.tournament_status and tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
+{%- set gv_open = registration_open|default(false) %}
+{%- macro gv_checkin_count() %}
+{%- if checkin_enabled|default(false) and participants %}
+<p class="gv-muted lt-checked-count">{{ _('%(count)s of %(total)s checked in', count=checked_in_count, total=participant_count) }}</p>
+{%- endif %}
+{%- endmacro %}
 {%- macro gv_player_rows(rows) %}
 <ol class="gv-rows">
   {%- for participant in rows %}
@@ -12,6 +17,7 @@
       {%- elif gv_user.deleted %}{{ gv_user.screen_name }}
       {%- else %}<a href="{{ url_for('user_profile.view', user_id=gv_user.id) }}" class="lt-hover-name-link">{{ gv_user.screen_name }}</a>
       {%- endif -%}
+      {%- if checkin_enabled|default(false) and participant.checked_in_at %} <span class="lt-checked-mark" role="img" aria-label="{{ _('Checked in') }}" title="{{ _('Checked in') }}">✓</span>{% endif -%}
     </span>
     {%- set gv_links = seat_links_by_user_id.get(gv_user.id) if gv_user else none %}
     <span class="gv-rows-end">{% if gv_links %}{{ render_seat_badge(gv_links) }}{% else %}–{% endif %}</span>
@@ -27,10 +33,10 @@
     {%- set gv_seat = seats_by_user_id.get(g.user.id) %}
     {%- if gv_team %}
   <p class="gv-me-name"><a href="{{ url_for('.view_team', team_id=gv_team.id) }}">{{ gv_team.name }}</a></p>
-  <p class="gv-me-seat">{{ g.user.screen_name }} · {{ gv_seat or '–' }}</p>
+  <p class="gv-me-seat">{{ g.user.screen_name }}{% if gv_seat %} · {{ gv_seat }}{% endif %}</p>
   <div class="gv-panel-actions"><a class="gv-btn" href="{{ url_for('.view_team', team_id=gv_team.id) }}">Team öffnen</a></div>
     {%- else %}
-  <p class="gv-me-seat">Angemeldet als {{ g.user.screen_name }} · {{ gv_seat or '–' }}</p>
+  <p class="gv-me-seat">Angemeldet als {{ g.user.screen_name }}{% if gv_seat %} · {{ gv_seat }}{% endif %}</p>
       {%- if is_team_tournament and gv_open %}
   <div class="gv-panel-actions"><a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a></div>
       {%- endif %}
@@ -56,6 +62,9 @@
     <button type="submit" class="gv-btn">{{ _('Leave tournament') }}</button>
   </form>
   {%- endif %}
+  {%- set checkin_primary_class = 'gv-btn gv-primary' %}
+  {%- set checkin_secondary_class = 'gv-btn' %}
+  {%- include 'site/lan_tournament/_checkin.html' %}
   {%- include 'site/lan_tournament/_waitlist.html' %}
 </section>
 
@@ -78,15 +87,17 @@
   {%- if participants %}
   <details class="gv-more">
     <summary>{{ _('Show all players') }} ({{ participant_count }})</summary>
+    {{- gv_checkin_count() }}
     <div class="gv-roster"{% if participants|length > 10 %} tabindex="0" role="region" aria-label="{{ _('Show all players') }}"{% endif %}>{{ gv_player_rows(participants) }}</div>
   </details>
   {%- endif %}
 </section>
 {%- else %}
 <section class="gv-panel gv-panel-roster">
-  <h2>{{ _('Checked-in players') }}</h2>
+  <h2>{{ _('Participants') }}</h2>
+  {{- gv_checkin_count() }}
   {%- if participants %}
-  <div class="gv-roster"{% if participants|length > 10 %} tabindex="0" role="region" aria-label="{{ _('Checked-in players') }}"{% endif %}>{{ gv_player_rows(participants) }}</div>
+  <div class="gv-roster"{% if participants|length > 10 %} tabindex="0" role="region" aria-label="{{ _('Participants') }}"{% endif %}>{{ gv_player_rows(participants) }}</div>
   {%- else %}
   <p>{{ _('No participants have registered yet.') }}</p>
   {%- endif %}

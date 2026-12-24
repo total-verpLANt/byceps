@@ -6,7 +6,7 @@ The "Manage participation" dialog of the tournament list.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from html import unescape
 import re
 from threading import Barrier, Thread
@@ -15,7 +15,7 @@ from uuid import uuid4
 from babel import Locale
 import flask_babel
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from byceps.database import db
 from byceps.services.lan_tournament import (
@@ -26,12 +26,19 @@ from byceps.services.lan_tournament import (
     tournament_team_service,
     tournament_waitlist_repository,
 )
+from byceps.services.lan_tournament.dbmodels.scheduled_action import (
+    DbScheduledAction,
+)
 from byceps.services.lan_tournament.dbmodels.tournament import DbTournament
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
     DbTournamentLogEntry,
 )
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
+)
+from byceps.services.lan_tournament.models.tournament_details import (
+    CheckinMode,
+    TournamentDetails,
 )
 from byceps.services.lan_tournament.models.tournament_status import (
     TournamentStatus,
@@ -620,3 +627,298 @@ def test_parallel_adds_for_the_last_place(actors, party, admin_app, team):
     participants, teams, _ = _state(tournament)
     assert len(participants) == 1
     assert len(teams) == (1 if team else 0)
+
+
+# check-in
+
+
+def _checkin_tournament(party, *, team=False, status=None, **kwargs):
+    kwargs.setdefault(
+        'details', TournamentDetails(checkin_mode=CheckinMode.EVERYONE)
+    )
+    return _make(party, team=team, status=status, **kwargs)
+
+
+def _join(actors, tournament, user):
+    participant, _ = tournament_participant_service.admin_add_participant(
+        tournament.id, user.id, initiator=actors.admin
+    ).unwrap()
+    return participant
+
+
+def _checked_in(tournament):
+    db.session.rollback()
+    return {
+        str(p.id)
+        for p in (
+            tournament_participant_service.get_participants_for_tournament(
+                tournament.id
+            )
+        )
+        if p.checked_in_at is not None
+    }
+
+
+def _check_in(client, tournament, participants, checked_in=True, **extra):
+    data = {
+        'return_to': 'participation',
+        'participant_id': [str(p.id) for p in participants],
+        **extra,
+    }
+    if checked_in:
+        data['checked_in'] = '1'
+    return client.post(_url(tournament, 'check-in'), data=data)
+
+
+def _set_status(tournament, status):
+    db.session.execute(
+        update(DbTournament)
+        .where(DbTournament.id == tournament.id)
+        .values(tournament_status=status.name)
+    )
+    db.session.commit()
+
+
+def _count_line(html):
+    pattern = r'data-list-check-in-(?:count|line)>.*?<b>(.*?)</b>'
+    found = re.search(pattern, html, re.S)
+    return found.group(1) if found else None
+
+
+def test_dialog_shows_the_count(actors, party):
+    tournament = _checkin_tournament(party)
+    first = _join(actors, tournament, actors.users[0])
+    _join(actors, tournament, actors.users[1])
+
+    fragment = _fragment(actors.client, tournament)
+    assert _count_line(fragment) == '0 of 2'
+    assert (
+        fragment.count('data-list-check-in ')
+        + fragment.count('data-list-check-in>')
+        == 2
+    )
+    assert f': {actors.users[0].screen_name}</span>' in fragment
+
+    _assert_back(_check_in(actors.client, tournament, [first]), tournament)
+
+    fragment = _fragment(actors.client, tournament)
+    assert _count_line(fragment) == '1 of 2'
+    assert len(re.findall(r'data-list-check-in checked', fragment)) == 1
+    pane = actors.client.get(_url(tournament, 'pane')).get_data(as_text=True)
+    assert _count_line(pane) == '1 of 2'
+
+    _check_in(actors.client, tournament, [first], checked_in=False)
+    assert _checked_in(tournament) == set()
+
+
+def test_admin_route_needs_administrate(actors, party):
+    tournament = _checkin_tournament(party)
+    participant = _join(actors, tournament, actors.users[0])
+    before = _state(tournament)
+
+    for client in actors.viewer, actors.nobody:
+        response = _check_in(client, tournament, [participant])
+        assert response.status_code == 403
+
+    assert _checked_in(tournament) == set()
+    assert _state(tournament) == before
+    fragment = _fragment(actors.viewer, tournament)
+    assert 'data-list-check-in-count' in fragment
+    assert 'data-list-check-in>' not in fragment
+    assert '<form action' not in fragment
+    assert 'Not checked in' in fragment
+
+
+def test_check_in_refuses_a_participant_of_another_tournament(actors, party):
+    mine = _checkin_tournament(party)
+    other = _checkin_tournament(party)
+    own = _join(actors, mine, actors.users[0])
+    foreign = _join(actors, other, actors.users[1])
+
+    response = _check_in(actors.client, mine, [own, foreign])
+
+    _assert_back(response, mine)
+    assert 'Participant does not belong' in _messages(actors.client)
+    assert _checked_in(mine) == _checked_in(other) == set()
+
+
+@pytest.mark.parametrize(
+    'data',
+    [
+        {'participant_id': 'nonsense', 'checked_in': '1'},
+        {'participant_id': str(uuid4()), 'checked_in': 'yes'},
+        {'checked_in': '1'},
+    ],
+)
+def test_check_in_with_bad_input_is_400(actors, party, data):
+    tournament = _checkin_tournament(party)
+    _join(actors, tournament, actors.users[0])
+
+    response = actors.client.post(_url(tournament, 'check-in'), data=data)
+
+    assert response.status_code == 400
+    assert _checked_in(tournament) == set()
+
+
+def test_check_in_of_unknown_tournament_is_404(actors):
+    url = f'{BASE_URL}/tournaments/{uuid4()}/check-in'
+    data = {'participant_id': str(uuid4())}
+    assert actors.client.post(url, data=data).status_code == 404
+
+
+def test_check_in_without_dialog_goes_to_participants_page(actors, party):
+    tournament = _checkin_tournament(party)
+    participant = _join(actors, tournament, actors.users[0])
+
+    response = _check_in(
+        actors.client,
+        tournament,
+        [participant],
+        return_to='https://evil.example/',
+    )
+
+    assert response.status_code == 302
+    assert response.headers['Location'].endswith(
+        f'/tournaments/{tournament.id}/participants'
+    )
+    assert _checked_in(tournament) == {str(participant.id)}
+
+    page = actors.client.get(response.headers['Location'])
+    html = page.get_data(as_text=True)
+    assert 'column-check-in' in html
+    assert (
+        f'aria-label="Undo check-in of {actors.users[0].screen_name}"' in html
+    )
+    assert 'Not checked in' not in html
+
+
+def test_team_entry_checks_in_all_members(actors, party):
+    tournament = _checkin_tournament(party, team=True, min_players_in_team=2)
+    a, b, c = actors.users[:3]
+    _add_team(
+        actors.client,
+        tournament,
+        f'{a.screen_name}, {b.screen_name}, {c.screen_name}',
+        'Trio',
+    )
+    participants = (
+        tournament_participant_service.get_participants_for_tournament(
+            tournament.id
+        )
+    )
+    everyone = {str(p.id) for p in participants}
+
+    _check_in(actors.client, tournament, participants[:1])
+    fragment = _fragment(actors.client, tournament)
+    assert _count_line(fragment) == '0 of 1'
+    assert '1 of 3 players' in fragment
+    assert all(f'value="{i}"' in fragment for i in everyone)
+    assert 'data-list-check-in checked' not in fragment
+
+    _check_in(actors.client, tournament, participants[:2])
+    fragment = _fragment(actors.client, tournament)
+    assert _count_line(fragment) == '1 of 1'
+    assert '2 of 3 players' in fragment
+    assert 'data-list-check-in checked' in fragment
+    pane = actors.client.get(_url(tournament, 'pane')).get_data(as_text=True)
+    assert _count_line(pane) == '1 of 1'
+
+    _check_in(actors.client, tournament, participants)
+    assert _checked_in(tournament) == everyone
+    assert 'of 3 players' not in _fragment(actors.client, tournament)
+
+
+@pytest.mark.parametrize(
+    'status',
+    [TournamentStatus.ONGOING, TournamentStatus.COMPLETED],
+)
+def test_check_in_is_read_only_after_the_start(actors, party, status):
+    tournament = _checkin_tournament(party)
+    participant = _join(actors, tournament, actors.users[0])
+    _set_status(tournament, status)
+
+    fragment = _fragment(actors.client, tournament)
+    assert _count_line(fragment) == '0 of 1'
+    assert 'data-list-check-in>' not in fragment
+    assert 'Not checked in' in fragment
+    page = actors.client.get(_url(tournament, 'participants')).get_data(
+        as_text=True
+    )
+    assert 'column-check-in' in page
+    assert f'/tournaments/{tournament.id}/check-in' not in page
+
+    _check_in(actors.client, tournament, [participant])
+    assert 'Could not save the check-in' in _messages(actors.client)
+    assert _checked_in(tournament) == set()
+
+
+def test_without_check_in_nothing_new_is_shown(actors, party):
+    tournament = _make(party)
+    _join(actors, tournament, actors.users[0])
+
+    fragment = _fragment(actors.client, tournament)
+    pane = actors.client.get(_url(tournament, 'pane')).get_data(as_text=True)
+    page = actors.client.get(_url(tournament, 'participants')).get_data(
+        as_text=True
+    )
+    view = actors.client.get(_url(tournament, '')[:-1]).get_data(as_text=True)
+
+    markers = (
+        'data-list-check-in',
+        'column-check-in',
+        f'/tournaments/{tournament.id}/check-in',
+        'checked in',
+        'data-scheduled-actions',
+    )
+    for html in fragment, pane, page, view:
+        assert [m for m in markers if m in html] == []
+
+
+def test_view_lists_planned_actions(actors, party):
+    opens_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=30)
+    tournament = _make(
+        party,
+        status=TournamentStatus.DRAFT,
+        details=TournamentDetails(registration_opens_at=opens_at),
+    )
+
+    html = actors.client.get(_url(tournament, '')[:-1]).get_data(as_text=True)
+
+    assert 'data-scheduled-actions' in html
+    assert 'Open registration' in html
+    assert 'The tournament is then published and opened.' in html
+    assert 'overdue' not in html
+    assert 'data-unplanned-actions' not in html
+
+
+def test_view_says_that_times_are_not_planned(actors, party):
+    opens_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=30)
+    tournament = _make(
+        party,
+        status=TournamentStatus.DRAFT,
+        details=TournamentDetails(registration_opens_at=opens_at),
+    )
+    # The state of a tournament that was saved before the actions existed.
+    db.session.execute(
+        delete(DbScheduledAction).filter_by(tournament_id=tournament.id)
+    )
+    db.session.commit()
+
+    html = actors.client.get(_url(tournament, '')[:-1]).get_data(as_text=True)
+
+    assert 'data-unplanned-actions' in html
+    assert 'Open registration.' in html
+    # This admin may not edit, so there is no link to the editor.
+    assert f'/tournaments/{tournament.id}/update' not in html
+
+
+def test_check_in_names_are_escaped(actors, party):
+    tournament = _checkin_tournament(party, team=True)
+    _add_team(
+        actors.client,
+        tournament,
+        actors.users[0].screen_name,
+        '"><img src=x onerror=1>',
+    )
+
+    assert '<img' not in _fragment(actors.client, tournament)

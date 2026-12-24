@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, UTC
@@ -31,6 +32,8 @@ from byceps.services.lan_tournament import (
     tournament_participant_service,
     tournament_qualification_domain_service as qualification_domain,
     tournament_repository,
+    tournament_schedule_domain_service,
+    tournament_schedule_service,
     tournament_seeding_domain_service as seeding_domain,
     tournament_service,
     tournament_substitute_repository,
@@ -41,6 +44,10 @@ from byceps.services.lan_tournament import (
 from byceps.services.lan_tournament.models.substitution import SubstitutionID
 from byceps.services.lan_tournament.models.waitlist_entry import WaitlistEntry
 from byceps.services.lan_tournament.models.bracket import Bracket
+from byceps.services.lan_tournament.models.scheduled_action import (
+    ScheduledAction,
+    ScheduledActionKind,
+)
 from byceps.services.lan_tournament.models.match_readiness import (
     MatchReadiness,
     READINESS_FILTER_BUCKETS,
@@ -103,6 +110,7 @@ from byceps.services.lan_tournament.tournament_domain_service import (
     compute_ffa_cumulative_standings,
     compute_ffa_round_standings,
     compute_round_robin_standings,
+    derive_contestant_type,
     elimination_mode_for_phase,
     game_format_for_phase,
 )
@@ -2603,6 +2611,7 @@ def build_create_wizard_strings() -> dict[str, str]:
         'Participant view': gettext('Participant view'),
         'Per person': gettext('Per person'),
         'Please choose': gettext('Please choose'),
+        'Format locked': gettext('Format locked'),
         'Quick tournament': gettext('Quick tournament'),
         'Quick tournament set.': gettext('Quick tournament set.'),
         'Registration closed': gettext('Registration closed'),
@@ -3206,7 +3215,7 @@ def start_gate(tournament: Tournament) -> StartGate:
         for msgid, params in tournament_seeding_service.start_notices(
             tournament
         )
-    )
+    ) + _check_in_notices(tournament)
     gate = _start_gate_state(tournament)
     coin_conflicts: tuple[str, ...] = ()
     if (
@@ -3217,6 +3226,164 @@ def start_gate(tournament: Tournament) -> StartGate:
         if coin_conflicts:
             gate = replace(gate, state='confirm')
     return replace(gate, notices=notices, coin_conflicts=coin_conflicts)
+
+
+def _check_in_notices(tournament: Tournament) -> tuple[str, ...]:
+    """Return the notice about players who did not check in yet.
+
+    Members of a team that counts as checked in are not missing.
+    """
+    if (
+        tournament.tournament_status is not TournamentStatus.REGISTRATION_CLOSED
+        or not tournament_schedule_domain_service.has_checkin(tournament)
+    ):
+        return ()
+    is_team = (
+        derive_contestant_type(
+            tournament.contestant_type,
+            tournament.max_players_in_team,
+            tournament.min_players_in_team,
+        )
+        == ContestantType.TEAM
+    )
+    # Players without a team, and all players of a solo tournament, are
+    # grouped under `None`.
+    groups = defaultdict(list)
+    for participant in (
+        tournament_participant_service.get_participants_for_tournament(
+            tournament.id
+        )
+    ):
+        groups[participant.team_id if is_team else None].append(participant)
+
+    missing = sum(
+        participant.checked_in_at is None
+        for team_id, members in groups.items()
+        if team_id is None
+        or not tournament_schedule_domain_service.is_team_checked_in(
+            tournament, members
+        )
+        for participant in members
+    )
+    if not missing:
+        return ()
+    return (
+        ngettext(
+            '%(n)s participant is not checked in.',
+            '%(n)s participants are not checked in.',
+            missing,
+            n=missing,
+        ),
+    )
+
+
+def is_entry_checked_in(
+    tournament: Tournament,
+    members: Sequence[TournamentParticipant],
+    *,
+    is_team: bool,
+) -> bool:
+    """Tell if a list entry, a team or a single player, is checked in."""
+    if is_team:
+        return tournament_schedule_domain_service.is_team_checked_in(
+            tournament, members
+        )
+    return all(member.checked_in_at is not None for member in members)
+
+
+SCHEDULED_ACTION_LATE_AFTER = timedelta(minutes=5)
+
+_SCHEDULED_KIND_LABELS: dict[ScheduledActionKind, Callable[[], str]] = {
+    ScheduledActionKind.OPEN_REGISTRATION: lambda: gettext('Open registration'),
+    ScheduledActionKind.CLOSE_REGISTRATION: lambda: gettext(
+        'Close registration'
+    ),
+    ScheduledActionKind.REMIND_CHECKIN: lambda: gettext('Check-in reminder'),
+    ScheduledActionKind.CLOSE_CHECKIN: lambda: gettext('End of check-in'),
+    ScheduledActionKind.REMIND_START: lambda: gettext('Start reminder'),
+}
+
+_SCHEDULED_OUTCOME_LABELS: dict[str, Callable[[], str]] = {
+    tournament_schedule_service.OUTCOME_DONE: lambda: gettext('Done'),
+    tournament_schedule_service.OUTCOME_SKIPPED_STATUS: lambda: gettext(
+        'Skipped: the tournament status did not fit.'
+    ),
+    tournament_schedule_service.OUTCOME_SKIPPED_MATCHES: lambda: gettext(
+        'Skipped: there are matches already.'
+    ),
+    tournament_schedule_service.OUTCOME_SKIPPED_LATE: lambda: gettext(
+        'Skipped: it was too late.'
+    ),
+    tournament_schedule_service.OUTCOME_ORGA_DECIDES: lambda: gettext(
+        'Nobody removed: you decide about missing players.'
+    ),
+    tournament_schedule_service.OUTCOME_REFUSED: lambda: gettext(
+        'Refused: the action was not possible.'
+    ),
+    tournament_schedule_service.OUTCOME_PARTLY_FAILED: lambda: gettext(
+        'Partly: not all missing players could be removed.'
+    ),
+}
+
+_UNPLANNED_NOTICE_STATUSES = frozenset(
+    {
+        TournamentStatus.DRAFT,
+        TournamentStatus.REGISTRATION_OPEN,
+        TournamentStatus.REGISTRATION_CLOSED,
+    }
+)
+
+
+def _scheduled_outcome_label(outcome: Any) -> str:
+    label = _SCHEDULED_OUTCOME_LABELS.get(outcome)
+    return label() if label is not None else gettext('Unknown')
+
+
+def build_scheduled_action_rows(
+    tournament: Tournament,
+    actions: Sequence[ScheduledAction],
+    now: datetime,
+) -> list[dict[str, Any]]:
+    """Return the rows of the planned actions box. `now` is aware."""
+    rows = []
+    for action in actions:
+        is_open = action.done_at is None
+        rows.append(
+            {
+                'kind_label': _SCHEDULED_KIND_LABELS[action.kind](),
+                'due_at': action.due_at,
+                'outcome_label': (
+                    None
+                    if is_open
+                    else _scheduled_outcome_label(action.outcome)
+                ),
+                'is_late': is_open
+                and now - action.due_at > SCHEDULED_ACTION_LATE_AFTER,
+                'publishes': is_open
+                and action.kind is ScheduledActionKind.OPEN_REGISTRATION
+                and tournament.tournament_status is TournamentStatus.DRAFT,
+            }
+        )
+    return rows
+
+
+def build_unplanned_action_names(
+    tournament: Tournament,
+    actions: Sequence[ScheduledAction],
+    now: datetime,
+) -> list[str]:
+    """Name the actions with a future time that nothing has planned."""
+    if tournament.tournament_status not in _UNPLANNED_NOTICE_STATUSES:
+        return []
+
+    planned = {(action.kind, action.due_at) for action in actions}
+    return [
+        _SCHEDULED_KIND_LABELS[kind]()
+        for kind, due_at in tournament_schedule_domain_service.planned_actions(
+            tournament.details, tournament.start_time, now
+        ).items()
+        if (kind, due_at) not in planned
+    ]
 
 
 def _coin_conflict_names(tournament: Tournament) -> tuple[str, ...]:
@@ -3531,6 +3698,10 @@ _SEEDING_EVENT_LABELS: dict[str, Callable[[], str]] = {
     ),
     'participant-left': lambda: gettext('Left'),
     'participant-removed': lambda: gettext('Removed'),
+    'participant-checked-in': lambda: gettext('Checked in'),
+    'participant-check-in-undone': lambda: gettext('Check-in undone'),
+    'participant-no-show-removed': lambda: gettext('Removed as missing'),
+    'scheduled-action-run': lambda: gettext('Automatic action'),
     'participant-replacement-added': lambda: gettext('Replacement added'),
     'participant-waitlisted': lambda: gettext('Joined the waitlist'),
     'participant-waitlist-left': lambda: gettext('Left the waitlist'),
@@ -4022,6 +4193,64 @@ def _substitute_event_details(
     return ' \u00b7 '.join(parts)
 
 
+_CHECK_IN_EVENTS = frozenset(
+    {'participant-checked-in', 'participant-check-in-undone'}
+)
+
+
+def _check_in_user_ids(entries: Sequence[Any]) -> set[UserID]:
+    """Return the players the check-in entries of the audit log name."""
+    ids: set[UserID | None] = set()
+    for entry in entries:
+        if entry.event_type == 'participant-no-show-removed':
+            ids.add(_audit_user_id(entry.data))
+        elif entry.event_type in _CHECK_IN_EVENTS:
+            ids.update(_audit_user_id_list(entry.data))
+    return {user_id for user_id in ids if user_id is not None}
+
+
+def _audit_user_id_list(data: Mapping[str, Any]) -> list[UserID | None]:
+    raw = data.get('user_ids')
+    if not isinstance(raw, list):
+        return []
+    return [_audit_user_id({'user_id': value}) for value in raw]
+
+
+def _check_in_event_details(
+    event_type: str,
+    data: Mapping[str, Any],
+    users_by_id: Mapping[UserID, User],
+) -> str:
+    user_ids = (
+        [_audit_user_id(data)]
+        if event_type == 'participant-no-show-removed'
+        else _audit_user_id_list(data)
+    )
+    users = (users_by_id.get(user_id) for user_id in user_ids if user_id)
+    return ', '.join(
+        user.screen_name for user in users if user and user.screen_name
+    )
+
+
+def _scheduled_event_details(data: Mapping[str, Any]) -> str:
+    """Return the action, its planned time and what came of it."""
+    parts: list[str] = []
+    raw_kind = data.get('kind')
+    if isinstance(raw_kind, str) and raw_kind in ScheduledActionKind.__members__:
+        parts.append(_SCHEDULED_KIND_LABELS[ScheduledActionKind[raw_kind]]())
+    raw_due_at = data.get('due_at')
+    if isinstance(raw_due_at, str):
+        try:
+            due_at = datetime.fromisoformat(raw_due_at)
+        except ValueError:
+            pass
+        else:
+            parts.append(_in_user_timezone(due_at).strftime('%d.%m. %H:%M'))
+    if 'outcome' in data:
+        parts.append(_scheduled_outcome_label(data['outcome']))
+    return ' \u00b7 '.join(parts)
+
+
 def _participant_event_details(
     event_type: str,
     data: Mapping[str, Any],
@@ -4033,6 +4262,10 @@ def _participant_event_details(
         return _substitute_event_details(event_type, data, users_by_id)
     if event_type == _COIN_OVERBOOKED_EVENT:
         return _coin_overbooked_details(data, users_by_id)
+    if event_type in _CHECK_IN_EVENTS or (
+        event_type == 'participant-no-show-removed'
+    ):
+        return _check_in_event_details(event_type, data, users_by_id)
     if event_type == 'participant-waitlist-expired':
         count = data.get('count')
         if not (_is_count(count) and count > 0):
@@ -4067,6 +4300,8 @@ def _seeding_event_details(
         return _participant_event_details(event_type, data, users_by_id or {})
     if event_type == 'tournament-restarted':
         return _restart_event_details(data)
+    if event_type == 'scheduled-action-run':
+        return _scheduled_event_details(data)
     if event_type.startswith('seeding-'):
         action = _seeding_action_details(event_type, data, names or {})
         if action:
@@ -4127,6 +4362,7 @@ SEEDING_LOG_PREFIXES = (
     'qualification-',
     'playoffs-',
     'tournament-restarted',
+    'scheduled-action-run',
 )
 SEEDING_AUDIT_LIMIT = 200
 
@@ -4148,6 +4384,7 @@ def seeding_audit_context(
         | _waitlist_user_ids(entries)
         | _substitute_user_ids(entries)
         | _coin_user_ids(entries)
+        | _check_in_user_ids(entries)
     )
     return {
         'audit_rows': seeding_audit_rows(entries, users, names),

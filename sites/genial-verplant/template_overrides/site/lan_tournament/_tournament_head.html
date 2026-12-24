@@ -16,7 +16,7 @@
     {%- endif %}
     <div>
       <h2>{{ gv_heading }}</h2>
-      <p>{{ [tournament.category.label if tournament.game else none, elimination_mode_label if gv_knockout else tournament.game_format.label if tournament.game_format else none, gv_size]|select|join(' · ') }}</p>
+      <p>{{ [tournament.category.label if tournament.game else none, _('Free for all') if gv_knockout and gv_game_format == 'FREE_FOR_ALL' else none, elimination_mode_label if gv_knockout else tournament.game_format.label if tournament.game_format else none, gv_size]|select|join(' · ') }}</p>
     </div>
   </div>
   <div class="gv-summary-cap">

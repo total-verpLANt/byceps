@@ -474,6 +474,7 @@ def lan(
             'orga': orga_client,
         },
         captain=captain,
+        orga=orga,
         single=single,
         double=double,
         ffa=ffa,

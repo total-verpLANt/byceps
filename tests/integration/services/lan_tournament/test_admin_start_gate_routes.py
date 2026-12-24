@@ -14,11 +14,15 @@ from sqlalchemy import text
 
 from byceps.database import db
 from byceps.services.lan_tournament import (
+    tournament_checkin_service,
     tournament_match_service,
     tournament_repository,
     tournament_seeding_repository,
     tournament_seeding_service as svc,
     tournament_service,
+)
+from byceps.services.lan_tournament.lan_tournament_view_helpers import (
+    start_gate,
 )
 from byceps.services.lan_tournament.models import ContestantType
 from byceps.services.lan_tournament.models.elimination_mode import (
@@ -27,6 +31,10 @@ from byceps.services.lan_tournament.models.elimination_mode import (
 from byceps.services.lan_tournament.models.game_format import GameFormat
 from byceps.services.lan_tournament.models.playoff import PlayoffReleaseMode
 from byceps.services.lan_tournament.models.score_ordering import ScoreOrdering
+from byceps.services.lan_tournament.models.tournament_details import (
+    CheckinMode,
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipant,
     TournamentParticipantID,
@@ -485,3 +493,45 @@ def test_start_gate_names_the_minimum_for_the_playoff_groups(
         'Playoffs need at least 2 groups of 2, so at least 4 players. '
         'Registered: 3. Add players or remove the playoff phase.'
     ) in html
+
+
+def test_missing_check_ins_give_a_notice_and_do_not_block(
+    client, admin, make_tournament
+):
+    tournament = make_tournament(
+        details=TournamentDetails(checkin_mode=CheckinMode.EVERYONE)
+    )
+    _generate(tournament, admin)
+    first = tournament_repository.get_participants_for_tournament(
+        tournament.id
+    )[0]
+    tournament_checkin_service.set_by_orga(
+        tournament.id, [first.id], True, admin.id
+    ).unwrap()
+
+    gate = start_gate(tournament_repository.get_tournament(tournament.id))
+    page = client.get(_url(tournament)).get_data(as_text=True)
+
+    assert gate.state == 'open'
+    assert len(gate.notices) == 1
+    assert gate.notices[0].startswith('7 ')
+    assert gate.notices[0] in page
+    assert f'/tournaments/{tournament.id}/start' in page
+
+    everyone = tournament_repository.get_participants_for_tournament(
+        tournament.id
+    )
+    tournament_checkin_service.set_by_orga(
+        tournament.id, [p.id for p in everyone], True, admin.id
+    ).unwrap()
+    assert (
+        start_gate(tournament_repository.get_tournament(tournament.id)).notices
+        == ()
+    )
+
+
+def test_no_check_in_notice_without_a_check_in(admin, make_tournament):
+    tournament = make_tournament()
+    _generate(tournament, admin)
+
+    assert start_gate(tournament).notices == ()

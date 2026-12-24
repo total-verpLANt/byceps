@@ -39,11 +39,11 @@
       {{ form_field(form.captain) }}
       {{ form_field(form.name, autofocus='autofocus') }}
       {{ form_field(form.tag) }}
-      {{ form_field(form.description) }}
+      {{ form_field(form.description, rows='4') }}
       {{ form_field(form.image_url) }}
       {{ form_field(form.join_code, type='password') }}
     {%- if restart_required %}
-      {{ form_field(form.reason, maxlength='500', required='required') }}
+      {{ form_field(form.reason, rows='2', maxlength='500', required='required') }}
       <div class="lt-correct__consent">
         {{ form_field_check(form.confirm_restart) }}
       </div>

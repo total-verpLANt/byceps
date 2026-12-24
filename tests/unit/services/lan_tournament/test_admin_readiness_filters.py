@@ -87,6 +87,7 @@ def backend(site, monkeypatch):  # noqa: F811 -- imported fixture
     monkeypatch.setattr(admin, 'build_hover_lookups', hover)
     monkeypatch.setattr(admin, '_ffa_cut_tie_context', lambda _: {})
     monkeypatch.setattr(admin, 'ffa_grand_final_offer', lambda _: None)
+    monkeypatch.setattr(admin.tournament_schedule_service, 'get_actions', lambda _: [])
     forbidden = []
     for owner, name in (
         (admin.tournament_match_service, 'get_contestants_for_match'),

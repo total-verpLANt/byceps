@@ -331,9 +331,14 @@ test('a chosen file is sent at once, an emptied field is not', () => {
 });
 
 // The pane link and the participation dialog, as far as `init()`.
-function fakeParticipationPage({status = 200, answer = 'T1'} = {}) {
+function fakeParticipationPage(
+  {status = 200, answer = 'T1', postStatus = 200} = {}
+) {
   const listeners = {};
-  const calls = {fetched: [], shown: 0, assigned: [], focused: [], slot: null};
+  const calls = {
+    fetched: [], shown: 0, assigned: [], focused: [], slot: null,
+    notes: [], posted: [],
+  };
   const frames = [];
   const element = (parts = {}) => Object.assign({
     getAttribute: () => null,
@@ -354,38 +359,62 @@ function fakeParticipationPage({status = 200, answer = 'T1'} = {}) {
   link.closest = (selector) =>
     selector === '[data-list-participation]' ? link : null;
   const slot = element({replaceChildren: (node) => { calls.slot = node; }});
+  const messages = element({appendChild: (note) => calls.notes.push(note)});
+  const counted = {textContent: '1 of 2'};
+  const line = {textContent: '0 of 2'};
+  const form = {getAttribute: () => '/check-in'};
+  const input = element({
+    id: 'box-1', form, disabled: false,
+    hasAttribute: (name) => name === 'data-list-check-in',
+    focus: () => calls.focused.push('box'),
+  });
   const close = element({focus: () => calls.focused.push('close')});
   const dialog = element({
     open: false,
     showModal() { calls.shown++; },
     querySelector: (selector) => ({
       '[data-list-participation-slot]': slot,
-      '[data-list-participation-messages]': element(),
+      '[data-list-participation-messages]': messages,
+      '[data-list-check-in-count] b': counted,
+      '#box-1': input,
       '.lt-admin-list__close': close,
     })[selector] || null,
+    querySelectorAll: () => [input],
   });
   const page = element({
     addEventListener(type, listener) {
       listeners[type] = listeners[type] || [];
       listeners[type].push(listener);
     },
-    querySelector: (selector) =>
-      selector === '[data-list-participation-dialog]' ? dialog : null,
+    querySelector: (selector) => ({
+      '[data-list-participation-dialog]': dialog,
+      '[data-list-participation]': link,
+      '[data-list-check-in-line] b': line,
+    })[selector] || null,
   });
   const body = element({getAttribute: () => answer});
   const context = {
     module: {exports: {}},
     document: {querySelector: () => page, importNode: (node) => node},
     window: {location: {assign: (href) => calls.assigned.push(href)}},
-    fetch: (url) => {
+    fetch: (url, options) => {
       calls.fetched.push(url);
+      const code = options.method === 'POST' ? postStatus : status;
+      if (options.method === 'POST') {
+        calls.posted.push(options.body);
+      }
       return Promise.resolve({
-        ok: status === 200, status, text: () => Promise.resolve(''),
+        ok: code === 200, status: code, text: () => Promise.resolve(''),
       });
     },
+    FormData: class {},
+    URLSearchParams: class {},
     DOMParser: class {
       parseFromString() {
-        return {querySelector: () => answer === null ? null : body};
+        return {
+          querySelector: () => answer === null ? null : body,
+          querySelectorAll: () => [element()],
+        };
       }
     },
     requestAnimationFrame: (callback) => frames.push(callback),
@@ -399,6 +428,14 @@ function fakeParticipationPage({status = 200, answer = 'T1'} = {}) {
   return {
     calls,
     body,
+    input,
+    line,
+    async tick() {
+      listeners.change.forEach((listener) => listener({target: input}));
+      for (let i = 0; i < 3; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    },
     async click(modifiers = {}) {
       let prevented = false;
       listeners.click.forEach((listener) => listener(Object.assign({
@@ -445,6 +482,31 @@ test('a modified click keeps the participants link', async () => {
     assert.strictEqual(await page.click(modifiers), false);
     assert.deepStrictEqual(page.calls.fetched, []);
   }
+});
+
+test('a check box posts its form and reloads the dialog', async () => {
+  const page = fakeParticipationPage();
+
+  await page.tick();
+
+  assert.deepStrictEqual(
+    page.calls.fetched, ['/check-in', '/participation']);
+  assert.strictEqual(page.calls.posted.length, 1);
+  assert.strictEqual(page.input.disabled, true);
+  assert.strictEqual(page.calls.slot, page.body);
+  assert.strictEqual(page.calls.notes.length, 1);
+  assert.strictEqual(page.line.textContent, '1 of 2');
+  assert.deepStrictEqual(page.calls.focused, ['box']);
+  assert.deepStrictEqual(page.calls.assigned, []);
+});
+
+test('a failed check-in goes to the participants page', async () => {
+  const page = fakeParticipationPage({postStatus: 500});
+
+  await page.tick();
+
+  assert.deepStrictEqual(page.calls.assigned, ['/participants']);
+  assert.strictEqual(page.calls.slot, null);
 });
 
 const Schedule =

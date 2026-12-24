@@ -25,7 +25,6 @@ NOT_STORED = {
     # A constant marker of the page, not a value of the tournament.
     'has_details',
     'image',
-    'save_as_template',
     'submission_token',
 }
 
@@ -86,6 +85,7 @@ def test_without_schedule_removes_times_and_request():
         'name': 'Cup',
         'start_time': '2026-01-01T10:00',
         'from_request_id': 'r',
+        'save_as_template': 'y',
         'submission_token': 't',
         'planned_end': '2026-01-01T12:00',
         'registration_opens_at': '2026-01-01T12:00',

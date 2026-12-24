@@ -4,6 +4,6 @@
 
 {% block before_body %}
 {{ super() }}
-{{ render_backlink(url_for('.view', tournament_id=tournament.id), tournament.name) }}
+<div class="lt-wiz-backrow">{{ render_backlink(url_for('.view', tournament_id=tournament.id), tournament.name) }}</div>
 {{ render_admin_subnav(tournament, '') }}
 {%- endblock %}

@@ -54,6 +54,8 @@
         {{ _('Off') }}
         {%- elif details.checkin_opens_at or details.checkin_closes_at -%}
         {{ moment_text(details.checkin_opens_at, time_only=True) }} – {{ moment_text(details.checkin_closes_at, time_only=True) }}
+        {%- elif details.checkin_mode -%}
+        {{ _('Team captain') if details.checkin_mode.name == 'CAPTAIN' else _('Every player') }}
         {%- else -%}
         {{ _('Not set') }}
         {%- endif -%}

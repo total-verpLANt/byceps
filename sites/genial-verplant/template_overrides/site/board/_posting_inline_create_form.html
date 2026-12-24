@@ -2,7 +2,6 @@
 
   <div class="gv-compose">
     <form action="{{ url_for('.posting_create', topic_id=topic.id) }}" method="post" class="board-posting-create-form-inline">
-      <label for="{{ form.body.id }}">Deine Antwort</label>
       {{ form.body(class='form-control collapsible collapsed', rows=4, placeholder='Schreib eine Antwort …') }}
       <div class="collapsible-neighbor">
 {% include 'site/board/_posting_form_body_supplement.html' -%}

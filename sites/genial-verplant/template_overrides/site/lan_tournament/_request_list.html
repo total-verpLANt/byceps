@@ -17,7 +17,7 @@
       <span class="gv-stamp gv-stamp--ok">{{ _('Tournament created') }}</span>
       <h3>{{ tournament.name }}</h3>
       <p class="gv-muted">{{ '#%04d'|format(r.number) }} · {{ _('In the program') }}
-        {%- if tournament.id in draft_tournament_ids %} · {{ _('In preparation') }}{% endif %}
+        {%- if tournament.id in draft_tournament_ids %} · {{ _('Draft') }}{% endif %}
         {%- if tournament.max_players %} · {{ _('Registered %(count)s of %(max)s', count=participant_counts.get(tournament.id, 0), max=tournament.max_players) }}{% endif %}</p>
       {%- elif r.tournament_deleted %}
       <span class="gv-stamp">{{ _('Tournament deleted') }}</span>

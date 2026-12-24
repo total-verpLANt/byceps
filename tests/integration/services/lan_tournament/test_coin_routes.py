@@ -29,6 +29,7 @@ from byceps.services.lan_tournament import (
     tournament_orga_service,
     tournament_repository,
     tournament_service,
+    tournament_team_service,
 )
 from byceps.services.lan_tournament.models import (
     ContestantType,
@@ -1587,3 +1588,105 @@ def test_coin_page_counts_each_conflicting_user_once(
     section = _section(html, 'id="coin-conflicts"', 'id="coin-adjust"')
     heading = section[: section.index('</h2>')]
     assert re.findall(r'\d+', heading.split('Conflicts', 1)[1]) == ['2']
+
+
+# ========================================================= free tournaments
+
+
+@pytest.fixture(scope='module')
+def team_admin(make_admin):
+    return _actor(
+        make_admin,
+        {
+            'lan_tournament.administrate',
+            'lan_tournament.create',
+            'lan_tournament.update',
+            'lan_tournament.view',
+        },
+        'CoinTeamAdmin',
+    )
+
+
+def _running_team_world(world, *, cost: int, snapshot: int = 0):
+    """Start a team tournament; its sign-ups hold `snapshot` coins each."""
+    tournament = rb._tournament(
+        world,
+        'Free',
+        cost=cost,
+        contestant_type=ContestantType.TEAM,
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.SINGLE_ELIMINATION,
+        max_players_in_team=2,
+    )
+    teams = []
+    for captain in world.users[:2]:
+        rb._join(tournament, captain, snapshot)
+        team, _ = tournament_team_service.create_team(
+            tournament.id, f'FreeTeam{uuid4().hex[:8]}', captain.id
+        ).unwrap()
+        teams.append(team)
+    generated = tournament_match_service.generate_single_elimination_bracket(
+        tournament.id
+    )
+    assert generated.is_ok(), generated.unwrap_err()
+    rb._start(world, tournament)
+    return tournament, teams[0]
+
+
+@pytest.mark.parametrize(
+    ('cost', 'snapshot', 'has_box'),
+    # fmt: off
+    [
+        (0, 0, False),
+        # The price was lowered to nothing: the sign-ups still hold coins.
+        (0, 5, True),
+        # The price was raised: no sign-up holds coins yet.
+        (5, 0, True),
+    ],
+    # fmt: on
+)
+def test_coin_box_only_where_coins_can_be_bound(
+    world, admin_app, team_admin, cost, snapshot, has_box
+):
+    _enable(world)
+    tournament, team = _running_team_world(world, cost=cost, snapshot=snapshot)
+    base = f'{ADMIN}/tournaments/{tournament.id}'
+
+    for url in (
+        f'{ADMIN}/teams/{team.id}',
+        f'{base}/teams',
+        f'{base}/teams/create',
+        f'{base}/participants/add',
+    ):
+        html = _get(admin_app, url, team_admin)
+        assert ('name="ack_coin_overbook"' in html) is has_box, url
+
+
+def test_free_bindings_are_not_listed(world, admin_app, administrator):
+    _enable(world)
+    free_user, paying_user = world.users[:2]
+    free = rb._tournament(world, 'Gratis', cost=0)
+    paid = rb._tournament(world, 'Paid', cost=2)
+    rb._join(free, free_user)
+    rb._join(free, paying_user)
+    rb._join(paid, paying_user, 2)
+
+    page = _get(
+        admin_app, f'{ADMIN}/for_party/{world.party.id}/coins', administrator
+    )
+    table = _section(page, 'id="coin-balances"', 'id="coin-adjustments"')
+    bindings = {row[0]: row[4] for row in _cells(table) if row}
+    assert bindings[free_user.screen_name] == '–'
+    assert bindings[paying_user.screen_name] == f'{paid.name} (2)'
+
+    # The box of the add page lists the balance of the typed user.
+    box = _ack_box(
+        _client(admin_app, administrator)
+        .post(
+            f'{ADMIN}/tournaments/{paid.id}/participants/add',
+            data={'screen_name': paying_user.screen_name},
+            headers=EN,
+        )
+        .get_data(as_text=True)
+    )
+    assert [row[4] for row in _cells(box)] == [f'{paid.name} (2)']

@@ -109,6 +109,7 @@
     border-color: #ff2222;
   }
   .lt-tv-head h1.title {
+    overflow-wrap: anywhere;
     font-size: 28px;
     line-height: 1.2;
     margin: 0;
@@ -284,6 +285,37 @@
   </div>
 
   {{ render_admin_subnav(tournament, active_tab) }}
+
+  {%- if unplanned_action_names|default(none) %}
+  <div class="notification color-warning" role="alert" data-unplanned-actions>
+    {{ _('Not planned yet:') }} {{ unplanned_action_names|join(', ') }}.
+    {{ _('Save the tournament once, then they are planned.') }}
+    {%- if g.user.has_permission('lan_tournament.update') %}
+    <a href="{{ url_for('.update_form', tournament_id=tournament.id) }}">{{ _('Edit') }}</a>
+    {%- endif %}
+  </div>
+  {%- endif %}
+
+  {%- if scheduled_actions|default(none) %}
+  <section class="box block" data-scheduled-actions>
+    <h2>{{ _('Planned actions') }}</h2>
+    <ul>
+      {%- for action in scheduled_actions %}
+      <li>
+        <b>{{ action.kind_label }}</b>:
+        {{ action.due_at|dateformat }}, {{ action.due_at|timeformat('short') }}
+        — {{ action.outcome_label or _('planned') }}
+        {%- if action.publishes %}
+        <div>{{ _('The tournament is then published and opened.') }}</div>
+        {%- endif %}
+        {%- if action.is_late %}
+        <div class="notification color-warning" role="alert">{{ _('More than 5 minutes overdue. Maybe the worker is not running.') }}</div>
+        {%- endif %}
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endif %}
 
   <section class="box block" data-match-readiness-overview>
     <h2>{{ _('Matches') }}</h2>
