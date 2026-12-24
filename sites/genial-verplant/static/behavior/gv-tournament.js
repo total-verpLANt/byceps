@@ -14,12 +14,18 @@
 
 
   // tournament lists: status select and search field
+  // The category is a link with a page load, so search and status travel in
+  // the URL.
 
   const cards = all('.tournament-card');
-  if (cards.length) {
-    const list =
-      cards[0].closest('.main-body-box, .personal-tournaments') ||
-      cards[0].parentElement;
+  const filter = document.querySelector('.tournament-category-filter');
+  const params = new URLSearchParams(window.location.search);
+  // Without cards, a carried search still needs its field and reset.
+  if (cards.length || (filter && (params.has('q') || params.has('status')))) {
+    const list = cards.length
+      ? cards[0].closest('.main-body-box, .personal-tournaments') ||
+        cards[0].parentElement
+      : null;
     const search = create('div', 'gv-search');
     const input = create('input', '', {
       type: 'search',
@@ -28,6 +34,8 @@
       autocomplete: 'off',
     });
     const empty = create('p', 'gv-search-empty', { role: 'status' });
+    const reset = create('button', 'gv-quick', { type: 'button' });
+    reset.textContent = 'Filter zurücksetzen';
 
     const textOf = (card) =>
       all('.tournament-name, .tournament-game', card)
@@ -39,11 +47,37 @@
     status.append(new Option('Alle Status', ''));
     for (const card of cards) {
       const value = card.dataset.status;
-      const label = card.querySelector('.gv-stamp');
+      const label = card.querySelector('.gv-state');
       if (value && label && ![...status.options].some((o) => o.value === value)) {
         status.append(new Option(label.textContent.trim(), value));
       }
     }
+
+    input.value = params.get('q') || '';
+    const wanted = params.get('status') || '';
+    if (wanted) {
+      // A status no card of this category has must still filter.
+      if (![...status.options].some((o) => o.value === wanted)) {
+        status.append(new Option('Gewählter Status', wanted));
+      }
+      status.value = wanted;
+    }
+
+    const categoryLinks = filter ? all('a', filter) : [];
+    // The first link is "All"; it is current without a category.
+    const inCategory = () =>
+      Boolean(categoryLinks.length) &&
+      !categoryLinks[0].getAttribute('aria-current');
+
+    const withFilters = (href) => {
+      const url = new URL(href, window.location.href);
+      const values = { q: input.value.trim(), status: status.value };
+      for (const [name, value] of Object.entries(values)) {
+        if (value) url.searchParams.set(name, value);
+        else url.searchParams.delete(name);
+      }
+      return url.pathname + url.search + url.hash;
+    };
 
     // A class of its own, because the category filter owns `hidden`.
     const apply = () => {
@@ -55,7 +89,7 @@
         card.classList.toggle('gv-nomatch', !matches);
       }
       const groups = '[data-tournament-category], [data-personal-group]';
-      for (const section of all(groups, list)) {
+      for (const section of list ? all(groups, list) : []) {
         section.classList.toggle(
           'gv-nomatch',
           !section.querySelector('.tournament-card:not(.gv-nomatch)')
@@ -63,9 +97,32 @@
       }
       const found = cards.some((card) => !card.classList.contains('gv-nomatch'));
       empty.textContent = found ? '' : 'Kein Turnier gefunden.';
+      reset.hidden = !(query || status.value || inCategory());
+      for (const link of categoryLinks) {
+        link.setAttribute('href', withFilters(link.getAttribute('href')));
+      }
     };
-    input.addEventListener('input', apply);
-    status.addEventListener('change', apply);
+    const changed = () => {
+      apply();
+      window.history.replaceState(
+        window.history.state,
+        '',
+        withFilters(window.location.href)
+      );
+    };
+    input.addEventListener('input', changed);
+    status.addEventListener('change', changed);
+    reset.addEventListener('click', () => {
+      input.value = '';
+      status.value = '';
+      if (inCategory()) {
+        window.location.assign(
+          withFilters(categoryLinks[0].getAttribute('href'))
+        );
+      } else {
+        changed();
+      }
+    });
 
     if (status.options.length > 1) {
       search.append(status);
@@ -79,6 +136,14 @@
     } else {
       list.before(search);
     }
-    list.append(empty);
+    if (list) {
+      list.append(empty, reset);
+    } else {
+      const toolbar = document.querySelector(
+        '.gv-toolbar, .tournament-overview-controls'
+      );
+      (toolbar || filter).after(empty, reset);
+    }
+    apply();
   }
 })();

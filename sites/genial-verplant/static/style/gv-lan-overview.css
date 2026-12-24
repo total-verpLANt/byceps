@@ -140,11 +140,6 @@
   border-top: 1px solid var(--gv-line);
 }
 
-:where(.gv-bp-lan_tournament) .gv-copy .gv-event-state .gv-stamp + p.gv-event-own {
-  display: inline;
-  margin-left: 8px;
-}
-
 :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .gv-event-more p {
   margin: 8px 0;
 }
@@ -204,6 +199,22 @@
   }
 }
 
+@container (min-width: 680px) and (max-width: 780px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .tournament-card.gv-event {
+    grid-template-columns: minmax(0, 1fr) 210px 250px;
+  }
+}
+
+@container (max-width: 679px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .gv-state {
+    height: auto;
+    min-height: 34px;
+    padding-block: 4px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+
 @container (max-width: 620px) {
   :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .tournament-card.gv-event {
     grid-template-columns: minmax(0, 1fr) minmax(95px, 36%);
@@ -212,6 +223,24 @@
   :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .gv-event-actions {
     grid-column: 1 / -1;
     grid-template-columns: 2fr 3fr;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .gv-event-state {
+    display: contents;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .gv-event-state > .gv-state {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .gv-event-info {
+    grid-row: 2;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-mine .gv-event-cap {
+    grid-row: 2;
+    justify-self: end;
   }
 }
 

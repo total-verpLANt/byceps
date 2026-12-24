@@ -298,6 +298,9 @@ def index():
         'participant_counts': participant_counts,
         'team_counts': team_counts,
         'own_entries_by_tournament_id': own_entries,
+        'winner_names_by_tournament_id': tournament_service.get_winner_display_names(
+            visible_tournaments
+        ),
     }
 
 
@@ -337,6 +340,9 @@ def my_tournaments():
         'category_filter_args': {},
         'match_label': build_match_label,
         'own_entries_by_tournament_id': own_entries,
+        'winner_names_by_tournament_id': tournament_service.get_winner_display_names(
+            [e.tournament for e in context['entries']]
+        ),
         'participant_counts': tournament_service.get_participant_counts_for_tournaments(
             tournament_ids
         ),

@@ -18,10 +18,25 @@ from jinja2 import (
 )
 import pytest
 
+from byceps.services.lan_tournament.models.tournament_status import (
+    TournamentStatus,
+)
+
 
 ROOT = Path(__file__).parents[4]
 SITE_TEMPLATES = ROOT / 'sites' / 'genial-verplant' / 'template_overrides'
 SHELL = 'layout/base.html'
+ICONS = SITE_TEMPLATES / 'layout' / '_gv_icons.html'
+
+STATE_SLUGS = {
+    TournamentStatus.DRAFT: 'draft',
+    TournamentStatus.REGISTRATION_OPEN: 'open',
+    TournamentStatus.REGISTRATION_CLOSED: 'closed',
+    TournamentStatus.ONGOING: 'ongoing',
+    TournamentStatus.PAUSED: 'paused',
+    TournamentStatus.COMPLETED: 'completed',
+    TournamentStatus.CANCELLED: 'cancelled',
+}
 
 # The only `extends` with a computed name; a site renders the second branch.
 DYNAMIC_EXTENDS = {'layout/base_auto.html': SHELL}
@@ -335,7 +350,8 @@ def test_shell_shows_tournament_name_in_band():
         re.DOTALL,
     ).group()
     assert '02.04.2027[EE] · 20:00[short]' in state
-    assert '<span class="gv-stamp gv-stamp--ok">Ongoing</span>' in state
+    assert '<span class="gv-state gv-state--ongoing">' in state
+    assert '<b>Ongoing</b></span>' in state
     assert '<body class="page- gv-bp-lan_tournament gv-tour">' in html
 
 
@@ -351,8 +367,33 @@ def test_shell_drops_page_title_that_repeats_the_tournament_name():
     assert 'gv-page-title' not in html
     assert '<span>/</span>Fun tournaments</p>' in html
     state = re.search(r'<div class="gv-tour-state">.*?</div>', html, re.DOTALL)
-    assert 'gv-stamp' in state.group()
+    assert 'gv-state' in state.group()
     assert '·' not in state.group()
+
+
+@pytest.mark.parametrize(
+    ('status', 'slug'),
+    [
+        (None, 'draft'),
+        *[(status.name, STATE_SLUGS[status]) for status in TournamentStatus],
+    ],
+)
+def test_every_tournament_status_has_a_badge_with_icon(status, slug):
+    tournament_status = SimpleNamespace(name=status) if status else None
+
+    html = render_tournament_page(
+        '<h1 class="title">x</h1>',
+        create_tournament(tournament_status=tournament_status),
+    )
+
+    badge = re.search(
+        rf'<span class="gv-state gv-state--{slug}">.*?</span>', html
+    ).group()
+    assert f'href="#gv-i-state-{slug}"' in badge
+    assert re.search(r'<b>[^<]+</b>', badge)
+    assert f'<symbol id="gv-i-state-{slug}"' in ICONS.read_text(
+        encoding='utf-8'
+    )
 
 
 def test_shell_keeps_plain_heading_of_a_match_page():

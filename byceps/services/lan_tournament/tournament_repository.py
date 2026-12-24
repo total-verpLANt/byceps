@@ -1065,6 +1065,24 @@ def find_participant(
     return _db_participant_to_participant(db_participant)
 
 
+def get_participants_by_ids(
+    participant_ids: set[TournamentParticipantID],
+) -> list[TournamentParticipant]:
+    """Return participants matching the given IDs."""
+    if not participant_ids:
+        return []
+    db_participants = (
+        db.session.execute(
+            select(DbTournamentParticipant).where(
+                DbTournamentParticipant.id.in_(participant_ids)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [_db_participant_to_participant(p) for p in db_participants]
+
+
 def find_participant_fresh(
     participant_id: TournamentParticipantID,
 ) -> TournamentParticipant | None:

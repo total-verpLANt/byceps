@@ -1487,6 +1487,48 @@ def resolve_winner_display_name(tournament: Tournament) -> str | None:
     return None
 
 
+def get_winner_display_names(
+    tournaments: list[Tournament],
+) -> dict[TournamentID, str]:
+    """Return the winner names of the completed tournaments, by tournament."""
+    from byceps.services.user import user_service
+
+    completed = [
+        t
+        for t in tournaments
+        if t.tournament_status == TournamentStatus.COMPLETED
+    ]
+    teams = tournament_team_service.get_teams_by_ids(
+        {t.winner_team_id for t in completed if t.winner_team_id}
+    )
+    team_names = {team.id: team.name for team in teams}
+    participants = tournament_repository.get_participants_by_ids(
+        {
+            t.winner_participant_id
+            for t in completed
+            if t.winner_participant_id and not t.winner_team_id
+        }
+    )
+    users = user_service.get_users_indexed_by_id(
+        {p.user_id for p in participants}
+    )
+    participant_names = {
+        p.id: users[p.user_id].screen_name
+        for p in participants
+        if p.user_id in users
+    }
+
+    names = {}
+    for t in completed:
+        if t.winner_team_id:
+            name = team_names.get(t.winner_team_id)
+        else:
+            name = participant_names.get(t.winner_participant_id)
+        if name:
+            names[t.id] = name
+    return names
+
+
 def resolve_podium_display_names(
     tournament: Tournament,
 ) -> dict[str, str | None]:

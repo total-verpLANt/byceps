@@ -4,6 +4,10 @@ import re
 from jinja2 import Environment, FileSystemLoader, nodes
 import pytest
 
+from byceps.services.lan_tournament.models.tournament_status import (
+    TournamentStatus,
+)
+
 
 REPO_ROOT = Path(__file__).parents[4]
 SITE_PATH = REPO_ROOT / 'sites' / 'genial-verplant'
@@ -188,6 +192,28 @@ def test_token_contrast(foreground, background, minimum):
     )
 
     assert ratio >= minimum, f'{foreground} on {background}: {ratio:.2f}:1'
+
+
+@pytest.mark.parametrize('status', TournamentStatus)
+def test_state_badge_contrast(status):
+    css = (STYLE_PATH / 'gv-lan-tournament.css').read_text(encoding='utf-8')
+    tokens = _read_tokens() | dict(
+        re.findall(r'(--gv-state-[\w-]+):\s*(#[0-9a-f]{6});', css)
+    )
+    slug = re.search(
+        rf"'{status.name}': \(_\('[^']+'\), '(\w+)'\)",
+        (TEMPLATE_PATH / 'layout/_gv_tournament.html').read_text(
+            encoding='utf-8'
+        ),
+    ).group(1)
+
+    ratio = _contrast(
+        _resolve(tokens, 'var(--gv-state-ink)'),
+        _resolve(tokens, f'var(--gv-state-{slug})'),
+    )
+
+    assert f'--gv-state: var(--gv-state-{slug});' in css
+    assert ratio >= 4.5, f'{slug}: {ratio:.2f}:1'
 
 
 @pytest.mark.parametrize('surface', SURFACES)

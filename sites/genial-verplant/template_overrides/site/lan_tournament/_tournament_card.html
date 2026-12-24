@@ -25,6 +25,8 @@
 {%- set gv_own = own_entries_by_tournament_id|default({}) %}
 {%- set gv_own_name = gv_own.get(tournament.id) %}
 {%- set gv_draft = not gv_status or gv_status == 'DRAFT' %}
+{%- set gv_done = gv_status == 'COMPLETED' %}
+{%- set gv_winner = (winner_names_by_tournament_id|default({})).get(tournament.id) if gv_done else none %}
 {%- set gv_follow = gv_mode in ('SINGLE_ELIMINATION', 'DOUBLE_ELIMINATION') and gv_format not in ('HIGHSCORE', 'FREE_FOR_ALL') %}
 {%- set gv_open = none %}
 {%- if gv_entry and gv_entry.group.value == 'ongoing' and not gv_entry.needs_attention and gv_format != 'HIGHSCORE' %}
@@ -39,7 +41,7 @@
 {%- else %}
   {%- set gv_main, gv_main_label = '.bracket', _('Bracket') %}
 {%- endif %}
-<article class="tournament-card gv-event" data-status="{{ gv_status }}"{% if gv_entry %} data-personal-tournament="{{ tournament.id }}"{% endif %}>
+<article class="tournament-card gv-event{% if gv_done %} gv-event--done{% endif %}" data-status="{{ gv_status }}"{% if gv_entry %} data-personal-tournament="{{ tournament.id }}"{% endif %}>
   {%- if tournament.image_url %}
   <img class="gv-event-img" src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
   {%- else %}
@@ -56,13 +58,13 @@
       {%- if gv_game %}<span class="tournament-game">{{ gv_game }}</span>{% endif %}
       {%- for part in [gv_format_label, gv_size, gv_own_name]|select %}{% if gv_game or not loop.first %} · {% endif %}{{ part }}{% endfor -%}
     </p>
+    {%- if gv_winner %}
+    <p class="gv-event-winner"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-winner"/></svg><small>{{ _('Winner') }}</small> <strong>{{ gv_winner }}</strong></p>
+    {%- endif %}
   </div>
   <div class="gv-event-state">
-    {%- if gv_draft %}
-    <span class="gv-stamp">{{ _('In preparation') }}</span>
-    {%- else %}
     {{ stamp(tournament) }}
-    {%- endif %}
+    <div class="gv-event-cap">
     {%- if gv_entry and gv_entry.state in ('open', 'waiting', 'notice') %}
     <p class="gv-event-own gv-event-own--{{ gv_entry.state }}">{{ gv_entry.status }}</p>
     {%- endif %}
@@ -75,8 +77,14 @@
     {%- if gv_open %}
     <a class="gv-event-go" href="{{ url_for('.view_match', match_id=gv_open.match.id) }}">Zum Match <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
     {%- endif %}
+    </div>
   </div>
-  {%- if not gv_draft %}
+  {%- if gv_done %}
+  <div class="gv-event-actions">
+    <a class="gv-event-link gv-event-results" href="{{ url_for('.view', tournament_id=tournament.id) }}">Ergebnisse</a>
+    <a class="gv-event-link" href="{{ url_for(gv_main, tournament_id=tournament.id) }}">{{ gv_main_label }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
+  </div>
+  {%- elif not gv_draft %}
   <div class="gv-event-actions">
     <a class="gv-event-link" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ _('Overview') }}</a>
     {%- set gv_action = 'gv-event-link' if gv_open else 'gv-event-main' %}

@@ -508,6 +508,7 @@ def test_request_visibility_excludes_requests_from_site_index(app):
             'participant_counts',
             'team_counts',
             'own_entries_by_tournament_id',
+            'winner_names_by_tournament_id',
         }
         assert mock_request_svc.method_calls == []
 

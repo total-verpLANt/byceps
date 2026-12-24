@@ -34,8 +34,7 @@
     {% if personal_status %}
     {% set status_label %}{{ state_symbol(personal_state) }}{{ personal_status }}{% endset %}
     {{ render_tag(status_label, class='personal-status personal-status--' ~ personal_state) }}
-    {% elif not tournament.tournament_status or tournament.tournament_status.name == 'DRAFT' %}{{ render_tag(_('In preparation')) }}
-    {% else %}{{ render_tag({'REGISTRATION_OPEN': _('Registration open'), 'REGISTRATION_CLOSED': _('Registration closed'), 'ONGOING': _('Ongoing'), 'PAUSED': _('Paused'), 'COMPLETED': _('Completed'), 'CANCELLED': _('Cancelled')}[tournament.tournament_status.name]) }}{% endif %}
+    {% else %}{% include 'site/lan_tournament/_tournament_status.html' %}{% endif %}
   </div>
   {% if overview_mode == 'supervised' %}<div class="tournament-participants">{{ _('Registrations') }}: {{ team_counts.get(tournament.id, 0) if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' else participant_counts.get(tournament.id, 0) }}</div>{% endif %}
 </div>

@@ -4,18 +4,17 @@
 
 
 {%- macro stamp(tournament) -%}
-{%- set gv_stamps = {
-  'REGISTRATION_OPEN': (_('Registration open'), 'info'),
-  'REGISTRATION_CLOSED': (_('Registration closed'), 'warn'),
-  'ONGOING': (_('Ongoing'), 'ok'),
-  'PAUSED': (_('Paused'), 'warn'),
-  'COMPLETED': (_('Completed'), 'ok'),
-  'CANCELLED': (_('Cancelled'), 'err'),
+{%- set gv_states = {
+  'DRAFT': (_('In preparation'), 'draft'),
+  'REGISTRATION_OPEN': (_('Registration open'), 'open'),
+  'REGISTRATION_CLOSED': (_('Registration closed'), 'closed'),
+  'ONGOING': (_('Ongoing'), 'ongoing'),
+  'PAUSED': (_('Paused'), 'paused'),
+  'COMPLETED': (_('Completed'), 'completed'),
+  'CANCELLED': (_('Cancelled'), 'cancelled'),
 } -%}
-{%- set gv_status = gv_stamps.get(tournament.tournament_status.name) if tournament.tournament_status else none -%}
-{%- if gv_status -%}
-<span class="gv-stamp gv-stamp--{{ gv_status[1] }}">{{ gv_status[0] }}</span>
-{%- endif -%}
+{%- set gv_state = gv_states[tournament.tournament_status.name if tournament.tournament_status else 'DRAFT'] -%}
+<span class="gv-state gv-state--{{ gv_state[1] }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-state-{{ gv_state[1] }}"/></svg><b>{{ gv_state[0] }}</b></span>
 {%- endmacro %}
 
 
