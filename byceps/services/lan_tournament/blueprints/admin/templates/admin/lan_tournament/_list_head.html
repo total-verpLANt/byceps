@@ -1,0 +1,112 @@
+{#- Title row and sub-tabs of the tournament list pages.
+
+    Needs `party` and the result of `_list_head_context`. `list_title` and
+    `list_count` may replace the heading and its number. -#}
+{% from 'macros/admin.html' import render_extra_in_heading %}
+{% from 'admin/lan_tournament/_icons.html' import lt_icon %}
+{%- set can_create = g.user.has_permission('lan_tournament.create') %}
+{%- set can_view = g.user.has_permission('lan_tournament.view') %}
+<div class="row row--space-between block lt-admin-list__head">
+  <div>
+    <h1 class="title">{{ list_title|default(_('LAN Tournaments')) }} {{ render_extra_in_heading(list_count|default(list_counts[list_tab])) }}</h1>
+  </div>
+  {%- if can_create or can_view %}
+  <div class="button-row is-right-aligned lt-admin-list__actions">
+    {%- if can_create %}
+    {%- if list_tab == 'templates' %}
+    <a class="button color-primary" href="{{ url_for('.create_template_form', party_id=party.id) }}">{{ lt_icon('plus') }} <span>{{ _('Create template') }}</span></a>
+    {%- else %}
+    <a class="button color-primary" href="{{ url_for('.create_form', party_id=party.id) }}">{{ lt_icon('plus') }} <span>{{ _('Create tournament') }}</span></a>
+    {%- endif %}
+    {%- endif %}
+    <details class="lt-admin-list__more"{% if list_copy_open %} open{% endif %}>
+      <summary class="button">{{ lt_icon('more') }} <span>{{ _('More options') }}</span></summary>
+      <dialog open class="lt-admin-list__dialog" aria-labelledby="lt-admin-list-more-title">
+        <button type="button" class="button lt-admin-list__close" data-list-close data-list-needs-js hidden aria-label="{{ _('Close') }}">{{ lt_icon('close') }}</button>
+        <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-more-title">{{ _('Create tournament') }}</h2>
+        <ul class="lt-admin-list__options">
+          {%- if can_create %}
+          <li><a class="button lt-admin-list__option" href="{{ url_for('.create_form', party_id=party.id) }}">{{ lt_icon('plus') }} <span>{{ _('New tournament') }}</span></a></li>
+          <li><a class="button lt-admin-list__option" href="{{ url_for('.templates_for_party', party_id=party.id) }}">{{ lt_icon('grid') }} <span>{{ _('Use template') }}</span></a></li>
+          {%- endif %}
+          {%- if list_copy_parties %}
+          <li class="lt-admin-list__copy" data-list-copy>
+            <div data-list-copy-body>
+            <h3 class="form-label">{{ _('Duplicate an existing tournament') }}</h3>
+            <p class="form-caption">{{ _('Times, registrations, results and the request link are not copied.') }}</p>
+            {%- if list_copy_parties|length > 1 %}
+            <form action="{{ list_copy_action }}" method="get" data-list-copy-parties>
+              <label class="form-label" for="lt-admin-list-copy-party">{{ _('Source event') }}</label>
+              <select class="form-control" id="lt-admin-list-copy-party" name="copy_party">
+                {%- for source_party in list_copy_parties %}
+                <option value="{{ source_party.id }}"{% if source_party.id == list_copy_party_id %} selected{% endif %}>{{ source_party.title }}</option>
+                {%- endfor %}
+              </select>
+              <button type="submit" class="button" data-list-copy-show>{{ _('Show tournaments') }}</button>
+            </form>
+            {%- endif %}
+            {%- if list_copy_sources %}
+            <form action="{{ url_for('.create_form', party_id=party.id) }}" method="get" data-list-copy-source>
+              <label class="form-label" for="lt-admin-list-copy">{{ _('Tournament') }}</label>
+              <select class="form-control" id="lt-admin-list-copy" name="copy_from">
+                {%- for source in list_copy_sources %}
+                <option value="{{ source.id }}">{{ source.name }}</option>
+                {%- endfor %}
+              </select>
+              <button type="submit" class="button color-primary">{{ _('Edit copy') }}</button>
+            </form>
+            {%- else %}
+            <p data-list-copy-source>{{ _('No tournaments exist.') }}</p>
+            {%- endif %}
+            </div>
+          </li>
+          <li data-list-needs-js hidden><button type="button" class="button lt-admin-list__option" data-list-open="duplicate">{{ lt_icon('copy') }} <span>{{ _('Duplicate an existing tournament') }}</span></button></li>
+          {%- endif %}
+          {%- if can_create %}
+          <li><a class="button lt-admin-list__option" href="{{ url_for('.import_form', party_id=party.id) }}" data-list-open="import">{{ lt_icon('file') }} <span>{{ _('Import configuration') }}</span></a></li>
+          {%- endif %}
+          {%- if can_view %}
+          <li>
+            <form action="{{ url_for('.export_all_configs', party_id=party.id) }}" method="post">
+              <button type="submit" class="button lt-admin-list__option">{{ lt_icon('file') }} <span>{{ _('Export all configurations') }}</span></button>
+            </form>
+          </li>
+          {%- endif %}
+          {%- if g.user.has_permission('lan_tournament.request_view') %}
+          <li><a class="button lt-admin-list__option" href="{{ url_for('.requests_for_party', party_id=party.id) }}">{{ lt_icon('users') }} <span>{{ _('Create from a request') }}</span></a></li>
+          {%- endif %}
+        </ul>
+      </dialog>
+    </details>
+  </div>
+  {%- endif %}
+</div>
+
+{%- if list_copy_parties %}
+<dialog class="lt-admin-list__dialog" data-list-box="duplicate" data-list-party="{{ party.id }}" aria-labelledby="lt-admin-list-duplicate-title">
+  <button type="button" class="button lt-admin-list__close" data-list-close aria-label="{{ _('Close') }}">{{ lt_icon('close') }}</button>
+  <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-duplicate-title">{{ _('Duplicate tournament') }}</h2>
+</dialog>
+{%- endif %}
+
+{%- if can_create %}
+<dialog class="lt-admin-list__dialog" data-list-box="import" aria-labelledby="lt-admin-list-import-title">
+  <button type="button" class="button lt-admin-list__close" data-list-close aria-label="{{ _('Close') }}">{{ lt_icon('close') }}</button>
+  <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-import-title">{{ _('Import configuration') }}</h2>
+  <p class="lt-admin-list__intro">{{ _('Choose a JSON file.') }}</p>
+  <form action="{{ url_for('.import_config', party_id=party.id) }}" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="action" value="check">
+    <input type="file" class="form-control" name="config_file" accept=".json,application/json" data-list-import-file aria-label="{{ _('Configuration file') }}">
+  </form>
+</dialog>
+{%- endif %}
+
+<nav class="lt-admin-list__tabs block">
+  {%- for tab, endpoint, label, allowed in [
+    ('tournaments', '.index', _('Tournament list'), can_view),
+    ('templates', '.templates_for_party', _('Templates'), can_create),
+    ('drafts', '.drafts_for_party', _('Drafts'), can_create),
+  ] if allowed %}
+  <a class="lt-admin-list__tab{% if tab == list_tab %} lt-admin-list__tab--current{% endif %}" href="{{ url_for(endpoint, party_id=party.id, **(list_tab_args|default({}) if tab == 'tournaments' else {})) }}"{% if tab == list_tab %} aria-current="page"{% endif %}>{{ label }} <span class="lt-admin-list__count">{{ list_counts[tab] }}</span></a>
+  {%- endfor %}
+</nav>

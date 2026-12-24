@@ -26,6 +26,7 @@ MIGRATIONS_DIR = (
 
 FORWARD_SQL_PATH = MIGRATIONS_DIR / '018_add_tournament_images.sql'
 ROLLBACK_SQL_PATH = MIGRATIONS_DIR / 'rollback_018.sql'
+ROLLBACK_031_SQL_PATH = MIGRATIONS_DIR / 'rollback_031.sql'
 
 NEW_INDEXES = (
     'uq_lan_tournaments_creation_token',
@@ -218,6 +219,9 @@ def test_rollback_018_removes_all_objects():
     with db.engine.connect() as connection:
         transaction = connection.begin()
         try:
+            connection.exec_driver_sql(
+                _strip_transaction_control(ROLLBACK_031_SQL_PATH.read_text())
+            )
             connection.exec_driver_sql(forward_sql)
             connection.exec_driver_sql(rollback_sql)
 
@@ -317,6 +321,9 @@ def test_rollback_018_revokes_maintain_only(make_role):
     with db.engine.connect() as connection:
         transaction = connection.begin()
         try:
+            connection.exec_driver_sql(
+                _strip_transaction_control(ROLLBACK_031_SQL_PATH.read_text())
+            )
             connection.exec_driver_sql(forward_sql)
             assert admin_like_role.id in _granted_role_ids(connection, MAINTAIN)
 

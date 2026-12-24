@@ -1,0 +1,83 @@
+{#- What participants get to see; detail values come from `public_details`. -#}
+{%- from 'admin/lan_tournament/_icons.html' import lt_icon %}
+{%- set tournament = pane.tournament %}
+{%- set row = pane.row %}
+<div class="box lt-admin-list__preview">
+  <div class="lt-admin-list__hero">
+    {%- if tournament.image_url %}
+    <img src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
+    {%- else %}
+    <span class="lt-admin-list__hero-cup">{{ lt_icon('cup') }}</span>
+    {%- endif %}
+    {%- if row.status_msgid %}
+    <span class="tag {{ row.status_class }}">{{ _(row.status_msgid) }}</span>
+    {%- endif %}
+    <h3>{{ tournament.name }}
+      <small>
+        {%- if row.size_label %}{{ row.size_label }}{% elif row.size_msgid %}{{ _(row.size_msgid) }}{% endif %}
+        {%- if row.mode_label %}{% if row.size_label or row.size_msgid %} · {% endif %}{{ row.mode_label }}{% endif -%}
+      </small>
+    </h3>
+  </div>
+  {#- "Sa. 10:00"; a day outside the party also shows its date. #}
+  {%- macro moment_text(value, time_only=False) %}
+    {%- if value %}
+      {%- if lan_tournament_is_outside_party(value, tournament.party_id) -%}
+      {{ value|dateformat('EE') }} {{ value|dateformat('medium') }} {{ value|timeformat('short') }}
+      {%- elif time_only -%}
+      {{ value|timeformat('short') }}
+      {%- else -%}
+      {{ value|dateformat('EE') }} {{ value|timeformat('short') }}
+      {%- endif -%}
+    {%- endif %}
+  {%- endmacro %}
+  {%- set details = tournament.details %}
+  <dl class="lt-admin-list__facts">
+    <div>
+      <dt>{{ _('Begins') }}</dt>
+      <dd>{{ moment_text(tournament.start_time) if tournament.start_time else _('To be announced') }}</dd>
+    </div>
+    <div>
+      <dt>{{ _(row.unit_msgid) }}</dt>
+      <dd>{{ row.count }} / {{ row.maximum or '∞' }}</dd>
+    </div>
+    {%- if pane.coins_enabled %}
+    <div>
+      <dt>{{ _('Per person') }}</dt>
+      <dd>{{ _('%(n)s Coins', n=tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</dd>
+    </div>
+    {%- endif %}
+    <div>
+      <dt>{{ _('Check-in') }}</dt>
+      <dd>
+        {%- if details.checkin_mode and details.checkin_mode.name == 'OFF' -%}
+        {{ _('Off') }}
+        {%- elif details.checkin_opens_at or details.checkin_closes_at -%}
+        {{ moment_text(details.checkin_opens_at, time_only=True) }} – {{ moment_text(details.checkin_closes_at, time_only=True) }}
+        {%- else -%}
+        {{ _('Not set') }}
+        {%- endif -%}
+      </dd>
+    </div>
+  </dl>
+  {%- if tournament.description %}
+  <p class="text-pre-wrap">{{ tournament.description }}</p>
+  {%- endif %}
+  {%- if tournament.ruleset %}
+  <details>
+    <summary>{{ _('Ruleset') }}</summary>
+    <p class="text-pre-wrap">{{ tournament.ruleset }}</p>
+  </details>
+  {%- endif %}
+  <dl class="lt-admin-list__facts">
+    <div>
+      <dt>{{ _('Tournament management') }}</dt>
+      <dd>{{ pane.orga_names|join(', ') if pane.orga_names else _('Open') }}</dd>
+    </div>
+    <div>
+      <dt>{{ _('Contact') }}</dt>
+      <dd>{{ details.discord or details.contact or '–' }}</dd>
+    </div>
+  </dl>
+  <button type="button" class="button color-primary lt-admin-list__option" disabled>{{ _('Sign up') if tournament.tournament_status and tournament.tournament_status.name == 'REGISTRATION_OPEN' else _('Registration closed') }}</button>
+</div>

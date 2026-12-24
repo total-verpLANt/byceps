@@ -715,7 +715,7 @@ def test_validate_create_invalid_date_returns_json_in_berlin(
     assert body == {
         'ok': False,
         'errors': {'start_time': [error]},
-        'first_error_step': 0,
+        'first_error_step': 4,
         'checked_at': body['checked_at'],
         'refusal': None,
     }
@@ -770,7 +770,7 @@ def test_validate_create_invalid_date_keeps_structural_errors(
     assert body['errors']['start_time'] == [error]
     assert body['errors']['point_table'] == [point_table_error]
     assert body['errors']['group_size_max'] == ['Required for Free-for-All.']
-    assert body['first_error_step'] == 0
+    assert body['first_error_step'] == 3
 
 
 def test_validate_create_invalid_date_never_writes(

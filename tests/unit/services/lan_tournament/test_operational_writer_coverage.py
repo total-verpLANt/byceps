@@ -394,6 +394,7 @@ NO_TIMING = {
     (TEAM, 'leave_team'): 'self service, refused once the tournament started',
     (TEAM, 'transfer_captain'): 'membership only',
     (TEAM, 'admin_add_member'): 'membership only',
+    (TEAM, 'admin_create_team_with_members'): 'new team, no match entry',
     ('tournament_orga_service.py', 'assign_orga'): 'orga assignment',
     ('tournament_orga_service.py', 'revoke_orga'): 'orga assignment',
     ('tournament_score_service.py', 'close_leaderboard'): 'leaderboard, no match',
@@ -431,6 +432,10 @@ NO_TIMING = {
     (SUBSTITUTE, 'return_original'): 'membership only: the swap stays inside one team, no match entry or defwin; the roster refresh follows',
     (COIN, 'set_party_coin_settings'): 'party settings and the coin snapshot of live participations; no roster membership, no match fact',
     (COIN, 'adjust_user_coins'): 'a coin account and its history; no roster row, no match fact',
+    ('tournament_template_service.py', 'create_template'): 'editor templates, no tournament row and no match',
+    ('tournament_template_service.py', 'delete_template'): 'editor templates, no tournament row and no match',
+    ('tournament_draft_service.py', 'save_draft'): 'editor drafts, no tournament row and no match',
+    ('tournament_draft_service.py', 'delete_draft'): 'editor drafts, no tournament row and no match',
 }
 # fmt: on
 

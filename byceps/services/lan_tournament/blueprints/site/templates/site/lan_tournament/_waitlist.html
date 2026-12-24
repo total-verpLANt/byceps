@@ -4,6 +4,9 @@
   <div class="block lt-waitlist">
     <span class="ov-stamp ov-stamp--info">{{ _('Waitlist') }} #{{ my_waitlist_place }}</span>
     <p class="dimmed">{{ _('You will be registered automatically when a place becomes free.') }}</p>
+    {%- if coin_short|default(false) %}
+    <p class="dimmed" data-coin-waitlist>{{ _('You do not have enough free coins. The waitlist skips you until enough coins are free.') }}</p>
+    {%- endif %}
     <form action="{{ url_for('.waitlist_leave', tournament_id=tournament.id) }}" method="post">
       <button type="submit" class="button color-warning">{{ _('Leave waitlist') }}</button>
     </form>
@@ -11,6 +14,9 @@
   {%- elif can_join_waitlist|default(false) %}
   <div class="block lt-waitlist">
     <p class="dimmed">{{ _('This tournament is full. Join the waitlist to be registered automatically when a place becomes free.') }}</p>
+    {%- if coin_short|default(false) %}
+    <p class="dimmed" data-coin-waitlist>{{ _('You do not have enough free coins. The waitlist skips you until enough coins are free.') }}</p>
+    {%- endif %}
     <form action="{{ url_for('.waitlist_join', tournament_id=tournament.id) }}" method="post">
       <button type="submit" class="button color-info">{{ _('Join waitlist') }}</button>
     </form>

@@ -182,6 +182,35 @@ This guide documents all available URLs for the LAN Tournament module, covering 
 - **Description**: Deletes a tournament and all associated data
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/delete`
 
+### Drafts, Templates, Copies and Exports
+
+All endpoints are in the `lan_tournament_admin` blueprint. Drafts belong to one party. Templates and their images are shared by all parties of all brands. An unknown or malformed ID, or a draft of another party, is the same `404`.
+
+| Method | URL (below `/lan-tournaments`) | Endpoint | Permission | Purpose |
+|--------|--------------------------------|----------|------------|---------|
+| GET | `/for_party/<party_id>/create?draft=<id>` | `create_form` | `lan_tournament.create` | Resume a draft; a template draft opens the template editor |
+| GET | `/for_party/<party_id>/create?template=<id>` | `create_form` | `lan_tournament.create` | Prefill from a template |
+| GET | `/for_party/<party_id>/create?copy_from=<tournament_id>` | `create_form` | `lan_tournament.create` and `lan_tournament.view` | Copy a tournament of any party of the brand |
+| POST | `/for_party/<party_id>/drafts` | `save_draft` | `lan_tournament.create` | Save a draft |
+| GET | `/for_party/<party_id>/drafts` | `drafts_for_party` | `lan_tournament.create` | Drafts tab |
+| POST | `/for_party/<party_id>/drafts/<draft_id>/delete` | `delete_draft` | `lan_tournament.create` | Delete a draft |
+| GET | `/for_party/<party_id>/templates` | `templates_for_party` | `lan_tournament.create` | Templates tab |
+| GET | `/for_party/<party_id>/templates/create` | `create_template_form` | `lan_tournament.create` | Editor in template mode |
+| POST | `/for_party/<party_id>/templates` | `store_template` | `lan_tournament.create` | Store a template |
+| POST | `/for_party/<party_id>/templates/<template_id>/delete` | `delete_template` | `lan_tournament.delete` | Delete a template |
+| POST | `/tournaments/<tournament_id>/template` | `save_as_template` | `lan_tournament.create` and `lan_tournament.view` | Store a tournament's settings as a template |
+| POST | `/for_party/<party_id>/export` | `export_all_configs` | `lan_tournament.view` | Zip with one configuration document per tournament |
+| GET | `/tournaments/<tournament_id>/pane` | `pane` | `lan_tournament.view` | Detail pane of the tournament list, an HTML fragment |
+
+- `draft`, `template`, `copy_from` and `from_request` are exclusive; two of them are `400`.
+- A prefill is not validated. Each opening gets a new submission token.
+- A copy gets " – Copy" appended to its name (cut to 80 characters), no date-times and no request link.
+- **Save a draft** (`multipart/form-data`): all editor fields plus `draft_id`, `draft_version`, `draft_kind` (`TOURNAMENT` or `TEMPLATE`) and `step` (1 to 7). Success is a `302` to the drafts tab. A stale version or a full party is `200` with the editor and the entries. A draft link to a tournament request is only stored and reopened with `lan_tournament.request_view` and `lan_tournament.request_decide`.
+- A successful create or template store deletes the draft it came from, unless that draft changed meanwhile.
+- `POST /for_party/<party_id>/create/validate?mode=template` checks only the name.
+- The export is `application/zip` as an attachment with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`; every tournament is logged as exported.
+- The list (`/for_party/<party_id>`) takes `selected=<tournament_id>` to fill the pane (`404` for an ID that the list does not hold) and `copy_party=<party_id>` to choose the party whose tournaments the duplicate dialog offers (`404` outside the brand). The pane response carries `Cache-Control: no-store`.
+
 ### Tournament Status Management
 
 #### Open Registration
@@ -369,6 +398,22 @@ All routes: `lan_tournament.administrate`. A seeding target is `initial` (defaul
 - **Permission**: `lan_tournament.delete`
 - **Description**: Deletes a team and removes all members
 - **Example**: `/lan-tournaments/teams/fedcba98-7654-3210-fedc-ba9876543210/delete`
+
+### Participation Dialog (Fragment)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/participation`
+- **Method**: GET
+- **Permission**: `lan_tournament.view`
+- **Description**: Content of the dialog "Manage participation" of the tournament list, loaded on demand. Write controls appear with `lan_tournament.administrate` only (team removal also needs `lan_tournament.delete`). Unknown or malformed `tournament_id` is `404`
+- **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/participation`
+
+### Add Team From The Participation Dialog
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/participation/teams`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form**: `members` (comma separated screen names, the first is the captain), `name`
+- **Description**: Registers the users who are not registered yet and creates the team, all or nothing. A registered user without a team joins it. A coin overbooking is never acknowledged here: the response is the add participant page of the first user who lacks coins
+
+The POST routes to add or remove a participant and to delete a team accept `return_to=participation` (team deletion also `tournament_id`): they then redirect to the tournament list with the dialog open.
 
 ### Participant Management (Admin)
 

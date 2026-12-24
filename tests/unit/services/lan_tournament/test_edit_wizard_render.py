@@ -100,8 +100,8 @@ _PLAYOFFS = {
 _ONGOING = {'tournament_status': TournamentStatus.ONGOING}
 
 _LOCK_BANNER = (
-    'This tournament is ongoing. Only description, image, and ruleset can be '
-    'changed.'
+    'After the tournament has started, format and participant limits are '
+    'locked.'
 )
 _PLAYOFF_NOTE = 'The playoff settings stay editable until the release.'
 _REMOVAL_NOTE = (
@@ -151,6 +151,10 @@ def env():
                 'macros/admin.html': render._ADMIN_MACROS_STUB,
                 'macros/forms.html': render._FORMS_MACRO_SRC,
                 'macros/icons.html': render._ICONS_STUB,
+                'admin/lan_tournament/_icons.html': pathlib.Path(
+                    'byceps/services/lan_tournament/blueprints/admin/templates'
+                    '/admin/lan_tournament/_icons.html'
+                ).read_text(),
             }
         ),
     )
@@ -209,6 +213,7 @@ def _render(
     staged_image=None,
     urls=_EDIT_URLS,
     form=None,
+    registrations=None,
 ):
     party = render._party()
     form = form or _update_form(tournament)
@@ -228,6 +233,8 @@ def _render(
         ),
         stored_values={},
     )
+    if registrations:
+        wizard['registrations'] = registrations
     return env.get_template('update_form.html').render(
         party=party,
         tournament=tournament,
@@ -302,14 +309,14 @@ def _section(out, start, end):
 def test_update_form_extends_the_wizard(env, ctx):
     out = _render(env, _tournament())
 
-    assert re.findall(r'data-wiz-step="(\d)"', out) == list('012345')
+    assert re.findall(r'data-wiz-step="(\d)"', out) == list('0123456')
     assert (
         len(
             re.findall(r'<fieldset class="lt-wiz-step[^"]*" data-wiz-step', out)
         )
-        == 5
+        == 6
     )
-    assert out.count('<section class="lt-wiz-step box" data-wiz-step="5">') == 1
+    assert out.count('<section class="lt-wiz-step box" data-wiz-step="6">') == 1
     form_tag = re.search(r'<form [^>]*>', out).group(0)
     assert 'data-lt-wizard' in form_tag
     assert 'data-wiz-mode="edit"' in form_tag
@@ -317,7 +324,7 @@ def test_update_form_extends_the_wizard(env, ctx):
     assert config['mode'] == 'edit'
     assert config['sessionKey'] is None
     assert '<h1 class="title">Edit tournament</h1>' in out
-    assert '6 · Review and save' in out
+    assert '7 · Overview' in out
     assert 'Review and create' not in _visible(out)
 
 
@@ -351,7 +358,12 @@ def test_edit_form_posts_to_update_and_has_only_the_image_hidden_field(
         for attrs in _tags(out, 'input')
         if attrs.get('type') == 'hidden'
     ]
-    assert hidden == ['image_id']
+    assert hidden == [
+        'image_id',
+        'settings_fingerprint',
+        'has_details',
+        'has_bracket_reset',
+    ]
     assert 'action="/create"' not in out
     assert 'from_request_id' not in out
     assert 'submission_token' not in out
@@ -409,8 +421,8 @@ def test_edit_form_disables_locked_fields(env, ctx, locked):
     assert len(re.findall(r'class="form-caption dimmed lt-wiz-lock"', out)) == len(
         locked
     )
-    assert ('data-locked' in out) is ('point_table' in locked)
-    assert ('data-ffa-add' in out) is ('point_table' not in locked)
+    assert ('id="point_table-lock"' in out) is ('point_table' in locked)
+    assert ('data-wiz-points="' in out) is ('point_table' not in locked)
 
 
 def test_edit_form_never_disables_the_cosmetic_fields(env, ctx):
@@ -481,7 +493,7 @@ def test_edit_form_disables_what_the_edit_rules_lock(env, ctx, overrides):
             True, False, id='ongoing-with-released-playoffs',
         ),
         pytest.param(
-            {'tournament_status': TournamentStatus.COMPLETED}, False, False,
+            {'tournament_status': TournamentStatus.COMPLETED}, True, False,
             id='completed',
         ),
     ],
@@ -501,6 +513,33 @@ def test_edit_form_shows_the_lock_banner_when_ongoing(
             < out.index('data-wiz-lock-banner')
             < out.index('<form ')
         )
+
+
+def test_only_the_creation_offers_a_second_save_button_in_the_head(env, ctx):
+    edit = _visible(_render(env, _tournament(**_ONGOING)))
+    create = _visible(_render_create(env))
+
+    assert 'data-wiz-submit-proxy' not in edit
+    assert 'data-wiz-submit-proxy' in create
+
+
+def test_edit_form_counts_the_registrations_beside_the_seeding_list(env, ctx):
+    out = _render(env, _tournament(), registrations='5 / 8')
+
+    row = _section(out, 'data-wiz-seed-link', '</div>')
+    assert '5 registered' in row
+    assert 'registered' not in _visible(_render(env, _tournament()))
+
+
+@pytest.mark.parametrize('name', ['best_of_third_place', 'consolation_round'])
+def test_single_elimination_fields_are_marked(env, ctx, name):
+    out = _render_create(env)
+
+    assert re.search(
+        r'<div data-wiz-only-mode="SINGLE_ELIMINATION">\s*'
+        rf'<div [^>]*data-wiz-field="{name}"',
+        out,
+    )
 
 
 def test_edit_form_aside_shows_status_not_will_be_created(env, ctx):
@@ -573,10 +612,12 @@ def test_edit_form_shows_the_stored_image_url_without_an_uploaded_image(
     assert image_id.get('value', '') == ''
 
 
-def test_edit_form_has_a_hidden_playoff_removal_note_in_step_four(env, ctx):
+def test_edit_form_has_a_hidden_playoff_removal_note_in_the_rules_step(
+    env, ctx
+):
     out = _render(env, _tournament())
 
-    step = _section(out, 'data-wiz-step="4"', 'data-wiz-step="5"')
+    step = _section(out, 'data-wiz-step="3"', 'data-wiz-step="4"')
     (note,) = [a for a in _tags(step, 'div') if 'data-wiz-playoff-removal' in a]
     assert 'hidden' in note
     assert f'>{_REMOVAL_NOTE}</div>' in step
@@ -596,7 +637,7 @@ def test_edit_form_review_and_banner_speak_of_changes(env, ctx):
 
     assert '<strong>The server rejected the changes.</strong>' in out
     assert 'The server rejected the creation.' not in _visible(out)
-    review = out[out.index('data-wiz-step="5"') :]
+    review = out[out.index('data-wiz-step="6"') :]
     assert 'Something is wrong overall.' in review
     assert 'Changes are saved only when you press Save changes.' in review
     assert 'The tournament is created as a draft.' not in _visible(out)

@@ -1,0 +1,22 @@
+{#- information about the tournament that the system does not enforce -#}
+{%- set details = public_details|default([]) %}
+{%- if details %}
+  <div class="lt-details">
+    <span class="ov-label ov-label--accent">{{ _('Further details') }}</span>
+    <dl class="lt-details__list">
+      {%- for detail in details %}
+      <div>
+        <dt>{{ detail.label }}</dt>
+        {%- if detail.kind == 'datetime' %}
+        <dd>{{ detail.value|dateformat('EEEE') }}, {{ detail.value|dateformat }}, {{ detail.value|timeformat('short') }}</dd>
+        {%- elif detail.kind == 'text' %}
+        <dd class="text-pre-wrap">{{ detail.value }}</dd>
+        {%- else %}
+        <dd>{{ detail.value }}</dd>
+        {%- endif %}
+      </div>
+      {%- endfor %}
+    </dl>
+    <p class="lt-details__note">{{ _('These details are for information only. The system does not enforce them.') }}</p>
+  </div>
+{%- endif %}

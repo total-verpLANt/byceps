@@ -3317,3 +3317,39 @@ a.lt-hover-name-link:hover {
     width: 100%;
   }
 }
+
+.lt-details {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--lt-border);
+  border-radius: 4px;
+  background: var(--lt-card);
+}
+
+.lt-details__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 0.75rem 0;
+}
+
+.lt-details__list > div {
+  min-width: 0;
+}
+
+.lt-details__list dt {
+  color: var(--lt-muted);
+  font-size: 0.85rem;
+}
+
+.lt-details__list dd {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lt-details__note {
+  margin: 0;
+  color: var(--lt-muted);
+  font-size: 0.85rem;
+}

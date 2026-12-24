@@ -66,10 +66,10 @@ def catalog():
             'Doppeltes K.-o. braucht mindestens 4 Qualifizierte.',
         ),
         (
-            ('This tournament is ongoing. Only description, image, and '
-             'ruleset can be changed.'),
-            ('Das Turnier läuft. Nur Beschreibung, Bild und Regelwerk lassen '
-             'sich noch ändern.'),
+            ('After the tournament has started, format and participant limits '
+             'are locked.'),
+            ('Nach Turnierstart sind Format und Teilnehmergrenzen '
+             'gesperrt.'),
         ),
         ('Higher score is better', 'Höhere Punktzahl ist besser.'),
         ('Lower score is better', 'Niedrigere Punktzahl ist besser.'),

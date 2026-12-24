@@ -41,6 +41,13 @@ MODES = [
     (EliminationMode.DOUBLE_ELIMINATION, 'Double knockout'),
     (EliminationMode.ROUND_ROBIN,        'Everyone plays everyone'),
 ]
+
+# The list names the modes as the tournament editor does, in its short form.
+LIST_MODES = [
+    (EliminationMode.SINGLE_ELIMINATION, 'Single Elim.'),
+    (EliminationMode.DOUBLE_ELIMINATION, 'Double Elim.'),
+    (EliminationMode.ROUND_ROBIN,        'Everyone plays everyone'),
+]
 # fmt: on
 
 
@@ -115,7 +122,7 @@ def test_admin_view_tile_names_the_mode_by_its_label(
     assert _squash(tile.group(1)) == f'1v1 / {label}'
 
 
-@pytest.mark.parametrize(('mode', 'label'), MODES, ids=str)
+@pytest.mark.parametrize(('mode', 'label'), LIST_MODES, ids=str)
 def test_admin_list_names_the_mode_by_its_label(
     admin_client, party, mode, label
 ):
@@ -126,9 +133,9 @@ def test_admin_list_names_the_mode_by_its_label(
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     row = html[html.index(f'<strong>{tournament.name}</strong>') :]
-    cell = re.search(r'</td>\s*<td>[^<]*</td>\s*<td>(.*?)</td>', row, re.S)
+    cell = re.search(r'<div class="lt-admin-list__format">(.*?)</div>', row, re.S)
     assert cell is not None
-    assert _squash(cell.group(1)) == f'1v1 / {label}'
+    assert _squash(cell.group(1)) == f'1v1 · {label}'
 
 
 @pytest.mark.parametrize(('mode', 'label'), MODES, ids=str)

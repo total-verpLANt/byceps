@@ -85,7 +85,7 @@ TOURNAMENT_PAGES = [
     (
         'team-create',
         '/lan-tournaments/<tournament_id>/teams/create',
-        'player',
+        'teamless',
         _tournament('teams', '/teams/create'),
     ),
     (

@@ -28,6 +28,8 @@ from byceps.services.ticketing import ticket_creation_service
 
 from tests.helpers import log_in_user
 
+from .edit_form_helpers import opened_fingerprint
+
 
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
 
@@ -172,6 +174,7 @@ def test_update_post_with_a_huge_place_value_changes_nothing(client, party):
     response = client.post(
         f'{BASE_URL}/tournaments/{tournament.id}',
         data={
+            'settings_fingerprint': opened_fingerprint(tournament.id),
             'name': tournament.name,
             'category': tournament.category.value,
             'contestant_type': 'SOLO',
@@ -197,6 +200,7 @@ def test_update_post_with_the_ceiling_is_stored(client, party):
     response = client.post(
         f'{BASE_URL}/tournaments/{tournament.id}',
         data={
+            'settings_fingerprint': opened_fingerprint(tournament.id),
             'name': tournament.name,
             'category': tournament.category.value,
             'contestant_type': 'SOLO',

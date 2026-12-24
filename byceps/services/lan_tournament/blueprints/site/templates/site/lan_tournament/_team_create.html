@@ -1,5 +1,5 @@
 {% from 'macros/icons.html' import render_icon %}
-  {%- if g.user.authenticated and tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
+  {%- if can_create_team|default(false) %}
   <div class="block">
     <a href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}" class="button color-info">{{ render_icon('add') }} {{ _('Create team') }}</a>
   </div>

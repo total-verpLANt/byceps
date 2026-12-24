@@ -151,6 +151,37 @@ def get_conflicts(party_id: PartyID) -> list[CoinBalance]:
     return [b for b in balances.values() if _in_conflict(b)]
 
 
+def lacks_free_coins(tournament: Tournament, balance: CoinBalance) -> bool:
+    """Tell if `require_free_coins_flush` would refuse this balance.
+
+    Only meaningful while coins are enabled.
+    """
+    return tournament.coin_cost > 0 and balance.free < tournament.coin_cost
+
+
+def get_short_balances(
+    tournament: Tournament, user_ids: Collection[UserID]
+) -> dict[UserID, CoinBalance]:
+    """Return the balances of the users who lack the coins to take a place
+    in the tournament. Nobody lacks any while coins are disabled or the
+    tournament is free.
+    """
+    if (
+        not user_ids
+        or tournament.coin_cost <= 0
+        or not is_enabled(tournament.party_id)
+    ):
+        return {}
+
+    return {
+        user_id: balance
+        for user_id, balance in get_balances(
+            tournament.party_id, user_ids
+        ).items()
+        if lacks_free_coins(tournament, balance)
+    }
+
+
 def has_conflicts(tournament: Tournament) -> tuple[UserID, ...]:
     """Return the participants of the tournament who hold more coins than
     they own. Nobody has a conflict while coins are disabled.
@@ -214,7 +245,7 @@ def require_free_coins_flush(
     balance = _balances_of(tournament.party_id, settings, accounts, [user_id])[
         user_id
     ]
-    if balance.free < tournament.coin_cost:
+    if lacks_free_coins(tournament, balance):
         return Err(COIN_INSUFFICIENT_ERROR)
 
     return Ok(tournament.coin_cost)

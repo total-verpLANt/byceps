@@ -1888,8 +1888,15 @@ def test_admin_update_blank_type_with_team_size_two_clears_solo_fields(app):
         advancement_count=None,
         point_table=None,
         start_time=None,
+        use_bracket_reset=True,
     )
-    updated_tournament = SimpleNamespace(id=tournament.id, name=tournament.name)
+    updated_tournament = SimpleNamespace(
+        id=tournament.id,
+        name=tournament.name,
+        contestant_type=None,
+        max_players=None,
+        max_teams=None,
+    )
 
     data = {
         'name': 'Blank Type Team Update',
@@ -1946,8 +1953,15 @@ def test_admin_update_blank_type_with_team_size_one_clears_team_fields(app):
         advancement_count=None,
         point_table=None,
         start_time=None,
+        use_bracket_reset=True,
     )
-    updated_tournament = SimpleNamespace(id=tournament.id, name=tournament.name)
+    updated_tournament = SimpleNamespace(
+        id=tournament.id,
+        name=tournament.name,
+        contestant_type=None,
+        max_players=None,
+        max_teams=None,
+    )
 
     data = {
         'name': 'Blank Type Solo Update',

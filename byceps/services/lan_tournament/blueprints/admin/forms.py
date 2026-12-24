@@ -5,6 +5,7 @@ from flask_babel import lazy_gettext
 from wtforms import (
     BooleanField,
     DateTimeLocalField,
+    Field,
     FileField,
     HiddenField,
     IntegerField,
@@ -26,6 +27,7 @@ from byceps.util.l10n import LocalizedForm
 
 from byceps.services.lan_tournament import (
     tournament_config_domain_service,
+    tournament_details_domain_service,
     tournament_domain_service,
     tournament_request_domain_service,
 )
@@ -44,6 +46,15 @@ from byceps.services.lan_tournament.models.playoff import PlayoffReleaseMode
 from byceps.services.lan_tournament.models.score_ordering import ScoreOrdering
 from byceps.services.lan_tournament.models.tournament_category import (
     TournamentCategory,
+)
+from byceps.services.lan_tournament.models.tournament_details import (
+    Aggregation,
+    CheckinMode,
+    NoShowRule,
+    ResultKind,
+    SeedingMethod,
+    SideChoice,
+    TieRule,
 )
 
 
@@ -102,6 +113,65 @@ def _validate_min_not_above_max(form, field, min_field_name):
         raise ValidationError(message)
 
 
+def _detail_label(name: str):
+    return lazy_gettext(
+        tournament_details_domain_service.PUBLIC_DETAIL_LABELS[name]
+    )
+
+
+def _detail_select(name: str, enum_class) -> SelectField:
+    labels = tournament_details_domain_service.PUBLIC_DETAIL_CHOICE_LABELS
+    return SelectField(
+        _detail_label(name),
+        validators=[Optional()],
+        choices=[('', lazy_gettext('– select –'))]
+        + [(member.name, lazy_gettext(labels[member])) for member in enum_class],
+    )
+
+
+def _coerce_best_of(value) -> int | None:
+    return None if value in (None, '') else int(value)
+
+
+def _best_of_select(name: str) -> SelectField:
+    return SelectField(
+        _detail_label(name),
+        validators=[Optional()],
+        coerce=_coerce_best_of,
+        choices=[('', lazy_gettext('– select –'))]
+        + [
+            (number, str(number))
+            for number in tournament_details_domain_service.BEST_OF_CHOICES
+        ],
+    )
+
+
+def _detail_number(label) -> IntegerField:
+    return IntegerField(label, [Optional()])
+
+
+def _detail_time(name: str) -> DateTimeLocalField:
+    return DateTimeLocalField(
+        _detail_label(name),
+        validators=[
+            Optional(),
+            tournament_request_domain_service.year_in_range_validator,
+        ],
+    )
+
+
+def _detail_text(label, field_class, max_length: int, filter_) -> Field:
+    return field_class(
+        label,
+        filters=[filter_],
+        validators=[
+            Optional(),
+            Length(max=max_length, message=_LENGTH_MESSAGE),
+            storable_text,
+        ],
+    )
+
+
 def _get_contestant_type_choices() -> list[tuple[str, str]]:
     return [
         ('', lazy_gettext('– select –')),
@@ -143,7 +213,20 @@ def _get_score_ordering_choices() -> list[tuple[str, str]]:
     ]
 
 
+# The form names one category; the lists use the plural labels.
+_CATEGORY_CHOICE_LABELS = {
+    TournamentCategory.MAIN: lazy_gettext('Main tournament'),
+    TournamentCategory.FUN: lazy_gettext('Fun tournament'),
+}
+
+
 class _BaseForm(LocalizedForm):
+    use_bracket_reset = BooleanField(
+        lazy_gettext('Grand-final reset'), default=True
+    )
+    # A missing checkbox posts nothing: without this marker, the value
+    # is not on the page.
+    has_bracket_reset = BooleanField()
     category = SelectField(
         lazy_gettext('Tournament category'),
         validators=[
@@ -152,7 +235,11 @@ class _BaseForm(LocalizedForm):
             )
         ],
         choices=lambda: [
-            (category.value, category.label) for category in TournamentCategory
+            (
+                category.value,
+                _CATEGORY_CHOICE_LABELS.get(category, category.label),
+            )
+            for category in TournamentCategory
         ],
         default=TournamentCategory.MAIN.value,
     )
@@ -208,7 +295,7 @@ class _BaseForm(LocalizedForm):
         filters=[_normalize_newlines],
     )
     start_time = DateTimeLocalField(
-        lazy_gettext('Start time'),
+        lazy_gettext('Start of play'),
         validators=[
             Optional(),
             tournament_request_domain_service.year_in_range_validator,
@@ -252,7 +339,7 @@ class _BaseForm(LocalizedForm):
             ),
         ],
         description=lazy_gettext(
-            'Team tournaments get a waitlist only with a participant limit.'
+            'Only solo tournaments have a waitlist.'
         ),
     )
     min_teams = _CountField(
@@ -308,7 +395,7 @@ class _BaseForm(LocalizedForm):
         ],
     )
     coin_cost = _CountField(
-        lazy_gettext('Coin cost'),
+        lazy_gettext('Coins per person'),
         validators=[
             Optional(),
             SafeNumberRange(
@@ -318,11 +405,11 @@ class _BaseForm(LocalizedForm):
         default=0,
     )
     point_table = StringField(
-        lazy_gettext('Points by placement'),
+        lazy_gettext('Points by place'),
         [Optional(), Length(max=500)],
     )
     group_size_min = IntegerField(
-        lazy_gettext('Min. group size'),
+        lazy_gettext('Min. lobby size'),
         [
             Optional(),
             _stop_on_parse_error,
@@ -333,7 +420,7 @@ class _BaseForm(LocalizedForm):
         ],
     )
     group_size_max = IntegerField(
-        lazy_gettext('Max. group size'),
+        lazy_gettext('Max. lobby size'),
         [
             Optional(),
             _stop_on_parse_error,
@@ -345,7 +432,7 @@ class _BaseForm(LocalizedForm):
         ],
     )
     advancement_count = IntegerField(
-        lazy_gettext('Advance per group'),
+        lazy_gettext('Through per lobby'),
         [
             Optional(),
             _stop_on_parse_error,
@@ -374,7 +461,7 @@ class _BaseForm(LocalizedForm):
         ],
     )
     playoff_qualifiers_per_group = _CountField(
-        lazy_gettext('Qualifiers per group'),
+        lazy_gettext('Through per group'),
         [
             Optional(),
             _stop_on_parse_error,
@@ -459,13 +546,101 @@ class _ImageFieldsMixin:
     )
 
 
-class TournamentCreateForm(_ImageFieldsMixin, _BaseForm):
+class _DetailsFieldsMixin:
+    """One field per `TournamentDetails` field."""
+
+    # Set if the detail fields are on the page.
+    has_details = BooleanField()
+
+    seeding_method = _detail_select('seeding_method', SeedingMethod)
+    participation_prizes = BooleanField(_detail_label('participation_prizes'))
+
+    max_substitutes = _detail_number(lazy_gettext('Substitutes'))
+    individual_signup = BooleanField(
+        lazy_gettext('Allow individual sign-up')
+    )
+    team_search = BooleanField(lazy_gettext('Offer team search'))
+
+    best_of = _best_of_select('best_of')
+    best_of_semifinal = _best_of_select('best_of_semifinal')
+    best_of_final = _best_of_select('best_of_final')
+    best_of_third_place = _best_of_select('best_of_third_place')
+    consolation_round = BooleanField(_detail_label('consolation_round'))
+    map_pool = _detail_text(
+        _detail_label('map_pool'),
+        TextAreaField,
+        tournament_details_domain_service.MAX_MAP_POOL_LENGTH,
+        _normalize_newlines,
+    )
+    side_choice = _detail_select('side_choice', SideChoice)
+    map_veto = BooleanField(_detail_label('map_veto'))
+
+    result_kind = _detail_select('result_kind', ResultKind)
+    attempts = _detail_number(_detail_label('attempts'))
+    aggregation = _detail_select('aggregation', Aggregation)
+    submission_deadline = _detail_time('submission_deadline')
+    tie_rule = _detail_select('tie_rule', TieRule)
+    screenshot_required = BooleanField(_detail_label('screenshot_required'))
+    orga_verification = BooleanField(_detail_label('orga_verification'))
+
+    planned_end = DateTimeLocalField(
+        lazy_gettext('Desired end'),
+        validators=[
+            Optional(),
+            tournament_request_domain_service.year_in_range_validator,
+        ],
+    )
+    match_minutes = _detail_number(lazy_gettext('Minutes per match'))
+    changeover_minutes = _detail_number(
+        lazy_gettext('Changeover time (minutes)')
+    )
+    parallel_matches = _detail_number(lazy_gettext('Parallel matches'))
+    playoff_break_minutes = _detail_number(
+        lazy_gettext('Break before playoffs (minutes)')
+    )
+    registration_opens_at = _detail_time('registration_opens_at')
+    registration_closes_at = _detail_time('registration_closes_at')
+    checkin_opens_at = _detail_time('checkin_opens_at')
+    checkin_closes_at = _detail_time('checkin_closes_at')
+    checkin_mode = _detail_select('checkin_mode', CheckinMode)
+    no_show_rule = _detail_select('no_show_rule', NoShowRule)
+    late_signup = BooleanField(_detail_label('late_signup'))
+    reminders = BooleanField(lazy_gettext('Enable reminders'))
+    onsite_only = BooleanField(_detail_label('onsite_only'))
+
+    contact = _detail_text(
+        _detail_label('contact'),
+        StringField,
+        tournament_details_domain_service.MAX_SHORT_TEXT_LENGTH,
+        _strip,
+    )
+    discord = _detail_text(
+        _detail_label('discord'),
+        StringField,
+        tournament_details_domain_service.MAX_SHORT_TEXT_LENGTH,
+        _strip,
+    )
+    internal_notes = _detail_text(
+        lazy_gettext('Internal notes'),
+        TextAreaField,
+        tournament_details_domain_service.MAX_NOTES_LENGTH,
+        _normalize_newlines,
+    )
+
+
+class TournamentCreateForm(_DetailsFieldsMixin, _ImageFieldsMixin, _BaseForm):
     # Set by `create_form` when opened from an accepted tournament
     # request (`?from_request=<uuid>`); read back by `create`, which
     # passes it to `tournament_service.create_tournament` to link the
     # tournament to that request in the same transaction.
     from_request_id = HiddenField()
     submission_token = HiddenField()
+    orga_screen_names = StringField(
+        lazy_gettext('Tournament orgas'), filters=[_strip]
+    )
+    save_as_template = BooleanField(lazy_gettext('Save as template'))
+    draft_id = HiddenField()
+    draft_version = HiddenField()
 
     @staticmethod
     def validate_image_url(form, field):
@@ -500,8 +675,11 @@ class TournamentImportForm(LocalizedForm):
     )
 
 
-class TournamentUpdateForm(_ImageFieldsMixin, _BaseForm):
-    pass
+class TournamentUpdateForm(
+    _DetailsFieldsMixin, _ImageFieldsMixin, _BaseForm
+):
+    # Hashes of the stored settings the page was opened with.
+    settings_fingerprint = HiddenField()
 
 
 class TeamCreateForm(LocalizedForm):

@@ -16,6 +16,10 @@ from byceps.services.lan_tournament.models.game_format import (
     GameFormat,
     is_valid_combination,
 )
+from byceps.services.lan_tournament.tournament_details_domain_service import (
+    _parse_number,
+    _PARSERS,
+)
 
 
 _ROOT = Path(__file__).resolve().parents[4]
@@ -59,6 +63,27 @@ def test_js_step_fields_match_python():
     js_fields = json.loads(result.stdout)
 
     assert js_fields == [list(fields) for fields in CREATE_WIZARD_STEP_FIELDS]
+
+
+def test_js_detail_number_ranges_match_the_server():
+    result = subprocess.run(  # noqa: S603 -- fixed local node binary
+        [
+            _NODE_BIN,
+            '-e',
+            f'console.log(JSON.stringify(require({str(_RULES)!r}).DETAIL_NUMBERS))',
+        ],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+
+    assert json.loads(result.stdout) == {
+        name: list(parse.args)
+        for name, parse in _PARSERS.items()
+        if getattr(parse, 'func', None) is _parse_number
+    }
 
 
 def test_js_mode_area_matches_the_server_combinations():

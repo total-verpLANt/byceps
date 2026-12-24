@@ -56,6 +56,10 @@ def make_env():
                     SITE_TEMPLATES
                     / 'site/lan_tournament/_tournament_facts.html'
                 ).read_text(),
+                'site/lan_tournament/_tournament_details.html': (
+                    SITE_TEMPLATES
+                    / 'site/lan_tournament/_tournament_details.html'
+                ).read_text(),
                 'site/lan_tournament/_participation.html': (
                     SITE_TEMPLATES / 'site/lan_tournament/_participation.html'
                 ).read_text(),

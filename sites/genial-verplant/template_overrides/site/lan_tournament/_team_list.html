@@ -2,7 +2,7 @@
 {% from 'layout/_gv_tournament.html' import badge %}
 <div class="gv-titlerow">
   <h2>{{ _('Teams') }}</h2>
-  {%- if g.user.authenticated and tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
+  {%- if can_create_team|default(false) %}
   <a class="gv-btn gv-primary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Create team') }}</a>
   {%- endif %}
 </div>

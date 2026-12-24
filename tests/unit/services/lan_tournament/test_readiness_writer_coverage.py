@@ -903,7 +903,10 @@ ROSTER_OWNERS = {
     },
 }
 # A new team has no assignment, and a rename keeps every roster identity.
-ROSTER_EXEMPT = {TEAM: {'create_team', 'update_team'}}
+# An orga-created team is new as well, and takes only players without one.
+ROSTER_EXEMPT = {
+    TEAM: {'admin_create_team_with_members', 'create_team', 'update_team'}
+}
 
 
 def test_every_roster_and_removal_writer_path_is_an_owner_or_an_exemption():

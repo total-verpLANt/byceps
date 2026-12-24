@@ -220,7 +220,12 @@
       {%- set admin_offer = substitution.source.name == 'ADMIN_DIRECT' %}
       <tr>
         <td class="column-player">{{ substitution_user(substitution.outgoing_user_id) }}</td>
-        <td class="column-player">{{ substitution_user(substitution.candidate_user_id) }}</td>
+        <td class="column-player">
+          {{ substitution_user(substitution.candidate_user_id) }}
+          {%- if status in ('REQUESTED', 'ACCEPTED') and substitution.candidate_user_id in coin_short_candidates|default([]) %}
+          <span class="tag is-danger">{{ render_icon('warning') }} {{ _('Too few coins') }}</span>
+          {%- endif %}
+        </td>
         <td class="column-status">
           {%- if status == 'REQUESTED' %}
             <span class="tag color-info">{{ _('Awaiting candidate') }}</span>

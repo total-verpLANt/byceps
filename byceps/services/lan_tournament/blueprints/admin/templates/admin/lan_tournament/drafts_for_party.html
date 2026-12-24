@@ -1,0 +1,68 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% from 'admin/lan_tournament/_icons.html' import lt_icon %}
+{% set current_page_party = party %}
+{% set current_tab = 'tournaments' %}
+{% set page_title = [_('Drafts'), party.title] %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_admin_list.css') }}">
+{%- endblock %}
+
+
+{% block body %}
+<div class="lt-admin-list">
+
+  {% include 'admin/lan_tournament/_list_head.html' %}
+
+  <div class="notification color-info block">{{ _('Unfinished configurations are saved for this party. Everybody who may create tournaments can continue them.') }}</div>
+
+  {%- if cards %}
+  <ul class="lt-admin-list__cards">
+    {%- for card in cards %}
+    <li class="box lt-admin-list__card">
+      <div class="lt-admin-list__card-head">
+        {%- if card.image_url %}
+        <img class="lt-admin-list__card-image" src="{{ card.image_url }}" alt="">
+        {%- else %}
+        <div class="lt-admin-list__placeholder">{{ lt_icon('cup') }}</div>
+        {%- endif %}
+        <span class="tag color-disabled lt-admin-list__card-tag">{{ _('Template') if card.draft.kind.name == 'TEMPLATE' else _('Draft') }}</span>
+        <h2 class="lt-admin-list__card-title">{{ card.draft.title or _('Untitled') }}</h2>
+        <div class="lt-admin-list__card-format">{{ card.format_label }}</div>
+      </div>
+      <dl class="lt-admin-list__card-facts">
+        <dt>{{ card.count_label }}</dt>
+        <dd>{{ card.count }}</dd>
+        <dt>{{ _('Last changed') }}</dt>
+        <dd>{{ card.updated_by.screen_name if card.updated_by else _('Unknown') }} · {{ card.draft.updated_at|datetimeformat }}</dd>
+      </dl>
+      <div class="button-row lt-admin-list__card-actions">
+        <a class="button color-primary" href="{{ url_for('.create_form', party_id=party.id, draft=card.draft.id) }}">{{ _('Resume') }}</a>
+        <form action="{{ url_for('.delete_draft', party_id=party.id, draft_id=card.draft.id) }}" method="post" data-list-confirm="{{ card.draft.title or _('Untitled') }}">
+          <button type="submit" class="button">{{ _('Remove') }}</button>
+        </form>
+      </div>
+    </li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="lt-admin-list__none">{{ _('No entries exist.') }}</p>
+  {%- endif %}
+
+  <dialog class="lt-admin-list__dialog" data-list-confirm-dialog aria-labelledby="lt-admin-list-confirm-title">
+    <form method="dialog">
+      <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-confirm-title">{{ _('Remove draft?') }}</h2>
+      <p data-list-confirm-name></p>
+      <div class="button-row is-right-aligned">
+        <button type="submit" class="button" autofocus>{{ _('Cancel') }}</button>
+        <button type="button" class="button color-primary" data-list-confirm-yes>{{ _('Remove') }}</button>
+      </div>
+    </form>
+  </dialog>
+
+</div>
+{%- endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='behavior/lan_tournament_admin_list.js') }}" defer></script>
+{%- endblock %}

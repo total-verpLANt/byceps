@@ -47,6 +47,8 @@
     {%- endif %}
   </dl>
 
+  {%- include 'site/lan_tournament/_tournament_details.html' %}
+
   {%- if tournament.description %}
   <h3>{{ _('Description') }}</h3>
   <p class="gv-prose">{{ tournament.description }}</p>

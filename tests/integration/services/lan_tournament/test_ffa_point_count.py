@@ -27,6 +27,8 @@ from byceps.services.party.models import PartyID
 
 from tests.helpers import http_client, log_in_user
 
+from .edit_form_helpers import opened_fingerprint
+
 
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
 
@@ -101,6 +103,7 @@ def _update(client, tournament, point_table: str, *, name: str | None = None):
         f'{BASE_URL}/tournaments/{tournament.id}',
         headers={'Accept-Language': 'de-DE,de;q=0.9'},
         data={
+            'settings_fingerprint': opened_fingerprint(tournament.id),
             'name': name or tournament.name,
             'category': tournament.category.value,
             'contestant_type': 'SOLO',

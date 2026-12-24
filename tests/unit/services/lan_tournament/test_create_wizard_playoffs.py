@@ -156,18 +156,23 @@ def _playoff_kwargs(settings) -> dict:
 def test_step_table_has_playoffs_step():
     steps = CREATE_WIZARD_STEP_FIELDS
 
-    assert len(steps) == 6
-    assert steps[4] == _PLAYOFF_FIELDS
-    assert steps[5] == ('from_request_id', 'submission_token')
-    # The scoring step keeps its fields: the JS table is pinned to it.
-    assert steps[3][0] == 'score_ordering'
+    assert len(steps) == 7
+    # Scoring and playoffs share the rules step.
+    assert steps[3][-6:] == _PLAYOFF_FIELDS
+    assert steps[3].index('score_ordering') < steps[3].index('point_table')
+    assert steps[6] == (
+        'from_request_id',
+        'submission_token',
+        'save_as_template',
+    )
 
     tabled = {name for names in steps for name in names}
     form_fields = {
         name for name in dir(TournamentCreateForm) if name.startswith('playoff')
     }
-    assert form_fields == set(_PLAYOFF_FIELDS)
-    assert form_fields <= tabled
+    # A planning detail, not part of the playoff settings.
+    assert form_fields == set(_PLAYOFF_FIELDS) | {'playoff_break_minutes'}
+    assert set(_PLAYOFF_FIELDS) <= tabled
 
 
 # fmt: off
@@ -189,7 +194,7 @@ def test_first_error_step_maps_ffa_fields_for_highscore(app, field):
         free_for_all = _create_form({'game_format': 'FREE_FOR_ALL'})
         getattr(free_for_all, field).errors = ['bad']
 
-        assert first_error_step(highscore) == 4
+        assert first_error_step(highscore) == 3
         assert first_error_step(free_for_all) == 3
 
 
@@ -208,7 +213,7 @@ def test_first_error_step_maps_playoff_fields_to_the_playoffs_step(app, field):
         form = _create_form({'game_format': 'ONE_V_ONE'})
         getattr(form, field).errors = ['bad']
 
-        assert first_error_step(form) == 4
+        assert first_error_step(form) == 3
 
 
 # --------------------------------------------------------------------- #
@@ -330,7 +335,7 @@ def test_highscore_qualifiers_must_reach_the_minimum_lobby_size(app):
     assert form.playoff_qualifier_count.errors == [
         'Qualifiers must be at least the minimum group size.'
     ]
-    assert first_error_step(form) == 4
+    assert first_error_step(form) == 3
 
 
 def test_highscore_free_for_all_errors_send_the_wizard_to_the_playoffs(app):
@@ -340,7 +345,7 @@ def test_highscore_free_for_all_errors_send_the_wizard_to_the_playoffs(app):
 
     assert sub is None
     assert form.point_table.errors
-    assert first_error_step(form) == 4
+    assert first_error_step(form) == 3
 
 
 @pytest.mark.parametrize('field', _PLAYOFF_FIELDS[1:4])
@@ -492,6 +497,7 @@ def _call_update(app, tournament, data, *, user=None):
         patch(f'{_V}.to_utc', side_effect=lambda dt: dt),
         patch(f'{_V}.flash_success'),
         patch(f'{_V}.flash_error', side_effect=flashes.append),
+        patch(f'{_V}._flash_over_maximum'),
         patch(f'{_V}.update_form') as update_form,
         patch(f'{_V}.redirect_to'),
         app.test_request_context('/', method='POST', data=data),
@@ -1246,13 +1252,11 @@ def test_wizard_script_counts_the_steps_of_the_step_table():
 
     assert re.search(rf'\bvar STEP_COUNT = {count};', source)
     assert re.search(rf'\bvar REVIEW_STEP = {count - 1};', source)
-    assert re.search(rf'\bvar PLAYOFF_STEP = {count - 2};', source)
+    assert re.search(r'\bvar PLAYOFF_STEP = 3;', source)
     titles = re.search(r'var STEP_TITLES = \[(.*?)\];', source, re.DOTALL)
     assert titles is not None
     assert len(re.findall(r"'[^']+'", titles.group(1))) == count
-    assert "'Playoffs', 'Review and create'" in titles.group(1).replace(
-        '\n', ' '
-    ).replace('  ', ' ')
+    assert re.findall(r"'([^']+)'", titles.group(1))[3] == 'Rules'
 
 
 def test_create_form_has_one_step_element_per_step():
@@ -1260,8 +1264,8 @@ def test_create_form_has_one_step_element_per_step():
     steps = re.findall(r'data-wiz-step="(\d+)"', source)
 
     assert steps == [str(i) for i in range(len(CREATE_WIZARD_STEP_FIELDS))]
-    assert source.count('<fieldset class="lt-wiz-step box" data-wiz-step=') == 5
-    assert '<section class="lt-wiz-step box" data-wiz-step="5">' in source
+    assert source.count('<fieldset class="lt-wiz-step box" data-wiz-step=') == 6
+    assert '<section class="lt-wiz-step box" data-wiz-step="6">' in source
 
 
 def test_create_form_keeps_the_slice_anchors_of_the_render_tests():
@@ -1269,7 +1273,7 @@ def test_create_form_keeps_the_slice_anchors_of_the_render_tests():
 
     assert source.count('{# Provenance banner') == 1
     assert source.count('{# /Provenance banner #}') == 1
-    assert source.count('class="lt-wiz-backlink"') == 2
+    assert source.count('class="lt-wiz-backlink"') == 1
 
 
 def test_playoff_pieces_have_a_home_and_a_moved_slot():

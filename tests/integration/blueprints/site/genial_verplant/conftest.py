@@ -392,6 +392,8 @@ def lan(
     team, _ = _ok(
         tournament_team_service.create_team(teams.id, 'Team <gv-x>', captain.id)
     )
+    # Only a registered player without a team may open the create form.
+    _ok(tournament_participant_service.join_tournament(teams.id, players[1].id))
 
     highscore = keep(
         _create(
@@ -461,11 +463,14 @@ def lan(
     player_client.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'de'
     anonymous_client = make_client(gv_app)
     anonymous_client.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'de'
+    teamless_client = make_client(gv_app, user_id=players[1].id)
+    teamless_client.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'de'
 
     yield SimpleNamespace(
         clients={
             'anonymous': anonymous_client,
             'player': player_client,
+            'teamless': teamless_client,
             'orga': orga_client,
         },
         captain=captain,

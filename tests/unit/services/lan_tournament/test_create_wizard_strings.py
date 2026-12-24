@@ -15,6 +15,7 @@ _BEHAVIOR = _ROOT / 'byceps/static/behavior'
 _WIZARD_JS = _BEHAVIOR / 'lan_tournament_create_wizard.js'
 _IMAGE_JS = _BEHAVIOR / 'lan_tournament_create_wizard_image.js'
 _RULES_JS = _BEHAVIOR / 'lan_tournament_create_wizard_rules.js'
+_SCHEDULE_JS = _BEHAVIOR / 'lan_tournament_schedule.js'
 _PO = _ROOT / 'byceps/translations/de/LC_MESSAGES/messages.po'
 
 _LITERAL = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
@@ -89,12 +90,35 @@ def test_dynamic_js_msgids_are_served(ctx):
 
     assert {'This party', 'All parties'} <= served
     assert {
-        'Basics',
-        'Competition',
-        'Participants',
-        'Scoring and groups',
-        'Review and create',
+        'Foundations',
+        'Game format',
+        'Participation',
+        'Rules',
+        'Schedule',
+        'Organisation',
+        'Overview',
     } <= served
+
+
+def test_mode_choice_and_simulation_msgids_are_served(ctx):
+    # Both reach `t()` through variables: the mode table of the controller
+    # and the labels the run simulation returns.
+    served = set(build_create_wizard_strings())
+    wizard = _WIZARD_JS.read_text(encoding='utf-8')
+    modes = wizard[wizard.index('var MODE_CHOICES = [') :]
+    modes = modes[: modes.index('];')]
+    mode_msgids = _find_msgids(modes, r'\b(?:label|text):')
+    schedule = _SCHEDULE_JS.read_text(encoding='utf-8')
+    run_msgids = _find_msgids(schedule, r'\badd\(')
+    run_msgids |= _find_msgids(schedule, r'\bvar \w+_MSGID\s*=')
+    run_msgids |= _find_msgids(schedule, r'\bisDouble \?')
+    run_msgids |= _find_msgids(schedule, r'\blabel: groups === 1 \?')
+
+    assert len(mode_msgids) == 10
+    assert len(run_msgids) >= 11
+    assert mode_msgids | run_msgids <= served, sorted(
+        (mode_msgids | run_msgids) - served
+    )
 
 
 def test_attention_count_serves_singular_and_plural(ctx):
@@ -260,3 +284,39 @@ def test_create_view_flashes_the_drafted_msgid():
 
     assert '\'Tournament "%(name)s" has been created as a draft.\'' in source
     assert '\'Tournament "%(name)s" has been created.\'' not in source
+
+
+def test_short_round_labels_are_served(ctx):
+    served = set(build_create_wizard_strings())
+    wizard = _WIZARD_JS.read_text(encoding='utf-8')
+    table = wizard[wizard.index('var SHORT_ROUND_LABELS = {') :]
+    table = table[: table.index('};')]
+    short = set(re.findall(r": '([^']+)'", table))
+
+    assert len(short) == 9
+    assert short <= served
+
+
+def test_template_overview_does_not_announce_a_tournament(ctx):
+    msgid = 'The template can then be used for new tournaments.'
+    source = _WIZARD_JS.read_text(encoding='utf-8')
+
+    assert msgid in build_create_wizard_strings()
+    # The closing note and the "pre-check unavailable" box.
+    assert len(re.findall(rf"t\(\s*'{re.escape(msgid)}'\s*\)", source)) == 2
+
+
+def test_msgids_the_rules_hand_to_the_controller_are_served(ctx):
+    # The side summary, the format text and the seeding button reach `t()`
+    # through variables.
+    served = set(build_create_wizard_strings())
+    source = _RULES_JS.read_text(encoding='utf-8')
+    summary = source[source.index('var SUMMARY_TEXTS = {') :]
+    summary = summary[: summary.index('// The errors the side summary lists')]
+    msgids = _find_msgids(summary, r'(?:\w:|\breturn|\?|\n\s+:)') - {''}
+    seeding = source[source.index('function seedingActionMsgid(') :]
+    seeding = seeding[: seeding.index('\n  }\n')]
+    msgids |= {m for m in _find_msgids(seeding, r'[?:]') if ' ' in m}
+
+    assert len(msgids) == 12, sorted(msgids)
+    assert msgids <= served, sorted(msgids - served)

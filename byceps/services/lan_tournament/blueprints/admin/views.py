@@ -6,7 +6,10 @@ from datetime import datetime, UTC
 from enum import Enum
 from functools import wraps
 from io import BytesIO
+import logging
 import math
+import re
+from typing import Any, BinaryIO, cast
 from uuid import UUID, uuid4, uuid5
 
 from flask import (
@@ -20,6 +23,7 @@ from flask import (
     request,
     Response,
     send_file,
+    session,
     url_for,
 )
 from flask_babel import (
@@ -30,19 +34,21 @@ from flask_babel import (
     format_timedelta,
     get_locale,
     gettext,
+    lazy_gettext,
     ngettext,
     to_user_timezone,
     to_utc,
 )
 from markupsafe import Markup
+from werkzeug.datastructures import MultiDict
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from byceps.services.brand import brand_service
 from byceps.services.metrics import metrics_service
 from byceps.services.party import party_service
 from byceps.services.party.models import Party, PartyID
-from byceps.services.user import user_service
-from byceps.services.user.models import UserID
+from byceps.services.user import screen_name_validator, user_service
+from byceps.services.user.models import User, UserID
 from byceps.util.framework.blueprint import (
     create_blueprint,
     register_blueprints,
@@ -62,12 +68,16 @@ from byceps.util.views import (
 )
 
 from byceps.services.lan_tournament import (
+    editor_values,
     tournament_coin_repository,
     tournament_coin_service,
     tournament_config_document,
     tournament_config_domain_service,
     tournament_config_service,
+    tournament_details_domain_service,
     tournament_domain_service,
+    tournament_draft_service,
+    tournament_edit_conflict,
     tournament_elimination_service,
     tournament_image_repository,
     tournament_image_service,
@@ -91,8 +101,12 @@ from byceps.services.lan_tournament import (
     tournament_substitute_repository,
     tournament_substitute_service,
     tournament_team_service,
+    tournament_template_service,
     tournament_waitlist_repository,
     tournament_waitlist_service,
+)
+from byceps.services.lan_tournament.tournament_edit_conflict import (
+    EditConflict,
 )
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
@@ -104,6 +118,18 @@ from byceps.services.lan_tournament.models.tournament_category import (
 from byceps.services.lan_tournament.models.tournament_dashboard import (
     DashboardQuery,
     DashboardSettings,
+)
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
+from byceps.services.lan_tournament.models.tournament_draft import (
+    TournamentDraft,
+    TournamentDraftID,
+    TournamentDraftKind,
+)
+from byceps.services.lan_tournament.models.tournament_template import (
+    TournamentTemplate,
+    TournamentTemplateID,
 )
 from byceps.services.lan_tournament.models.tournament_image import (
     TournamentImage,
@@ -178,6 +204,8 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_contestant_name_lookups,
     contestant_names,
     build_create_wizard_context,
+    build_list_row,
+    build_simulation_config,
     build_downstream_impact,
     build_hover_lookups,
     build_match_label,
@@ -208,6 +236,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     parse_submitted_contestant_scores,
     parse_int,
     parse_seeding_action,
+    request_planned_end,
     parse_submitted_ffa_placements,
     playoff_waiting_reason,
     ffa_cut_ties_payload,
@@ -221,14 +250,17 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
     tournament_form_data,
+    tournament_status_label,
     seeding_board_payload,
     leaderboard_submission_times,
     seeding_error_status,
     separation_message,
     serialize_qualification,
     wants_json,
+    substitution_approval_refusal,
+    waitlist_skip_text,
 )
-from byceps.services.lan_tournament.lan_tournament_view_helpers import _MIN_MAX_PAIRS, _UNCHANGED_COUNT_FIELDS
+from byceps.services.lan_tournament.lan_tournament_view_helpers import _MIN_MAX_PAIRS, _UNCHANGED_COUNT_FIELDS, _staged_image_to_dict
 from byceps.services.lan_tournament.blueprints.dashboard_csrf import (
     CSRF_INVALID_ERROR,
     CSRF_INVALID_NOTICE,
@@ -323,6 +355,11 @@ from .forms import (
 
 
 blueprint = create_blueprint('lan_tournament_admin', __name__)
+
+logger = logging.getLogger(__name__)
+
+MAX_ORGA_NAMES = 10
+
 register_blueprints(
     blueprint, [('services.lan_tournament.blueprints.common', None)]
 )
@@ -400,7 +437,8 @@ def index(party_id):
     """List tournaments for that party."""
     party = _get_party_or_404(party_id)
 
-    tournaments = tournament_service.get_tournaments_for_party(party.id)
+    all_tournaments = tournament_service.get_tournaments_for_party(party.id)
+    tournaments = all_tournaments
 
     try:
         assignment_filter = parse_assignment(
@@ -417,16 +455,59 @@ def index(party_id):
 
     total_count = len(tournaments)
     tournament_ids = [t.id for t in tournaments]
-    participant_counts = tournament_service.get_participant_counts_for_tournaments(tournament_ids)
-    team_counts = tournament_team_service.get_team_counts_for_tournaments(tournament_ids)
+    participant_counts = (
+        tournament_service.get_participant_counts_for_tournaments(
+            tournament_ids
+        )
+    )
+    team_counts = tournament_team_service.get_team_counts_for_tournaments(
+        tournament_ids
+    )
+    tournament_groups = group_tournaments_by_category(tournaments)
+    mode_labels, short_mode_labels = _build_list_mode_labels()
+    list_rows = {
+        t.id: build_list_row(
+            t,
+            participant_counts=participant_counts,
+            team_counts=team_counts,
+            mode_labels=mode_labels,
+            short_mode_labels=short_mode_labels,
+        )
+        for t in tournaments
+    }
+    visible = [
+        t
+        for group in tournament_groups.values()
+        for t in group
+        if category_filter is None or t.category == category_filter
+    ]
+
+    selected = visible[0] if visible else None
+    if 'selected' in request.args:
+        selected_id = _parse_uuid(request.args['selected'])
+        selected = next(
+            (t for t in tournaments if t.id == selected_id), None
+        )
+        if selected is None:
+            abort(404)
+
+    head = _list_head_context(party, 'tournaments', all_tournaments)
+    link_args = {}
+    if assignment_filter == 'mine':
+        head['list_counts']['tournaments'] = total_count
+        link_args['assignment'] = assignment_filter
+    head['list_tab_args'] = dict(link_args) if total_count else {}
+    if category_filter is not None:
+        link_args['category'] = category_filter.value
 
     return {
         'party': party,
         'tournaments': tournaments,
-        'tournament_groups': group_tournaments_by_category(tournaments),
-        'participant_counts': participant_counts,
-        'team_counts': team_counts,
-        'elimination_mode_labels': _build_elimination_mode_labels(),
+        'tournament_groups': tournament_groups,
+        'list_rows': list_rows,
+        'link_args': link_args,
+        'selected_id': selected.id if selected else None,
+        'pane': _list_pane_context(selected) if selected else None,
         'assignment_filter': assignment_filter,
         'categories': available_categories(tournaments),
         'category_filter_endpoint': '.index',
@@ -436,12 +517,304 @@ def index(party_id):
         },
         'category_filter': category_filter,
         'total_count': total_count,
-        'filtered_count': sum(
-            1
-            for t in tournaments
-            if category_filter is None or t.category == category_filter
+        'party_total': len(all_tournaments),
+        'filtered_count': len(visible),
+        **head,
+    }
+
+
+@blueprint.get('/tournaments/<tournament_id>/pane')
+@permission_required('lan_tournament.view')
+def pane(tournament_id):
+    """Show the detail pane of the tournament list as a fragment."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    response = make_response(
+        render_template(
+            'admin/lan_tournament/_list_pane.html',
+            pane=_list_pane_context(tournament),
+        )
+    )
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+def _list_pane_context(tournament: Tournament) -> dict[str, Any]:
+    """Return what `_list_pane.html` shows about one tournament."""
+    row = build_list_row(
+        tournament,
+        participant_counts=(
+            tournament_service.get_participant_counts_for_tournaments(
+                [tournament.id]
+            )
+        ),
+        team_counts=tournament_team_service.get_team_counts_for_tournaments(
+            [tournament.id]
+        ),
+        mode_labels=_build_list_mode_labels()[0],
+    )
+    seeding = tournament.details.seeding_method
+
+    return {
+        'tournament': tournament,
+        'row': row,
+        'orga_names': [
+            orga.user.screen_name
+            for orga in tournament_orga_service.get_public_orgas_for_tournament(
+                tournament.id
+            )
+        ],
+        'coins_enabled': tournament_coin_service.is_enabled(
+            tournament.party_id
+        ),
+        'seeding_msgid': (
+            tournament_details_domain_service.PUBLIC_DETAIL_CHOICE_LABELS[
+                seeding
+            ]
+            if seeding
+            else None
+        ),
+        'public_details': (
+            tournament_details_domain_service.build_public_details(tournament)
+        ),
+        'simulation': build_simulation_config(tournament),
+    }
+
+
+@blueprint.get('/tournaments/<tournament_id>/participation')
+@permission_required('lan_tournament.view')
+def participation(tournament_id):
+    """Show the entries of a tournament as a fragment of the list dialog."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    response = make_response(
+        render_template(
+            'admin/lan_tournament/_list_participation.html',
+            **_participation_context(tournament),
+        )
+    )
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+def _participation_context(tournament: Tournament) -> dict[str, Any]:
+    """Return what `_list_participation.html` shows about one tournament."""
+    is_team = (
+        tournament_domain_service.derive_contestant_type(
+            tournament.contestant_type,
+            tournament.max_players_in_team,
+            tournament.min_players_in_team,
+        )
+        == ContestantType.TEAM
+    )
+    participants = (
+        tournament_participant_service.get_participants_for_tournament(
+            tournament.id
+        )
+    )
+    teams = (
+        tournament_team_service.get_teams_for_tournament(tournament.id)
+        if is_team
+        else []
+    )
+    waitlist = tournament_waitlist_repository.get_open_entries(tournament.id)
+    users = user_service.get_users_indexed_by_id(
+        {p.user_id for p in participants} | {e.user_id for e in waitlist}
+    )
+
+    def name(user_id):
+        user = users.get(user_id)
+        return (user.screen_name if user else None) or str(user_id)
+
+    coins_enabled = tournament_coin_service.is_enabled(tournament.party_id)
+    bound: dict = {}
+    if coins_enabled:
+        balances = tournament_coin_service.get_balances(
+            tournament.party_id, [p.user_id for p in participants]
+        )
+        bound = {
+            user_id: sum(
+                b.cost
+                for b in balance.bindings
+                if str(b.tournament_id) == str(tournament.id)
+            )
+            for user_id, balance in balances.items()
+        }
+    # At the end everyone but the winner is out: the tag would say nothing.
+    out_states = (
+        tournament_elimination_service.get_out_states(tournament.id)
+        if tournament.tournament_status
+        in (TournamentStatus.ONGOING, TournamentStatus.PAUSED)
+        else {}
+    )
+
+    def entry(kind, entry_id, title, members):
+        return {
+            'kind': kind,
+            'id': entry_id,
+            'name': title,
+            'members': [name(p.user_id) for p in members],
+            'bound': '/'.join(
+                str(n)
+                for n in sorted({bound.get(p.user_id, 0) for p in members})
+            ),
+            'out': out_states.get(str(entry_id), OutReason.NOT_OUT)
+            is not OutReason.NOT_OUT,
+        }
+
+    entries = []
+    loose = []
+    if is_team:
+        for team in teams:
+            members = sorted(
+                (p for p in participants if p.team_id == team.id),
+                key=lambda p: p.user_id != team.captain_user_id,
+            )
+            entries.append(entry('team', team.id, team.name, members))
+        loose = [
+            entry('participant', p.id, name(p.user_id), [p])
+            for p in participants
+            if p.team_id is None
+        ]
+    else:
+        entries = [
+            entry('participant', p.id, name(p.user_id), [p])
+            for p in participants
+        ]
+
+    may_write = g.user.has_permission('lan_tournament.administrate')
+    return {
+        'tournament': tournament,
+        'is_team': is_team,
+        'entries': entries,
+        'loose': loose,
+        'waitlist': [name(e.user_id) for e in waitlist],
+        'coins_enabled': coins_enabled,
+        'may_write': may_write,
+        'may_delete_team': may_write
+        and g.user.has_permission('lan_tournament.delete'),
+        'may_add': may_write
+        and tournament.tournament_status
+        in (
+            TournamentStatus.REGISTRATION_OPEN,
+            TournamentStatus.REGISTRATION_CLOSED,
         ),
     }
+
+
+_PARTICIPATION_RETURN = 'participation'
+
+
+def _from_participation_dialog() -> bool:
+    """Tell if the form came from the participation dialog of the list."""
+    return request.form.get('return_to') == _PARTICIPATION_RETURN
+
+
+def _redirect_to_participation(tournament: Tournament):
+    return redirect_to(
+        '.index',
+        party_id=tournament.party_id,
+        selected=tournament.id,
+        participation=1,
+    )
+
+
+@blueprint.post('/tournaments/<tournament_id>/participation/teams')
+@permission_required('lan_tournament.administrate')
+def add_team_entry(tournament_id):
+    """Register the named users and create their team."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    def fail(error_msgid, detail=''):
+        flash_error(
+            gettext(
+                'Could not add team: %(error)s',
+                error=gettext(error_msgid) + detail,
+            )
+        )
+        return _redirect_to_participation(tournament)
+
+    names = [
+        n.strip()
+        for n in request.form.get('members', '').split(',')
+        if n.strip()
+    ]
+    if not names:
+        return fail('Name at least one member.')
+
+    found = [(n, _find_user_by_typed_name(n)) for n in names]
+    unknown = [n for n, user in found if user is None]
+    if unknown:
+        return fail('Unknown username', ': ' + ', '.join(unknown))
+
+    team_name = request.form.get('name', '').strip()
+    form = TeamCreateForm(MultiDict({'captain': names[0], 'name': team_name}))
+    if not form.validate():
+        errors = form.name.errors or form.captain.errors
+        return fail(str(errors[0]))
+
+    users = [user for _, user in found]
+    match tournament_team_service.admin_create_team_with_members(
+        tournament.id,
+        team_name,
+        [user.id for user in users],
+        initiator=g.user,
+    ):
+        case Ok(team):
+            flash_success(
+                gettext('Team "%(name)s" has been created.', name=team.name)
+            )
+        case Err(error_message):
+            if error_message in _COIN_REFUSALS:
+                return _lead_to_coin_acknowledgement(
+                    tournament, team_name, users, error_message
+                )
+            return fail(error_message)
+
+    return _redirect_to_participation(tournament)
+
+
+def _find_user_by_typed_name(screen_name: str) -> User | None:
+    if not screen_name_validator.contains_only_valid_chars(screen_name):
+        return None
+    return user_service.find_user_by_screen_name(screen_name)
+
+
+def _lead_to_coin_acknowledgement(tournament, team_name, users, error_message):
+    """Show the add page of the first member who lacks coins.
+
+    Only that page holds the acknowledgement box; nothing is acknowledged
+    here.
+    """
+    registered = {
+        p.user_id
+        for p in tournament_participant_service.get_participants_for_tournament(
+            tournament.id
+        )
+    }
+    new_users = [u for u in users if u.id not in registered]
+    balances = tournament_coin_service.get_balances(
+        tournament.party_id, [u.id for u in new_users]
+    )
+    short = next(
+        (u for u in new_users if balances[u.id].free < tournament.coin_cost),
+        new_users[0],
+    )
+    flash_error(
+        gettext('Could not add team: %(error)s', error=gettext(error_message))
+    )
+    flash_notice(
+        gettext(
+            'Add %(user)s here with the acknowledgement. Then create the team'
+            ' "%(team)s" with %(members)s again.',
+            user=short.screen_name,
+            team=team_name,
+            members=', '.join(u.screen_name for u in users),
+        )
+    )
+    form = AddParticipantForm(MultiDict({'screen_name': short.screen_name}))
+    form.validate()
+    return add_participant_form(tournament.id, form)
 
 
 @blueprint.post('/for_party/<party_id>/sort')
@@ -603,10 +976,16 @@ def view(tournament_id):
 @permission_required('lan_tournament.create')
 @templated
 def create_form(
-    party_id, erroneous_form=None, image_error=None, refused_request=None
+    party_id,
+    erroneous_form=None,
+    image_error=None,
+    refused_request=None,
+    template_mode=False,
+    draft_step=None,
 ):
-    """Show form to create a tournament."""
+    """Show the editor of a tournament or a template."""
     party = _get_party_or_404(party_id)
+    session_suffix = None
 
     # Set below whenever the form on screen was (or was meant to be)
     # prefilled from a request, so the template can show a provenance
@@ -640,6 +1019,27 @@ def create_form(
                 source_request = found_request
     else:
         form = TournamentCreateForm()
+
+        sources = [name for name in _PREFILL_SOURCES if name in request.args]
+        if len(sources) > 1:
+            abort(400)
+
+        if 'draft' in sources:
+            draft = _get_draft_or_404(request.args['draft'], party)
+            template_mode = draft.kind is TournamentDraftKind.TEMPLATE
+            draft_step = draft.step
+            form, source_request = _prefill_from_draft(draft, party)
+            session_suffix = f'draft:{draft.id}:{draft.version}'
+        elif 'template' in sources:
+            template = _get_template_or_404(request.args['template'])
+            form = _prefill_from_template(template, party)
+            session_suffix = f'template:{template.id}'
+        elif 'copy_from' in sources:
+            tournament = _get_copy_source_or_404(
+                request.args['copy_from'], party
+            )
+            form = _prefill_from_tournament(tournament, party)
+            session_suffix = f'copy:{tournament.id}'
 
         from_request_raw = request.args.get('from_request')
         if from_request_raw:
@@ -725,7 +1125,14 @@ def create_form(
 
     staged_image = _find_staged_image(form.image_id.data, party)
 
-    return {
+    if template_mode:
+        mode = 'template'
+        urls = _template_wizard_urls(party)
+    else:
+        mode = 'create'
+        urls = _create_wizard_urls(party)
+
+    context = {
         'party': party,
         'form': form,
         'source_request': source_request,
@@ -741,10 +1148,16 @@ def create_form(
             source_request=source_request,
             source_proposer_name=source_proposer_name,
             staged_image=staged_image,
-            urls=_create_wizard_urls(party),
+            urls=urls,
             refusal=refusal,
+            mode=mode,
+            session_suffix=session_suffix,
         ),
     }
+    if draft_step is not None:
+        context['wizard']['draft_step'] = draft_step
+
+    return context
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -763,6 +1176,9 @@ class _CreateSubmission:
     image_id: TournamentImageID | None
     image_alt_text: str | None
     creation_token: UUID | None
+    use_bracket_reset: bool
+    details: TournamentDetails
+    orga_users: list[User]
 
 
 @blueprint.post('/for_party/<party_id>')
@@ -862,6 +1278,8 @@ def create(party_id):
         image_id=image_id,
         image_alt_text=sub.image_alt_text,
         creation_token=sub.creation_token,
+        use_bracket_reset=sub.use_bracket_reset,
+        details=sub.details,
     )
     if result.is_err():
         error_message = result.unwrap_err()
@@ -901,6 +1319,7 @@ def create(party_id):
 
     tournament, _event = result.unwrap()
 
+    appointed_proposer_id = None
     if sub.source_request is not None:
         # The request is already linked at this point -- create_tournament
         # committed both in one transaction. This is best-effort only:
@@ -910,6 +1329,15 @@ def create(party_id):
         )
         if orga_result.is_err():
             flash_notice(gettext(orga_result.unwrap_err()))
+        else:
+            appointed_proposer_id = sub.source_request.proposer_id
+
+    _assign_orgas(tournament.id, sub.orga_users, appointed_proposer_id)
+
+    if form.save_as_template.data:
+        _save_submission_as_template(party, tournament.name, image_id)
+
+    _delete_consumed_draft(form, party)
 
     flash_success(
         gettext(
@@ -935,6 +1363,12 @@ def validate_create(party_id):
         return _json_error(_translate_image_too_large(), 413)
 
     form = _build_create_form(formdata)
+    if request.args.get('mode') == 'template':
+        # A template requires only its name.
+        form.name.validate(form)
+        errors = {'name': form.name.errors} if form.name.errors else {}
+        return _validation_response(form, errors, None)
+
     form.validate()
     _parse_create_submission(form, party)
 
@@ -946,7 +1380,10 @@ def validate_create(party_id):
         if refused_request is not None:
             refusal = _build_refusal(refused_request)
 
-    errors = form.errors
+    return _validation_response(form, form.errors, refusal)
+
+
+def _validation_response(form, errors, refusal):
     return jsonify(
         ok=not errors,
         errors={
@@ -1279,8 +1716,35 @@ def _import_summary_rows(
             else gettext('No'),
         )
     )
+    if EliminationMode.DOUBLE_ELIMINATION in (
+        settings.elimination_mode,
+        settings.playoff_elimination_mode,
+    ):
+        rows.append(
+            (
+                labels['use_bracket_reset'],
+                gettext('Yes') if config.use_bracket_reset else gettext('No'),
+            )
+        )
+    for field in dataclasses.fields(config.details):
+        value = getattr(config.details, field.name)
+        if value is None or value is False or value == '':
+            continue
+        rows.append((labels[field.name], _import_detail_value(value)))
 
     return rows
+
+
+def _import_detail_value(value: Any) -> str:
+    """Return the text of one information field."""
+    if value is True:
+        return gettext('Yes')
+    if isinstance(value, Enum):
+        choices = tournament_details_domain_service.PUBLIC_DETAIL_CHOICE_LABELS
+        return gettext(choices[value])
+    if isinstance(value, datetime):
+        return format_datetime(to_user_timezone(value))
+    return str(value)
 
 
 def _discard_staged_image(
@@ -1303,6 +1767,11 @@ def _get_create_formdata():
 
 
 def _build_create_form(formdata) -> TournamentCreateForm:
+    # Without the marker, the switch was not on the page: keep its default.
+    if not formdata.get('has_bracket_reset'):
+        formdata = formdata.copy()
+        formdata['use_bracket_reset'] = 'y'
+
     form = TournamentCreateForm(formdata)
     form.set_contestant_type_choices()
     form.set_game_format_choices()
@@ -1321,6 +1790,18 @@ def _create_wizard_urls(party: Party) -> dict[str, str]:
         'images': url_for('.list_create_images', party_id=party.id),
         'validate': url_for('.validate_create', party_id=party.id),
         'cancel': url_for('.index', party_id=party.id),
+        'saveDraft': url_for('.save_draft', party_id=party.id),
+    }
+
+
+def _template_wizard_urls(party: Party) -> dict[str, str]:
+    return {
+        **_create_wizard_urls(party),
+        'action': url_for('.store_template', party_id=party.id),
+        'validate': url_for(
+            '.validate_create', party_id=party.id, mode='template'
+        ),
+        'cancel': url_for('.templates_for_party', party_id=party.id),
     }
 
 
@@ -1352,6 +1833,8 @@ def _stored_input_values(tournament: Tournament) -> dict[str, str]:
         start_time.strftime('%Y-%m-%dT%H:%M') if start_time else ''
     )
     values['playoff_enabled'] = 'y' if data['playoff_enabled'] else ''
+    for name in ('game_format', 'elimination_mode'):
+        values[name] = data[name] or ''
     return values
 
 
@@ -1459,6 +1942,85 @@ def _parse_playoff_config(
     return config
 
 
+def _submitted_details(form) -> dict[str, Any]:
+    """Return the detail values of the form, date-times in UTC."""
+    values = {}
+    for detail in dataclasses.fields(TournamentDetails):
+        field = form[detail.name]
+        if field.errors:
+            continue
+        value = field.data
+        values[detail.name] = (
+            to_utc(value) if isinstance(value, datetime) else value
+        )
+    return values
+
+
+def _parse_orga_screen_names(field) -> list[User]:
+    """Return the named accounts; put errors on the field."""
+    names: dict[str, str] = {}
+    for part in (field.data or '').split(','):
+        name = part.strip()
+        if name:
+            names.setdefault(name.lower(), name)
+
+    if len(names) > MAX_ORGA_NAMES:
+        _add_field_error(
+            field,
+            gettext('At most %(max)d orga names.', max=MAX_ORGA_NAMES),
+        )
+        return []
+
+    users = []
+    for name in names.values():
+        user = (
+            None
+            if tournament_config_domain_service.has_unstorable_character(name)
+            else user_service.find_user_by_screen_name(name)
+        )
+        if user is None or user.deleted or user.suspended:
+            _add_field_error(
+                field,
+                gettext('Unknown or unusable account: %(name)s', name=name),
+            )
+        else:
+            users.append(user)
+    return users
+
+
+def _assign_orgas(
+    tournament_id: TournamentID,
+    users: list[User],
+    appointed_user_id: UserID | None,
+) -> None:
+    """Best-effort assign the named orgas of a created tournament."""
+    for user in users:
+        if user.id == appointed_user_id:
+            continue
+
+        try:
+            assigned = tournament_orga_service.assign_orga(
+                tournament_id, user.id, g.user.id
+            ).is_ok()
+        except Exception:
+            logger.warning(
+                'Could not assign user %s as orga of tournament %s.',
+                user.id,
+                tournament_id,
+                exc_info=True,
+            )
+            assigned = False
+
+        if not assigned:
+            flash_notice(
+                gettext(
+                    '%(name)s could not be appointed as orga of the '
+                    'tournament.',
+                    name=user.screen_name,
+                )
+            )
+
+
 def _parse_create_submission(
     form: TournamentCreateForm, party: Party
 ) -> _CreateSubmission | None:
@@ -1505,6 +2067,12 @@ def _parse_create_submission(
         playoff_qualifier_count=form.playoff_qualifier_count.data,
         playoff_elimination_mode=form.playoff_elimination_mode.data or None,
         playoff_release_mode=form.playoff_release_mode.data or None,
+        use_bracket_reset=(
+            form.use_bracket_reset.data
+            if form.has_bracket_reset.data
+            else True
+        ),
+        details=_submitted_details(form) if form.has_details.data else None,
     )
     config = None
     match tournament_config_domain_service.normalize_config(config_input):
@@ -1579,6 +2147,13 @@ def _parse_create_submission(
             image_id = image.id
     image_alt_text = form.image_alt_text.data or None
 
+    # Without the permission, there is no lookup that could reveal accounts.
+    orga_users = (
+        _parse_orga_screen_names(form.orga_screen_names)
+        if g.user.has_permission('lan_tournament.orga_assign')
+        else []
+    )
+
     if (
         config is None
         or any(field.errors for field in form)
@@ -1601,7 +2176,607 @@ def _parse_create_submission(
         image_id=image_id,
         image_alt_text=image_alt_text,
         creation_token=_parse_uuid(form.submission_token.data),
+        use_bracket_reset=config.use_bracket_reset,
+        details=config.details,
+        orga_users=orga_users,
     )
+
+
+# -------------------------------------------------------------------- #
+# drafts, templates, copies and exports
+
+_PREFILL_SOURCES = ('draft', 'template', 'copy_from', 'from_request')
+
+_STALE_DRAFT_ERRORS = frozenset(
+    {
+        'The draft was changed in the meantime.',
+        'The draft does not exist anymore.',
+    }
+)
+
+_TEMPLATE_NAME_ERRORS = frozenset(
+    {
+        'Please enter a name.',
+        'The name is too long.',
+        'The name contains invalid characters.',
+    }
+)
+
+
+@blueprint.post('/for_party/<party_id>/drafts')
+@permission_required('lan_tournament.create')
+def save_draft(party_id):
+    """Store the editor values as a draft of the party."""
+    request.max_content_length = tournament_image_service.MAX_REQUEST_BYTES
+
+    party = _get_party_or_404(party_id)
+
+    try:
+        formdata = _get_create_formdata()
+    except RequestEntityTooLarge:
+        body = create_form(party.id, image_error=_translate_image_too_large())
+        return body, 413
+
+    kind_name = formdata.get('draft_kind', TournamentDraftKind.TOURNAMENT.name)
+    if kind_name not in TournamentDraftKind.__members__:
+        abort(400)
+    kind = TournamentDraftKind[kind_name]
+
+    values = dict(request.form.items())
+    if not _may_use_requests():
+        values.pop('from_request_id', None)
+    _drop_orgas_without_permission(values)
+
+    image_error = _stage_submitted_image(values, party)
+    if image_error is not None:
+        flash_notice(
+            gettext('The image was not saved: %(reason)s', reason=image_error)
+        )
+    image = _find_staged_image(values.get('image_id'), party)
+
+    raw_draft_id = formdata.get('draft_id')
+    draft_id = _parse_uuid(raw_draft_id)
+    if raw_draft_id and draft_id is None:
+        result = Err('The draft does not exist anymore.')
+    else:
+        if draft_id:
+            _keep_stored_orgas(values, TournamentDraftID(draft_id), party)
+        result = tournament_draft_service.save_draft(
+            party.id,
+            g.user.id,
+            kind,
+            values.get('name', ''),
+            values,
+            request.form.get('step', 1, type=int),
+            image.id if image else None,
+            draft_id=TournamentDraftID(draft_id) if draft_id else None,
+            version=request.form.get('draft_version', type=int),
+        )
+
+    match result:
+        case Ok(_):
+            flash_success(gettext('The draft has been saved.'))
+            return redirect_to('.drafts_for_party', party_id=party.id)
+        case Err(message):
+            error = _translate_error(message)
+
+    # Keep the entries on screen.
+    form = _build_create_form(formdata)
+    if message in _STALE_DRAFT_ERRORS:
+        form.draft_id.data = form.draft_version.data = ''
+        hint = gettext(
+            'Your entries are kept. The next save creates a new draft.'
+        )
+        error = f'{error} {hint}'
+    flash_error(error)
+    form.image_id.data = values.get('image_id', '')
+    return create_form(
+        party.id,
+        form,
+        template_mode=kind is TournamentDraftKind.TEMPLATE,
+        draft_step=request.form.get('step', type=int),
+    )
+
+
+@blueprint.get('/for_party/<party_id>/drafts')
+@permission_required('lan_tournament.create')
+@templated
+def drafts_for_party(party_id):
+    """List the unfinished drafts of the party."""
+    party = _get_party_or_404(party_id)
+
+    drafts = tournament_draft_service.get_drafts_for_party(party.id)
+    users = user_service.get_users_indexed_by_id(
+        {draft.updated_by_id for draft in drafts}
+    )
+    cards = [
+        {
+            **_editor_card(draft.form_values, draft.image_id, party),
+            'draft': draft,
+            'updated_by': users.get(draft.updated_by_id),
+        }
+        for draft in drafts
+    ]
+
+    return {
+        'party': party,
+        'cards': cards,
+        **_list_head_context(party, 'drafts'),
+    }
+
+
+@blueprint.post('/for_party/<party_id>/drafts/<draft_id>/delete')
+@permission_required('lan_tournament.create')
+def delete_draft(party_id, draft_id):
+    """Delete a draft of the party."""
+    party = _get_party_or_404(party_id)
+    draft = _get_draft_or_404(draft_id, party)
+
+    match tournament_draft_service.delete_draft(draft.id, party.id):
+        case Ok(_):
+            flash_success(gettext('The draft has been deleted.'))
+        case Err(message):
+            flash_error(_translate_error(message))
+
+    return redirect_to('.drafts_for_party', party_id=party.id)
+
+
+@blueprint.get('/for_party/<party_id>/templates')
+@permission_required('lan_tournament.create')
+@templated
+def templates_for_party(party_id):
+    """List the templates, which all parties share."""
+    party = _get_party_or_404(party_id)
+
+    cards = [
+        {
+            **_editor_card(template.form_values, template.image_id, party),
+            'template': template,
+        }
+        for template in tournament_template_service.get_templates()
+    ]
+
+    return {
+        'party': party,
+        'cards': cards,
+        'toast': session.pop(_TEMPLATE_SAVED_TOAST, False),
+        **_list_head_context(party, 'templates'),
+    }
+
+
+@blueprint.get('/for_party/<party_id>/templates/create')
+@permission_required('lan_tournament.create')
+def create_template_form(party_id):
+    """Show the editor in template mode."""
+    return create_form(party_id, template_mode=True)
+
+
+@blueprint.post('/for_party/<party_id>/templates')
+@permission_required('lan_tournament.create')
+def store_template(party_id):
+    """Store the editor values as a template."""
+    request.max_content_length = tournament_image_service.MAX_REQUEST_BYTES
+
+    party = _get_party_or_404(party_id)
+
+    try:
+        formdata = _get_create_formdata()
+    except RequestEntityTooLarge:
+        body = create_form(
+            party.id,
+            image_error=_translate_image_too_large(),
+            template_mode=True,
+        )
+        return body, 413
+
+    form = _build_create_form(formdata)
+    values = dict(request.form.items())
+    _drop_orgas_without_permission(values)
+
+    image_error = _stage_submitted_image(values, party)
+    if image_error is not None:
+        _add_field_error(form.image, image_error)
+        return create_form(party.id, form, template_mode=True)
+    form.image_id.data = values.get('image_id', '')
+
+    image = _find_staged_image(values.get('image_id'), party)
+    if values.get('image_id') and image is None:
+        _add_field_error(
+            form.image_id,
+            gettext(tournament_image_service.IMAGE_UNAVAILABLE_ERROR),
+        )
+        form.image_id.data = ''
+        return create_form(party.id, form, template_mode=True)
+
+    match tournament_template_service.create_template(
+        party.brand_id,
+        values.get('name', ''),
+        values,
+        image.id if image else None,
+        g.user.id,
+    ):
+        case Ok(_):
+            _delete_consumed_draft(form, party)
+            flash_success(gettext('The template has been saved.'))
+            return redirect_to('.templates_for_party', party_id=party.id)
+        case Err(message):
+            if message in _TEMPLATE_NAME_ERRORS:
+                _add_field_error(form.name, _translate_error(message))
+            else:
+                form.form_errors.append(_translate_error(message))
+
+    return create_form(party.id, form, template_mode=True)
+
+
+@blueprint.post('/for_party/<party_id>/templates/<template_id>/delete')
+@permission_required('lan_tournament.delete')
+def delete_template(party_id, template_id):
+    """Delete a template."""
+    party = _get_party_or_404(party_id)
+    template = _get_template_or_404(template_id)
+
+    match tournament_template_service.delete_template(template.id):
+        case Ok(_):
+            flash_success(gettext('The template has been deleted.'))
+        case Err(message):
+            flash_error(_translate_error(message))
+
+    return redirect_to('.templates_for_party', party_id=party.id)
+
+
+@blueprint.post('/tournaments/<tournament_id>/template')
+@permission_required('lan_tournament.create')
+def save_as_template(tournament_id):
+    """Store the settings of a tournament as a template."""
+    # The template shows every setting, so viewing them is required.
+    if not g.user.has_permission('lan_tournament.view'):
+        abort(403)
+
+    tournament = _get_tournament_or_404(tournament_id)
+    party = party_service.get_party(tournament.party_id)
+
+    match tournament_template_service.create_template(
+        party.brand_id,
+        tournament.name,
+        editor_values.values_of_tournament(
+            tournament, tournament_form_data(tournament)
+        ),
+        tournament.image_id,
+        g.user.id,
+    ):
+        case Ok(_):
+            session[_TEMPLATE_SAVED_TOAST] = True
+        case Err(message):
+            flash_error(_translate_error(message))
+
+    return redirect_to('.templates_for_party', party_id=party.id)
+
+
+@blueprint.post('/for_party/<party_id>/export')
+@permission_required('lan_tournament.view')
+def export_all_configs(party_id):
+    """Download all configuration documents of the party as a zip file."""
+    party = _get_party_or_404(party_id)
+
+    tournaments = tournament_service.get_tournaments_for_party(party.id)
+    if not tournaments:
+        flash_notice(gettext('No tournaments exist.'))
+        return redirect_to('.index', party_id=party.id)
+
+    archive = tournament_config_service.export_all(tournaments, g.user.id)
+
+    slug = re.sub(r'[^a-z0-9]+', '-', str(party.id).lower()).strip('-')
+    day = datetime.now(UTC).date()
+    response = send_file(
+        BytesIO(archive),
+        mimetype='application/zip',
+        as_attachment=True,
+        download_name=(
+            f'lan-tournaments-{slug[:40] or "party"}-{day:%Y%m%d}.zip'
+        ),
+    )
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+def _list_head_context(
+    party: Party,
+    list_tab: str,
+    tournaments: list[Tournament] | None = None,
+) -> dict[str, Any]:
+    """Return what `_list_head.html` needs next to `party`."""
+    if tournaments is None:
+        tournaments = tournament_service.get_tournaments_for_party(party.id)
+    counts = {'tournaments': len(tournaments), 'templates': 0, 'drafts': 0}
+    copy_parties: list[Party] = []
+    copy_party_id = party.id
+    copy_sources: list[Tournament] = []
+
+    if g.user.has_permission('lan_tournament.create'):
+        counts['templates'] = tournament_template_service.count_templates()
+        counts['drafts'] = tournament_draft_service.count_drafts_for_party(
+            party.id
+        )
+
+        # Copying needs the view permission. Load one party at a time.
+        if g.user.has_permission('lan_tournament.view'):
+            copy_parties = sorted(
+                party_service.get_parties_for_brand(party.brand_id),
+                key=lambda p: p.starts_at,
+                reverse=True,
+            )
+            copy_party_id = PartyID(request.args.get('copy_party', party.id))
+            if copy_party_id not in {p.id for p in copy_parties}:
+                abort(404)
+            copy_sources = (
+                tournaments
+                if copy_party_id == party.id
+                else tournament_service.get_tournaments_for_party(copy_party_id)
+            )
+
+    return {
+        'list_tab': list_tab,
+        'list_counts': counts,
+        'list_copy_parties': copy_parties,
+        'list_copy_party_id': copy_party_id,
+        'list_copy_sources': [
+            tournament
+            for group in group_tournaments_by_category(copy_sources).values()
+            for tournament in group
+        ],
+        'list_copy_open': 'copy_party' in request.args,
+        'list_copy_action': request.path,
+    }
+
+
+_CARD_CATEGORY_LABELS = {
+    TournamentCategory.MAIN: lazy_gettext('Main tournament'),
+    TournamentCategory.FUN: lazy_gettext('Fun tournament'),
+}
+
+_TEMPLATE_SAVED_TOAST = 'lan_tournament_template_saved'
+
+
+def _editor_card(
+    values, image_id: TournamentImageID | None, party: Party
+) -> dict[str, Any]:
+    """Summarize stored editor values, which may hold anything."""
+    contestant_type = values.get('contestant_type')
+    is_team = contestant_type == ContestantType.TEAM.name
+    game_format = GameFormat.__members__.get(values.get('game_format', ''))
+
+    team_size = values.get('max_players_in_team', '')
+    if game_format is GameFormat.FREE_FOR_ALL:
+        size_label = 'FFA'
+    elif contestant_type == ContestantType.SOLO.name:
+        size_label = gettext('Solo')
+    elif not is_team:
+        size_label = None
+    elif team_size.isdecimal():
+        size_label = f'{team_size}v{team_size}'
+    else:
+        size_label = gettext('Team')
+
+    mode = EliminationMode.__members__.get(values.get('elimination_mode', ''))
+    mode_label = _build_list_mode_labels()[0].get(mode)
+    if game_format is not None and (
+        mode_label is None or mode is EliminationMode.NONE
+    ):
+        mode_label = game_format.label
+
+    try:
+        category = TournamentCategory(values.get('category'))
+        category_label = _CARD_CATEGORY_LABELS.get(category, category.label)
+    except ValueError:
+        category_label = '–'
+
+    image = _find_staged_image(image_id, party) if image_id else None
+
+    return {
+        'format_label': ' · '.join(
+            str(part) for part in (size_label, mode_label) if part
+        ),
+        'count_label': gettext('Teams') if is_team else gettext('Players'),
+        'count': values.get('max_teams' if is_team else 'max_players') or '–',
+        'category_label': category_label,
+        'image_url': _staged_image_to_dict(image)['url'] if image else None,
+    }
+
+
+@blueprint.app_template_global('lan_tournament_is_outside_party')
+def _is_outside_party(moment: datetime, party_id: PartyID) -> bool:
+    """Tell if the local date of `moment` is not one of the party days."""
+    party = party_service.get_party(party_id)
+    first = to_user_timezone(party.starts_at).date()
+    last = to_user_timezone(party.ends_at).date()
+    return not first <= to_user_timezone(moment).date() <= last
+
+
+def _get_draft_or_404(raw_draft_id, party: Party) -> TournamentDraft:
+    draft_id = _parse_uuid(raw_draft_id)
+    draft = (
+        tournament_draft_service.find_draft_for_party(
+            TournamentDraftID(draft_id), party.id
+        )
+        if draft_id
+        else None
+    )
+    if draft is None:
+        abort(404)
+    return draft
+
+
+def _get_template_or_404(raw_template_id) -> TournamentTemplate:
+    template_id = _parse_uuid(raw_template_id)
+    template = (
+        tournament_template_service.find_template(
+            TournamentTemplateID(template_id)
+        )
+        if template_id
+        else None
+    )
+    if template is None:
+        abort(404)
+    return template
+
+
+def _get_copy_source_or_404(raw_tournament_id, party: Party) -> Tournament:
+    """Return a tournament of the brand; copying needs the view permission."""
+    if not g.user.has_permission('lan_tournament.view'):
+        abort(403)
+
+    tournament = _get_tournament_or_404(raw_tournament_id)
+    if party_service.get_party(tournament.party_id).brand_id != party.brand_id:
+        abort(404)
+    return tournament
+
+
+def _may_use_requests() -> bool:
+    return g.user.has_permission(
+        'lan_tournament.request_view'
+    ) and g.user.has_permission('lan_tournament.request_decide')
+
+
+def _drop_orgas_without_permission(values: dict[str, str]) -> None:
+    """Remove orga names unless the user may assign orgas."""
+    if not g.user.has_permission('lan_tournament.orga_assign'):
+        values.pop('orga_screen_names', None)
+
+
+def _keep_stored_orgas(
+    values: dict[str, str], draft_id: TournamentDraftID, party: Party
+) -> None:
+    """Carry the draft's orga names over for a user who may not set them."""
+    if g.user.has_permission('lan_tournament.orga_assign'):
+        return
+
+    draft = tournament_draft_service.find_draft_for_party(draft_id, party.id)
+    if draft is not None and 'orga_screen_names' in draft.form_values:
+        values['orga_screen_names'] = draft.form_values['orga_screen_names']
+
+
+def _prefill_form(values, party: Party) -> TournamentCreateForm:
+    """Return an unvalidated form holding stored editor values."""
+    values = dict(values)
+
+    image_id = values.get('image_id')
+    if image_id and _find_staged_image(image_id, party) is None:
+        del values['image_id']
+        flash_notice(gettext(tournament_image_service.IMAGE_UNAVAILABLE_ERROR))
+
+    return _build_create_form(MultiDict(values))
+
+
+def _prefill_from_draft(
+    draft: TournamentDraft, party: Party
+) -> tuple[TournamentCreateForm, TournamentRequest | None]:
+    values = dict(draft.form_values)
+    source_request = None
+
+    raw_request_id = values.pop('from_request_id', None)
+    if raw_request_id and draft.kind is TournamentDraftKind.TOURNAMENT:
+        if not _may_use_requests():
+            flash_notice(
+                gettext(
+                    'The draft was opened without its tournament request: '
+                    'you are not allowed to use requests.'
+                )
+            )
+        else:
+            found = _find_request_for_party(raw_request_id, party.id)
+            if found is not None and _is_request_recreatable(found):
+                source_request = found
+                values['from_request_id'] = raw_request_id
+            else:
+                flash_notice(
+                    gettext('Request is no longer in the expected state.')
+                )
+
+    values['draft_id'] = str(draft.id)
+    values['draft_version'] = str(draft.version)
+
+    return _prefill_form(values, party), source_request
+
+
+def _prefill_from_template(
+    template: TournamentTemplate, party: Party
+) -> TournamentCreateForm:
+    values = editor_values.without_schedule(template.form_values)
+    values.pop('image_id', None)
+    if template.image_id:
+        values['image_id'] = str(template.image_id)
+
+    return _prefill_form(values, party)
+
+
+def _prefill_from_tournament(
+    tournament: Tournament, party: Party
+) -> TournamentCreateForm:
+    values = editor_values.without_schedule(
+        editor_values.values_of_tournament(
+            tournament, tournament_form_data(tournament)
+        )
+    )
+    max_length = tournament_config_domain_service.MAX_NAME_LENGTH
+    suffix_length = len(gettext('%(name)s – Copy', name=''))
+    values['name'] = gettext(
+        '%(name)s – Copy', name=tournament.name[: max_length - suffix_length]
+    )
+
+    return _prefill_form(values, party)
+
+
+def _stage_submitted_image(values: dict[str, str], party: Party) -> str | None:
+    """Store an uploaded file as image; return why it was refused."""
+    upload = request.files.get('image')
+    if upload is None or not upload.filename:
+        return None
+
+    stream = cast(BinaryIO, upload.stream)
+    match tournament_image_service.store_uploaded_image(
+        party.id, g.user.id, stream, upload.filename
+    ):
+        case Ok(image):
+            values['image_id'] = str(image.id)
+            return None
+        case Err(message):
+            return _translate_image_message(message)
+
+
+def _save_submission_as_template(
+    party: Party, name: str, image_id: TournamentImageID | None
+) -> None:
+    values = dict(request.form.items())
+    values['name'] = name
+    values['image_id'] = str(image_id) if image_id else ''
+    _drop_orgas_without_permission(values)
+
+    match tournament_template_service.create_template(
+        party.brand_id, name, values, image_id, g.user.id
+    ):
+        case Err(message):
+            flash_notice(
+                gettext(
+                    'The template could not be saved: %(reason)s',
+                    reason=_translate_error(message),
+                )
+            )
+
+
+def _delete_consumed_draft(form: TournamentCreateForm, party: Party) -> None:
+    """Delete the draft the form came from, unless it changed since."""
+    draft_id = _parse_uuid(form.draft_id.data)
+    if draft_id is None:
+        return
+
+    draft = tournament_draft_service.find_draft_for_party(
+        TournamentDraftID(draft_id), party.id
+    )
+    if draft is None or str(draft.version) != form.draft_version.data:
+        return
+
+    tournament_draft_service.delete_draft(draft.id, party.id)
 
 
 # --- Create wizard: image endpoints (JSON) ---
@@ -1834,6 +3009,21 @@ def _build_elimination_mode_labels() -> dict:
         mode: str(label)
         for mode, label in _REQUEST_ELIMINATION_MODE_LABELS.items()
     }
+
+
+def _build_list_mode_labels() -> tuple[dict, dict]:
+    """Return the full and the short mode names of the list pages."""
+    full = {
+        **_build_elimination_mode_labels(),
+        EliminationMode.SINGLE_ELIMINATION: gettext('Single elimination'),
+        EliminationMode.DOUBLE_ELIMINATION: gettext('Double elimination'),
+    }
+    short = {
+        **full,
+        EliminationMode.SINGLE_ELIMINATION: gettext('Single Elim.'),
+        EliminationMode.DOUBLE_ELIMINATION: gettext('Double Elim.'),
+    }
+    return full, short
 
 
 @blueprint.app_template_global('lan_tournament_has_orga_assignments')
@@ -2209,6 +3399,9 @@ def _prefill_form_from_request(form, tournament_request):
     form.start_time.data = to_user_timezone(
         tournament_request.preferred_start_time
     )
+    planned_end = request_planned_end(tournament_request)
+    if planned_end is not None:
+        form.planned_end.data = to_user_timezone(planned_end)
     if tournament_request.team_size == 1:
         form.contestant_type.data = ContestantType.SOLO.name
         form.max_players.data = tournament_request.participant_limit
@@ -2377,7 +3570,9 @@ def update_request(request_id):
 @blueprint.get('/tournaments/<tournament_id>/update')
 @permission_required('lan_tournament.update')
 @templated
-def update_form(tournament_id, erroneous_form=None, image_error=None):
+def update_form(
+    tournament_id, erroneous_form=None, image_error=None, edit_conflict=None
+):
     """Show the wizard to update the tournament."""
     tournament = _get_tournament_or_404(tournament_id)
 
@@ -2387,6 +3582,9 @@ def update_form(tournament_id, erroneous_form=None, image_error=None):
         form = erroneous_form
     else:
         form = TournamentUpdateForm(data=tournament_form_data(tournament))
+        form.settings_fingerprint.data = tournament_edit_conflict.fingerprint(
+            tournament
+        )
 
     if image_error:
         _add_field_error(form.image, image_error)
@@ -2404,6 +3602,20 @@ def update_form(tournament_id, erroneous_form=None, image_error=None):
     else:
         staged_image = _find_staged_image(form.image_id.data, party)
 
+    wizard = build_create_wizard_context(
+        party,
+        form,
+        source_request=None,
+        source_proposer_name=None,
+        staged_image=staged_image,
+        urls=_edit_wizard_urls(tournament),
+        mode='edit',
+        tournament=tournament,
+        locked_fields=edit_locked_fields(tournament),
+        stored_values=_stored_input_values(tournament),
+    )
+    wizard['registrations'] = _registrations_label(tournament)
+
     return {
         'party': party,
         'tournament': tournament,
@@ -2411,19 +3623,107 @@ def update_form(tournament_id, erroneous_form=None, image_error=None):
         'source_request': None,
         'source_proposer_name': None,
         'source_request_blocking_field_labels': [],
-        'wizard': build_create_wizard_context(
-            party,
-            form,
-            source_request=None,
-            source_proposer_name=None,
-            staged_image=staged_image,
-            urls=_edit_wizard_urls(tournament),
-            mode='edit',
-            tournament=tournament,
-            locked_fields=edit_locked_fields(tournament),
-            stored_values=_stored_input_values(tournament),
-        ),
+        'wizard': wizard,
+        'edit_conflict': edit_conflict,
     }
+
+
+def _conflict_message(form, conflict: EditConflict) -> str:
+    """Say which stored settings the next save overwrites."""
+    # The words the page shows, where they differ from the form labels.
+    shown = {
+        'min_players': gettext('Minimum players'),
+        'max_players': gettext('Maximum players'),
+        'min_teams': gettext('Minimum teams'),
+        'max_teams': gettext('Maximum teams'),
+        'min_players_in_team': gettext('Minimum line-up to start'),
+        'max_players_in_team': gettext('Active players per team'),
+    }
+    field_names = {
+        'image_id': 'image',
+        'playoff_game_format': 'playoff_enabled',
+    }
+    names = [
+        name
+        for name in conflict.fields
+        # An attached image sets the URL too: name the image once.
+        if not (name == 'image_url' and 'image_id' in conflict.fields)
+    ]
+    fields = ', '.join(
+        shown.get(name) or str(form[field_names.get(name, name)].label.text)
+        for name in names
+    )
+
+    if conflict.is_checked:
+        return gettext(
+            'Someone else changed the tournament since you opened this '
+            'page. Changed fields: %(fields)s. Nothing has been saved and '
+            'your entries are kept. If you save again, they overwrite these '
+            'changes.',
+            fields=fields,
+        )
+
+    message = gettext(
+        'Someone else may have changed the tournament: this page is outdated '
+        'and cannot be checked. Nothing has been saved and your entries are '
+        'kept. If you save again, they overwrite the stored settings.'
+    )
+    if fields:
+        message += ' ' + gettext(
+            'Your entries differ in these fields: %(fields)s.', fields=fields
+        )
+    return message
+
+
+def _flash_over_maximum(tournament: Tournament) -> None:
+    """Warn if more are registered than the maximum now allows."""
+    is_team = tournament.contestant_type == ContestantType.TEAM
+    maximum = tournament.max_teams if is_team else tournament.max_players
+    if maximum is None:
+        return
+
+    if is_team:
+        counts = tournament_team_service.get_team_counts_for_tournaments(
+            [tournament.id]
+        )
+    else:
+        counts = tournament_service.get_participant_counts_for_tournaments(
+            [tournament.id]
+        )
+    count = counts.get(tournament.id, 0)
+    if count <= maximum:
+        return
+
+    if is_team:
+        message = gettext(
+            'The maximum is below the number of registered teams: '
+            '%(count)s. Nobody is removed.',
+            count=count,
+        )
+    else:
+        message = gettext(
+            'The maximum is below the number of registered players: '
+            '%(count)s. Nobody is removed.',
+            count=count,
+        )
+    flash_notice(message)
+
+
+def _registrations_label(tournament: Tournament) -> str:
+    """Return the number of teams or participants, with the maximum."""
+    if tournament.contestant_type == ContestantType.TEAM:
+        counts = tournament_team_service.get_team_counts_for_tournaments(
+            [tournament.id]
+        )
+        maximum = tournament.max_teams
+    else:
+        counts = tournament_service.get_participant_counts_for_tournaments(
+            [tournament.id]
+        )
+        maximum = tournament.max_players
+
+    count = counts.get(tournament.id, 0)
+    return f'{count} / {maximum}' if maximum else str(count)
 
 
 def _parse_point_table(raw: str | None) -> list[int] | None:
@@ -2502,7 +3802,11 @@ def _inject_stored_fields(formdata, tournament, names) -> None:
             name, value = 'playoff_enabled', tournament.has_playoffs
         else:
             name, value = field, getattr(tournament, field)
-        if name in ('playoff_enabled', 'points_carry_to_losers'):
+        if name in (
+            'playoff_enabled',
+            'points_carry_to_losers',
+            'use_bracket_reset',
+        ):
             if value:
                 formdata[name] = 'y'
             else:
@@ -2597,6 +3901,13 @@ def _build_update_form(
         if 'point_table' not in governed:
             _inject_stored_fields(formdata, tournament, _FFA_FORM_FIELDS)
     _inject_stored_fields(formdata, tournament, locked_playoff)
+    if is_locked:
+        formdata['has_bracket_reset'] = 'y'
+        _inject_stored_fields(formdata, tournament, ('use_bracket_reset',))
+    # Without the marker, the switch was not on the page: show the stored one.
+    elif not formdata.get('has_bracket_reset'):
+        formdata = formdata.copy()
+        _inject_stored_fields(formdata, tournament, ('use_bracket_reset',))
 
     form = TournamentUpdateForm(formdata)
     form.set_contestant_type_choices()
@@ -2634,6 +3945,9 @@ class _UpdateSubmission:
     coin_cost: int | None
     image_id: TournamentImageID | None
     image_alt_text: str | None
+    # `None` keeps the stored value.
+    use_bracket_reset: bool | None
+    details: TournamentDetails | None
 
 
 def _parse_update_submission(
@@ -2735,6 +4049,19 @@ def _parse_update_submission(
     if game_format != GameFormat.HIGHSCORE:
         score_ordering = None
 
+    details = None
+    if form.has_details.data:
+        match tournament_details_domain_service.normalize_details(
+            _submitted_details(form),
+            start_time=start_time,
+            contestant_type=effective_contestant_type,
+            game_format=game_format,
+        ):
+            case Ok(normalized_details):
+                details = normalized_details
+            case Err(details_errors):
+                _apply_settings_errors(form, details_errors)
+
     playoff = _parse_playoff_config(
         form, game_format, elimination_mode, _add_field_error
     )
@@ -2809,6 +4136,25 @@ def _parse_update_submission(
             _apply_settings_errors(form, playoff_errors_by_field)
             return None
 
+    # A stored pair below the minimum still saves while it is unchanged.
+    too_small = tournament_domain_service.de_too_small_field(playoff_settings)
+    if too_small and (
+        game_format,
+        elimination_mode,
+        max_players,
+        max_teams,
+    ) != (
+        tournament.game_format,
+        tournament.elimination_mode,
+        tournament.max_players,
+        tournament.max_teams,
+    ):
+        _add_field_error(
+            form[too_small],
+            gettext(tournament_domain_service.DE_TOO_SMALL_MSGID),
+        )
+        return None
+
     # A client-supplied image id is re-checked against the tournament's
     # party, unless it is the attached one; an upload without JavaScript
     # replaces it.
@@ -2867,6 +4213,12 @@ def _parse_update_submission(
         coin_cost=coin_cost,
         image_id=image_id,
         image_alt_text=form.image_alt_text.data or None,
+        use_bracket_reset=(
+            form.use_bracket_reset.data
+            if form.has_bracket_reset.data
+            else None
+        ),
+        details=details,
     )
 
 
@@ -2938,12 +4290,27 @@ def update(tournament_id):
         points_carry_to_losers=sub.points_carry_to_losers,
         **sub.playoff,
         **({} if sub.coin_cost is None else {'coin_cost': sub.coin_cost}),
+        **(
+            {}
+            if sub.use_bracket_reset is None
+            else {'use_bracket_reset': sub.use_bracket_reset}
+        ),
+        **({} if sub.details is None else {'details': sub.details}),
         image_id=image_id,
         image_alt_text=sub.image_alt_text,
+        # A missing field is an empty, unusable fingerprint.
+        opened_fingerprint=form.settings_fingerprint.data or '',
         initiator_id=g.user.id,
     )
     if result.is_err():
         error_message = result.unwrap_err()
+        if isinstance(error_message, EditConflict):
+            form.settings_fingerprint.data = error_message.fingerprint
+            return update_form(
+                tournament.id,
+                form,
+                edit_conflict=_conflict_message(form, error_message),
+            )
         if error_message == tournament_service.IMAGE_UNAVAILABLE_ERROR:
             _add_field_error(form.image_id, gettext(error_message))
             form.image_id.data = ''
@@ -2964,6 +4331,7 @@ def update(tournament_id):
             name=tournament.name,
         )
     )
+    _flash_over_maximum(tournament)
 
     return redirect_to('.view', tournament_id=tournament.id)
 
@@ -3112,7 +4480,7 @@ def _change_status(
             flash_success(
                 gettext(
                     'Tournament status has been changed to "%(status)s".',
-                    status=new_status.name.replace('_', ' ').title(),
+                    status=tournament_status_label(new_status),
                 )
             )
         case Err(error_message):
@@ -3500,8 +4868,10 @@ def qualification_release(tournament_id):
             tournament.id, expected_version=version, initiator_id=g.user.id
         )
     if result.is_ok():
-        message = gettext(
+        message = ngettext(
+            'Playoffs released with %(count)d match.',
             'Playoffs released with %(count)d matches.',
+            result.unwrap(),
             count=result.unwrap(),
         )
     else:
@@ -3723,6 +5093,15 @@ def view_team(team_id, erroneous_form=None, coin_member_user_id=None):
         ),
         'substitutions_running': tournament.tournament_status
         in _SUBSTITUTION_RUNNING_STATUSES,
+        'coin_short_candidates': tournament_coin_service.get_short_balances(
+            tournament,
+            [
+                s.candidate_user_id
+                for s in substitutions
+                if s.status
+                in (SubstitutionStatus.REQUESTED, SubstitutionStatus.ACCEPTED)
+            ],
+        ),
         'substitution_form': SubstitutionActionForm(),
         'insert_substitute_form': insert_substitute_form,
     }
@@ -3924,9 +5303,8 @@ def admin_approve_substitution(team_id, substitution_id):
             flash_success(gettext('The substitution has been approved.'))
         case Err(error_message):
             flash_error(
-                gettext(
-                    'Could not approve the substitution: %(error)s',
-                    error=gettext(error_message),
+                substitution_approval_refusal(
+                    team.tournament_id, substitution.id, error_message
                 )
             )
 
@@ -4269,6 +5647,12 @@ def delete_team(team_id):
     """Delete a team."""
     team = _get_team_or_404(team_id)
     tournament = _get_tournament_or_404(team.tournament_id)
+    from_dialog = _from_participation_dialog()
+    if from_dialog:
+        if not g.user.has_permission('lan_tournament.administrate'):
+            abort(403)
+        if request.form.get('tournament_id') != str(tournament.id):
+            abort(404)
 
     # The right to delete is no right to overbook coins.
     may_overbook = g.user.has_permission('lan_tournament.administrate')
@@ -4306,6 +5690,8 @@ def delete_team(team_id):
                     tournament.id, coin_team_id=str(team.id)
                 )
 
+    if from_dialog:
+        return _redirect_to_participation(tournament)
     return redirect_to('.teams_for_tournament', tournament_id=tournament.id)
 
 
@@ -4398,6 +5784,9 @@ def participants_for_tournament(
         'participants': participants,
         'waitlist_entries': waitlist_entries,
         'waitlist_form': WaitlistActionForm(),
+        'waitlist_skips': {
+            entry.id: waitlist_skip_text(entry) for entry in waitlist_entries
+        },
         'coins_enabled': tournament_coin_service.is_enabled(party.id),
         **_coin_context(coin_stake),
         'coin_participant_id': coin_participant_id,
@@ -4445,8 +5834,17 @@ def add_participant(tournament_id):
     tournament = _get_tournament_or_404(tournament_id)
 
     form = AddParticipantForm(request.form)
+    from_dialog = _from_participation_dialog()
 
     if not form.validate():
+        if from_dialog:
+            flash_error(
+                gettext(
+                    'Could not add participant: %(error)s',
+                    error=str(form.screen_name.errors[0]),
+                )
+            )
+            return _redirect_to_participation(tournament)
         return add_participant_form(tournament.id, form)
 
     user = form.user
@@ -4466,6 +5864,8 @@ def add_participant(tournament_id):
                     name=user.screen_name,
                 )
             )
+            if from_dialog:
+                return _redirect_to_participation(tournament)
             return redirect_to(
                 '.participants_for_tournament',
                 tournament_id=tournament.id,
@@ -4477,6 +5877,8 @@ def add_participant(tournament_id):
                     error=gettext(error_message),
                 )
             )
+            if from_dialog and error_message not in _COIN_REFUSALS:
+                return _redirect_to_participation(tournament)
             return add_participant_form(tournament.id, form)
 
 
@@ -4517,6 +5919,8 @@ def remove_participant(tournament_id, participant_id):
                     tournament.id, coin_participant_id=str(participant_uuid)
                 )
 
+    if _from_participation_dialog():
+        return _redirect_to_participation(tournament)
     return redirect_to(
         '.participants_for_tournament',
         tournament_id=tournament.id,
@@ -6080,6 +7484,11 @@ def _coin_tables(party: Party) -> dict:
         }
 
     return {
+        # One user may sit in both tables, or in several rows of the second.
+        'conflict_user_count': len(
+            {str(c.user_id) for c in conflicts}
+            | {str(p.user_id) for p, _ in marked}
+        ),
         'balance_rows': sorted(
             (balance_row(b) for b in balances.values()),
             key=lambda row: (row['name'].casefold(), str(row['user_id'])),

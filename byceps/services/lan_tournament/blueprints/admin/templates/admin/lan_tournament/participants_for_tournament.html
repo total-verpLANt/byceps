@@ -184,6 +184,10 @@
           {%- else -%}
             {{ entry.user_id|string }}
           {%- endif -%}
+          {%- set _skipped = (waitlist_skips|default({})).get(entry.id) %}
+          {%- if _skipped %}
+          <div class="dimmed">{{ _skipped }}</div>
+          {%- endif %}
         </td>
         <td class="column-joined">{{ entry.created_at|dateformat }}, {{ entry.created_at|timeformat('short') }}</td>
         <td class="column-prioritized">

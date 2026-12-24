@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, NewType
 from uuid import UUID
@@ -11,6 +11,7 @@ from .score_ordering import ScoreOrdering
 from .game_format import GameFormat
 from .elimination_mode import EliminationMode
 from .playoff import PlayoffReleaseMode
+from .tournament_details import TournamentDetails
 
 if TYPE_CHECKING:
     from byceps.services.user.models import UserID
@@ -73,6 +74,7 @@ class Tournament:
     operational_clock_running_since: datetime | None = None
     operational_clock_activated_at: datetime | None = None
     coin_cost: int = 0
+    details: TournamentDetails = field(default_factory=TournamentDetails)
 
     @property
     def has_playoffs(self) -> bool:

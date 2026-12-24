@@ -3,12 +3,15 @@ byceps.services.lan_tournament.tournament_config_domain_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+from collections.abc import Mapping
+import dataclasses
 from dataclasses import dataclass
 from datetime import datetime, UTC
 from enum import Enum
 from typing import Any
 
 from byceps.services.lan_tournament import (
+    tournament_details_domain_service,
     tournament_domain_service,
     tournament_request_domain_service,
 )
@@ -25,8 +28,14 @@ from byceps.services.lan_tournament.models.tournament import Tournament
 from byceps.services.lan_tournament.models.tournament_category import (
     TournamentCategory,
 )
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.validation_message import (
     ValidationMessage,
+)
+from byceps.services.lan_tournament.text_validation import (
+    has_unstorable_character,
 )
 from byceps.util.result import Err, Ok, Result
 
@@ -137,6 +146,8 @@ class TournamentConfigInput:
     playoff_qualifier_count: int | None = None
     playoff_elimination_mode: str | None = None
     playoff_release_mode: str | None = None
+    use_bracket_reset: bool = True
+    details: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -152,6 +163,8 @@ class TournamentConfig:
     settings: tournament_domain_service.TournamentSettings
     points_carry_to_losers: bool | None
     coin_cost: int
+    use_bracket_reset: bool = True
+    details: TournamentDetails = TournamentDetails()
 
 
 def normalize_config(
@@ -253,6 +266,22 @@ def normalize_config(
     if game_format == GameFormat.HIGHSCORE:
         elimination_mode = EliminationMode.NONE
 
+    def check_details(
+        checked_type: ContestantType | None,
+    ) -> TournamentDetails:
+        match tournament_details_domain_service.normalize_details(
+            config_input.details or {},
+            start_time=start_time,
+            contestant_type=checked_type,
+            game_format=game_format,
+        ):
+            case Err(details_errors):
+                for field, message in details_errors.items():
+                    errors.setdefault(field, message)
+                return TournamentDetails()
+            case Ok(details):
+                return details
+
     count_error = False
     for field, minimum, below, maximum in _COUNT_RULES:
         value = getattr(config_input, field)
@@ -278,6 +307,7 @@ def normalize_config(
 
     # The domain rules assume counts within their ranges.
     if count_error:
+        check_details(contestant_type)
         return Err(errors)
 
     min_players = config_input.min_players
@@ -292,6 +322,7 @@ def normalize_config(
             contestant_type, max_players_in_team, min_players_in_team
         )
     )
+    details = check_details(effective_contestant_type)
     if effective_contestant_type == ContestantType.SOLO:
         min_teams = None
         max_teams = None
@@ -389,13 +420,10 @@ def normalize_config(
             settings=settings,
             points_carry_to_losers=points_carry_to_losers,
             coin_cost=config_input.coin_cost or 0,
+            use_bracket_reset=config_input.use_bracket_reset,
+            details=details,
         )
     )
-
-
-def has_unstorable_character(value: str) -> bool:
-    """Return `True` if the text holds NUL or an unpaired surrogate."""
-    return '\x00' in value or any(0xD800 <= ord(c) <= 0xDFFF for c in value)
 
 
 def playoff_config(
@@ -457,6 +485,11 @@ def config_input_of(tournament: Tournament) -> TournamentConfigInput:
     if start_time is not None and start_time.tzinfo is not None:
         start_time = start_time.astimezone(UTC).replace(tzinfo=None)
 
+    # Internal notes never leave this instance.
+    details = tournament_details_domain_service.details_to_json(
+        dataclasses.replace(tournament.details, internal_notes=None)
+    )
+
     return TournamentConfigInput(
         name=tournament.name,
         category=tournament.category.name,
@@ -488,6 +521,8 @@ def config_input_of(tournament: Tournament) -> TournamentConfigInput:
         playoff_qualifier_count=tournament.playoff_qualifier_count,
         playoff_elimination_mode=_name_of(tournament.playoff_elimination_mode),
         playoff_release_mode=_name_of(tournament.playoff_release_mode),
+        use_bracket_reset=tournament.use_bracket_reset,
+        details=details or None,
     )
 
 

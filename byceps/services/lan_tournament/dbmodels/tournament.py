@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -79,6 +80,10 @@ class DbTournament(db.Model):
         db.CheckConstraint(
             'coin_cost BETWEEN 0 AND 10000',
             name='ck_lan_tournaments_coin_cost_range',
+        ),
+        db.CheckConstraint(
+            "jsonb_typeof(details) = 'object'",
+            name='ck_lan_tournaments_details_object',
         ),
     )
 
@@ -177,6 +182,9 @@ class DbTournament(db.Model):
     coin_cost: Mapped[int] = mapped_column(
         db.Integer, nullable=False, default=0, server_default='0'
     )
+    details: Mapped[dict[str, Any] | None] = mapped_column(
+        db.JSONB(none_as_null=True)
+    )
 
     def __init__(
         self,
@@ -220,6 +228,7 @@ class DbTournament(db.Model):
         playoff_qualifier_count: int | None = None,
         playoff_release_mode: str | None = None,
         coin_cost: int = 0,
+        details: dict[str, Any] | None = None,
     ) -> None:
         self.id = tournament_id
         self.party_id = party_id
@@ -263,6 +272,7 @@ class DbTournament(db.Model):
         self.playoff_auto_release_suspended = False
         self.operational_clock_elapsed_us = 0
         self.coin_cost = coin_cost
+        self.details = details
 
     def __repr__(self) -> str:
         return (

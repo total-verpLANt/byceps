@@ -1,6 +1,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, UTC
+from enum import Enum
 import re
 from typing import Any, Literal, TypeGuard
 from uuid import UUID
@@ -9,17 +10,21 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from babel.dates import format_skeleton, get_timezone_name
 from flask import current_app
 from flask_babel import (
+    format_date,
     format_decimal,
     format_time,
     get_locale,
     gettext,
+    lazy_gettext,
     ngettext,
     to_user_timezone,
 )
 from wtforms import Form
 
 from byceps.services.lan_tournament import (
+    tournament_coin_repository,
     tournament_coin_service,
+    tournament_details_domain_service,
     tournament_log_service,
     seed_code,
     tournament_match_service,
@@ -28,9 +33,13 @@ from byceps.services.lan_tournament import (
     tournament_repository,
     tournament_seeding_domain_service as seeding_domain,
     tournament_service,
+    tournament_substitute_repository,
     tournament_substitute_service,
     tournament_team_service,
+    tournament_waitlist_service,
 )
+from byceps.services.lan_tournament.models.substitution import SubstitutionID
+from byceps.services.lan_tournament.models.waitlist_entry import WaitlistEntry
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.match_readiness import (
     MatchReadiness,
@@ -88,6 +97,7 @@ from byceps.services.lan_tournament.tournament_domain_service import (
     _standard_seed_order,
     MAX_LOBBY_SIZE,
     MAX_PLAYOFF_GROUP_COUNT,
+    DE_TOO_SMALL_MSGID,
     MAX_POINT_TABLE_PLACES,
     MAX_POINTS_PER_PLACE,
     compute_ffa_cumulative_standings,
@@ -231,6 +241,202 @@ def group_tournaments_by_category(
     for tournament in sorted(tournaments, key=lambda t: t.position):
         groups[tournament.category].append(tournament)
     return groups
+
+
+_LIST_STATUSES = {
+    TournamentStatus.DRAFT: ('Draft', 'color-disabled'),
+    TournamentStatus.REGISTRATION_OPEN: ('Open for registration', 'color-info'),
+    TournamentStatus.REGISTRATION_CLOSED: (
+        'Registration closed',
+        'color-warning',
+    ),
+    TournamentStatus.ONGOING: ('Ongoing', 'color-success'),
+    TournamentStatus.PAUSED: ('Paused', 'color-warning'),
+    TournamentStatus.COMPLETED: ('Completed', 'color-success'),
+    TournamentStatus.CANCELLED: ('Called off', 'color-danger'),
+}
+
+_SIMULATION_DEFAULT_COUNT = 16
+_SIMULATION_UNLIMITED_COUNT = 256
+_SIMULATION_MAX_COUNT = 1024
+
+_SIMULATION_MSGIDS = (
+    'Attempts',
+    'Attempts incl. playoffs',
+    'Byes',
+    'Duration',
+    'Encounters',
+    'End',
+    'Estimate with %(parallel)s parallel matches and %(changeover)s minutes changeover. Best-of series at full length. Groups and the losers bracket are approximate.',
+    'Matches per entrant',
+    'Start open',
+    'Time slots',
+    'Up to %(minutes)s minutes past the planned end.',
+    '%(min)s to approx. %(max)s',
+    'approx. %(from)s to %(to)s',
+    'approx. %(hours)s h %(minutes)s min',
+    'approx. %(time)s',
+    # round labels, long and short
+    'Final',
+    'Winners bracket final',
+    'Semifinals',
+    'Quarterfinals',
+    'Round %(round)s',
+    'Losers bracket',
+    'Grand final',
+    'Third place match',
+    'Consolation round',
+    'One group',
+    '%(count)s groups',
+    'R%(round)s',
+    'QF',
+    'Semis',
+    'Lower',
+    'WB final',
+    'GF',
+    'P3',
+    'Cons.',
+)
+
+
+def build_list_row(
+    tournament: Tournament,
+    *,
+    participant_counts: Mapping[TournamentID, int],
+    team_counts: Mapping[TournamentID, int],
+    mode_labels: Mapping[EliminationMode, str],
+    short_mode_labels: Mapping[EliminationMode, str] | None = None,
+) -> dict[str, Any]:
+    """Return what the list and its pane show about a tournament.
+
+    Keys ending in `msgid` are still to be translated.
+    """
+    is_team = tournament.contestant_type is ContestantType.TEAM
+    game_format = tournament.game_format
+
+    size_msgid = None
+    size_label = None
+    if game_format is GameFormat.FREE_FOR_ALL:
+        size_label = 'FFA'
+    elif game_format is GameFormat.HIGHSCORE:
+        size_msgid = 'Solo'
+    elif is_team:
+        size = (
+            tournament.max_players_in_team or tournament.min_players_in_team
+        )
+        if size:
+            size_label = f'{size}v{size}'
+        else:
+            size_msgid = 'Team'
+    elif game_format is not None:
+        size_label = '1v1'
+
+    mode_label = mode_short_label = None
+    if game_format is GameFormat.ONE_V_ONE:
+        if tournament.elimination_mode is not None:
+            mode_label = mode_labels.get(tournament.elimination_mode)
+            mode_short_label = (short_mode_labels or {}).get(
+                tournament.elimination_mode
+            )
+    if mode_label is None and game_format is not None:
+        mode_label = game_format.label
+
+    counts = team_counts if is_team else participant_counts
+    count = counts.get(tournament.id, 0)
+    maximum = tournament.max_teams if is_team else tournament.max_players
+
+    status_msgid = status_class = None
+    if tournament.tournament_status is not None:
+        status_msgid, color = _LIST_STATUSES[tournament.tournament_status]
+        modifier = tournament.tournament_status.name.lower()
+        status_class = f'{color} lt-admin-list__status--{modifier}'
+    start = tournament.start_time
+
+    return {
+        'size_label': size_label,
+        'size_msgid': size_msgid,
+        'mode_label': mode_label,
+        'mode_short_label': mode_short_label or mode_label,
+        'count': count,
+        'maximum': maximum,
+        'unit_msgid': 'Teams' if is_team else 'Players',
+        'utilisation': f'{count / maximum:.4f}' if maximum else '',
+        'start_key': f'{start.isoformat()}Z' if start else '',
+        'status_msgid': status_msgid,
+        'status_class': status_class,
+    }
+
+
+def build_simulation_config(tournament: Tournament) -> dict[str, Any] | None:
+    """Return the JSON settings of the run simulation, if it can run."""
+    if tournament.game_format is None or (
+        tournament.game_format is not GameFormat.HIGHSCORE
+        and tournament.elimination_mode is None
+    ):
+        return None
+
+    details = tournament.details
+    is_team = tournament.contestant_type is ContestantType.TEAM
+    maximum = tournament.max_teams if is_team else tournament.max_players
+    def name_of(member: Enum | None) -> str:
+        return member.name if member else ''
+
+    def local(moment: datetime | None) -> str:
+        if moment is None:
+            return ''
+        return to_user_timezone(moment).strftime('%Y-%m-%dT%H:%M')
+
+    settings = {
+        'contestant_type': name_of(tournament.contestant_type),
+        'game_format': name_of(tournament.game_format),
+        'elimination_mode': name_of(tournament.elimination_mode),
+        'use_bracket_reset': tournament.use_bracket_reset,
+        'best_of': details.best_of,
+        'best_of_semifinal': details.best_of_semifinal,
+        'best_of_final': details.best_of_final,
+        'best_of_third_place': details.best_of_third_place,
+        'consolation_round': details.consolation_round,
+        'match_minutes': details.match_minutes,
+        'changeover_minutes': details.changeover_minutes,
+        'parallel_matches': details.parallel_matches,
+        'playoff_break_minutes': details.playoff_break_minutes,
+        'attempts': details.attempts,
+        'start_time': local(tournament.start_time),
+        'planned_end': local(details.planned_end),
+        'group_size_max': tournament.group_size_max,
+        'advancement_count': tournament.advancement_count,
+        'playoff_enabled': tournament.has_playoffs,
+        'playoff_group_count': tournament.playoff_group_count,
+        'playoff_qualifiers_per_group': (
+            tournament.playoff_qualifiers_per_group
+        ),
+        'playoff_qualifier_count': tournament.playoff_qualifier_count,
+        'playoff_elimination_mode': name_of(
+            tournament.playoff_elimination_mode
+        ),
+    }
+
+    top = (
+        max(2, min(maximum, _SIMULATION_MAX_COUNT))
+        if maximum
+        else _SIMULATION_UNLIMITED_COUNT
+    )
+    strings = build_create_wizard_strings()
+    strings[DE_TOO_SMALL_MSGID] = gettext(DE_TOO_SMALL_MSGID)
+
+    return {
+        'settings': {
+            key: '' if value is None else value
+            for key, value in settings.items()
+        },
+        'count': max(2, min(maximum or _SIMULATION_DEFAULT_COUNT, top)),
+        'max': top,
+        'unit': gettext('Teams') if is_team else gettext('Players'),
+        'strings': {
+            msgid: strings[msgid]
+            for msgid in (*_SIMULATION_MSGIDS, DE_TOO_SMALL_MSGID)
+        },
+    }
 
 
 def build_contestant_name_lookups(
@@ -1083,9 +1289,8 @@ def parse_submitted_ffa_placements(
 CREATE_WIZARD_STEP_FIELDS: tuple[tuple[str, ...], ...] = (
     (
         'name',
-        'category',
         'game',
-        'start_time',
+        'category',
         'description',
         'ruleset',
         'image',
@@ -1093,26 +1298,49 @@ CREATE_WIZARD_STEP_FIELDS: tuple[tuple[str, ...], ...] = (
         'image_url',
         'image_alt_text',
     ),
-    ('contestant_type', 'game_format', 'elimination_mode'),
+    (
+        'contestant_type',
+        'game_format',
+        'elimination_mode',
+        'seeding_method',
+        'participation_prizes',
+    ),
     (
         'req_map',
+        'min_players_in_team',
+        'max_players_in_team',
+        'max_substitutes',
+        'individual_signup',
+        'team_search',
         'min_players',
         'max_players',
         'coin_cost',
         'min_teams',
         'max_teams',
-        'min_players_in_team',
-        'max_players_in_team',
     ),
     (
+        'best_of',
+        'best_of_semifinal',
+        'best_of_final',
+        'best_of_third_place',
+        'consolation_round',
+        'map_pool',
+        'side_choice',
+        'map_veto',
+        'use_bracket_reset',
+        'result_kind',
         'score_ordering',
+        'attempts',
+        'aggregation',
+        'submission_deadline',
+        'tie_rule',
+        'screenshot_required',
+        'orga_verification',
         'point_table',
         'group_size_min',
         'group_size_max',
         'advancement_count',
         'points_carry_to_losers',
-    ),
-    (
         'playoff_enabled',
         'playoff_group_count',
         'playoff_qualifiers_per_group',
@@ -1120,27 +1348,31 @@ CREATE_WIZARD_STEP_FIELDS: tuple[tuple[str, ...], ...] = (
         'playoff_elimination_mode',
         'playoff_release_mode',
     ),
-    ('from_request_id', 'submission_token'),
+    (
+        'start_time',
+        'planned_end',
+        'match_minutes',
+        'changeover_minutes',
+        'parallel_matches',
+        'playoff_break_minutes',
+        'registration_opens_at',
+        'registration_closes_at',
+        'checkin_opens_at',
+        'checkin_closes_at',
+        'checkin_mode',
+        'no_show_rule',
+        'late_signup',
+        'reminders',
+        'onsite_only',
+    ),
+    ('orga_screen_names', 'contact', 'discord', 'internal_notes'),
+    ('from_request_id', 'submission_token', 'save_as_template'),
 )
 # `req_map` is a client-only pseudo-field (the request-values decision).
 # It has no form field; it is listed so that the JS and Python step
 # tables stay identical.
 
 _REVIEW_STEP = len(CREATE_WIZARD_STEP_FIELDS) - 1
-_SCORING_STEP = 3
-_PLAYOFF_STEP = 4
-
-# Highscore has no scoring step of its own: its Free-for-All fields are
-# the settings of the playoff phase and live on the Playoffs step.
-_HIGHSCORE_PLAYOFF_FIELDS = frozenset(
-    {
-        'point_table',
-        'group_size_min',
-        'group_size_max',
-        'advancement_count',
-        'points_carry_to_losers',
-    }
-)
 
 _UPLOAD_BYTES = 5 * 1024 * 1024
 
@@ -1191,44 +1423,28 @@ _MIN_MAX_PAIRS = (
 )
 
 
-def _step_field_names(index: int, is_highscore: bool) -> tuple[str, ...]:
-    """Return the fields whose errors belong to a step of the form."""
-    field_names = CREATE_WIZARD_STEP_FIELDS[index]
-    if not is_highscore:
-        return field_names
-    if index == _PLAYOFF_STEP:
-        return (*field_names, *_HIGHSCORE_PLAYOFF_FIELDS)
-    if index == _SCORING_STEP:
-        return tuple(
-            name
-            for name in field_names
-            if name not in _HIGHSCORE_PLAYOFF_FIELDS
-        )
-    return field_names
-
-
 def first_error_step(form: Form) -> int | None:
     """Return the index of the earliest step that holds a form error."""
     errors = form.errors
     if not errors:
         return None
 
-    game_format = getattr(form, 'game_format', None)
-    is_highscore = (
-        game_format is not None
-        and game_format.data == GameFormat.HIGHSCORE.name
-    )
-
-    for index in range(len(CREATE_WIZARD_STEP_FIELDS)):
-        if any(
-            name in errors for name in _step_field_names(index, is_highscore)
-        ):
+    for index, field_names in enumerate(CREATE_WIZARD_STEP_FIELDS):
+        if any(name in errors for name in field_names):
             return index
 
     if '' in errors:
         return _REVIEW_STEP
 
     return None
+
+
+def _to_form_value(value: Any) -> Any:
+    if isinstance(value, Enum):
+        return value.name
+    if isinstance(value, datetime):
+        return to_user_timezone(value)
+    return value
 
 
 def tournament_form_data(tournament: Tournament) -> dict[str, Any]:
@@ -1281,6 +1497,11 @@ def tournament_form_data(tournament: Tournament) -> dict[str, Any]:
     if tournament.image_id:
         data['image_url'] = ''
     data['image_alt_text'] = tournament.image_alt_text or ''
+    for name, value in asdict(tournament.details).items():
+        data[name] = _to_form_value(value)
+    # The form renders these two markers as hidden inputs.
+    data['has_bracket_reset'] = True
+    data['has_details'] = True
     return data
 
 
@@ -1300,6 +1521,7 @@ def edit_locked_fields(tournament: Tournament) -> frozenset[str]:
     locked: set[str] = set()
     if is_locked:
         locked.update(_STATUS_LOCKED_FIELDS)
+        locked.add('use_bracket_reset')
     if ffa_locked:
         locked.update(_FFA_FIELDS)
     locked.update(
@@ -1309,12 +1531,12 @@ def edit_locked_fields(tournament: Tournament) -> frozenset[str]:
     return frozenset(locked)
 
 
-def _tournament_status_label(status: TournamentStatus | None) -> str:
+def tournament_status_label(status: TournamentStatus | None) -> str:
     match status:
         case TournamentStatus.DRAFT:
             return gettext('Draft')
         case TournamentStatus.REGISTRATION_OPEN:
-            return gettext('Registration open')
+            return gettext('Open for registration')
         case TournamentStatus.REGISTRATION_CLOSED:
             return gettext('Registration closed')
         case TournamentStatus.ONGOING:
@@ -1324,7 +1546,7 @@ def _tournament_status_label(status: TournamentStatus | None) -> str:
         case TournamentStatus.COMPLETED:
             return gettext('Completed')
         case TournamentStatus.CANCELLED:
-            return gettext('Cancelled')
+            return gettext('Called off')
         case _:
             return ''
 
@@ -1338,15 +1560,17 @@ def build_create_wizard_context(
     staged_image: TournamentImage | None,
     urls: Mapping[str, str],
     refusal: Mapping[str, Any] | None = None,
-    mode: Literal['create', 'edit'] = 'create',
+    mode: Literal['create', 'edit', 'template'] = 'create',
     tournament: Tournament | None = None,
     locked_fields: frozenset[str] = frozenset(),
     stored_values: Mapping[str, str] | None = None,
+    session_suffix: str | None = None,
 ) -> dict[str, Any]:
     """Return the `wizard` template context of the wizard.
 
     In edit mode, the context also carries the edit locks and the
-    stored values; the wizard keeps no session draft then.
+    stored values; the wizard keeps no session draft then. A template
+    requires only the name; its form posts to `urls['action']`.
     """
     staged = _staged_image_to_dict(staged_image) if staged_image else None
     step = first_error_step(form)
@@ -1365,6 +1589,10 @@ def build_create_wizard_context(
         'timezoneName': current_app.config['TIMEZONE'],
         'timezoneDetail': _get_timezone_detail(party),
         'locale': _get_locale_tag(),
+        'partyDays': [
+            to_user_timezone(party.starts_at).strftime('%Y-%m-%d'),
+            to_user_timezone(party.ends_at).strftime('%Y-%m-%d'),
+        ],
         'limits': {
             'nameMax': 80,
             'gameMax': 80,
@@ -1375,6 +1603,13 @@ def build_create_wizard_context(
             'countMax': MAX_PARTICIPANT_LIMIT,
             'playoffGroupMax': MAX_PLAYOFF_GROUP_COUNT,
             'lobbyMax': MAX_LOBBY_SIZE,
+            'shortTextMax': (
+                tournament_details_domain_service.MAX_SHORT_TEXT_LENGTH
+            ),
+            'mapPoolMax': (
+                tournament_details_domain_service.MAX_MAP_POOL_LENGTH
+            ),
+            'notesMax': tournament_details_domain_service.MAX_NOTES_LENGTH,
             'uploadBytes': _UPLOAD_BYTES,
             'minWidth': 960,
             'minHeight': 540,
@@ -1424,13 +1659,29 @@ def build_create_wizard_context(
         'refusal': refusal,
         'source_values': source_values,
         'coins_enabled': coins_enabled,
+        'coin_budget': _coin_budget(party.id) if coins_enabled else None,
+        'save_draft_url': urls.get('saveDraft'),
     }
+
+    if mode == 'template':
+        config.update(
+            {
+                'mode': mode,
+                'sessionKey': f'lt-template:{party.id}',
+                'requireStructure': False,
+            }
+        )
+        context['mode'] = mode
+
+    if session_suffix:
+        # A prefill must not be overwritten by the entries of another one.
+        config['sessionKey'] = f'{config["sessionKey"]}:{session_suffix}'
 
     if mode == 'edit':
         if tournament is None:
             raise ValueError('The edit mode needs the tournament.')
 
-        status_label = _tournament_status_label(tournament.tournament_status)
+        status_label = tournament_status_label(tournament.tournament_status)
         config.update(
             {
                 'mode': mode,
@@ -1467,6 +1718,12 @@ def build_create_wizard_context(
     return context
 
 
+def _coin_budget(party_id: PartyID) -> int | None:
+    """Return the coins everyone starts with at this party."""
+    settings = tournament_coin_repository.find_settings(party_id)
+    return None if settings is None else settings.default_coins
+
+
 def _staged_image_to_dict(image: TournamentImage) -> dict[str, Any]:
     return {
         'url': (
@@ -1489,9 +1746,27 @@ def _request_field_values(source_request: TournamentRequest) -> dict[str, str]:
         'start_time': to_user_timezone(
             source_request.preferred_start_time
         ).strftime('%Y-%m-%dT%H:%M'),
+        'planned_end': _request_planned_end_value(source_request),
         'game_format': source_request.game_format.name,
         'elimination_mode': source_request.elimination_mode.name,
     }
+
+
+def request_planned_end(
+    source_request: TournamentRequest,
+) -> datetime | None:
+    """Return the preferred end of a request if it is after its start."""
+    end = source_request.preferred_end_time
+    if end is None or end <= source_request.preferred_start_time:
+        return None
+    return end
+
+
+def _request_planned_end_value(source_request: TournamentRequest) -> str:
+    end = request_planned_end(source_request)
+    if end is None:
+        return ''
+    return to_user_timezone(end).strftime('%Y-%m-%dT%H:%M')
 
 
 def _request_to_dict(
@@ -1655,12 +1930,33 @@ def _format_party_dates(party: Party) -> str:
 def build_create_wizard_strings() -> dict[str, str]:
     """Return the JS-side msgids mapped to their translation."""
     return {
+        'Please enter a complete http or https address.': gettext(
+            'Please enter a complete http or https address.'
+        ),
+        'Image loaded from the address.': gettext(
+            'Image loaded from the address.'
+        ),
+        'The image could not be loaded. Please check the address.': gettext(
+            'The image could not be loaded. Please check the address.'
+        ),
+        'Remove image': gettext('Remove image'),
+        'No tournament image': gettext('No tournament image'),
+        'Simulate participation': gettext('Simulate participation'),
+        '%(capacity)s · incl. substitutes': gettext(
+            '%(capacity)s · incl. substitutes'
+        ),
+        '%(count)s gr.': gettext('%(count)s gr.'),
+        'Point table must be comma-separated integers.': gettext(
+            'Point table must be comma-separated integers.'
+        ),
         'Create tournament': gettext('Create tournament'),
-        'Basics': gettext('Basics'),
-        'Competition': gettext('Competition'),
-        'Participants': gettext('Participants'),
-        'Scoring and groups': gettext('Scoring and groups'),
-        'Review and create': gettext('Review and create'),
+        'Foundations': gettext('Foundations'),
+        'Game format': gettext('Game format'),
+        'Participation': gettext('Participation'),
+        'Rules': gettext('Rules'),
+        'Schedule': gettext('Schedule'),
+        'Organisation': gettext('Organisation'),
+        'Overview': gettext('Overview'),
         'Step %(n)s of %(total)s': gettext('Step %(n)s of %(total)s'),
         'All steps': gettext('All steps'),
         'current step': gettext('current step'),
@@ -1668,7 +1964,6 @@ def build_create_wizard_strings() -> dict[str, str]:
         'has errors': gettext('has errors'),
         'not needed': gettext('not needed'),
         'still open': gettext('still open'),
-        'Not needed for 1v1': gettext('Not needed for 1v1'),
         'Points, groups': gettext('Points, groups'),
         'Score sorting': gettext('Score sorting'),
         'Depends on the format': gettext('Depends on the format'),
@@ -1713,8 +2008,8 @@ def build_create_wizard_strings() -> dict[str, str]:
         'the best one': gettext('the best one'),
         'the best %(q)s': gettext('the best %(q)s'),
         '%(n)s qualifiers': gettext('%(n)s qualifiers'),
-        'double knockout runs as single knockout (fewer than 4)': gettext(
-            'double knockout runs as single knockout (fewer than 4)'
+        'double elimination runs as single elimination (fewer than 4)': gettext(
+            'double elimination runs as single elimination (fewer than 4)'
         ),
         (
             'At least 2 and at least the min. lobby size (%(min)s). The first'
@@ -1801,8 +2096,6 @@ def build_create_wizard_strings() -> dict[str, str]:
         '%(min)s to %(max)s teams': gettext('%(min)s to %(max)s teams'),
         '%(min)s to %(max)s per team': gettext('%(min)s to %(max)s per team'),
         'Teams': gettext('Teams'),
-        'Single knockout': gettext('Single knockout'),
-        'Double knockout': gettext('Double knockout'),
         'Everyone plays everyone': gettext('Everyone plays everyone'),
         'Back': gettext('Back'),
         'Continue: %(step)s': gettext('Continue: %(step)s'),
@@ -1812,7 +2105,20 @@ def build_create_wizard_strings() -> dict[str, str]:
         'Edit tournament': gettext('Edit tournament'),
         'Save changes': gettext('Save changes'),
         'Saving …': gettext('Saving …'),
-        'Review and save': gettext('Review and save'),
+        'Save template': gettext('Save template'),
+        'The template can then be used for new tournaments.': gettext(
+            'The template can then be used for new tournaments.'
+        ),
+        'Whole numbers only.': gettext('Whole numbers only.'),
+        'Number must be at least %(min)s.': gettext(
+            'Number must be at least %(min)s.'
+        ),
+        'The end must be after the start.': gettext(
+            'The end must be after the start.'
+        ),
+        'The end must not be before the start.': gettext(
+            'The end must not be before the start.'
+        ),
         'The server rejected the changes.': gettext(
             'The server rejected the changes.'
         ),
@@ -2013,8 +2319,8 @@ def build_create_wizard_strings() -> dict[str, str]:
         'On: all points from winners and losers bracket count for final seeding. Off: only points scored in the losers bracket count there; winners-bracket survivors are seeded first.': gettext(
             'On: all points from winners and losers bracket count for final seeding. Off: only points scored in the losers bracket count there; winners-bracket survivors are seeded first.'
         ),
-        'Sample group with %(n)s %(unit)s, %(k)s advance': gettext(
-            'Sample group with %(n)s %(unit)s, %(k)s advance'
+        'Sample lobby with %(n)s %(unit)s, %(k)s advance': gettext(
+            'Sample lobby with %(n)s %(unit)s, %(k)s advance'
         ),
         'advances': gettext('advances'),
         'Not set': gettext('Not set'),
@@ -2228,11 +2534,11 @@ def build_create_wizard_strings() -> dict[str, str]:
         'Not applied. You set the limits yourself.': gettext(
             'Not applied. You set the limits yourself.'
         ),
-        'Sample group with %(n)s %(unit)s': gettext(
-            'Sample group with %(n)s %(unit)s'
+        'Sample lobby with %(n)s %(unit)s': gettext(
+            'Sample lobby with %(n)s %(unit)s'
         ),
-        'Sample group with %(n)s %(unit)s, 1 advances': gettext(
-            'Sample group with %(n)s %(unit)s, 1 advances'
+        'Sample lobby with %(n)s %(unit)s, 1 advances': gettext(
+            'Sample lobby with %(n)s %(unit)s, 1 advances'
         ),
         'Place': gettext('Place'),
         'Player': gettext('Player'),
@@ -2249,6 +2555,182 @@ def build_create_wizard_strings() -> dict[str, str]:
             'The bracket is generated before the start.'
         ),
         'No knockout': gettext('No knockout'),
+        '%(min)s to approx. %(max)s': gettext('%(min)s to approx. %(max)s'),
+        '%(n)s / %(seats)s seats': gettext('%(n)s / %(seats)s seats'),
+        '%(n)s Coins': gettext('%(n)s Coins'),
+        '1 against 1': gettext('1 against 1'),
+        '8 places · Single elimination · 10 minutes per match': gettext(
+            '8 places · Single elimination · 10 minutes per match'
+        ),
+        'Attempts incl. playoffs': gettext('Attempts incl. playoffs'),
+        'Begins': gettext('Begins'),
+        'Byes': gettext('Byes'),
+        'Capacity': gettext('Capacity'),
+        'Change': gettext('Change'),
+        'Check-in': gettext('Check-in'),
+        'Choose a tournament mode to see the run of play.': gettext(
+            'Choose a tournament mode to see the run of play.'
+        ),
+        'Configuration': gettext('Configuration'),
+        'Contact': gettext('Contact'),
+        'Continue': gettext('Continue'),
+        'Draft': gettext('Draft'),
+        'Duration': gettext('Duration'),
+        'End': gettext('End'),
+        'FFA mode': gettext('FFA mode'),
+        'Format': gettext('Format'),
+        'Free of charge': gettext('Free of charge'),
+        'Limit participation': gettext('Limit participation'),
+        'Matches': gettext('Matches'),
+        'Matches per entrant': gettext('Matches per entrant'),
+        'Mobile / Desktop': gettext('Mobile / Desktop'),
+        'More players than party seats.': gettext('More players than party seats.'),
+        'New template': gettext('New template'),
+        'New tournament': gettext('New tournament'),
+        'No fixed limit': gettext('No fixed limit'),
+        'No tournament orga assigned.': gettext('No tournament orga assigned.'),
+        'Off': gettext('Off'),
+        'Double elimination needs at least four contestants.': gettext(
+            'Double elimination needs at least four contestants.'
+        ),
+        'Minimum players': gettext('Minimum players'),
+        'Maximum players': gettext('Maximum players'),
+        'Minimum teams': gettext('Minimum teams'),
+        'Maximum teams': gettext('Maximum teams'),
+        'Minimum line-up to start': gettext('Minimum line-up to start'),
+        'Active players per team': gettext('Active players per team'),
+        'Open': gettext('Open'),
+        'Participant view': gettext('Participant view'),
+        'Per person': gettext('Per person'),
+        'Please choose': gettext('Please choose'),
+        'Quick tournament': gettext('Quick tournament'),
+        'Quick tournament set.': gettext('Quick tournament set.'),
+        'Registration closed': gettext('Registration closed'),
+        'Registrations': gettext('Registrations'),
+        'Ruleset': gettext('Ruleset'),
+        'Run of play': gettext('Run of play'),
+        'Seeding': gettext('Seeding'),
+        'Simulation': gettext('Simulation'),
+        'Starts': gettext('Starts'),
+        'Start open': gettext('Start open'),
+        'Team against team': gettext('Team against team'),
+        'Team size': gettext('Team size'),
+        'Template': gettext('Template'),
+        'These details are for information only. The system does not enforce them automatically.': gettext(
+            'These details are for information only. The system does not enforce them automatically.'
+        ),
+        'Time slots': gettext('Time slots'),
+        'To be announced': gettext('To be announced'),
+        'Tournament management': gettext('Tournament management'),
+        'Tournament overview': gettext('Tournament overview'),
+        'Waitlist': gettext('Waitlist'),
+        'approx. %(from)s to %(to)s': gettext('approx. %(from)s to %(to)s'),
+        'approx. %(hours)s h %(minutes)s min': gettext(
+            'approx. %(hours)s h %(minutes)s min'
+        ),
+        'approx. %(time)s': gettext('approx. %(time)s'),
+        'Encounters': gettext('Encounters'),
+        'R%(round)s': gettext('R%(round)s'),
+        'QF': gettext('QF'),
+        'Semis': gettext('Semis'),
+        'Lower': gettext('Lower'),
+        'WB final': gettext('WB final'),
+        'GF': gettext('GF'),
+        'P3': gettext('P3'),
+        'Cons.': gettext('Cons.'),
+        'Team %(number)s': gettext('Team %(number)s'),
+        'Player %(number)s': gettext('Player %(number)s'),
+        'Seeding list · %(method)s': gettext('Seeding list · %(method)s'),
+        'Close': gettext('Close'),
+        'Example with up to 256 placeholders. The final seeding list is created after registration.': gettext(
+            'Example with up to 256 placeholders. The final seeding list is created after registration.'
+        ),
+        'Example ratings. Adjust the points and sort again.': gettext(
+            'Example ratings. Adjust the points and sort again.'
+        ),
+        'Reshuffle': gettext('Reshuffle'),
+        'Sort again': gettext('Sort again'),
+        'Move %(name)s up': gettext('Move %(name)s up'),
+        'Move %(name)s down': gettext('Move %(name)s down'),
+        'Points for %(name)s': gettext('Points for %(name)s'),
+        'Single elimination': gettext('Single elimination'),
+        'Double elimination': gettext('Double elimination'),
+        'One defeat ends the tournament.': gettext(
+            'One defeat ends the tournament.'
+        ),
+        'After the first defeat play continues in the losers bracket.': gettext(
+            'After the first defeat play continues in the losers bracket.'
+        ),
+        'Everyone plays everyone once. With playoffs you can form groups.': gettext(
+            'Everyone plays everyone once. With playoffs you can form groups.'
+        ),
+        'Several participants play at the same time. The placement decides the points.': gettext(
+            'Several participants play at the same time. The placement decides the points.'
+        ),
+        'Single results decide the leaderboard.': gettext(
+            'Single results decide the leaderboard.'
+        ),
+        'Final': gettext('Final'),
+        'Winners bracket final': gettext('Winners bracket final'),
+        'Semifinals': gettext('Semifinals'),
+        'Quarterfinals': gettext('Quarterfinals'),
+        'Round %(round)s': gettext('Round %(round)s'),
+        'Losers bracket': gettext('Losers bracket'),
+        'Grand final': gettext('Grand final'),
+        'Third place match': gettext('Third place match'),
+        'Consolation round': gettext('Consolation round'),
+        '%(count)s groups': gettext('%(count)s groups'),
+        'Attempts': gettext('Attempts'),
+        'Estimate with %(parallel)s parallel matches and %(changeover)s minutes changeover. Best-of series at full length. Groups and the losers bracket are approximate.': gettext(
+            'Estimate with %(parallel)s parallel matches and %(changeover)s minutes changeover. Best-of series at full length. Groups and the losers bracket are approximate.'
+        ),
+        'Up to %(minutes)s minutes past the planned end.': gettext(
+            'Up to %(minutes)s minutes past the planned end.'
+        ),
+        'Undo format change': gettext('Undo format change'),
+        'Leave editing? Unsaved changes will be lost.': gettext(
+            'Leave editing? Unsaved changes will be lost.'
+        ),
+        'The tournament name is missing.': gettext(
+            'The tournament name is missing.'
+        ),
+        'The template name is missing.': gettext(
+            'The template name is missing.'
+        ),
+        'The participation limit is too low.': gettext(
+            'The participation limit is too low.'
+        ),
+        'Check-in ends before it starts.': gettext(
+            'Check-in ends before it starts.'
+        ),
+        'Enter coin cost from 0 to 10,000.': gettext(
+            'Enter coin cost from 0 to 10,000.'
+        ),
+        'Check the team size and the minimum line-up.': gettext(
+            'Check the team size and the minimum line-up.'
+        ),
+        'Check the lobby size and the advancement.': gettext(
+            'Check the lobby size and the advancement.'
+        ),
+        'Check the number of qualifiers.': gettext(
+            'Check the number of qualifiers.'
+        ),
+        'Groups and qualification do not fit the limit.': gettext(
+            'Groups and qualification do not fit the limit.'
+        ),
+        'Match time and parallel matches must be positive.': gettext(
+            'Match time and parallel matches must be positive.'
+        ),
+        'Best of': gettext('Best of'),
+        'Show': gettext('Show'),
+        'Duration approx.': gettext('Duration approx.'),
+        'End approx.': gettext('End approx.'),
+        '%(hours)s h %(minutes)s min': gettext('%(hours)s h %(minutes)s min'),
+        '%(from)s – %(to)s': gettext('%(from)s – %(to)s'),
+        '%(min)s – %(max)s': gettext('%(min)s – %(max)s'),
+        'Edit seeding list': gettext('Edit seeding list'),
+        'View seeding list': gettext('View seeding list'),
+        'Orga': gettext('Orga'),
     }
 
 
@@ -4488,3 +4970,61 @@ def phase_match_labels(
                 letter=chr(ord('A') + (match.group_order or 0)),
             )
     return labels
+
+
+# -------------------------------------------------------------------- #
+# coin and waitlist hints
+
+
+# The codes are audited only, so they need words of their own.
+_INTERNAL_SKIP_TEXTS = {
+    tournament_waitlist_service.SKIP_ACCOUNT_INACTIVE: lazy_gettext(
+        'The account is not active.'
+    ),
+    tournament_waitlist_service.SKIP_HELD_ORIGINAL: lazy_gettext(
+        'The user was substituted out and may still return.'
+    ),
+}
+
+
+def waitlist_skip_text(entry: WaitlistEntry) -> str | None:
+    """Return why the last promotion passed the entry over, and when."""
+    reason = entry.last_skip_reason
+    if reason is None or entry.last_skipped_at is None:
+        return None
+
+    return gettext(
+        'Last skipped on %(time)s: %(reason)s',
+        time=(
+            f'{format_date(entry.last_skipped_at)}, '
+            f'{format_time(entry.last_skipped_at, "short")}'
+        ),
+        reason=str(_INTERNAL_SKIP_TEXTS.get(reason) or gettext(reason)),
+    )
+
+
+def substitution_approval_refusal(
+    tournament_id: TournamentID,
+    substitution_id: SubstitutionID,
+    error_message: str,
+) -> str:
+    """Return the flash for a refused approval, naming a candidate who
+    lacks coins.
+    """
+    if error_message == tournament_coin_service.COIN_INSUFFICIENT_ERROR:
+        substitution = tournament_substitute_repository.find_substitution(
+            tournament_id, substitution_id
+        )
+        if substitution is not None:
+            user_id = substitution.candidate_user_id
+            user = user_service.find_user(user_id)
+            return gettext(
+                'Could not approve the substitution of %(name)s: %(error)s',
+                name=(user.screen_name if user else None) or str(user_id),
+                error=gettext(error_message),
+            )
+
+    return gettext(
+        'Could not approve the substitution: %(error)s',
+        error=gettext(error_message),
+    )

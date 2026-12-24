@@ -135,6 +135,9 @@
       <span class="ov-stamp ov-stamp--info">{{ _('Prioritized') }}</span>
       {%- endif %}
     </p>
+    {%- if row.skipped %}
+    <p class="dimmed">{{ row.skipped }}</p>
+    {%- endif %}
     <div class="form-group">
       <label for="orga_waitlist_reason_{{ row.entry.id }}">{{ _('Reason') }}</label>
       <textarea class="form-control" name="reason" id="orga_waitlist_reason_{{ row.entry.id }}" rows="2" required maxlength="2000"></textarea>
@@ -166,6 +169,9 @@
       <strong>{{ row.team_name }}</strong>
       <span>{{ row.outgoing }} &rarr; {{ row.candidate }}</span>
       <span class="ov-stamp ov-stamp--{{ row.status_tone }}">{{ row.status_text }}</span>
+      {%- if row.short_coins %}
+      <span class="ov-stamp ov-stamp--danger">{{ _('Too few coins') }}</span>
+      {%- endif %}
       <span class="dimmed">{{ row.requested }}</span>
     </p>
     {%- if row.note %}

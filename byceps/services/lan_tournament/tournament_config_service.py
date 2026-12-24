@@ -3,10 +3,14 @@ byceps.services.lan_tournament.tournament_config_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime, UTC
 from hashlib import sha256
+from io import BytesIO
 import math
 from uuid import UUID
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from byceps.services.lan_tournament import (
     tournament_config_document,
@@ -77,6 +81,33 @@ def export_tournament_config(
     return document
 
 
+def export_all(
+    tournaments: Iterable[Tournament], initiator_id: UserID
+) -> bytes:
+    """Return a zip with one configuration document per tournament."""
+    day = datetime.now(UTC).date()
+    buffer = BytesIO()
+    filenames: set[str] = set()
+
+    with ZipFile(buffer, 'w', ZIP_DEFLATED) as archive:
+        for tournament in tournaments:
+            filename = tournament_config_document.export_filename(
+                tournament.name, day
+            )
+            stem = filename.removesuffix('.json')
+            number = 1
+            while filename in filenames:
+                number += 1
+                filename = f'{stem}-{number}.json'
+            filenames.add(filename)
+
+            archive.writestr(
+                filename, export_tournament_config(tournament, initiator_id)
+            )
+
+    return buffer.getvalue()
+
+
 def check_import(raw: bytes) -> Result[ImportCheck, list[DocumentProblem]]:
     """Parse and check a document; write nothing."""
     parsed = tournament_config_document.parse_document(raw)
@@ -145,6 +176,8 @@ def import_tournament_config(
         playoff_qualifiers_per_group=settings.playoff_qualifiers_per_group,
         playoff_qualifier_count=settings.playoff_qualifier_count,
         playoff_release_mode=settings.playoff_release_mode,
+        use_bracket_reset=config.use_bracket_reset,
+        details=config.details,
         tournament_status=TournamentStatus.DRAFT,
         initiator_id=initiator_id,
         image_id=image_id,

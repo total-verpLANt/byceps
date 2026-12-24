@@ -47,6 +47,10 @@ from .dbmodels.tournament import DbTournament
 from .dbmodels.tournament_log_entry import DbTournamentLogEntry
 from .models.bracket import Bracket
 from .models.contestant_type import ContestantType
+from .tournament_details_domain_service import (
+    details_from_json,
+    details_to_json,
+)
 from .models.match_readiness import (
     ContestantIdentity,
     InvitationStatus,
@@ -214,8 +218,10 @@ def create_tournament(tournament: Tournament, *, commit: bool = True) -> None:
         playoff_qualifier_count=tournament.playoff_qualifier_count,
         playoff_release_mode=_enum_name(tournament.playoff_release_mode),
         coin_cost=tournament.coin_cost,
+        details=details_to_json(tournament.details) or None,
     )
 
+    db_tournament.use_bracket_reset = tournament.use_bracket_reset
     db_tournament.position = tournament.position
     db_tournament.operational_clock_elapsed_us = (
         tournament.operational_clock_elapsed_us
@@ -297,6 +303,8 @@ def update_tournament(tournament: Tournament) -> None:
         tournament.playoff_release_mode
     )
     db_tournament.coin_cost = tournament.coin_cost
+    db_tournament.details = details_to_json(tournament.details) or None
+    db_tournament.use_bracket_reset = tournament.use_bracket_reset
 
     db.session.commit()
 
@@ -716,6 +724,7 @@ def _db_tournament_to_tournament(
             db_tournament.operational_clock_activated_at
         ),
         coin_cost=db_tournament.coin_cost,
+        details=details_from_json(db_tournament.details),
     )
 
 

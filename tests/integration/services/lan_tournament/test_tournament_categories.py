@@ -32,6 +32,8 @@ from byceps.services.lan_tournament.dbmodels.tournament import DbTournament
 
 from tests.helpers import log_in_user
 
+from .edit_form_helpers import opened_fingerprint
+
 
 pytestmark = pytest.mark.usefixtures('admin_app')
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
@@ -262,7 +264,11 @@ def test_update_get_post_category_and_provenance(
     )
     response = client.post(
         f'{BASE_URL}/tournaments/{tournament.id}',
-        data={'name': tournament.name, 'category': 'MAIN'},
+        data={
+            'name': tournament.name,
+            'category': 'MAIN',
+            'settings_fingerprint': opened_fingerprint(tournament.id),
+        },
     )
     assert response.status_code == 302
     stored = tournament_service.get_tournament(tournament.id)

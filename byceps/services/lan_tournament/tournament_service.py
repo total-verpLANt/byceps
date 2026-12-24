@@ -15,6 +15,7 @@ from . import (
     signals,
     tournament_coin_service,
     tournament_domain_service,
+    tournament_edit_conflict,
     tournament_match_service,
     tournament_image_service,
     tournament_operational_service,
@@ -44,6 +45,7 @@ from .models.contestant_type import ContestantType
 from .models.tournament import Tournament, TournamentID
 from .models.tournament_match import MatchInvitationID
 from .models.tournament_category import TournamentCategory
+from .models.tournament_details import TournamentDetails
 from .models.tournament_image import TournamentImageID
 from .models.score_ordering import ScoreOrdering
 from .models.game_format import GameFormat, is_valid_combination
@@ -52,6 +54,7 @@ from .models.operational_timing import OperationalClock
 from .models.playoff import PlayoffReleaseMode
 from .models.tournament_status import TournamentStatus
 from .models.validation_message import ValidationMessage
+from .tournament_edit_conflict import EditConflict
 from .tournament_log_service import create_log_entry
 
 if TYPE_CHECKING:
@@ -68,6 +71,7 @@ TOO_MANY_PLACES_MSGID = 'At most %(max)s places.'
 EDIT_LOCKED_STATUSES: frozenset[TournamentStatus] = frozenset({
     TournamentStatus.ONGOING,
     TournamentStatus.PAUSED,
+    TournamentStatus.COMPLETED,
 })
 
 PLAYOFF_FIELDS = (
@@ -90,7 +94,7 @@ _HIGHSCORE_PLAYOFF_FIELDS = (
 _STARTED_PLAYOFF_LOCK = frozenset(
     {'playoff_game_format', 'playoff_group_count'}
 )
-_STARTED_STATUSES = EDIT_LOCKED_STATUSES | {TournamentStatus.COMPLETED}
+_STARTED_STATUSES = EDIT_LOCKED_STATUSES
 # A delete in these statuses would destroy live or final results.
 DELETE_LOCKED_STATUSES = _STARTED_STATUSES
 DELETE_LOCKED_ERROR = (
@@ -198,10 +202,20 @@ def _validate_ffa_config(
 
 
 class _Unset:
-    """Marker type: a playoff kwarg that was not passed."""
+    """Marker type: an update kwarg that was not passed."""
 
 
 _UNSET = _Unset()
+
+
+def _size_settings(tournament: Tournament) -> tuple:
+    """Return the values the double elimination size rule reads."""
+    return (
+        tournament.game_format,
+        tournament.elimination_mode,
+        tournament.max_players,
+        tournament.max_teams,
+    )
 
 
 def _settings_of(
@@ -308,6 +322,8 @@ def create_tournament(
     log_event_type: str | None = None,
     log_data: dict[str, Any] | None = None,
     coin_cost: int = 0,
+    details: TournamentDetails | None = None,
+    use_bracket_reset: bool = True,
 ) -> Result[tuple[Tournament, TournamentCreatedEvent], str | ValidationMessage]:
     """Create a tournament.
 
@@ -423,11 +439,16 @@ def create_tournament(
         image_alt_text=image_alt_text,
         creation_token=creation_token,
         coin_cost=coin_cost,
+        details=details,
+        use_bracket_reset=use_bracket_reset,
     )
 
     playoff_result = _validate_playoff_config(tournament)
     if playoff_result.is_err():
         return Err(playoff_result.unwrap_err())
+
+    if tournament_domain_service.de_too_small_field(_settings_of(tournament)):
+        return Err(tournament_domain_service.DE_TOO_SMALL_MSGID)
 
     if tournament_domain_service.ffa_cut_missing(_settings_of(tournament)):
         return Err(tournament_domain_service.FFA_CUT_REQUIRED_MSGID)
@@ -552,8 +573,11 @@ def update_tournament(
     image_id: TournamentImageID | None | _Unset = _UNSET,
     image_alt_text: str | None | _Unset = _UNSET,
     coin_cost: int | _Unset = _UNSET,
+    details: TournamentDetails | _Unset = _UNSET,
+    use_bracket_reset: bool | _Unset = _UNSET,
+    opened_fingerprint: str | _Unset = _UNSET,
     initiator_id: UserID | None = None,
-) -> Result[Tournament, str | ValidationMessage]:
+) -> Result[Tournament, str | ValidationMessage | EditConflict]:
     """Update a tournament.
 
     SECURITY NOTE: Authorization must be checked at blueprint layer before
@@ -576,10 +600,17 @@ def update_tournament(
     A `coin_cost` that is not passed keeps the stored cost. It is not
     under the status lock; existing sign-ups keep their snapshot.
 
+    `details` and `use_bracket_reset` keep the stored value if not
+    passed. Only `use_bracket_reset` is under the status lock.
+
     The playoff fields follow `locked_playoff_fields`, not the status
     lock. With an `initiator_id`, a changed playoff field of an ongoing
     tournament tries the automatic release, since a new cut or release
     mode can make it due.
+
+    With an `opened_fingerprint` (see `tournament_edit_conflict`), the
+    save is refused if it would overwrite settings changed since then,
+    or if the fingerprint is unusable.
 
     A raised (or removed) `max_players` fills the free slots from the
     waitlist in the same transaction as the update.
@@ -600,7 +631,7 @@ def update_tournament(
     # Read under the lock: a stale snapshot would hide a concurrent start
     # from the structural lock below.
     tournament_repository.lock_tournament_for_update(tournament_id)
-    tournament = tournament_repository.get_tournament(tournament_id)
+    tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
     if category is None:
         category = tournament.category
 
@@ -680,6 +711,10 @@ def update_tournament(
         playoff_release_mode = tournament.playoff_release_mode
     if isinstance(coin_cost, _Unset):
         coin_cost = tournament.coin_cost
+    if isinstance(details, _Unset):
+        details = tournament.details
+    if isinstance(use_bracket_reset, _Unset):
+        use_bracket_reset = tournament.use_bracket_reset
 
     # Validate the playoff fields against the incoming structure.
     playoff_result = _validate_playoff_config(
@@ -762,6 +797,8 @@ def update_tournament(
             locked_changes.append('group_size_max')
         if points_carry_to_losers != tournament.points_carry_to_losers:
             locked_changes.append('points_carry_to_losers')
+        if use_bracket_reset != tournament.use_bracket_reset:
+            locked_changes.append('use_bracket_reset')
         governed = playoff_fields(tournament)
         locked_changes = [n for n in locked_changes if n not in governed]
         if locked_changes:
@@ -832,7 +869,24 @@ def update_tournament(
         playoff_qualifier_count=playoff_qualifier_count,
         playoff_release_mode=playoff_release_mode,
         coin_cost=coin_cost,
+        details=details,
+        use_bracket_reset=use_bracket_reset,
     )
+
+    if not isinstance(opened_fingerprint, _Unset):
+        conflict = tournament_edit_conflict.find_conflict(
+            opened_fingerprint, tournament, updated
+        )
+        if conflict is not None:
+            tournament_repository.rollback_session()
+            return Err(conflict)
+
+    # A stored pair below the minimum still saves while it is unchanged.
+    if tournament_domain_service.de_too_small_field(
+        _settings_of(updated)
+    ) and _size_settings(updated) != _size_settings(tournament):
+        tournament_repository.rollback_session()
+        return Err(tournament_domain_service.DE_TOO_SMALL_MSGID)
 
     # A legacy row with an empty cut that is locked still saves other edits.
     if tournament_domain_service.ffa_cut_missing(_settings_of(updated)) and (

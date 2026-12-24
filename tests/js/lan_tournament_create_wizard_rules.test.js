@@ -219,7 +219,7 @@ test('coin cost sits in the participants step right after max players', () => {
   for (const values of [{}, {game_format: 'HIGHSCORE'}, {game_format: 'FREE_FOR_ALL'}]) {
     assert.strictEqual(rules.stepOf('coin_cost', values), 2);
   }
-  const visited = {step: 0, visited: {2: true}, values: {}};
+  const visited = {step: 0, visited: {2: true}, values: {coin_cost: '3'}};
   assert.strictEqual(rules.stepStatus(2, visited, {}), 'done');
   assert.strictEqual(rules.stepStatus(2, visited, {coin_cost: {msgid: 'x'}}), 'err');
 });
@@ -308,110 +308,50 @@ test('dependent change notices', async (t) => {
   });
 });
 
-test('step status and skip', async (t) => {
+test('step status without skipped steps', async (t) => {
   const state = (over) => Object.assign({step: 1, visited: {}, values: {}}, over);
 
   const SE_1V1 = {game_format: 'ONE_V_ONE', elimination_mode: 'SINGLE_ELIMINATION'};
-  const RR_1V1 = {game_format: 'ONE_V_ONE', elimination_mode: 'ROUND_ROBIN'};
 
-  await t.test('1v1 skips the scoring step in both directions', () => {
-    assert.strictEqual(rules.skipScoring(SE_1V1), true);
-    assert.strictEqual(rules.skipScoring(RR_1V1), true);
-    assert.strictEqual(rules.nextStep(1, SE_1V1), 2);
-    assert.strictEqual(rules.prevStep(3, SE_1V1), 2);
-  });
-
-  await t.test('1v1 single knockout skips scoring and playoffs', () => {
-    assert.strictEqual(rules.skipPlayoffs(SE_1V1), true);
-    assert.strictEqual(rules.nextStep(2, SE_1V1), 5);
-    assert.strictEqual(rules.prevStep(5, SE_1V1), 2);
-  });
-
-  await t.test('1v1 round robin skips scoring but keeps the playoffs', () => {
-    assert.strictEqual(rules.skipPlayoffs(RR_1V1), false);
-    assert.strictEqual(rules.nextStep(2, RR_1V1), 4);
-    assert.strictEqual(rules.nextStep(4, RR_1V1), 5);
-    assert.strictEqual(rules.prevStep(5, RR_1V1), 4);
-    assert.strictEqual(rules.prevStep(4, RR_1V1), 2);
-  });
-
-  await t.test('highscore visits scoring and playoffs', () => {
-    const v = {game_format: 'HIGHSCORE', elimination_mode: 'NONE'};
-    assert.strictEqual(rules.skipScoring(v), false);
-    assert.strictEqual(rules.skipPlayoffs(v), false);
-    assert.strictEqual(rules.nextStep(2, v), 3);
-    assert.strictEqual(rules.nextStep(3, v), 4);
-    assert.strictEqual(rules.prevStep(5, v), 4);
-    assert.strictEqual(rules.prevStep(4, v), 3);
-  });
-
-  await t.test('free-for-all and plain knockout skip only the playoffs', () => {
+  await t.test('next and previous move by one step for every format', () => {
     for (const v of [
-      {game_format: 'FREE_FOR_ALL', elimination_mode: 'DOUBLE_ELIMINATION'},
+      SE_1V1,
+      {game_format: 'HIGHSCORE', elimination_mode: 'NONE'},
       {game_format: 'FREE_FOR_ALL'},
       {},
     ]) {
-      assert.strictEqual(rules.skipScoring(v), false);
-      assert.strictEqual(rules.skipPlayoffs(v), true);
-      assert.strictEqual(rules.nextStep(2, v), 3);
-      assert.strictEqual(rules.nextStep(3, v), 5);
-      assert.strictEqual(rules.prevStep(5, v), 3);
-      assert.strictEqual(rules.nextStep(5, v), 5);
+      for (let i = 0; i < 6; i++) {
+        assert.strictEqual(rules.nextStep(i, v), i + 1);
+        assert.strictEqual(rules.prevStep(i + 1, v), i);
+      }
+      assert.strictEqual(rules.nextStep(6, v), 6);
       assert.strictEqual(rules.prevStep(0, v), 0);
     }
   });
 
-  await t.test('cur, done, err, skip, todo', () => {
-    const s = state({visited: {0: true, 1: true, 2: true}, values: SE_1V1});
+  await t.test('cur, done, err, todo', () => {
+    const s = state({
+      visited: {0: true, 1: true, 2: true},
+      values: Object.assign({name: 'Cup', category: 'MAIN'}, SE_1V1),
+    });
     assert.strictEqual(rules.stepStatus(1, s, {}), 'cur');
     assert.strictEqual(rules.stepStatus(0, s, {}), 'done');
     assert.strictEqual(rules.stepStatus(0, s, {name: {msgid: 'x'}}), 'err');
     assert.strictEqual(rules.stepStatus(2, s, {min_players: {msgid: 'x'}}), 'err');
-    assert.strictEqual(rules.stepStatus(3, s, {}), 'skip');
-    assert.strictEqual(rules.stepStatus(4, s, {}), 'skip');
-    assert.strictEqual(rules.stepStatus(5, s, {}), 'todo');
-  });
-
-  await t.test('skip needs a visited step 3', () => {
-    const s = state({visited: {}, values: SE_1V1});
     assert.strictEqual(rules.stepStatus(3, s, {}), 'todo');
-    assert.strictEqual(rules.stepStatus(4, s, {}), 'todo');
+    assert.strictEqual(rules.stepStatus(6, s, {}), 'todo');
   });
 
-  await t.test('the playoffs step of a live format is never skipped', () => {
-    const s = state({visited: {0: true, 1: true, 2: true, 3: true}, values: RR_1V1});
-    assert.strictEqual(rules.stepStatus(4, s, {}), 'todo');
+  await t.test('a highscore without playoffs has a complete rules step', () => {
     const hs = state({
-      visited: {0: true, 1: true, 2: true, 3: true, 4: true},
-      values: {game_format: 'HIGHSCORE'},
-    });
-    assert.strictEqual(rules.stepStatus(4, hs, {}), 'done');
-    assert.strictEqual(
-      rules.stepStatus(4, hs, {playoff_release_mode: {msgid: 'x'}}), 'err');
-  });
-
-  await t.test('free-for-all skips the playoffs once the scoring was seen', () => {
-    const ffa = {game_format: 'FREE_FOR_ALL'};
-    assert.strictEqual(
-      rules.stepStatus(4, state({visited: {2: true}, values: ffa}), {}), 'todo');
-    assert.strictEqual(
-      rules.stepStatus(4, state({visited: {2: true, 3: true}, values: ffa}), {}),
-      'skip');
-  });
-
-  await t.test('highscore free-for-all errors belong to the playoffs step', () => {
-    const hs = state({
-      visited: {0: true, 1: true, 2: true, 3: true, 4: true},
-      values: {game_format: 'HIGHSCORE'},
-    });
-    const errors = {point_table: {msgid: 'x'}};
-    assert.strictEqual(rules.stepStatus(3, hs, errors), 'done');
-    assert.strictEqual(rules.stepStatus(4, hs, errors), 'err');
-    const ffa = state({
       visited: {0: true, 1: true, 2: true, 3: true},
-      values: {game_format: 'FREE_FOR_ALL'},
+      values: {game_format: 'HIGHSCORE', score_ordering: 'HIGHER_IS_BETTER'},
     });
-    assert.strictEqual(rules.stepStatus(3, ffa, errors), 'err');
+    assert.strictEqual(rules.stepStatus(3, hs, {}), 'done');
+    assert.strictEqual(
+      rules.stepStatus(3, hs, {playoff_release_mode: {msgid: 'x'}}), 'err');
+    assert.strictEqual(
+      rules.stepStatus(3, hs, {point_table: {msgid: 'x'}}), 'err');
   });
 
   await t.test('errors on an unvisited step stay todo', () => {
@@ -429,7 +369,7 @@ test('applicable scopes', () => {
     solo: false, team: true, highscore: false, ffa: true, ffaFormat: true,
     ffaPlayoff: false, ffaDe: true, oneVOne: false, playoffNone: true,
     playoffEligible: false, playoffKindRr: false, playoffKindHs: false,
-    playoffRr: false, playoffHs: false, playoffOn: false,
+    playoffRr: false, playoffHs: false, playoffOn: false, bracketReset: false,
   });
   assert.strictEqual(rules.applicableScopes({game_format: 'FREE_FOR_ALL', elimination_mode: 'SINGLE_ELIMINATION'}).ffaDe, false);
   assert.strictEqual(rules.applicableScopes({}).solo, false);
@@ -514,7 +454,7 @@ test('stepSummary of the competition step names the choices', () => {
       game_format: 'FREE_FOR_ALL',
       elimination_mode: 'DOUBLE_ELIMINATION',
     }),
-    ['Teams', 'Free-for-All', 'Double knockout']
+    ['Teams', 'Free-for-All', 'Double elimination']
   );
   assert.deepStrictEqual(
     summaryOf(1, {
@@ -585,10 +525,8 @@ test('stepSummary of the participants step is empty without limits', () => {
   assert.deepStrictEqual(summaryOf(2, {contestant_type: null}), []);
 });
 
-test('stepSummary of the scoring step depends on the format', () => {
-  assert.deepStrictEqual(summaryOf(3, {game_format: 'ONE_V_ONE'}), [
-    'Not needed for 1v1',
-  ]);
+test('stepSummary of the rules step depends on the format', () => {
+  assert.deepStrictEqual(summaryOf(3, {game_format: 'ONE_V_ONE'}), []);
   assert.deepStrictEqual(summaryOf(3, {game_format: 'HIGHSCORE'}), [
     'Score sorting',
   ]);
@@ -603,7 +541,7 @@ test('stepSummary of the scoring step depends on the format', () => {
 test('stepSummary of the name step and the review step', () => {
   assert.deepStrictEqual(summaryOf(0, {name: '  Cup  '}), ['Cup']);
   assert.deepStrictEqual(summaryOf(0, {name: '  '}), []);
-  assert.deepStrictEqual(summaryOf(5, {game_format: 'ONE_V_ONE'}), []);
+  assert.deepStrictEqual(summaryOf(6, {game_format: 'ONE_V_ONE'}), []);
 });
 
 function subtitleOf(status, errorCount, summary, compact) {
@@ -737,7 +675,7 @@ test('startParts reads what the input reports and what the server echoes', () =>
 });
 
 test('summaryLabel names a choice with its drafted label', () => {
-  assert.deepStrictEqual(rules.summaryLabel('SINGLE_ELIMINATION'), [{msgid: 'Single knockout'}]);
+  assert.deepStrictEqual(rules.summaryLabel('SINGLE_ELIMINATION'), [{msgid: 'Single elimination'}]);
   assert.deepStrictEqual(rules.summaryLabel('ROUND_ROBIN'), [{msgid: 'Everyone plays everyone'}]);
   assert.deepStrictEqual(rules.summaryLabel('TEAM'), [{msgid: 'Teams'}]);
   assert.deepStrictEqual(rules.summaryLabel('NONE'), []);
@@ -830,9 +768,9 @@ function msgids(values, ctx) {
   );
 }
 
-test('the playoffs step is the sixth and holds the playoff fields', () => {
-  assert.strictEqual(rules.STEP_FIELDS.length, 6);
-  assert.deepStrictEqual(rules.STEP_FIELDS[4], [
+test('the rules step holds the score and playoff fields', () => {
+  assert.strictEqual(rules.STEP_FIELDS.length, 7);
+  assert.deepStrictEqual(rules.STEP_FIELDS[3].slice(-6), [
     'playoff_enabled',
     'playoff_group_count',
     'playoff_qualifiers_per_group',
@@ -840,27 +778,23 @@ test('the playoffs step is the sixth and holds the playoff fields', () => {
     'playoff_elimination_mode',
     'playoff_release_mode',
   ]);
-  assert.deepStrictEqual(rules.STEP_FIELDS[5], ['from_request_id', 'submission_token']);
+  assert.deepStrictEqual(rules.STEP_FIELDS[6], [
+    'from_request_id', 'submission_token', 'save_as_template',
+  ]);
 });
 
-test('stepFields and stepOf move the highscore free-for-all fields', () => {
-  const hs = {game_format: 'HIGHSCORE'};
-  const ffa = {game_format: 'FREE_FOR_ALL'};
-  for (const field of [
-    'point_table', 'group_size_min', 'group_size_max', 'advancement_count',
-    'points_carry_to_losers',
-  ]) {
-    assert.strictEqual(rules.stepOf(field, hs), 4, field);
-    assert.strictEqual(rules.stepOf(field, ffa), 3, field);
-    assert.strictEqual(rules.stepOf(field, {}), 3, field);
-    assert.ok(!rules.stepFields(3, hs).includes(field), field);
-    assert.ok(rules.stepFields(4, hs).includes(field), field);
+test('stepOf places every format on the rules step', () => {
+  for (const values of [{game_format: 'HIGHSCORE'}, {game_format: 'FREE_FOR_ALL'}, {}]) {
+    for (const field of [
+      'score_ordering', 'point_table', 'group_size_max', 'playoff_release_mode',
+    ]) {
+      assert.strictEqual(rules.stepOf(field, values), 3, field);
+    }
   }
-  assert.strictEqual(rules.stepOf('score_ordering', hs), 3);
-  assert.strictEqual(rules.stepOf('playoff_release_mode', ffa), 4);
-  assert.strictEqual(rules.stepOf('submission_token', hs), 5);
-  assert.strictEqual(rules.stepOf('no_such_field', hs), -1);
-  assert.deepStrictEqual(rules.stepFields(4, ffa), rules.STEP_FIELDS[4]);
+  assert.strictEqual(rules.stepOf('start_time'), 4);
+  assert.strictEqual(rules.stepOf('contact'), 5);
+  assert.strictEqual(rules.stepOf('submission_token'), 6);
+  assert.strictEqual(rules.stepOf('no_such_field'), -1);
 });
 
 test('playoff scopes follow the format and the switch', () => {
@@ -1142,25 +1076,25 @@ test('highscore playoff rules', async (t) => {
 });
 
 test('stepSummary of the playoffs step', () => {
-  assert.deepStrictEqual(summaryOf(4, {game_format: 'ONE_V_ONE', elimination_mode: 'SINGLE_ELIMINATION'}), ['nothing to set']);
-  assert.deepStrictEqual(summaryOf(4, {}), ['nothing to set']);
-  assert.deepStrictEqual(summaryOf(4, Object.assign({}, RR_PLAYOFFS, {playoff_enabled: false})), ['No playoffs']);
-  assert.deepStrictEqual(summaryOf(4, RR_PLAYOFFS), ['3 groups, top 2 each']);
+  assert.deepStrictEqual(summaryOf(3, {game_format: 'ONE_V_ONE', elimination_mode: 'SINGLE_ELIMINATION'}), []);
+  assert.deepStrictEqual(summaryOf(3, {}), ['Depends on the format']);
+  assert.deepStrictEqual(summaryOf(3, Object.assign({}, RR_PLAYOFFS, {playoff_enabled: false})), ['No playoffs']);
+  assert.deepStrictEqual(summaryOf(3, RR_PLAYOFFS), ['3 groups, top 2 each']);
   assert.deepStrictEqual(
-    summaryOf(4, Object.assign({}, RR_PLAYOFFS, {playoff_qualifiers_per_group: '1'})),
+    summaryOf(3, Object.assign({}, RR_PLAYOFFS, {playoff_qualifiers_per_group: '1'})),
     ['3 groups, the best one each']
   );
-  assert.deepStrictEqual(summaryOf(4, Object.assign({}, RR_PLAYOFFS, {playoff_group_count: ''})), ['Playoffs']);
+  assert.deepStrictEqual(summaryOf(3, Object.assign({}, RR_PLAYOFFS, {playoff_group_count: ''})), ['Playoffs']);
   assert.deepStrictEqual(
-    summaryOf(4, Object.assign({}, RR_PLAYOFFS, {playoff_group_count: '1'})),
+    summaryOf(3, Object.assign({}, RR_PLAYOFFS, {playoff_group_count: '1'})),
     ['One group, top 2']
   );
   assert.deepStrictEqual(
-    summaryOf(4, Object.assign({}, RR_PLAYOFFS, {playoff_group_count: '1', playoff_qualifiers_per_group: '1'})),
+    summaryOf(3, Object.assign({}, RR_PLAYOFFS, {playoff_group_count: '1', playoff_qualifiers_per_group: '1'})),
     ['One group, the best one']
   );
-  assert.deepStrictEqual(summaryOf(4, HS_PLAYOFFS), ['Top 16 of the leaderboard']);
-  assert.deepStrictEqual(summaryOf(4, Object.assign({}, HS_PLAYOFFS, {playoff_qualifier_count: 'x'})), ['Playoffs']);
+  assert.deepStrictEqual(summaryOf(3, HS_PLAYOFFS), ['Score sorting', 'Top 16 of the leaderboard']);
+  assert.deepStrictEqual(summaryOf(3, Object.assign({}, HS_PLAYOFFS, {playoff_qualifier_count: 'x'})), ['Score sorting', 'Playoffs']);
 });
 
 function previewOf(values) {
@@ -1236,12 +1170,12 @@ test('playoffPreview: double elimination with too few qualifiers', async (t) => 
   await t.test('double knockout below four previews the single elimination fallback', () => {
     assert.strictEqual(
       previewOf(DE),
-      '12 players · 2 groups of 6 · the best one → 2 qualifiers → bracket with 2 places, no byes · double knockout runs as single knockout (fewer than 4)'
+      '12 players · 2 groups of 6 · the best one → 2 qualifiers → bracket with 2 places, no byes · double elimination runs as single elimination (fewer than 4)'
     );
     const segments = rules.playoffPreview(DE);
     assert.strictEqual(
       segments[segments.length - 1].msgid,
-      'double knockout runs as single knockout (fewer than 4)'
+      'double elimination runs as single elimination (fewer than 4)'
     );
     assert.strictEqual(segments.some((s) => s.bad), false);
   });
@@ -1258,7 +1192,7 @@ test('playoffPreview: double elimination with too few qualifiers', async (t) => 
   await t.test('single elimination is not affected', () => {
     const single = Object.assign({}, DE, {playoff_elimination_mode: 'SINGLE_ELIMINATION'});
     assert.match(previewOf(single), /bracket with 2 places, no byes$/);
-    assert.doesNotMatch(previewOf(single), /single knockout/);
+    assert.doesNotMatch(previewOf(single), /runs as single elimination/);
   });
 });
 
@@ -1478,8 +1412,14 @@ test('controller: every write that can enable a field control goes through isCon
   const enabling = writes.filter(
     ([, target, value]) => target !== 'submitBtn' && value.trim() !== 'true'
   );
-  // The mode cards (paintChoices) and the scope toggle (applyScopes).
-  assert.strictEqual(enabling.length, 2);
+  // The mode cards (paintChoices), the captain check-in option
+  // (paintCheckinMode), the scope toggle (applyScopes), the contestant, mode
+  // and FFA mode selects with the mode options (paintModeSelects), the sort
+  // order and playoff selects (paintChoiceSelects), the team
+  // size presets (paintTeamPresets), the limit switches (paintLimitSwitches), the
+  // quick setup button (paintQuickButton) and the participant view's join
+  // button (participantView).
+  assert.strictEqual(enabling.length, 12);
   for (const [write, , value] of enabling) {
     assert.match(value.trim(), /^Rules\.isControlDisabled\(/, write);
   }
@@ -1634,4 +1574,374 @@ test('dropEditExemptErrors: returns a new map and leaves the input alone', () =>
   assert.deepStrictEqual(result, {});
   assert.deepStrictEqual(Object.keys(errors), ['max_players', 'name']);
   assert.deepStrictEqual(rules.dropEditExemptErrors(undefined, undefined, undefined), {});
+});
+
+test('detail numbers have the ranges of the server', async (t) => {
+  const cases = {
+    max_substitutes: ['-1', '33', '0', '32'],
+    attempts: ['0', '100', '1', '99'],
+    match_minutes: ['0', '1441', '1', '1440'],
+    changeover_minutes: ['-1', '241', '0', '240'],
+    parallel_matches: ['0', '1025', '1', '1024'],
+    playoff_break_minutes: ['-1', '1441', '0', '1440'],
+  };
+  for (const [field, [low, high, min, max]] of Object.entries(cases)) {
+    await t.test(field, () => {
+      const of = (value) => errorsOf({[field]: value})[field];
+      assert.strictEqual(of(low).msgid, 'Number must be at least %(min)s.');
+      assert.strictEqual(of(high).msgid, 'At most %(max)s.');
+      assert.strictEqual(of(min), undefined);
+      assert.strictEqual(of(max), undefined);
+      assert.strictEqual(of('x').msgid, 'Whole numbers only.');
+      assert.strictEqual(of(''), undefined);
+    });
+  }
+});
+
+test('details of another format or type are not checked', () => {
+  assert.strictEqual(
+    errorsOf({contestant_type: 'SOLO', max_substitutes: '99'}).max_substitutes,
+    undefined);
+  assert.strictEqual(
+    errorsOf({game_format: 'ONE_V_ONE', attempts: '0'}).attempts, undefined);
+  assert.strictEqual(
+    errorsOf({game_format: 'HIGHSCORE', map_pool: 'x'.repeat(2001)}).map_pool,
+    undefined);
+  assert.strictEqual(
+    errorsOf({game_format: 'ONE_V_ONE', map_pool: 'x'.repeat(2001)})
+      .map_pool.msgid,
+    'At most %(max)d characters – currently %(length)d.');
+});
+
+test('the planned end must be after the start', () => {
+  const end = (planned_end) => errorsOf({
+    start_time: '2026-10-03T14:00', planned_end,
+  }).planned_end;
+  assert.strictEqual(end('2026-10-03T14:00').msgid, 'The end must be after the start.');
+  assert.strictEqual(end('2026-10-03T13:59').msgid, 'The end must be after the start.');
+  assert.strictEqual(end('2026-10-04T01:00'), undefined);
+  assert.strictEqual(end(''), undefined);
+});
+
+test('a window must not close before it opens', () => {
+  for (const [opens, closes] of [
+    ['registration_opens_at', 'registration_closes_at'],
+    ['checkin_opens_at', 'checkin_closes_at'],
+  ]) {
+    const errors = (value) => errorsOf({
+      [opens]: '2026-10-03T14:00', [closes]: value,
+    })[closes];
+    assert.strictEqual(
+      errors('2026-10-03T13:00').msgid, 'The end must not be before the start.');
+    assert.strictEqual(errors('2026-10-03T14:00'), undefined);
+  }
+});
+
+test('the bracket reset scope needs a 1v1 double knockout', () => {
+  const reset = (values) => rules.applicableScopes(values).bracketReset;
+  const de = {game_format: 'ONE_V_ONE', elimination_mode: 'DOUBLE_ELIMINATION'};
+  assert.strictEqual(reset(de), true);
+  assert.strictEqual(
+    reset({game_format: 'ONE_V_ONE', elimination_mode: 'SINGLE_ELIMINATION'}), false);
+  assert.strictEqual(
+    reset({game_format: 'FREE_FOR_ALL', elimination_mode: 'DOUBLE_ELIMINATION'}), false);
+  const rr = {
+    game_format: 'ONE_V_ONE', elimination_mode: 'ROUND_ROBIN',
+    playoff_elimination_mode: 'DOUBLE_ELIMINATION',
+  };
+  assert.strictEqual(reset(rr), false);
+  assert.strictEqual(reset(Object.assign({playoff_enabled: true}, rr)), true);
+});
+
+// A blank new form as the controller reads it.
+const BLANK = {
+  name: '', game: '', category: 'MAIN', description: '', ruleset: '',
+  image_id: '', image_url: '', image_alt_text: '', contestant_type: null,
+  game_format: null, elimination_mode: null, seeding_method: null,
+  participation_prizes: false, min_players: '', max_players: '',
+  min_teams: '', max_teams: '', min_players_in_team: '',
+  max_players_in_team: '', max_substitutes: '', individual_signup: false,
+  team_search: false, coin_cost: '0', best_of: '', best_of_semifinal: '',
+  best_of_final: '', best_of_third_place: '', consolation_round: false,
+  map_pool: '', side_choice: '', map_veto: false, use_bracket_reset: true,
+  result_kind: '', score_ordering: null, attempts: '', aggregation: '',
+  submission_deadline: '', tie_rule: '', screenshot_required: false,
+  orga_verification: false, point_table: '', group_size_min: '',
+  group_size_max: '', advancement_count: '', points_carry_to_losers: false,
+  playoff_enabled: false, playoff_group_count: '',
+  playoff_qualifiers_per_group: '', playoff_qualifier_count: '',
+  playoff_elimination_mode: null, playoff_release_mode: null, start_time: '',
+  planned_end: '', match_minutes: '', changeover_minutes: '',
+  parallel_matches: '', playoff_break_minutes: '', registration_opens_at: '',
+  registration_closes_at: '', checkin_opens_at: '', checkin_closes_at: '',
+  checkin_mode: '', no_show_rule: '', late_signup: false, reminders: false,
+  onsite_only: false, orga_screen_names: '', contact: '', discord: '',
+  internal_notes: '',
+};
+
+const withValues = (over) => Object.assign({}, BLANK, over);
+
+// Status of step `i` seen from another step, left or not.
+function statusOf(i, over, errors, options) {
+  const state = Object.assign(
+    {step: (i + 1) % 7, visited: {[i]: true}, values: withValues(over)},
+    options
+  );
+  return rules.stepStatus(i, state, errors || {});
+}
+
+const FFA = {game_format: 'FREE_FOR_ALL', elimination_mode: 'SINGLE_ELIMINATION'};
+
+const MARK_CASES = [
+  // [step, values that fill it, an error field on it]
+  [0, {name: 'Cup'}, 'name'],
+  [1, {
+    contestant_type: 'SOLO', game_format: 'ONE_V_ONE',
+    elimination_mode: 'SINGLE_ELIMINATION',
+  }, 'elimination_mode'],
+  [2, {contestant_type: 'SOLO', max_players: '16'}, 'max_players'],
+  [3, Object.assign({point_table: '10,5', group_size_max: '4'}, FFA),
+    'group_size_max'],
+  [4, {start_time: '2026-10-03T14:00'}, 'start_time'],
+  [5, {contact: 'Desk'}, 'contact'],
+];
+
+test('a check mark needs a filled step', async (t) => {
+  for (const [i, filled, field] of MARK_CASES) {
+    await t.test(`step ${i + 1}: opened only, filled, cleared, invalid`, () => {
+      assert.strictEqual(statusOf(i, {}), 'todo');
+      assert.strictEqual(statusOf(i, filled), 'done');
+      assert.strictEqual(statusOf(i, {}), 'todo');
+      const errors = {[field]: {msgid: 'x'}};
+      assert.strictEqual(statusOf(i, filled, errors), 'err');
+    });
+    await t.test(`step ${i + 1}: restored`, () => {
+      // A new form: not left, no mark, whatever an old session says of it.
+      assert.strictEqual(statusOf(i, filled, {}, {visited: {}}), 'todo');
+      assert.strictEqual(statusOf(i, {}, {}, {visited: {[i]: true}}), 'todo');
+      // Saved values need no visit, and a saved blank still has no mark.
+      const stored = {visited: {}, stored: true};
+      assert.strictEqual(statusOf(i, filled, {}, stored), 'done');
+      assert.strictEqual(statusOf(i, {}, {}, stored), 'todo');
+    });
+  }
+  await t.test('step 7 never has a mark', () => {
+    for (const over of [{}, {name: 'Cup', save_as_template: true}]) {
+      assert.strictEqual(statusOf(6, over), 'todo');
+      assert.strictEqual(statusOf(6, over, {}, {stored: true}), 'todo');
+    }
+  });
+});
+
+test('required steps need every required field', () => {
+  assert.strictEqual(statusOf(0, {name: 'Cup', category: ''}), 'todo');
+  assert.strictEqual(
+    statusOf(1, {contestant_type: 'SOLO', game_format: 'ONE_V_ONE'}), 'todo');
+  assert.strictEqual(statusOf(3, Object.assign({point_table: '10'}, FFA)), 'todo');
+  const rr = {
+    game_format: 'ONE_V_ONE', elimination_mode: 'ROUND_ROBIN',
+    playoff_enabled: true, playoff_group_count: '2',
+    playoff_qualifiers_per_group: '1',
+    playoff_elimination_mode: 'SINGLE_ELIMINATION',
+  };
+  assert.strictEqual(statusOf(3, rr), 'todo');
+  assert.strictEqual(
+    statusOf(3, Object.assign({playoff_release_mode: 'MANUAL'}, rr)), 'done');
+});
+
+test('defaults, switches and hidden fields do not fill a step', () => {
+  const de = {game_format: 'ONE_V_ONE', elimination_mode: 'DOUBLE_ELIMINATION'};
+  assert.strictEqual(statusOf(2, {contestant_type: 'SOLO'}), 'todo');
+  assert.strictEqual(statusOf(2, {coin_cost: ''}), 'todo');
+  assert.strictEqual(statusOf(2, {coin_cost: '2'}), 'done');
+  assert.strictEqual(statusOf(3, de), 'todo');
+  assert.strictEqual(
+    statusOf(3, Object.assign({use_bracket_reset: false}, de)), 'done');
+  // Left over from another type or format.
+  assert.strictEqual(
+    statusOf(2, {contestant_type: 'SOLO', max_teams: '8'}), 'todo');
+  assert.strictEqual(
+    statusOf(3, Object.assign({attempts: '3', point_table: '1'}, de)), 'todo');
+  // Shown for single elimination only.
+  assert.strictEqual(
+    statusOf(3, Object.assign({consolation_round: true}, de)), 'todo');
+  assert.strictEqual(statusOf(3, {
+    game_format: 'ONE_V_ONE', elimination_mode: 'SINGLE_ELIMINATION',
+    consolation_round: true,
+  }), 'done');
+});
+
+test('the zone is the one that applies on the shown date', () => {
+  const zone = (raw) => rules.zoneDetail(raw, 'Europe/Berlin', 'de-DE');
+  assert.strictEqual(zone('2027-01-15T14:00'), 'MEZ, UTC+1');
+  assert.strictEqual(zone('2027-07-15T14:00'), 'MESZ, UTC+2');
+  assert.strictEqual(
+    rules.zoneDetail('2027-07-15T14:00', 'Europe/Berlin', 'en'), 'CEST, UTC+2');
+  assert.strictEqual(
+    rules.zoneDetail('2027-07-15T14:00', 'Asia/Kolkata', 'de-DE'),
+    'UTC+5:30');
+  // The hour that does not exist and the hour that happens twice.
+  for (const raw of ['2027-03-28T02:30', '2027-10-31T02:30']) {
+    assert.match(zone(raw), /^ME(S)?Z, UTC\+[12]$/);
+  }
+  assert.strictEqual(zone(''), '');
+  assert.strictEqual(rules.zoneDetail('2027-07-15T14:00', 'No/Where', 'de'), '');
+});
+
+test('unsaved entries and the undo of a format change', () => {
+  const before = {name: 'Cup', game_format: 'ONE_V_ONE', x: false};
+  assert.strictEqual(rules.sameEntries(before, Object.assign({}, before)), true);
+  assert.strictEqual(
+    rules.sameEntries(before, Object.assign({}, before, {x: true})), false);
+  assert.strictEqual(rules.sameEntries(before, {name: 'Cup'}), false);
+  const after = {name: 'Cup', game_format: 'HIGHSCORE', x: false};
+  assert.deepStrictEqual(
+    rules.changedValues(before, after), {game_format: 'ONE_V_ONE'});
+});
+
+test('the side summary lists open errors', async (t) => {
+  const error = (msgid) => ({msgid, params: {}});
+  const errors = {
+    checkin_closes_at: error('The end must not be before the start.'),
+    name: error('Please enter a name.'),
+    game_format: error('Please choose a game format.'),
+    point_table: error('Add points for at least place 1.'),
+  };
+  const values = withValues({checkin_closes_at: '2026-10-03T10:00'});
+  const listed = (ctx) => rules.summaryErrors(errors, values, ctx)
+    .map((entry) => [entry.field, entry.msgid]);
+
+  await t.test('a blank new form: missing entries of opened steps only', () => {
+    assert.deepStrictEqual(listed({opened: {0: true}}), [
+      ['name', 'The tournament name is missing.'],
+      ['checkin_closes_at', 'Check-in ends before it starts.'],
+    ]);
+  });
+  await t.test('saved values list everything, in step order', () => {
+    assert.deepStrictEqual(listed({stored: true, templateMode: true}), [
+      ['name', 'The template name is missing.'],
+      ['game_format', null],
+      ['point_table', null],
+      ['checkin_closes_at', 'Check-in ends before it starts.'],
+    ]);
+  });
+});
+
+test('the format reads as in the design', () => {
+  const text = (over) => rules.formatParts(withValues(over))
+    .map((part) => part.text || part.msgid).join(' · ');
+  assert.strictEqual(text(FFA), 'FFA · Free-for-All');
+  assert.strictEqual(
+    text({game_format: 'HIGHSCORE', contestant_type: 'SOLO'}),
+    'Solo · Highscore');
+  assert.strictEqual(text({
+    contestant_type: 'TEAM', max_players_in_team: '5',
+    game_format: 'ONE_V_ONE', elimination_mode: 'SINGLE_ELIMINATION',
+  }), '5v5 · Single elimination');
+  assert.strictEqual(text({}), '');
+});
+
+test('a manual seeding list is edited, unless it is locked', () => {
+  assert.strictEqual(
+    rules.seedingActionMsgid('MANUAL', false), 'Edit seeding list');
+  assert.strictEqual(
+    rules.seedingActionMsgid('MANUAL', true), 'View seeding list');
+  assert.strictEqual(
+    rules.seedingActionMsgid('RANDOM', false), 'View seeding list');
+});
+
+test('the point table takes whole numbers only', () => {
+  const ffa = {
+    game_format: 'FREE_FOR_ALL',
+    elimination_mode: 'SINGLE_ELIMINATION',
+  };
+  const errorFor = (points) =>
+    errorsOf(Object.assign({point_table: points}, ffa)).point_table;
+  assert.strictEqual(errorFor(['10', 'x']).msgid,
+    'Point table must be comma-separated integers.');
+  assert.strictEqual(errorFor(['10', '8.5']).msgid,
+    'Point table must be comma-separated integers.');
+  assert.strictEqual(errorFor(['10', '8']), undefined);
+});
+
+const DE_SIZE = 'Double elimination needs at least four contestants.';
+const DOUBLE = {
+  game_format: 'ONE_V_ONE',
+  elimination_mode: 'DOUBLE_ELIMINATION',
+};
+
+test('double elimination: a maximum below 4 is an error at the maximum', () => {
+  const solo = errorsOf(Object.assign({contestant_type: 'SOLO', max_players: '3'}, DOUBLE));
+  assert.strictEqual(solo.max_players.msgid, DE_SIZE);
+  const team = errorsOf(Object.assign({contestant_type: 'TEAM', max_teams: '2'}, DOUBLE));
+  assert.strictEqual(team.max_teams.msgid, DE_SIZE);
+
+  for (const over of [
+    {max_players: '4'},
+    {max_players: ''},
+    {max_players: '3', elimination_mode: 'SINGLE_ELIMINATION'},
+    {max_players: '3', game_format: 'FREE_FOR_ALL'},
+  ]) {
+    const found = errorsOf(Object.assign({contestant_type: 'SOLO'}, DOUBLE, over));
+    assert.ok(!found.max_players || found.max_players.msgid !== DE_SIZE);
+  }
+});
+
+test('double elimination: an unchanged stored pair still saves', () => {
+  const values = Object.assign({contestant_type: 'SOLO', max_players: '3'}, DOUBLE);
+  const stored = {max_players: '3', game_format: 'ONE_V_ONE'};
+  assert.deepStrictEqual(
+    editErrors(values, editCtx(Object.assign({elimination_mode: 'DOUBLE_ELIMINATION'}, stored))),
+    {}
+  );
+  const changed = editErrors(
+    values,
+    editCtx(Object.assign({elimination_mode: 'SINGLE_ELIMINATION'}, stored))
+  );
+  assert.deepStrictEqual(idsOf(changed), {max_players: DE_SIZE});
+});
+
+test('isOutsideDays: only a local date beyond the party days', () => {
+  const days = ['2027-04-02', '2027-04-05'];
+  assert.strictEqual(rules.isOutsideDays('2027-03-20T10:00', days), true);
+  assert.strictEqual(rules.isOutsideDays('2027-04-06T00:00', days), true);
+  assert.strictEqual(rules.isOutsideDays('2027-04-02T00:00', days), false);
+  assert.strictEqual(rules.isOutsideDays('2027-04-05T23:59', days), false);
+  assert.strictEqual(rules.isOutsideDays('', days), false);
+  assert.strictEqual(rules.isOutsideDays('2027-03-20T10:00', undefined), false);
+});
+
+function controller() {
+  return fs.readFileSync(
+    path.join(__dirname, '../../byceps/static/behavior/lan_tournament_create_wizard.js'),
+    'utf8'
+  );
+}
+
+test('controller: a step left by a link or by Back is recorded as visited', () => {
+  const source = controller();
+  for (const name of ['goBack', 'goToStep']) {
+    const body = source.slice(source.indexOf(`function ${name}(`));
+    assert.match(body.slice(0, body.indexOf('goTo(')), /state\.visited\[state\.step\] = true;/);
+  }
+});
+
+test('controller: the quick setup leaves the simulation count unset', () => {
+  const source = controller();
+  const body = source.slice(source.indexOf('function setQuickTournament('));
+  assert.match(body.slice(0, body.indexOf('announce(')), /state\.sim = null;/);
+});
+
+test('controller: the review and the preview box use the lobby words', () => {
+  const source = controller();
+  assert.ok(!source.includes("'Group size'"));
+  assert.ok(!source.includes("'Advancing per group'"));
+  assert.ok(!source.includes("t('Sample group"));
+  assert.ok(source.includes("t('Sample lobby with %(n)s %(unit)s'"));
+});
+
+test('controller: the waitlist row is for solo tournaments only', () => {
+  const source = controller();
+  const row = source.slice(0, source.indexOf("null, t('Waitlist')"));
+  assert.ok(row.slice(-80).includes('if (scopes.solo) {'));
 });

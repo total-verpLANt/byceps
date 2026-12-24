@@ -22,35 +22,42 @@
 
   var STEP_FIELDS = [
     [
-      'name', 'category', 'game', 'start_time', 'description', 'ruleset', 'image',
+      'name', 'game', 'category', 'description', 'ruleset', 'image',
       'image_id', 'image_url', 'image_alt_text'
     ],
-    ['contestant_type', 'game_format', 'elimination_mode'],
     [
-      'req_map', 'min_players', 'max_players', 'coin_cost', 'min_teams',
-      'max_teams', 'min_players_in_team', 'max_players_in_team'
+      'contestant_type', 'game_format', 'elimination_mode', 'seeding_method',
+      'participation_prizes'
     ],
     [
-      'score_ordering', 'point_table', 'group_size_min', 'group_size_max',
-      'advancement_count', 'points_carry_to_losers'
+      'req_map', 'min_players_in_team', 'max_players_in_team',
+      'max_substitutes', 'individual_signup', 'team_search', 'min_players',
+      'max_players', 'coin_cost', 'min_teams', 'max_teams'
     ],
     [
-      'playoff_enabled', 'playoff_group_count', 'playoff_qualifiers_per_group',
-      'playoff_qualifier_count', 'playoff_elimination_mode',
-      'playoff_release_mode'
+      'best_of', 'best_of_semifinal', 'best_of_final', 'best_of_third_place',
+      'consolation_round', 'map_pool', 'side_choice', 'map_veto',
+      'use_bracket_reset', 'result_kind', 'score_ordering', 'attempts',
+      'aggregation', 'submission_deadline', 'tie_rule',
+      'screenshot_required', 'orga_verification', 'point_table',
+      'group_size_min', 'group_size_max', 'advancement_count',
+      'points_carry_to_losers', 'playoff_enabled', 'playoff_group_count',
+      'playoff_qualifiers_per_group', 'playoff_qualifier_count',
+      'playoff_elimination_mode', 'playoff_release_mode'
     ],
-    ['from_request_id', 'submission_token']
+    [
+      'start_time', 'planned_end', 'match_minutes', 'changeover_minutes',
+      'parallel_matches', 'playoff_break_minutes', 'registration_opens_at',
+      'registration_closes_at', 'checkin_opens_at', 'checkin_closes_at',
+      'checkin_mode', 'no_show_rule', 'late_signup', 'reminders',
+      'onsite_only'
+    ],
+    ['orga_screen_names', 'contact', 'discord', 'internal_notes'],
+    ['from_request_id', 'submission_token', 'save_as_template']
   ];
 
   var LAST_STEP = STEP_FIELDS.length - 1;
-  var SCORING_STEP = 3;
-  var PLAYOFF_STEP = 4;
-  // Highscore has no scoring step of its own: its Free-for-All fields are
-  // the settings of the playoff phase and live on the Playoffs step.
-  var HIGHSCORE_PLAYOFF_FIELDS = [
-    'point_table', 'group_size_min', 'group_size_max', 'advancement_count',
-    'points_carry_to_losers'
-  ];
+  var RULES_STEP = 3;
   var PLAYOFF_COUNTS = [
     'playoff_group_count', 'playoff_qualifiers_per_group',
     'playoff_qualifier_count'
@@ -65,8 +72,35 @@
     countMax: 1024,
     coinCostMax: 10000,
     playoffGroupMax: 255,
-    lobbyMax: 255
+    lobbyMax: 255,
+    shortTextMax: 200,
+    mapPoolMax: 2000,
+    notesMax: 10000
   };
+
+  // Twins of the number ranges and text limits of
+  // `tournament_details_domain_service`.
+  var DETAIL_NUMBERS = {
+    max_substitutes: [0, 32],
+    attempts: [1, 99],
+    match_minutes: [1, 1440],
+    changeover_minutes: [0, 240],
+    parallel_matches: [1, 1024],
+    playoff_break_minutes: [0, 1440]
+  };
+  var DETAIL_TEXTS = {
+    map_pool: 'mapPoolMax',
+    contact: 'shortTextMax',
+    discord: 'shortTextMax',
+    internal_notes: 'notesMax'
+  };
+  var TEAM_DETAILS = ['max_substitutes'];
+  var ONE_V_ONE_DETAILS = ['map_pool'];
+  var HIGHSCORE_DETAILS = ['attempts'];
+  var WINDOWS = [
+    ['registration_opens_at', 'registration_closes_at'],
+    ['checkin_opens_at', 'checkin_closes_at']
+  ];
 
   var TYPE_LABELS = {SOLO: 'Solo', TEAM: 'Teams'};
   var FORMAT_LABELS = {
@@ -75,8 +109,8 @@
     HIGHSCORE: 'Highscore'
   };
   var MODE_LABELS = {
-    SINGLE_ELIMINATION: 'Single knockout',
-    DOUBLE_ELIMINATION: 'Double knockout',
+    SINGLE_ELIMINATION: 'Single elimination',
+    DOUBLE_ELIMINATION: 'Double elimination',
     ROUND_ROBIN: 'Everyone plays everyone',
     NONE: 'No knockout'
   };
@@ -95,8 +129,8 @@
     ONE_V_ONE: '1v1',
     FREE_FOR_ALL: 'Free-for-All',
     HIGHSCORE: 'Highscore',
-    SINGLE_ELIMINATION: 'Single knockout',
-    DOUBLE_ELIMINATION: 'Double knockout',
+    SINGLE_ELIMINATION: 'Single elimination',
+    DOUBLE_ELIMINATION: 'Double elimination',
     ROUND_ROBIN: 'Everyone plays everyone'
   };
   var SOLO_COUNTS = ['min_players', 'max_players'];
@@ -110,6 +144,7 @@
   var MSG_CHOOSE_TYPE = 'Please choose whether individuals or teams compete.';
   var MSG_CHOOSE_FORMAT = 'Please choose a game format.';
   var MSG_CHOOSE_MODE = 'Please choose an elimination mode.';
+  var MSG_DE_SIZE = 'Double elimination needs at least four contestants.';
   var MSG_BAD_COMBINATION =
     'This combination of game format and elimination mode is not supported.';
   var MSG_MIN_ABOVE_MAX = 'Must be at least "%(other)s" (%(n)s).';
@@ -120,6 +155,10 @@
   var MSG_POINTS_TOO_HIGH = 'Points may be at most %(max)s.';
   var MSG_POINTS_TOO_LOW = 'Points may be at least %(min)s.';
   var MSG_LENGTH = 'At most %(max)d characters – currently %(length)d.';
+  var MSG_WHOLE_NUMBER = 'Whole numbers only.';
+  var MSG_NUMBER_MIN = 'Number must be at least %(min)s.';
+  var MSG_END_AFTER_START = 'The end must be after the start.';
+  var MSG_END_BEFORE_START = 'The end must not be before the start.';
 
   function format(msg, params) {
     params = params || {};
@@ -389,6 +428,70 @@
     }
   }
 
+  // Whether the server keeps the detail for this format and type.
+  function detailApplies(field, values) {
+    if (TEAM_DETAILS.indexOf(field) !== -1) {
+      return values.contestant_type !== 'SOLO';
+    }
+    if (ONE_V_ONE_DETAILS.indexOf(field) !== -1) {
+      return !values.game_format || values.game_format === 'ONE_V_ONE';
+    }
+    if (HIGHSCORE_DETAILS.indexOf(field) !== -1) {
+      return !values.game_format || values.game_format === 'HIGHSCORE';
+    }
+    return true;
+  }
+
+  // `yyyy-mm-ddThh:mm` of a date-time input value; '' when incomplete.
+  function timeKey(raw) {
+    var parts = startParts(raw);
+    return parts
+      ? parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.time
+      : '';
+  }
+
+  function checkDetails(values, limits, add) {
+    Object.keys(DETAIL_NUMBERS).forEach(function (field) {
+      var raw = values[field];
+      if (isBlank(raw) || !detailApplies(field, values)) {
+        return;
+      }
+      var range = DETAIL_NUMBERS[field];
+      var text = String(raw).trim();
+      if (!/^[+-]?\d+$/.test(text)) {
+        add(field, MSG_WHOLE_NUMBER);
+      } else if (parseInt(text, 10) < range[0]) {
+        add(field, MSG_NUMBER_MIN, {min: range[0]});
+      } else if (parseInt(text, 10) > range[1]) {
+        add(field, MSG_AT_MOST, {max: range[1]});
+      }
+    });
+
+    Object.keys(DETAIL_TEXTS).forEach(function (field) {
+      var raw = values[field];
+      var max = limits[DETAIL_TEXTS[field]];
+      if (
+        !isBlank(raw) && detailApplies(field, values) &&
+        charLength(String(raw)) > max
+      ) {
+        add(field, MSG_LENGTH, {max: max, length: charLength(String(raw))});
+      }
+    });
+
+    var start = timeKey(values.start_time);
+    var end = timeKey(values.planned_end);
+    if (start && end && end <= start) {
+      add('planned_end', MSG_END_AFTER_START);
+    }
+    WINDOWS.forEach(function (pair) {
+      var opens = timeKey(values[pair[0]]);
+      var closes = timeKey(values[pair[1]]);
+      if (opens && closes && closes < opens) {
+        add(pair[1], MSG_END_BEFORE_START);
+      }
+    });
+  }
+
   function validate(values, ctx) {
     values = values || {};
     ctx = ctx || {};
@@ -429,6 +532,8 @@
         });
       }
     });
+
+    checkDetails(values, limits, add);
 
     var url = isBlank(values.image_url) ? '' : String(values.image_url).trim();
     if (url !== '' && values.urlMode !== false && !isValidUrl(url)) {
@@ -510,6 +615,16 @@
       );
     }
 
+    var sizeField = contestantType === 'SOLO' ? 'max_players'
+      : contestantType === 'TEAM' ? 'max_teams' : null;
+    if (
+      gameFormat === 'ONE_V_ONE' &&
+      eliminationMode === 'DOUBLE_ELIMINATION' && sizeField &&
+      counts[sizeField] !== null && counts[sizeField] < 4
+    ) {
+      add(sizeField, MSG_DE_SIZE);
+    }
+
     if (gameFormat === 'HIGHSCORE' && !values.score_ordering) {
       add('score_ordering', MSG_CHOOSE_ORDERING);
     }
@@ -540,6 +655,10 @@
         return outOfRange(item, limits.pointValueMax) < 0;
       })) {
         add('point_table', MSG_POINTS_TOO_LOW, {min: -limits.pointValueMax});
+      } else if (points.some(function (item) {
+        return !/^[+-]?\d+$/.test(item);
+      })) {
+        add('point_table', 'Point table must be comma-separated integers.');
       }
 
       var groupMinTooLarge = false;
@@ -672,6 +791,11 @@
         (highscorePlayoffs &&
           values.playoff_elimination_mode === 'DOUBLE_ELIMINATION'),
       oneVOne: values.game_format === 'ONE_V_ONE',
+      // The grand-final reset exists in a double knockout of 1v1 matches.
+      bracketReset: values.game_format === 'ONE_V_ONE' &&
+        (values.elimination_mode === 'DOUBLE_ELIMINATION' ||
+          (on && kind === 'rr' &&
+            values.playoff_elimination_mode === 'DOUBLE_ELIMINATION')),
       playoffNone: kind === null,
       playoffEligible: kind !== null,
       playoffKindRr: kind === 'rr',
@@ -705,56 +829,22 @@
     };
   }
 
-  function skipScoring(values) {
-    return values.game_format === 'ONE_V_ONE';
+  function nextStep(i) {
+    return Math.min(i + 1, LAST_STEP);
   }
 
-  // The Playoffs step only exists for 1v1 round robin and for Highscore.
-  function skipPlayoffs(values) {
-    return playoffKind(values || {}) === null;
+  function prevStep(i) {
+    return Math.max(i - 1, 0);
   }
 
-  function isSkipped(i, values) {
-    return (i === SCORING_STEP && skipScoring(values)) ||
-      (i === PLAYOFF_STEP && skipPlayoffs(values));
+  // The fields whose errors belong to step `i`.
+  function stepFields(i) {
+    return STEP_FIELDS[i];
   }
 
-  function nextStep(i, values) {
-    var next = Math.min(i + 1, LAST_STEP);
-    while (next < LAST_STEP && isSkipped(next, values)) {
-      next += 1;
-    }
-    return next;
-  }
-
-  function prevStep(i, values) {
-    var prev = Math.max(i - 1, 0);
-    while (prev > 0 && isSkipped(prev, values)) {
-      prev -= 1;
-    }
-    return prev;
-  }
-
-  // The fields whose errors belong to step `i` for these values.
-  function stepFields(i, values) {
-    var fields = STEP_FIELDS[i];
-    if ((values || {}).game_format !== 'HIGHSCORE') {
-      return fields;
-    }
-    if (i === PLAYOFF_STEP) {
-      return fields.concat(HIGHSCORE_PLAYOFF_FIELDS);
-    }
-    if (i === SCORING_STEP) {
-      return fields.filter(function (field) {
-        return HIGHSCORE_PLAYOFF_FIELDS.indexOf(field) === -1;
-      });
-    }
-    return fields;
-  }
-
-  function stepOf(field, values) {
+  function stepOf(field) {
     for (var i = 0; i < STEP_FIELDS.length; i++) {
-      if (stepFields(i, values).indexOf(field) !== -1) {
+      if (STEP_FIELDS[i].indexOf(field) !== -1) {
         return i;
       }
     }
@@ -827,9 +917,6 @@
 
   function playoffStepSummary(values) {
     var plan = playoffPlan(values);
-    if (plan.kind === null) {
-      return [{msgid: 'nothing to set'}];
-    }
     if (!plan.enabled) {
       return [{msgid: 'No playoffs'}];
     }
@@ -915,7 +1002,7 @@
           total < 4) {
         segments.push({
           sep: ' · ',
-          msgid: 'double knockout runs as single knockout (fewer than 4)',
+          msgid: 'double elimination runs as single elimination (fewer than 4)',
           params: {}
         });
       }
@@ -991,17 +1078,16 @@
       }
       return [];
     }
-    if (i === PLAYOFF_STEP) {
-      return playoffStepSummary(values);
-    }
-    if (i !== SCORING_STEP) {
+    if (i !== RULES_STEP) {
       return [];
     }
-    if (skipScoring(values)) {
-      return [{msgid: 'Not needed for 1v1'}];
+    if (values.game_format === 'ONE_V_ONE') {
+      return playoffKind(values) === 'rr' ? playoffStepSummary(values) : [];
     }
     if (values.game_format === 'HIGHSCORE') {
-      return [{msgid: 'Score sorting'}];
+      return [{msgid: 'Score sorting'}].concat(
+        values.playoff_enabled ? playoffStepSummary(values) : []
+      );
     }
     if (values.game_format === 'FREE_FOR_ALL') {
       return [{msgid: 'Points, groups'}];
@@ -1028,30 +1114,117 @@
     return errors.concat(summary);
   }
 
-  // `state`: {step, visited: {index: true}, values}; `errors`: field map.
+  // What a blank new form holds where that is not empty.
+  var BLANK_DEFAULTS = {
+    category: 'MAIN', coin_cost: '0', use_bracket_reset: true
+  };
+  var SCOPE_FIELDS = {
+    oneVOne: [
+      'best_of', 'best_of_semifinal', 'best_of_final', 'best_of_third_place',
+      'consolation_round', 'map_veto', 'map_pool', 'side_choice'
+    ],
+    bracketReset: ['use_bracket_reset'],
+    highscore: [
+      'score_ordering', 'result_kind', 'attempts', 'aggregation',
+      'submission_deadline', 'tie_rule', 'screenshot_required',
+      'orga_verification'
+    ],
+    ffa: FFA_FIELDS.concat(['point_table']),
+    ffaDe: ['points_carry_to_losers'],
+    playoffEligible: ['playoff_enabled'],
+    playoffRr: ['playoff_group_count', 'playoff_qualifiers_per_group'],
+    playoffHs: ['playoff_qualifier_count'],
+    playoffOn: ['playoff_elimination_mode', 'playoff_release_mode'],
+    solo: SOLO_COUNTS,
+    team: TEAM_COUNTS.concat(
+      ['max_substitutes', 'individual_signup', 'team_search']
+    )
+  };
+  // Fields the form shows for one tournament mode only.
+  var ONLY_MODE_FIELDS = {
+    best_of_third_place: 'SINGLE_ELIMINATION',
+    consolation_round: 'SINGLE_ELIMINATION'
+  };
+
+  function fieldApplies(field, values) {
+    var scopes = applicableScopes(values);
+    var hidden = Object.keys(SCOPE_FIELDS).some(function (scope) {
+      return !scopes[scope] && SCOPE_FIELDS[scope].indexOf(field) !== -1;
+    });
+    return !hidden && (
+      !hasOwn(ONLY_MODE_FIELDS, field) ||
+      values.elimination_mode === ONLY_MODE_FIELDS[field]
+    );
+  }
+
+  // The fields the form marks as required, for the chosen format.
+  function requiredFields(i, values) {
+    if (i === 0) {
+      return ['name', 'category'];
+    }
+    if (i === 1) {
+      return ['contestant_type', 'game_format', 'elimination_mode'];
+    }
+    if (i !== RULES_STEP) {
+      return [];
+    }
+    return [
+      'score_ordering', 'point_table', 'group_size_max',
+      'playoff_group_count', 'playoff_qualifiers_per_group',
+      'playoff_qualifier_count', 'playoff_elimination_mode',
+      'playoff_release_mode'
+    ].filter(function (field) {
+      return fieldApplies(field, values);
+    });
+  }
+
+  function isEntered(value) {
+    return value !== false && !isBlank(value);
+  }
+
+  function differsFromBlank(field, value) {
+    if (field === 'use_bracket_reset') {
+      return value === false;
+    }
+    return isEntered(value) && !(
+      hasOwn(BLANK_DEFAULTS, field) &&
+      comparable(value) === comparable(BLANK_DEFAULTS[field])
+    );
+  }
+
+  // A step with required fields is filled when all of them are set; any
+  // other step when one entry differs from a blank new form.
+  function stepFilled(i, values) {
+    values = values || {};
+    var required = requiredFields(i, values);
+    if (required.length) {
+      return required.every(function (field) {
+        return isEntered(values[field]);
+      });
+    }
+    return stepFields(i).some(function (field) {
+      return fieldApplies(field, values) &&
+        differsFromBlank(field, values[field]);
+    });
+  }
+
+  // `state`: {step, visited: {index: true}, stored, values}; `errors`:
+  // field map. `stored` marks a form that opened with saved values.
   function stepStatus(i, state, errors) {
     var visited = state.visited || {};
     errors = errors || {};
     if (i === state.step) {
       return 'cur';
     }
-    var values = state.values || {};
-    if (i === SCORING_STEP && skipScoring(values) && visited[2]) {
-      return 'skip';
+    var hasError = stepFields(i).some(function (field) {
+      return hasOwn(errors, field);
+    });
+    if (hasError) {
+      return visited[i] ? 'err' : 'todo';
     }
-    if (
-      i === PLAYOFF_STEP && skipPlayoffs(values) &&
-      (visited[SCORING_STEP] || (skipScoring(values) && visited[2]))
-    ) {
-      return 'skip';
-    }
-    if (visited[i]) {
-      var hasError = stepFields(i, values).some(function (field) {
-        return Object.prototype.hasOwnProperty.call(errors, field);
-      });
-      return hasError ? 'err' : 'done';
-    }
-    return 'todo';
+    var done = i !== LAST_STEP && (visited[i] || state.stored) &&
+      stepFilled(i, state.values);
+    return done ? 'done' : 'todo';
   }
 
   function copy(values) {
@@ -1376,6 +1549,16 @@
       if (!unchanged[field] || !hasOwn(kept, field)) {
         return;
       }
+      // A changed mode makes an unchanged maximum too small again.
+      if (
+        kept[field].msgid === MSG_DE_SIZE &&
+        ['game_format', 'elimination_mode'].some(function (name) {
+          return hasOwn(stored, name) &&
+            !sameAsStored(name, values[name], stored[name]);
+        })
+      ) {
+        return;
+      }
       var minField = minOf[field];
       var cross = minField !== undefined && !unchanged[minField]
         ? minAboveMax(values, minField, field)
@@ -1389,15 +1572,202 @@
     return kept;
   }
 
+  // Minutes between UTC and the zone at an instant.
+  function offsetMinutes(instant, timeZone) {
+    var parts = {};
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone, hourCycle: 'h23', year: 'numeric',
+      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+    }).formatToParts(new Date(instant)).forEach(function (part) {
+      parts[part.type] = part.value;
+    });
+    var local = Date.UTC(
+      +parts.year, +parts.month - 1, +parts.day,
+      +parts.hour, +parts.minute
+    );
+    return Math.round((local - instant) / 60000);
+  }
+
+  function zoneAbbreviation(instant, timeZone, locale) {
+    var found = '';
+    [locale, 'en-GB'].some(function (tag) {
+      new Intl.DateTimeFormat(tag || undefined, {
+        timeZone: timeZone, timeZoneName: 'short'
+      }).formatToParts(new Date(instant)).forEach(function (part) {
+        if (part.type === 'timeZoneName' && !/^(GMT|UTC)/.test(part.value)) {
+          found = part.value;
+        }
+      });
+      return found !== '';
+    });
+    return found;
+  }
+
+  // "MEZ, UTC+1": what applies in the zone at the local date and time.
+  function zoneDetail(raw, timeZone, locale) {
+    var parts = startParts(raw);
+    if (!parts || !timeZone) {
+      return '';
+    }
+    var time = parts.time.split(':');
+    var wall = Date.UTC(
+      +parts.year, +parts.month - 1, +parts.day, +time[0], +time[1]
+    );
+    try {
+      var guess = offsetMinutes(wall, timeZone);
+      var instant = wall - guess * 60000;
+      var minutes = offsetMinutes(instant, timeZone);
+      var abs = Math.abs(minutes);
+      var offset = 'UTC' + (minutes < 0 ? '-' : '+') + Math.floor(abs / 60) +
+        (abs % 60 ? ':' + ('0' + abs % 60).slice(-2) : '');
+      var name = zoneAbbreviation(instant, timeZone, locale);
+      return name ? name + ', ' + offset : offset;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function sameEntries(left, right) {
+    var keys = Object.keys(left).concat(Object.keys(right));
+    return keys.every(function (key) {
+      return left[key] === right[key];
+    });
+  }
+
+  // Whether the local date of an input value is none of the party days.
+  // `days`: first and last day as `yyyy-mm-dd`.
+  function isOutsideDays(raw, days) {
+    var parts = startParts(raw);
+    if (!parts || !days) {
+      return false;
+    }
+    var date = parts.year + '-' + parts.month + '-' + parts.day;
+    return date < days[0] || date > days[1];
+  }
+
+  // The earlier values of the fields that a change has touched.
+  function changedValues(before, after) {
+    var result = {};
+    Object.keys(before).forEach(function (key) {
+      if (before[key] !== after[key]) {
+        result[key] = before[key];
+      }
+    });
+    return result;
+  }
+
+  var SUMMARY_TEXTS = {
+    checkin_closes_at: 'Check-in ends before it starts.',
+    coin_cost: 'Enter coin cost from 0 to 10,000.',
+    min_players_in_team: 'Check the team size and the minimum line-up.',
+    max_players_in_team: 'Check the team size and the minimum line-up.',
+    group_size_min: 'Check the lobby size and the advancement.',
+    group_size_max: 'Check the lobby size and the advancement.',
+    advancement_count: 'Check the lobby size and the advancement.',
+    playoff_qualifier_count: 'Check the number of qualifiers.',
+    playoff_group_count: 'Groups and qualification do not fit the limit.',
+    playoff_qualifiers_per_group:
+      'Groups and qualification do not fit the limit.',
+    match_minutes: 'Match time and parallel matches must be positive.',
+    parallel_matches: 'Match time and parallel matches must be positive.'
+  };
+
+  // The short text of the design for an error; null keeps the field's own.
+  function summaryText(field, error, templateMode) {
+    if (field === 'name' && error.msgid === 'Please enter a name.') {
+      return templateMode
+        ? 'The template name is missing.'
+        : 'The tournament name is missing.';
+    }
+    if (
+      (field === 'max_players' || field === 'max_teams') &&
+      error.msgid === MSG_MIN_ABOVE_MAX
+    ) {
+      return 'The participation limit is too low.';
+    }
+    if (field === 'checkin_closes_at' && error.msgid !== MSG_END_BEFORE_START) {
+      return null;
+    }
+    return hasOwn(SUMMARY_TEXTS, field) ? SUMMARY_TEXTS[field] : null;
+  }
+
+  // The errors the side summary lists. A missing entry counts only on a
+  // step that was opened or holds saved values; a wrong one always.
+  function summaryErrors(errors, values, ctx) {
+    var list = [];
+    var opened = ctx.opened || {};
+    Object.keys(errors).forEach(function (field) {
+      var step = stepOf(field);
+      if (
+        step === -1 ||
+        (!ctx.stored && !opened[step] && !isEntered(values[field]))
+      ) {
+        return;
+      }
+      list.push({
+        field: field,
+        step: step,
+        msgid: summaryText(field, errors[field], ctx.templateMode)
+      });
+    });
+    return list.sort(function (a, b) {
+      return a.step - b.step ||
+        STEP_FIELDS[a.step].indexOf(a.field) -
+        STEP_FIELDS[b.step].indexOf(b.field);
+    });
+  }
+
+  // The format as the design writes it: "5v5 · Single elimination".
+  function formatParts(values) {
+    var format = values.game_format;
+    var mode = values.elimination_mode;
+    var size = values.contestant_type === 'TEAM'
+      ? wholeNumber(values.max_players_in_team) : null;
+    var team = size ? size + 'v' + size : null;
+    if (format === 'ONE_V_ONE') {
+      if (!hasOwn(MODE_LABELS, mode) || mode === 'NONE') {
+        return [];
+      }
+      var lead = team ||
+        (values.contestant_type === 'TEAM' ? null : '1v1');
+      return (lead ? [{text: lead}] : [])
+        .concat([{msgid: MODE_LABELS[mode]}]);
+    }
+    if (format === 'FREE_FOR_ALL') {
+      return [{text: team || 'FFA'}, {msgid: 'Free-for-All'}];
+    }
+    if (format === 'HIGHSCORE') {
+      var who = team ? {text: team} : {msgid: 'Solo'};
+      return (team || values.contestant_type === 'SOLO' ? [who] : [])
+        .concat([{msgid: 'Highscore'}]);
+    }
+    return [];
+  }
+
+  function seedingActionMsgid(method, locked) {
+    return method === 'MANUAL' && !locked
+      ? 'Edit seeding list'
+      : 'View seeding list';
+  }
+
   return {
     STEP_FIELDS: STEP_FIELDS,
+    BLANK_DEFAULTS: BLANK_DEFAULTS,
+    fieldApplies: fieldApplies,
+    stepFilled: stepFilled,
+    zoneDetail: zoneDetail,
+    isOutsideDays: isOutsideDays,
+    sameEntries: sameEntries,
+    changedValues: changedValues,
+    summaryErrors: summaryErrors,
+    formatParts: formatParts,
+    seedingActionMsgid: seedingActionMsgid,
+    DETAIL_NUMBERS: DETAIL_NUMBERS,
     format: format,
     validate: validate,
     ffaCutMissing: ffaCutMissing,
     applicableScopes: applicableScopes,
     modeArea: modeArea,
-    skipScoring: skipScoring,
-    skipPlayoffs: skipPlayoffs,
     playoffKind: playoffKind,
     nextStep: nextStep,
     prevStep: prevStep,

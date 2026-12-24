@@ -1,0 +1,4 @@
+{#- One outline icon of the module sprite, decorative only. -#}
+{% macro lt_icon(name) -%}
+<svg class="icon lt-icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='style/lan_tournament_icons.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}

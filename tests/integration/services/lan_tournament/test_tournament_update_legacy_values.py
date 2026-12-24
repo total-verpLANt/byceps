@@ -26,6 +26,8 @@ from byceps.services.party.models import PartyID
 
 from tests.helpers import log_in_user
 
+from .edit_form_helpers import opened_fingerprint
+
 
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
 
@@ -130,7 +132,12 @@ def _ffa_form(name, table, **extra) -> dict:
 
 
 def _post(client, tournament_id, data):
-    return client.post(f'{BASE_URL}/tournaments/{tournament_id}', data=data)
+    """Post the edit form of a page opened just now."""
+    opened = opened_fingerprint(tournament_id)
+    return client.post(
+        f'{BASE_URL}/tournaments/{tournament_id}',
+        data={**data, 'settings_fingerprint': opened},
+    )
 
 
 def test_locked_legacy_zero_minimum_accepts_description(client, party):

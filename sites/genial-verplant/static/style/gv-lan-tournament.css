@@ -284,7 +284,7 @@ body.gv-tour .gv-band .gv-band-title {
 
 /* band, tabs and state line already show these */
 .gv-tour .gv-copy .breadcrumbs,
-.gv-tour .gv-copy .ov-stamp,
+.gv-tour .gv-copy .ov-head .ov-stamp,
 .gv-tour .gv-copy .ov-title .title,
 .gv-tour .gv-copy header.head:not(:has(.gv-page-title)) {
   display: none;
@@ -1018,4 +1018,45 @@ body.gv-tour .gv-band .gv-band-title {
     flex: 1 0 100%;
     margin: 0;
   }
+}
+
+
+/* further tournament details, inside the facts panel */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel .lt-details {
+  margin: 20px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-details > .ov-label {
+  color: var(--gv-ink);
+  font-family: var(--gv-heading);
+  font-size: 19px;
+  letter-spacing: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-details__list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-details__list dt {
+  color: var(--gv-sub);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-details__list dd {
+  margin-top: 5px;
+  font-size: 15px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel p.lt-details__note {
+  margin: 0;
+  font-size: 13px;
 }

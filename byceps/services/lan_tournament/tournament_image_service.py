@@ -210,7 +210,10 @@ def delete_staged_image(
 def find_attachable_image(
     image_id: TournamentImageID, party: Party
 ) -> TournamentImage | None:
-    """Return the image if the party's brand may use it."""
+    """Return the image if the party's brand may use it.
+
+    Templates are shared by all brands, and so are their images.
+    """
     image = tournament_image_repository.find_image(image_id)
     if image is None:
         return None
@@ -219,7 +222,9 @@ def find_attachable_image(
         return image
 
     image_party = party_service.find_party(image.party_id)
-    if image_party is None or image_party.brand_id != party.brand_id:
+    if (
+        image_party is None or image_party.brand_id != party.brand_id
+    ) and not tournament_image_repository.is_image_in_template(image_id):
         return None
 
     return image

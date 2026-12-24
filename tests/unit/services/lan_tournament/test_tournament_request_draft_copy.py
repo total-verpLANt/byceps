@@ -108,7 +108,6 @@ _COPY_ROWS = [
     ('service',    'Special rules must not contain control characters.', 'Sonderregeln dürfen keine Steuerzeichen enthalten.'),
     ('service',    'Notes must not exceed 2000 characters.', 'Notizen an die Orga dürfen 2000 Zeichen nicht überschreiten.'),
     ('service',    'Notes must not contain control characters.', 'Notizen an die Orga dürfen keine Steuerzeichen enthalten.'),
-    ('create',     'Preferred end (not a field here):', 'Gewünschtes Ende (hier kein Feld):'),
     ('site/admin', 'Submitted', 'Eingereicht'),
     ('site',       'History', 'Verlauf'),
     ('site/admin', 'Limit', 'Limit'),

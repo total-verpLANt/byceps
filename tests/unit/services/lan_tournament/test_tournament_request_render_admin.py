@@ -1878,7 +1878,7 @@ def test_create_form_renders_provenance_banner_and_request_backlink(
     assert 'notification color-info' in banner_out
     assert 'Prefilled from request #0142 by Oma_Gerda.' in banner_out
     assert 'Team size: 2, limit: 12.' in banner_out
-    assert 'Preferred end (not a field here):' in banner_out
+    assert 'Preferred end: ' in banner_out
     assert '2026-10-03' in banner_out
     assert '20:00' in banner_out
     assert 'Still missing' not in banner_out
@@ -1901,17 +1901,15 @@ def test_create_form_renders_provenance_banner_and_request_backlink(
 
 
 def test_create_form_renders_without_source_request(create_form_banner_env):
-    """A plain create (no request behind it) shows the ordinary
-    Tournaments back link and no provenance banner at all."""
+    """A plain create (no request behind it) shows neither a link above
+    the heading nor a provenance banner."""
     party = SimpleNamespace(id='p1')
 
     backlink_out = _render_create_form_backlink(
         create_form_banner_env, party=party, source_request=None
     )
 
-    assert 'href=".index"' in backlink_out
-    assert 'Tournaments' in backlink_out
-    assert 'Tournament request' not in backlink_out
+    assert backlink_out.strip() == ''
 
     banner_out = _render_create_form_banner(
         create_form_banner_env,

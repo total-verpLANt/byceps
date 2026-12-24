@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, UTC
 import re
 import uuid
@@ -15,6 +15,7 @@ from flask_babel import (
     format_date,
     format_time,
     gettext,
+    ngettext,
     to_user_timezone,
     to_utc,
 )
@@ -26,6 +27,7 @@ from byceps.services.lan_tournament import (
     tournament_dashboard_coordination_service,
     tournament_dashboard_service,
     tournament_dashboard_settings_service,
+    tournament_details_domain_service,
     tournament_domain_service,
     tournament_match_service,
     tournament_orga_service,
@@ -153,6 +155,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     start_gate,
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
+    substitution_approval_refusal,
     seeding_board_payload,
     leaderboard_submission_times,
     seeding_error_status,
@@ -160,6 +163,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     serialize_bracket_json,
     serialize_qualification,
     wants_json,
+    waitlist_skip_text,
 )
 from byceps.services.lan_tournament.tournament_dashboard_coordination_service import (
     DASHBOARD_ACK_COMMENT_INVALID_ERROR,
@@ -496,6 +500,7 @@ class _OrgaWaitlistRow:
     entry: WaitlistEntry
     name: str
     joined: str
+    skipped: str | None
 
 
 def _get_orga_waitlist_panel(queue) -> list[_OrgaWaitlistRow] | None:
@@ -517,6 +522,7 @@ def _get_orga_waitlist_panel(queue) -> list[_OrgaWaitlistRow] | None:
                     f'{format_date(entry.created_at)}, '
                     f'{format_time(entry.created_at, "short")}'
                 ),
+                skipped=waitlist_skip_text(entry),
             )
         )
     return rows
@@ -546,6 +552,7 @@ class _SubstitutionRow:
     note: str | None
     reason: str | None
     can_cancel: bool
+    short_coins: bool = False
 
 
 @dataclass(frozen=True)
@@ -800,18 +807,29 @@ def _get_orga_substitution_panel(
     awaiting_candidate = sum(
         1 for s in open_rows if s.status == SubstitutionStatus.REQUESTED
     )
+    short = tournament_coin_service.get_short_balances(
+        tournament, [s.candidate_user_id for s in open_rows]
+    )
+
     return _OrgaSubstitutionPanel(
         summary=gettext(
             '%(candidate)s awaiting the candidate, %(review)s awaiting review',
             candidate=awaiting_candidate,
             review=len(open_rows) - awaiting_candidate,
         ),
-        rows=_substitution_rows(
-            substitutions,
-            {team.id: team.name for team in teams},
-            names,
-            all_notes=True,
-        ),
+        rows=[
+            replace(
+                row,
+                short_coins=row.substitution.status in _SUBSTITUTION_OPEN
+                and row.substitution.candidate_user_id in short,
+            )
+            for row in _substitution_rows(
+                substitutions,
+                {team.id: team.name for team in teams},
+                names,
+                all_notes=True,
+            )
+        ],
         insert_groups=insert_groups,
         running=running,
     )
@@ -888,6 +906,23 @@ def _orga_coin_error(error_message: str) -> str:
     ):
         return tournament_coin_service.COIN_OVERBOOK_ADMIN_REQUIRED_ERROR
     return error_message
+
+
+def _translate_public_details(tournament) -> list[dict]:
+    return [
+        {
+            'label': gettext(entry.label),
+            'value': (
+                gettext(entry.value)
+                if entry.kind in ('flag', 'choice')
+                else entry.value
+            ),
+            'kind': entry.kind,
+        }
+        for entry in tournament_details_domain_service.build_public_details(
+            tournament
+        )
+    ]
 
 
 @blueprint.get('/<tournament_id>')
@@ -1055,6 +1090,8 @@ def view(tournament_id):
         'coins_enabled': coins_enabled,
         'coin_balance': coin_balance,
         'coin_join_blocked': coin_join_blocked,
+        'coin_short': coin_balance is not None
+        and tournament_coin_service.lacks_free_coins(tournament, coin_balance),
         'users_by_id': users_by_id,
         'seats_by_user_id': seats_by_user_id,
         'seat_links_by_user_id': seat_links_by_user_id,
@@ -1094,6 +1131,7 @@ def view(tournament_id):
         ),
         'orgas': orgas,
         'orga_seats_by_user_id': orga_seats_by_user_id,
+        'public_details': _translate_public_details(tournament),
         'final_match_id': _final_match_id(tournament),
         'ffa_phase': ffa_phase(tournament),
         'elimination_mode_label': (
@@ -1343,6 +1381,11 @@ def teams(tournament_id):
         'teams': teams,
         'member_counts': member_counts,
         'own_team_id': own_team_id,
+        'can_create_team': g.user.authenticated
+        and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
+        and tournament_team_service.check_team_creation(
+            tournament, g.user.id
+        ).is_ok(),
         'active_tab': 'teams',
     }
 
@@ -1358,6 +1401,11 @@ def create_team_form(tournament_id, erroneous_form=None):
 
     if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
         flash_error(gettext('Registration is not open.'))
+        return redirect_to('.view', tournament_id=tournament.id)
+
+    check = tournament_team_service.check_team_creation(tournament, g.user.id)
+    if check.is_err():
+        flash_error(gettext(check.unwrap_err()))
         return redirect_to('.view', tournament_id=tournament.id)
 
     form = erroneous_form if erroneous_form else SiteTeamCreateForm()
@@ -1412,7 +1460,14 @@ def create_team(tournament_id):
                     error=gettext(error_message),
                 )
             )
-            return redirect_to('.create_team_form', tournament_id=tournament.id)
+            # The form would refuse an ineligible user with a second flash.
+            eligible = tournament_team_service.check_team_creation(
+                tournament, g.user.id
+            ).is_ok()
+            return redirect_to(
+                '.create_team_form' if eligible else '.view',
+                tournament_id=tournament.id,
+            )
 
 
 @blueprint.get('/teams/<team_id>')
@@ -3468,8 +3523,10 @@ def orga_qualification_release(tournament_id):
             tournament.id, expected_version=version, initiator_id=g.user.id
         )
     if result.is_ok():
-        message = gettext(
+        message = ngettext(
+            'Playoffs released with %(count)d match.',
             'Playoffs released with %(count)d matches.',
+            result.unwrap(),
             count=result.unwrap(),
         )
     else:
@@ -3734,9 +3791,8 @@ def orga_approve_substitution(tournament_id, substitution_id):
             flash_success(gettext('The substitution has been approved.'))
         case Err(error_message):
             flash_error(
-                gettext(
-                    'Could not approve the substitution: %(error)s',
-                    error=gettext(error_message),
+                substitution_approval_refusal(
+                    tournament.id, substitution_uuid, error_message
                 )
             )
 

@@ -57,7 +57,7 @@ test('each category sorts alone and sends every ID including drafts', async () =
   assert.equal(h.instances.length, 4);
   for (const instance of h.instances) {
     assert.equal(instance.options.group, undefined);
-    assert.equal(instance.options.draggable, 'tr[data-tournament-id]');
+    assert.equal(instance.options.draggable, '[data-tournament-id]');
   }
   h.groups[0].ids.reverse();
   h.instances[0].options.onEnd();

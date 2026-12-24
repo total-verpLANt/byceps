@@ -1,0 +1,474 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const {readFileSync} = require('node:fs');
+const vm = require('node:vm');
+
+const List = require('../../byceps/static/behavior/lan_tournament_admin_list.js');
+
+function row(position, name, status, start, utilisation) {
+  return {position, name, status, start, utilisation};
+}
+
+const ROWS = [
+  row(0, 'Trackmania', 'ONGOING', '2026-10-10T16:00:00Z', '0.5625'),
+  row(1, 'blobby Volley', 'COMPLETED', '', '0.7500'),
+  row(2, 'Counter-Strike 2', 'ONGOING', '2026-10-09T14:00:00Z', ''),
+  row(3, 'Anno 10', 'DRAFT', '2026-10-10T11:00:00Z', '1.0000'),
+  row(4, 'Anno 9', 'DRAFT', '2026-10-10T11:00:00Z', '0.0000'),
+];
+
+const positions = (rows) => rows.map((r) => r.position);
+const found = (query) => positions(ROWS.filter((r) => List.matches(r, query)));
+
+test('filters by text, ignoring case and outer spaces', () => {
+  assert.deepStrictEqual(found({text: '  BLOB ', status: ''}), [1]);
+  assert.deepStrictEqual(found({text: 'anno', status: ''}), [3, 4]);
+  assert.deepStrictEqual(found({text: 'quake', status: ''}), []);
+});
+
+test('filters by status, combined with text', () => {
+  assert.deepStrictEqual(found({text: '', status: 'ONGOING'}), [0, 2]);
+  assert.deepStrictEqual(found({text: 'track', status: 'ONGOING'}), [0]);
+  assert.deepStrictEqual(found({text: 'track', status: 'DRAFT'}), []);
+});
+
+test('sorts by start time, ties by position, no start last', () => {
+  assert.deepStrictEqual(
+    positions(List.sortRows(ROWS, 'start')), [2, 3, 4, 0, 1]);
+});
+
+test('sorts by name, reading numbers as numbers', () => {
+  assert.deepStrictEqual(
+    positions(List.sortRows(ROWS, 'name')), [4, 3, 1, 2, 0]);
+});
+
+test('sorts by utilisation, fullest first, unlimited last', () => {
+  assert.deepStrictEqual(
+    positions(List.sortRows(ROWS, 'utilisation')), [3, 1, 0, 4, 2]);
+});
+
+test('standard order restores the complete stored order', () => {
+  const shuffled = List.sortRows(ROWS, 'name');
+
+  assert.deepStrictEqual(
+    positions(List.sortRows(shuffled, 'standard')), [0, 1, 2, 3, 4]);
+});
+
+test('sorting and filtering leave the given rows alone', () => {
+  const rows = ROWS.slice();
+  List.sortRows(rows, 'name');
+
+  assert.deepStrictEqual(positions(rows), [0, 1, 2, 3, 4]);
+});
+
+test('dragging works for the unfiltered standard order only', () => {
+  const plain = {order: 'standard', text: '', status: '', category: ''};
+
+  assert.strictEqual(List.isDragAllowed(plain), true);
+  assert.strictEqual(List.isDragAllowed({...plain, text: '  '}), true);
+  for (const change of [
+    {order: 'start'},
+    {order: 'name'},
+    {order: 'utilisation'},
+    {text: 'a'},
+    {status: 'DRAFT'},
+    {category: 'MAIN'},
+  ]) {
+    assert.strictEqual(
+      List.isDragAllowed({...plain, ...change}), false,
+      JSON.stringify(change));
+  }
+});
+
+test('writes the count line', () => {
+  assert.strictEqual(
+    List.countText('{shown} von {total} Turnieren', 4, 8),
+    '4 von 8 Turnieren');
+});
+
+test('the drag script stands still while the list is locked', () => {
+  let locked = false;
+  let options = null;
+  const context = {
+    document: {
+      querySelectorAll: () => [{}],
+      querySelector: (selector) => selector === '[data-list-root]'
+        ? {hasAttribute: () => locked}
+        : {getAttribute: () => '/sort'},
+    },
+    Sortable: {create: (group, given) => { options = given; }},
+  };
+  vm.runInNewContext(
+    readFileSync('byceps/static/behavior/lan_tournament_sort.js', 'utf8'),
+    context);
+
+  assert.strictEqual(options.filter(), false);
+  locked = true;
+  assert.strictEqual(options.filter(), true);
+  assert.strictEqual(
+    options.onMove({related: {hasAttribute: () => false}}), false);
+});
+
+// The page as far as `init()` and the drag script need it.
+function fakeListPage(names) {
+  const posted = [];
+  const listeners = {};
+  let drag = null;
+  const node = (attributes = {}) => ({
+    attributes,
+    hidden: false,
+    getAttribute(name) {
+      return name in this.attributes ? this.attributes[name] : null;
+    },
+    hasAttribute(name) { return name in this.attributes; },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    removeAttribute(name) { delete this.attributes[name]; },
+    toggleAttribute(name, on) {
+      if (on) { this.attributes[name] = ''; } else { delete this.attributes[name]; }
+    },
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    classList: {toggle() {}},
+  });
+  const body = node();
+  body.rows = names.map((name, index) => {
+    const element = node({
+      'data-tournament-id': name, 'data-name': name, 'data-position': index,
+    });
+    element.parentNode = body;
+    return element;
+  });
+  body.appendChild = (element) => {
+    body.rows.splice(body.rows.indexOf(element), 1);
+    body.rows.push(element);
+  };
+  body.querySelectorAll = () => body.rows.slice();
+
+  const control = (value) => Object.assign(node(), {
+    value,
+    addEventListener(type, listener) { listeners[this.key] = listener; },
+  });
+  const search = Object.assign(control(''), {key: 'search'});
+  const parts = {
+    '[data-list-pane]': node(),
+    '[data-list-controls]': node(),
+    '[data-list-search]': search,
+    '[data-list-status]': Object.assign(control(''), {key: 'status'}),
+    '[data-list-sort]': Object.assign(control('standard'), {key: 'sort'}),
+    '[data-list-foot]': node({'data-template': '{shown}/{total}'}),
+    '[data-list-no-match]': node(),
+  };
+  const root = node({'data-list-category': ''});
+  root.querySelector = (selector) =>
+    selector === '.lt-admin-list__row--selected'
+      ? body.rows.find((r) => r.attributes['data-name'] === names[0])
+      : parts[selector] || null;
+  root.querySelectorAll = (selector) =>
+    selector === 'tbody[data-tournament-group]' ? [body] : body.rows.slice();
+  const page = node();
+  page.querySelector = (selector) =>
+    selector === '[data-list-root]' ? root : null;
+
+  const context = {
+    module: {exports: {}},
+    document: {
+      querySelector: (selector) => ({
+        '.lt-admin-list': page,
+        '[data-list-root]': root,
+        'script[data-sort-url]': node({'data-sort-url': '/sort'}),
+      })[selector] || null,
+      querySelectorAll: () => [body],
+    },
+    window: {addEventListener() {}},
+    Sortable: {create: (group, options) => { drag = options; return {option() {}}; }},
+    fetch: (url, options) => {
+      posted.push(JSON.parse(options.body).tournament_ids);
+      return Promise.resolve({ok: true});
+    },
+  };
+  for (const script of ['admin_list', 'sort']) {
+    context.module = script === 'admin_list' ? {exports: {}} : undefined;
+    vm.runInNewContext(
+      readFileSync(`byceps/static/behavior/lan_tournament_${script}.js`, 'utf8'),
+      context);
+    if (script === 'admin_list') {
+      context.module.exports.init();
+    }
+  }
+
+  return {
+    posted,
+    order: () => body.rows.map((r) => r.attributes['data-name']),
+    search(text) {
+      search.value = text;
+      listeners.search();
+    },
+    dragBelow(name, target) {
+      const moved = body.rows.find((r) => r.attributes['data-name'] === name);
+      body.rows.splice(body.rows.indexOf(moved), 1);
+      const at = body.rows.findIndex(
+        (r) => r.attributes['data-name'] === target);
+      body.rows.splice(at + 1, 0, moved);
+      drag.onEnd();
+    },
+  };
+}
+
+test('a dragged order survives a search and a second drag', () => {
+  const list = fakeListPage(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo']);
+
+  list.dragBelow('Alpha', 'Charlie');
+  list.search('a');
+  list.search('');
+
+  assert.deepStrictEqual(
+    list.order(), ['Bravo', 'Charlie', 'Alpha', 'Delta', 'Echo']);
+
+  list.dragBelow('Delta', 'Echo');
+
+  assert.deepStrictEqual(
+    list.posted.at(-1), ['Bravo', 'Charlie', 'Alpha', 'Echo', 'Delta']);
+});
+
+// A page with one button that opens the import dialog, as far as `init()`.
+function fakeDialogPage() {
+  const listeners = {};
+  const focused = [];
+  const submitted = [];
+  const frames = [];
+  const element = (parts = {}) => Object.assign({
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+  }, parts);
+
+  const file = element({
+    value: 'old.json',
+    hasAttribute: (name) => name === 'data-list-import-file',
+  });
+  file.form = {submit: () => submitted.push(file.value)};
+  const close = element({focus: () => focused.push('close')});
+  const dialog = element({
+    showModal() {},
+    querySelector: (selector) => ({
+      '.lt-admin-list__close': close,
+      '[data-list-import-file]': file,
+    })[selector] || null,
+  });
+  const opener = element({
+    getAttribute: (name) => name === 'data-list-open' ? 'import' : null,
+  });
+  opener.closest = (selector) =>
+    selector === '[data-list-open], [data-list-duplicate]' ? opener : null;
+  const page = element({
+    addEventListener(type, listener) {
+      listeners[type] = listeners[type] || [];
+      listeners[type].push(listener);
+    },
+    querySelector: (selector) =>
+      selector === '[data-list-box="import"]' ? dialog : null,
+  });
+  const context = {
+    module: {exports: {}},
+    document: {querySelector: () => page},
+    requestAnimationFrame: (callback) => frames.push(callback),
+    setTimeout,
+  };
+  vm.runInNewContext(
+    readFileSync('byceps/static/behavior/lan_tournament_admin_list.js', 'utf8'),
+    context);
+  context.module.exports.init();
+
+  const fire = (type, event) => listeners[type].forEach((l) => l(event));
+  return {
+    file,
+    focused,
+    submitted,
+    open(modifiers = {}) {
+      let prevented = false;
+      fire('click', Object.assign({
+        button: 0, target: opener,
+        preventDefault() { prevented = true; },
+      }, modifiers));
+      frames.splice(0).forEach((frame) => frame());
+      return prevented;
+    },
+    choose(name) {
+      file.value = name;
+      fire('change', {target: file});
+    },
+  };
+}
+
+test('a dialog opens with the focus on its close button', () => {
+  const page = fakeDialogPage();
+
+  assert.strictEqual(page.open(), true);
+  assert.deepStrictEqual(page.focused, ['close']);
+  assert.strictEqual(page.file.value, '');
+});
+
+test('a modified click keeps the link of the import page', () => {
+  const page = fakeDialogPage();
+
+  assert.strictEqual(page.open({ctrlKey: true}), false);
+  assert.deepStrictEqual(page.focused, []);
+});
+
+test('a chosen file is sent at once, an emptied field is not', () => {
+  const page = fakeDialogPage();
+
+  page.choose('');
+  page.choose('cup.json');
+
+  assert.deepStrictEqual(page.submitted, ['cup.json']);
+});
+
+// The pane link and the participation dialog, as far as `init()`.
+function fakeParticipationPage({status = 200, answer = 'T1'} = {}) {
+  const listeners = {};
+  const calls = {fetched: [], shown: 0, assigned: [], focused: [], slot: null};
+  const frames = [];
+  const element = (parts = {}) => Object.assign({
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+  }, parts);
+
+  const link = element({
+    href: '/participants',
+    getAttribute: (name) => ({
+      'data-list-participation': 'T1',
+      'data-fragment-url': '/participation',
+    })[name] || null,
+  });
+  link.closest = (selector) =>
+    selector === '[data-list-participation]' ? link : null;
+  const slot = element({replaceChildren: (node) => { calls.slot = node; }});
+  const close = element({focus: () => calls.focused.push('close')});
+  const dialog = element({
+    open: false,
+    showModal() { calls.shown++; },
+    querySelector: (selector) => ({
+      '[data-list-participation-slot]': slot,
+      '[data-list-participation-messages]': element(),
+      '.lt-admin-list__close': close,
+    })[selector] || null,
+  });
+  const page = element({
+    addEventListener(type, listener) {
+      listeners[type] = listeners[type] || [];
+      listeners[type].push(listener);
+    },
+    querySelector: (selector) =>
+      selector === '[data-list-participation-dialog]' ? dialog : null,
+  });
+  const body = element({getAttribute: () => answer});
+  const context = {
+    module: {exports: {}},
+    document: {querySelector: () => page, importNode: (node) => node},
+    window: {location: {assign: (href) => calls.assigned.push(href)}},
+    fetch: (url) => {
+      calls.fetched.push(url);
+      return Promise.resolve({
+        ok: status === 200, status, text: () => Promise.resolve(''),
+      });
+    },
+    DOMParser: class {
+      parseFromString() {
+        return {querySelector: () => answer === null ? null : body};
+      }
+    },
+    requestAnimationFrame: (callback) => frames.push(callback),
+    setTimeout,
+  };
+  vm.runInNewContext(
+    readFileSync('byceps/static/behavior/lan_tournament_admin_list.js', 'utf8'),
+    context);
+  context.module.exports.init();
+
+  return {
+    calls,
+    body,
+    async click(modifiers = {}) {
+      let prevented = false;
+      listeners.click.forEach((listener) => listener(Object.assign({
+        button: 0, target: link,
+        preventDefault() { prevented = true; },
+      }, modifiers)));
+      await new Promise((resolve) => setImmediate(resolve));
+      frames.splice(0).forEach((frame) => frame());
+      return prevented;
+    },
+  };
+}
+
+test('the participation link opens the fetched dialog', async () => {
+  const page = fakeParticipationPage();
+
+  assert.strictEqual(await page.click(), true);
+  assert.deepStrictEqual(page.calls.fetched, ['/participation']);
+  assert.strictEqual(page.calls.slot, page.body);
+  assert.strictEqual(page.calls.shown, 1);
+  assert.deepStrictEqual(page.calls.focused, ['close']);
+  assert.deepStrictEqual(page.calls.assigned, []);
+});
+
+test('a failed participation load goes to the participants page', async () => {
+  for (const options of [{status: 500}, {answer: null}, {answer: 'T2'}]) {
+    const page = fakeParticipationPage(options);
+
+    await page.click();
+
+    assert.deepStrictEqual(
+      page.calls.assigned, ['/participants'], JSON.stringify(options));
+    assert.strictEqual(page.calls.shown, 0);
+  }
+});
+
+test('a modified click keeps the participants link', async () => {
+  for (const modifiers of [
+    {ctrlKey: true}, {metaKey: true}, {shiftKey: true}, {altKey: true},
+    {button: 1},
+  ]) {
+    const page = fakeParticipationPage();
+
+    assert.strictEqual(await page.click(modifiers), false);
+    assert.deepStrictEqual(page.calls.fetched, []);
+  }
+});
+
+const Schedule =
+  require('../../byceps/static/behavior/lan_tournament_schedule.js');
+
+const DOUBLE = {
+  game_format: 'ONE_V_ONE', elimination_mode: 'DOUBLE_ELIMINATION',
+};
+
+test('the double elimination slider starts at four', () => {
+  assert.deepStrictEqual(
+    List.sliderRange(Schedule, DOUBLE, 16), {min: 4, tooFew: false});
+  assert.deepStrictEqual(
+    List.sliderRange(Schedule, DOUBLE, 4), {min: 4, tooFew: false});
+});
+
+test('a maximum below four has no double elimination plan', () => {
+  assert.deepStrictEqual(
+    List.sliderRange(Schedule, DOUBLE, 3), {min: 2, tooFew: true});
+});
+
+test('other modes start at two', () => {
+  const single = {...DOUBLE, elimination_mode: 'SINGLE_ELIMINATION'};
+
+  assert.deepStrictEqual(
+    List.sliderRange(Schedule, single, 3), {min: 2, tooFew: false});
+});

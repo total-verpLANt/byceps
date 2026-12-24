@@ -98,6 +98,10 @@ function makeEnv() {
   const altWrap = new FakeNode('div');
   const altInput = new FakeNode('input');
   const urlAlt = new FakeNode('details');
+  const urlInput = new FakeNode('input');
+  const urlApply = new FakeNode('button');
+  const noImage = new FakeNode('div');
+  const probes = [];
   const island = {textContent: JSON.stringify(config)};
   fileInput.id = 'image';
   hidden.value = '';
@@ -113,7 +117,10 @@ function makeEnv() {
     '[data-wiz-err-for="image"]': errServer,
     '[data-wiz-field="image_alt_text"]': altWrap,
     'input[name="image_alt_text"]': altInput,
-    'details.lt-wiz-urlalt': urlAlt
+    'details.lt-wiz-urlalt': urlAlt,
+    'input[name="image_url"]': urlInput,
+    '[data-wiz-url-apply]': urlApply,
+    '[data-wiz-noimage]': noImage
   });
   Object.assign(doc, {
     readyState: 'complete',
@@ -163,7 +170,8 @@ function makeEnv() {
     document: doc, location: new URL('https://admin.example/create'),
     URL, Intl, JSON, Math, Object, Array, String, Number, Error, isFinite,
     Event: FakeEvent, CustomEvent: FakeEvent, FormData: class { append() {} },
-    XMLHttpRequest: FakeXHR, fetch: fetchStub, setTimeout, clearTimeout
+    XMLHttpRequest: FakeXHR, fetch: fetchStub, setTimeout, clearTimeout,
+    Image: class { constructor() { probes.push(this); } }
   };
   sandbox.window = sandbox;
   vm.runInNewContext(SOURCE, sandbox);
@@ -189,12 +197,9 @@ function makeEnv() {
     libOpen.click();
     await tick();
     const panel = root.children.find((c) => c.attrs['data-wiz-lib'] !== undefined);
-    const radio = panel.descendants().find((n) => n.name === 'wiz-lib');
-    radio.checked = true;
-    radio.dispatchEvent(new FakeEvent('change'));
-    const use = panel.descendants().find((n) => n.tagName === 'BUTTON'
-      && n.listeners.click && n.textContent === 'Use this image');
-    use.click();
+    const picture = panel.descendants()
+      .find((n) => n.attrs['data-wiz-lib-item'] === id);
+    picture.click();
     await tick();
     return panel;
   }
@@ -202,11 +207,11 @@ function makeEnv() {
   const actionButton = () => root.children
     .find((c) => c.attrs['data-wiz-image-live'] !== undefined)
     .descendants().find((n) => n.tagName === 'BUTTON' && n.listeners.click
-      && ['Remove', 'Cancel upload', 'Continue without image'].includes(n.textContent));
+      && ['Remove image', 'Cancel upload', 'Continue without image'].includes(n.textContent));
 
   return {
     calls, xhrs, hidden, errServer, upload, okBody, tick, deletes, lastState,
-    pickFromLibrary, actionButton
+    pickFromLibrary, actionButton, urlInput, urlApply, noImage, probes
   };
 }
 
@@ -295,4 +300,32 @@ test('Remove still releases the uploaded image', async () => {
   env.actionButton().click();
   assert.deepStrictEqual(env.deletes(), ['DELETE /del/' + ID_A]);
   assert.strictEqual(env.hidden.value, '');
+});
+
+const previewSources = (env) => env.noImage.descendants()
+  .filter((n) => n.tagName === 'IMG').map((n) => n.attrs.src);
+
+test('only a complete http or https address is loaded', async () => {
+  for (const value of [
+    'javascript:alert(1)', 'data:image/png;base64,AAAA', '/pic.png', 'pic'
+  ]) {
+    const env = makeEnv();
+    env.urlInput.value = value;
+    env.urlApply.click();
+    assert.strictEqual(env.probes.length, 0, value);
+    assert.deepStrictEqual(previewSources(env), [], value);
+    assert.ok(env.errServer.children.length > 0, value);
+  }
+});
+
+test('an applied address replaces the upload once it has loaded', async () => {
+  const env = makeEnv();
+  await stageUpload(env, ID_A);
+  env.urlInput.value = 'https://img.example/cup.png';
+  env.urlApply.click();
+  assert.deepStrictEqual(env.deletes(), []);
+  env.probes[0].onload();
+  assert.deepStrictEqual(env.deletes(), ['DELETE /del/' + ID_A]);
+  assert.strictEqual(env.hidden.value, '');
+  assert.deepStrictEqual(previewSources(env), ['https://img.example/cup.png']);
 });

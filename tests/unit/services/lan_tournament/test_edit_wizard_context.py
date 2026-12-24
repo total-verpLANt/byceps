@@ -27,6 +27,9 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
@@ -56,7 +59,7 @@ _STATUS_LOCKED = frozenset({
     'name', 'game', 'category', 'start_time', 'contestant_type',
     'game_format', 'elimination_mode', 'score_ordering', 'min_players',
     'max_players', 'min_teams', 'max_teams', 'min_players_in_team',
-    'max_players_in_team',
+    'max_players_in_team', 'use_bracket_reset',
 })  # fmt: skip
 _FFA_LOCKED = frozenset({
     'point_table', 'group_size_min', 'group_size_max', 'advancement_count',
@@ -76,6 +79,7 @@ _CREATE_CONFIG_KEYS = {
     'timezoneName',
     'timezoneDetail',
     'locale',
+    'partyDays',
     'limits',
     'validCombinations',
     'urls',
@@ -101,6 +105,8 @@ _CREATE_CONTEXT_KEYS = {
     'refusal',
     'source_values',
     'coins_enabled',
+    'coin_budget',
+    'save_draft_url',
 }
 
 
@@ -347,11 +353,16 @@ def test_tournament_form_data_matches_the_old_prefill(ctx, overrides, expected):
 
     data = tournament_form_data(tournament)
     legacy = _legacy_prefill(tournament)
-
-    assert data.keys() == legacy.keys()
-    assert {k: v for k, v in data.items() if k not in _IMAGE_KEYS} == {
-        k: v for k, v in legacy.items() if k not in _IMAGE_KEYS
+    added = dataclasses.asdict(TournamentDetails()) | {
+        'has_bracket_reset': True,
+        'has_details': True,
     }
+
+    assert data.keys() == legacy.keys() | added.keys()
+    assert {k: v for k, v in data.items() if k in added} == added
+    assert {
+        k: data[k] for k in legacy if k not in _IMAGE_KEYS
+    } == {k: v for k, v in legacy.items() if k not in _IMAGE_KEYS}
     assert {name: data[name] for name in expected} == expected
 
 
@@ -436,12 +447,12 @@ _RELEASED_AT = datetime(2026, 10, 3, 18, 0)
                 'tournament_status': TournamentStatus.COMPLETED,
                 **_REVIEW_PLAYOFFS,
             },
-            _STARTED_PLAYOFF_LOCKED,
+            _STATUS_LOCKED | _FFA_LOCKED | _STARTED_PLAYOFF_LOCKED,
             id='completed-before-the-release',
         ),
         pytest.param(
             {'tournament_status': TournamentStatus.COMPLETED},
-            _STARTED_PLAYOFF_LOCKED,
+            _STATUS_LOCKED | _FFA_LOCKED | _STARTED_PLAYOFF_LOCKED,
             id='completed-without-playoffs',
         ),
         pytest.param(
@@ -459,7 +470,7 @@ _RELEASED_AT = datetime(2026, 10, 3, 18, 0)
                 **_REVIEW_PLAYOFFS,
                 'playoff_released_at': _RELEASED_AT,
             },
-            _ALL_PLAYOFF_LOCKED,
+            _STATUS_LOCKED | _FFA_LOCKED | _ALL_PLAYOFF_LOCKED,
             id='completed-released',
         ),
         pytest.param(
@@ -485,7 +496,7 @@ _RELEASED_AT = datetime(2026, 10, 3, 18, 0)
                 **_HIGHSCORE,
                 **_REVIEW_PLAYOFFS,
             },
-            _STARTED_PLAYOFF_LOCKED,
+            _STATUS_LOCKED | _STARTED_PLAYOFF_LOCKED,
             id='highscore-playoffs-completed-before-the-release',
         ),
         pytest.param(
@@ -622,7 +633,7 @@ def test_edit_context_keeps_the_create_context_keys_and_adds_its_own(ctx):
         ({}, False, False, 'Draft'),
         (
             {'tournament_status': TournamentStatus.REGISTRATION_OPEN},
-            False, False, 'Registration open',
+            False, False, 'Open for registration',
         ),
         (
             {'tournament_status': TournamentStatus.ONGOING},
@@ -648,7 +659,7 @@ def test_edit_context_keeps_the_create_context_keys_and_adds_its_own(ctx):
                 'tournament_status': TournamentStatus.COMPLETED,
                 **_REVIEW_PLAYOFFS,
             },
-            False, True, 'Completed',
+            True, True, 'Completed',
         ),
     ],
 )
@@ -713,7 +724,7 @@ _EDIT_STRINGS = {
     'Edit tournament': 'Turnier bearbeiten',
     'Save changes': 'Änderungen speichern',
     'Saving …': 'Speichert …',
-    'Review and save': 'Prüfen & speichern',
+    'Overview': 'Übersicht',
     'The server rejected the changes.': 'Der Server hat die Änderungen abgelehnt.',
     'You can still save: the server checks everything again. Your entries are kept.': (
         'Du kannst trotzdem speichern: Der Server prüft beim Speichern '

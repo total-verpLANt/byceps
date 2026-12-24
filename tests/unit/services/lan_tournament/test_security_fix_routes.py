@@ -294,7 +294,15 @@ def test_admin_reopen_alone_passes_explicit_opt_in(
         coin_overbook_reason=None,
         ack_coin_conflicts=False,
     )
-    status_title = expected_status.name.replace('_', ' ').title()
+    status_title = {
+        TournamentStatus.DRAFT: 'Draft',
+        TournamentStatus.REGISTRATION_OPEN: 'Open for registration',
+        TournamentStatus.REGISTRATION_CLOSED: 'Registration closed',
+        TournamentStatus.ONGOING: 'Ongoing',
+        TournamentStatus.PAUSED: 'Paused',
+        TournamentStatus.COMPLETED: 'Completed',
+        TournamentStatus.CANCELLED: 'Called off',
+    }[expected_status]
     assert _flashes(client) == [
         ('success', f'Tournament status has been changed to "{status_title}".')
     ]

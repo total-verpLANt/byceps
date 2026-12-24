@@ -965,7 +965,7 @@ def test_invalid_date_precheck_returns_field_errors(
         '2000' in body['errors']['start_time'][0]
         and '2100' in body['errors']['start_time'][0]
     )
-    assert body['first_error_step'] == 0
+    assert body['first_error_step'] == 4
     assert body['refusal'] is None
     assert not {'INSERT', 'UPDATE', 'DELETE'} & set(statements)
     assert counts() == before

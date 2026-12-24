@@ -910,6 +910,7 @@ def test_config_routes_exist_only_in_admin(admin_app, site_app):
         )
 
     assert config_rules(admin_app) == [
+        ('/lan-tournaments/for_party/<party_id>/export', ['POST']),
         ('/lan-tournaments/for_party/<party_id>/import', ['GET']),
         ('/lan-tournaments/for_party/<party_id>/import', ['POST']),
         ('/lan-tournaments/tournaments/<tournament_id>/export', ['POST']),
@@ -972,11 +973,11 @@ def test_index_shows_import_button_only_with_create(
     assert with_create.status_code == 200
     html = with_create.get_data(as_text=True)
     assert import_href in html
-    assert _shown(html, 'Import tournament')
+    assert _shown(html, 'Import configuration')
     assert without_create.status_code == 200
     html = without_create.get_data(as_text=True)
     assert import_href not in html
-    assert not _shown(html, 'Import tournament')
+    assert not _shown(html, 'Import configuration')
 
 
 def _export_forms(html: str) -> list[tuple[str, str]]:

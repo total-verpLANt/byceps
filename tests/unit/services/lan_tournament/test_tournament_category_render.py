@@ -8,6 +8,7 @@ from flask import Flask
 from byceps.services.lan_tournament import tournament_domain_service
 from byceps.services.lan_tournament.blueprints.site import views
 from byceps.services.lan_tournament.lan_tournament_view_helpers import (
+    build_list_row,
     group_tournaments_by_category,
 )
 from byceps.services.lan_tournament.models.tournament_category import (
@@ -158,8 +159,14 @@ def test_admin_filter_available_for_readers_and_editors(can_update, template):
         'byceps/services/lan_tournament/blueprints/admin/templates'
         f'/admin/lan_tournament/{template}.html'
     )
-    env = _make_env({'index': _snippet(path)})
+    env = _make_env(
+        {
+            'index': _snippet(path),
+            'admin/lan_tournament/_list_head.html': '',
+        }
+    )
     env.globals['render_extra_in_heading'] = str
+    env.globals['lt_icon'] = lambda name: ''
     main = _tournament('Main cup', TournamentCategory.MAIN, 0)
     draft = _tournament(
         'Stage draft',
@@ -184,6 +191,12 @@ def test_admin_filter_available_for_readers_and_editors(can_update, template):
         team_counts={},
         participant_counts={},
         elimination_mode_labels={},
+        list_rows={
+            t.id: build_list_row(
+                t, participant_counts={}, team_counts={}, mode_labels={}
+            )
+            for t in [main, draft]
+        },
         email_templates_configured=True,
         stats=SimpleNamespace(
             tournament_count=2,

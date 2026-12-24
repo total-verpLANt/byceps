@@ -38,6 +38,8 @@ from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import log_in_user
 
+from .edit_form_helpers import opened_fingerprint
+
 
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
 
@@ -164,6 +166,7 @@ def test_an_admin_edits_the_cut_of_a_running_tournament(client, admin, running):
     response = client.post(
         f'{BASE_URL}/tournaments/{tournament.id}',
         data=_post_form(
+            settings_fingerprint=opened_fingerprint(tournament.id),
             playoff_qualifiers_per_group='1',
             playoff_elimination_mode='SINGLE_ELIMINATION',
             playoff_release_mode='MANUAL',
@@ -187,6 +190,7 @@ def test_switching_to_automatic_with_a_ready_qualification_releases(
     response = client.post(
         f'{BASE_URL}/tournaments/{tournament.id}',
         data=_post_form(
+            settings_fingerprint=opened_fingerprint(tournament.id),
             playoff_qualifiers_per_group='2',
             playoff_elimination_mode='SINGLE_ELIMINATION',
             playoff_release_mode='AUTOMATIC',
@@ -245,6 +249,7 @@ def test_a_post_cannot_change_the_cut_of_a_released_tournament(
     response = client.post(
         f'{BASE_URL}/tournaments/{tournament.id}',
         data=_post_form(
+            settings_fingerprint=opened_fingerprint(tournament.id),
             playoff_qualifiers_per_group='1',
             playoff_elimination_mode='SINGLE_ELIMINATION',
             playoff_release_mode='MANUAL',

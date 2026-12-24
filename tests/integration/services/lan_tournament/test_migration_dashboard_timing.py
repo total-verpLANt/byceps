@@ -100,6 +100,7 @@ def create_prerequisites(connection, schema, tables):
     connection.exec_driver_sql("""
         CREATE TABLE users (id UUID PRIMARY KEY);
         CREATE TABLE parties (id TEXT PRIMARY KEY);
+        CREATE TABLE brands (id TEXT PRIMARY KEY);
     """)
     db.metadata.create_all(connection, tables=tables, checkfirst=False)
 

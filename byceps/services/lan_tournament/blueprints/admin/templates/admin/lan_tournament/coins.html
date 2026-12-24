@@ -73,7 +73,7 @@
   {%- if coins_enabled %}
 
   <section class="box coins-box" id="coin-conflicts">
-    <h2>{{ _('Conflicts') }} {{ render_extra_in_heading(conflict_rows|length + marked_rows|length) }}</h2>
+    <h2>{{ _('Conflicts') }} {{ render_extra_in_heading(conflict_user_count) }}</h2>
     {%- if not conflict_rows and not marked_rows %}
     <p class="dimmed">{{ _('No conflicts.') }}</p>
     {%- endif %}

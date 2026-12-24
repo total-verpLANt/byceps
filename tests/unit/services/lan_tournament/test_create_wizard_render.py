@@ -3,6 +3,7 @@ tests.unit.services.lan_tournament.test_create_wizard_render
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+import dataclasses
 from datetime import datetime
 from html.parser import HTMLParser
 import json
@@ -22,6 +23,9 @@ from werkzeug.datastructures import MultiDict
 from byceps.services.lan_tournament.blueprints.admin.forms import (
     TournamentCreateForm,
 )
+from byceps.services.lan_tournament.blueprints.admin.views import (
+    _prefill_form_from_request,
+)
 from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_create_wizard_context,
     build_create_wizard_strings,
@@ -33,6 +37,9 @@ from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
 from byceps.services.lan_tournament.models.game_format import GameFormat
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.tournament_image import (
     TournamentImage,
     TournamentImageID,
@@ -81,8 +88,6 @@ _BEFORE_BODY = """{% block before_body %}
 {{ super() }}
 {% if source_request %}
 <a class="lt-wiz-backlink" href="{{ url_for('.view_request', request_id=source_request.id) }}">← {{ _('Tournament request #%(number)s', number='%04d'|format(source_request.number)) }}</a>
-{% else %}
-<a class="lt-wiz-backlink" href="{{ url_for('.index', party_id=party.id) }}">‹ {{ _('Tournaments') }}</a>
 {% endif %}
 {%- endblock %}"""
 
@@ -122,6 +127,10 @@ def env():
                 'macros/admin.html': _ADMIN_MACROS_STUB,
                 'macros/forms.html': _FORMS_MACRO_SRC,
                 'macros/icons.html': _ICONS_STUB,
+                'admin/lan_tournament/_icons.html': pathlib.Path(
+                    'byceps/services/lan_tournament/blueprints/admin/templates'
+                    '/admin/lan_tournament/_icons.html'
+                ).read_text(),
             }
         ),
     )
@@ -225,6 +234,12 @@ def _staged_image(filename='banner.png'):
     )
 
 
+def _step(out, index):
+    start = out.index(f'data-wiz-step="{index}"')
+    end = out.find(f'data-wiz-step="{index + 1}"', start)
+    return out[start : end if end != -1 else len(out)]
+
+
 def _render(
     env,
     form,
@@ -280,41 +295,44 @@ def test_create_form_has_no_inline_display_none(env, ctx):
     assert 'style=' not in out
 
 
-def test_create_form_renders_six_steps_and_scope_legends(env, ctx):
+def test_create_form_renders_seven_steps_and_scope_legends(env, ctx):
     out = _render(env, _make_form())
 
-    assert re.findall(r'data-wiz-step="(\d)"', out) == list('012345')
-    assert len(re.findall(r'<fieldset class="lt-wiz-step[^"]*" data-wiz-step', out)) == 5
-    assert '<section class="lt-wiz-step box" data-wiz-step="5">' in out
+    assert re.findall(r'data-wiz-step="(\d)"', out) == list('0123456')
+    assert len(re.findall(r'<fieldset class="lt-wiz-step[^"]*" data-wiz-step', out)) == 6
+    assert '<section class="lt-wiz-step box" data-wiz-step="6">' in out
     assert re.findall(r'data-wiz-scope="([a-z-]+)"', out) == [
+        'team-players',
+        'team',
         'solo',
         'team',
-        'team-players',
         'one-v-one',
+        'bracket-reset',
         'highscore',
         'ffa',
         'ffa-de',
         'ffa-preview',
-        'playoff-none',
+        'playoff-toggle',
         'playoff-none',
         'playoff-intro-rr',
         'playoff-intro-hs',
         'playoff-toggle',
         'playoff-rr',
-        'playoff-rr-mode',
         'playoff-hs',
         'playoff-hs-ffa',
+        'playoff-rr-mode',
+        'playoff-on',
         'playoff-on',
     ]
     for legend in (
         '<span class="lt-wiz-legend-js">Solo · players</span>',
         '<span class="lt-wiz-legend-js">Teams</span>',
-        'Players per team',
-        'Only for Double Elimination',
+        'Team size',
+        'Only for double elimination',
     ):
         assert legend in out
-    assert '<legend>Players per team</legend>' in out
-    assert '<legend>Only for Double Elimination</legend>' in out
+    assert '<legend>Team size</legend>' in out
+    assert '<legend>Only for double elimination</legend>' in out
     for retired in (
         'Only for Solo',
         'Only for teams',
@@ -322,9 +340,16 @@ def test_create_form_renders_six_steps_and_scope_legends(env, ctx):
         'Only for Free-for-All',
     ):
         assert f'<legend>{retired}</legend>' not in out
-    assert '1 · Basics' in out
-    assert '5 · Playoffs' in out
-    assert '6 · Review and create' in out
+    for heading in (
+        '1 · Foundations',
+        '2 · Game format',
+        '3 · Participation',
+        '4 · Rules',
+        '5 · Schedule',
+        '6 · Organisation',
+        '7 · Overview',
+    ):
+        assert heading in out
 
 
 def _card(out, field, value):
@@ -342,13 +367,13 @@ def _card(out, field, value):
 def test_create_form_choice_cards_use_the_drafted_names(env, ctx):
     out = _render(env, _make_form())
 
-    for legend in ('Who competes?', 'Tournament mode', 'Score sorting'):
+    for legend in ('Who competes?', 'Tournament mode', 'Sort order'):
         assert re.search(rf'<legend class="form-label">{legend}\b', out)
     for shared in ('Contestant type', 'Elimination mode'):
         assert f'<legend class="form-label">{shared}' not in out
     for value, title in (
-        ('SINGLE_ELIMINATION', 'Single knockout'),
-        ('DOUBLE_ELIMINATION', 'Double knockout'),
+        ('SINGLE_ELIMINATION', 'Single elimination'),
+        ('DOUBLE_ELIMINATION', 'Double elimination'),
         ('ROUND_ROBIN', 'Everyone plays everyone'),
         ('NONE', 'No knockout'),
     ):
@@ -427,11 +452,11 @@ def test_create_form_participant_fields_carry_placeholders_and_captions(
     assert out.count('Displayed on the tournament page.') == 2
     assert 'Shown on the tournament page.' in out  # step 1 description
     for name, label in (
-        ('min_players_in_team', 'Minimum'),
-        ('max_players_in_team', 'Maximum'),
+        ('min_players_in_team', 'Minimum line-up to start'),
+        ('max_players_in_team', 'Active players per team'),
     ):
         assert re.search(
-            rf'data-wiz-field="{name}" data-wiz-label="[^"]+">\s*'
+            rf'data-wiz-field="{name}">\s*'
             rf'<label class="form-label" for="{name}">{label}\b',
             out,
         )
@@ -475,7 +500,7 @@ def test_create_form_capacity_lines_sit_inside_their_fieldsets(env, ctx):
     assert out.count('data-wiz-capacity') == 2
 
 
-def test_create_form_step_four_has_no_scope_fieldsets_around_its_parts(
+def test_create_form_rules_step_has_no_scope_fieldsets_around_its_parts(
     env, ctx
 ):
     out = _render(env, _make_form())
@@ -492,14 +517,15 @@ def test_create_form_step_four_has_no_scope_fieldsets_around_its_parts(
             f'<fieldset class="lt-wiz-scope" data-wiz-scope="{wrapper}"'
             not in step
         )
-    assert '<legend>Groups · size in teams or players</legend>' in step
-    assert 'Advancing per group' in step
-    assert 'Only for Double Elimination' in step
+    assert 'Min. lobby size' in step
+    assert 'Max. lobby size' in step
+    assert 'Through per group' in step
+    assert 'Only for double elimination' in step
     order = [
         step.index(marker)
         for marker in (
-            'data-ffa-editor',
             'lt-wiz-groups',
+            'id="point_table"',
             'data-wiz-scope="ffa-de"',
             'data-wiz-preview',
         )
@@ -507,20 +533,114 @@ def test_create_form_step_four_has_no_scope_fieldsets_around_its_parts(
     assert order == sorted(order)
 
 
-def test_create_form_one_v_one_box_starts_hidden_and_explains_the_skip(
-    env, ctx
-):
+def test_create_form_one_v_one_block_states_the_engine_facts(env, ctx):
     out = _render(env, _make_form())
-    box = re.search(
-        r'<div data-wiz-scope="one-v-one" hidden>.*?</div>\s*<p[^>]*>.*?</p>',
-        out,
-        re.S,
-    ).group(0)
+    step = _step(out, 3)
 
-    assert '<span class="tag outl">nothing to set</span>' in box
-    assert '<strong>1v1 · <span data-wiz-1v1-mode>–</span></strong>.' in box
-    assert 'The bracket is generated before the start.' in box
-    assert 'This step is skipped for 1v1.' in box
+    # Not hidden: the form must work without the script.
+    assert '<div data-wiz-scope="one-v-one">' in step
+    assert '<strong>1v1 · <span data-wiz-1v1-mode>–</span></strong>.' in step
+    assert 'The bracket is generated before the start.' in step
+    for title in ('Third place', 'Draws', 'Result confirmation'):
+        assert f'<strong>{title}.</strong>' in step
+    assert 'This step is skipped' not in out
+
+
+def test_create_form_bracket_marker_sits_inside_its_scope(env, ctx):
+    out = _render(env, _make_form())
+
+    scope = out.split('data-wiz-scope="bracket-reset"')[1].split('</div>')[0]
+    assert 'name="has_bracket_reset"' in scope
+    assert out.count('name="has_bracket_reset"') == 1
+
+
+@pytest.mark.parametrize('permitted', [True, False])
+def test_create_form_orga_names_need_the_assign_permission(
+    env, ctx, permitted
+):
+    permissions = {'lan_tournament.orga_assign'} if permitted else set()
+    with patch.dict(env.globals, {'g': _user_with_permissions(permissions)}):
+        out = _render(env, _make_form())
+
+    assert ('name="orga_screen_names"' in out) is permitted
+
+
+def test_create_form_template_mode_hides_times_and_orgas(env, ctx):
+    party = _party()
+    form = _make_form()
+    wizard = build_create_wizard_context(
+        party,
+        form,
+        source_request=None,
+        source_proposer_name=None,
+        staged_image=None,
+        urls=_URLS | {'action': '/templates/create'},
+        mode='template',
+    )
+    permissions = {'lan_tournament.orga_assign'}
+    with patch.dict(env.globals, {'g': _user_with_permissions(permissions)}):
+        out = env.get_template('create_form.html').render(
+            party=party,
+            form=form,
+            wizard=wizard,
+            source_request=None,
+            source_proposer_name=None,
+            source_request_blocking_field_labels=[],
+            refused_request=None,
+            refused_proposer_name=None,
+        )
+
+    for name in (
+        'start_time',
+        'planned_end',
+        'submission_deadline',
+        'registration_opens_at',
+        'registration_closes_at',
+        'checkin_opens_at',
+        'checkin_closes_at',
+        'orga_screen_names',
+        'save_as_template',
+    ):
+        assert f'name="{name}"' not in out
+    assert 'name="checkin_mode"' in out
+    assert 'action="/templates/create"' in out
+    assert 'Save template' in out
+    config = json.loads(_island(out))
+    assert config['mode'] == 'template'
+    assert config['sessionKey'] == 'lt-template:p1'
+    assert config['requireStructure'] is False
+
+
+@pytest.mark.parametrize(
+    ('end', 'expected'),
+    [
+        (datetime(2026, 10, 3, 20, 0), '2026-10-03T22:00'),
+        (datetime(2026, 10, 3, 14, 0), ''),
+        (datetime(2026, 10, 3, 13, 0), ''),
+        (None, ''),
+    ],
+)
+def test_request_end_prefills_only_when_after_the_start(
+    german_ctx, end, expected
+):
+    source_request = _source_request(preferred_end_time=end)
+    form = _make_form()
+
+    _prefill_form_from_request(form, source_request)
+    wizard = build_create_wizard_context(
+        _party(),
+        _make_form(),
+        source_request=source_request,
+        source_proposer_name='Oma_Gerda',
+        staged_image=None,
+        urls=_URLS,
+    )
+
+    prefilled = form.planned_end.data
+    assert (
+        prefilled.strftime('%Y-%m-%dT%H:%M') if prefilled else ''
+    ) == expected
+    assert wizard['source_values']['planned_end'] == expected
 
 
 def test_create_form_carry_option_spells_out_both_states(env, ctx):
@@ -538,23 +658,22 @@ def test_create_form_carry_option_spells_out_both_states(env, ctx):
     )
 
 
-def test_create_form_point_editor_is_a_labelled_group(env, ctx):
+def test_create_form_point_table_is_a_labelled_text_field(env, ctx):
     out = _render(env, _make_form())
 
     assert re.search(
-        r'data-ffa-editor data-no-drag role="group" '
-        r'aria-labelledby="point_table-label"',
-        out,
+        r'<label class="form-label" for="point_table">Points by place\b', out
     )
-    assert re.search(
-        r'<div class="form-label" id="point_table-label">Points by placement',
-        out,
+    field = next(
+        tag
+        for tag in re.findall(r'<input[^>]*>', out)
+        if ' name="point_table"' in tag
     )
-    assert (
-        'data-wiz-empty="No points yet. Choose a template or add places."'
-        in out
-    )
-    assert '<span class="dimmed lt-wiz-toolbar-label">Template:</span>' in out
+    assert 'type="text"' in field
+    assert 'id="point_table"' in field
+    assert 'placeholder="10, 8, 6, 4, 2, 1"' in field
+    assert 'aria-describedby="point_table-cap"' in field
+    assert 'id="point_table-cap">Comma-separated, place 1 first.' in out
 
 
 _SHARED_MSGIDS = (
@@ -578,6 +697,17 @@ def test_create_form_uses_its_own_mode_msgids_not_the_shared_ones():
     assert used.isdisjoint(_SHARED_MSGIDS), sorted(used & set(_SHARED_MSGIDS))
 
 
+def _js_only_blocks(out):
+    return [
+        match.group(0)
+        for match in re.finditer(
+            r'<(div|span)\b[^>]*data-wiz-js-only hidden[^>]*>.*?</\1>',
+            out,
+            re.S,
+        )
+    ]
+
+
 def test_create_form_reaches_every_field_without_js(env, ctx):
     out = _render(env, _make_form())
 
@@ -593,13 +723,9 @@ def test_create_form_reaches_every_field_without_js(env, ctx):
     ):
         assert f'name="{name}"' in out, name
 
-    noscript = out[out.index('<noscript>') : out.index('</noscript>')]
-    assert ' name="point_table"' in noscript
-    hidden_from = out.index('data-wiz-js-only hidden')
-    assert hidden_from < out.index('<noscript>')
-    assert (
-        ' name="point_table"' not in out[hidden_from : out.index('<noscript>')]
-    )
+    assert '<noscript>' not in out
+    assert out.count(' name="point_table"') == 1
+    assert 'name="point_table"' not in ''.join(_js_only_blocks(out))
 
 
 def test_create_form_is_multipart_with_hidden_fields(env, ctx):
@@ -615,7 +741,13 @@ def test_create_form_is_multipart_with_hidden_fields(env, ctx):
 
     hidden = re.findall(r'<input [^>]*type="hidden"[^>]*>', out)
     names = [re.search(r'name="([^"]+)"', tag).group(1) for tag in hidden]
-    assert names == ['from_request_id', 'submission_token', 'image_id']
+    assert names == [
+        'from_request_id',
+        'submission_token',
+        'image_id',
+        'has_details',
+        'has_bracket_reset',
+    ]
     assert 'value="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"' in hidden[0]
 
 
@@ -645,7 +777,7 @@ def test_create_form_renders_field_errors_and_summary_links(env, ctx):
     assert 'role="alert"' in summary
     assert 'tabindex="-1"' in summary
     assert '<a href="#name">Name</a>: Please enter a name.' in summary
-    assert '<a href="#min_players">Min. players</a>' in summary
+    assert '<a href="#min_players">Minimum players</a>' in summary
     assert 'Whole numbers from 1 only.' in summary
     assert 'href="#from_request_id"' not in summary
     assert 'The request is gone.' not in summary
@@ -658,7 +790,7 @@ def test_create_form_renders_field_errors_and_summary_links(env, ctx):
         re.DOTALL,
     )
     assert 'Please enter a name.' in name_block.group(1)
-    review = out[out.index('data-wiz-step="5"') :]
+    review = out[out.index('data-wiz-step="6"') :]
     assert 'The request is gone.' in review
     assert 'Something is wrong overall.' in review
     assert 'data-first-error-step="0"' in out
@@ -685,7 +817,7 @@ def test_create_form_summary_leaves_out_what_the_review_box_shows(env, ctx):
     out = _render(env, form)
 
     assert 'data-wiz-errsum' not in out.replace('[data-wiz-errsum]', '')
-    review = out[out.index('data-wiz-step="5"') :]
+    review = out[out.index('data-wiz-step="6"') :]
     assert '<li>The request is gone.</li>' in review
     assert '<li>Something is wrong overall.</li>' in review
 
@@ -735,7 +867,7 @@ def test_create_form_renders_request_aside_when_source_request(env, ctx):
     assert aside.index('Prefilled from request #0142 by Oma_Gerda.') < (
         aside.index('Party 36')
     )
-    assert 'Preferred end (not a field here):' in aside
+    assert 'Preferred end: ' in aside
     assert (
         'Still missing before this request can become a tournament: Game.'
         in (aside)
@@ -760,7 +892,7 @@ def test_create_form_omits_request_box_without_source_request(env, ctx):
     assert 'Prefilled from request' not in aside
     assert 'Preferred end' not in out
     assert 'data-wiz-reqmap' not in out.replace('[data-wiz-reqmap]', '')
-    assert 'href="/index"' in out[: out.index('<h1')]
+    assert 'lt-wiz-backlink' not in out[: out.index('<h1')]
 
 
 def test_create_form_reqmap_line_for_solo_request(env, ctx):
@@ -834,16 +966,30 @@ def test_create_form_image_block_hooks(env, ctx):
     assert out.index('</details>') < out.index('name="image_alt_text"')
 
 
-def test_create_form_ffa_editor_uses_ffa_js_hooks(env, ctx):
+def test_create_form_point_table_keeps_its_value_and_offers_presets(env, ctx):
     out = _render(env, _make_form({'point_table': '10,8,6'}))
 
-    editor = re.search(r'<div class="ffa-point-editor"[^>]*>', out).group(0)
-    assert 'data-ffa-editor' in editor
-    assert 'data-no-drag' in editor
-    assert 'data-field-name="point_table"' in editor
-    assert 'data-field-value="10,8,6"' in editor
-    assert 'data-label-points="Points for place %(n)s"' in editor
-    assert 'data-label-remove="Remove place %(n)s"' in editor
+    field = next(
+        tag
+        for tag in re.findall(r'<input[^>]*>', out)
+        if ' name="point_table"' in tag
+    )
+    assert 'value="10,8,6"' in field
+    assert 'disabled' not in field
+    assert 'data-ffa-editor' not in out
+    presets = re.search(
+        r'<div class="lt-wiz-presetrow" data-wiz-js-only hidden>(.*?)</div>',
+        out,
+        re.S,
+    ).group(1)
+    assert re.findall(
+        r'<button type="button" class="button" data-wiz-points="([^"]+)">'
+        r'([^<]+)</button>',
+        presets,
+    ) == [
+        ('10, 8, 6, 4, 2, 1', 'F1'),
+        ('25, 18, 15, 12, 10, 8, 6, 4, 2, 1', 'Top 10'),
+    ]
 
 
 def test_create_form_loads_scripts_in_order(env, ctx):
@@ -858,6 +1004,36 @@ def test_create_form_loads_scripts_in_order(env, ctx):
     positions = [out.index(name) for name in order]
     assert positions == sorted(positions)
     assert 'style/lan_tournament_create_wizard.css' in _TEMPLATE.read_text()
+
+
+@pytest.mark.parametrize(
+    ('settings', 'expected'),
+    [(SimpleNamespace(default_coins=10), 10), (None, None)],
+)
+def test_create_form_names_the_standard_coin_budget(
+    env, ctx, monkeypatch, settings, expected
+):
+    helpers = 'byceps.services.lan_tournament.lan_tournament_view_helpers'
+    monkeypatch.setattr(
+        f'{helpers}.tournament_coin_service.is_enabled', lambda party_id: True
+    )
+    monkeypatch.setattr(
+        f'{helpers}.tournament_coin_repository.find_settings',
+        lambda party_id: settings,
+    )
+
+    wizard = build_create_wizard_context(
+        _party(),
+        _make_form(),
+        source_request=None,
+        source_proposer_name=None,
+        staged_image=None,
+        urls=_URLS,
+    )
+    out = _render(env, _make_form())
+
+    assert wizard['coin_budget'] == expected
+    assert ('<span>Standard budget</span>' in out) is (expected is not None)
 
 
 def test_build_create_wizard_context_keys(ctx):
@@ -885,6 +1061,8 @@ def test_build_create_wizard_context_keys(ctx):
         'refusal',
         'source_values',
         'coins_enabled',
+        'coin_budget',
+        'save_draft_url',
     }
     assert re.fullmatch(
         r'Europe/Berlin \(UTC\+0[12]:00\)', wizard['timezone_label']
@@ -904,6 +1082,7 @@ def test_build_create_wizard_context_keys(ctx):
         'timezoneName',
         'timezoneDetail',
         'locale',
+        'partyDays',
         'limits',
         'validCombinations',
         'urls',
@@ -924,11 +1103,15 @@ def test_build_create_wizard_context_keys(ctx):
         'description': 'Drei Cups.',
         'ruleset': 'Keine blauen Panzer.',
         'start_time': config['sourceValues']['start_time'],
+        'planned_end': config['sourceValues']['planned_end'],
         'game_format': 'FREE_FOR_ALL',
         'elimination_mode': 'SINGLE_ELIMINATION',
     }
     assert re.fullmatch(
         r'2026-10-03T1[4-6]:00', config['sourceValues']['start_time']
+    )
+    assert re.fullmatch(
+        r'2026-10-03T2[0-2]:00', config['sourceValues']['planned_end']
     )
     assert config['urls'] == _URLS
     assert config['limits'] == {
@@ -941,6 +1124,9 @@ def test_build_create_wizard_context_keys(ctx):
         'countMax': 1024,
         'playoffGroupMax': 255,
         'lobbyMax': 255,
+        'shortTextMax': 200,
+        'mapPoolMax': 2000,
+        'notesMax': 10000,
         'uploadBytes': 5 * 1024 * 1024,
         'minWidth': 960,
         'minHeight': 540,
@@ -1041,13 +1227,22 @@ def test_step_fields_cover_every_form_field(ctx):
 
     assert len(flat) == len(set(flat))
     form_fields = {name for name in form._fields if name != 'csrf_token'}
-    assert form_fields <= set(flat)
+    # Draft bookkeeping and the markers of hidden inputs belong to no step.
+    untabled = {
+        'draft_id',
+        'draft_version',
+        'has_bracket_reset',
+        'has_details',
+    }
+    detail_names = {f.name for f in dataclasses.fields(TournamentDetails)}
+    assert detail_names <= set(flat)
+    assert form_fields - set(flat) == untabled
     assert set(flat) - form_fields == {'req_map'}
 
 
 def test_step_fields_include_req_map_pseudo_field():
     assert 'req_map' in CREATE_WIZARD_STEP_FIELDS[2]
-    assert len(CREATE_WIZARD_STEP_FIELDS) == 6
+    assert len(CREATE_WIZARD_STEP_FIELDS) == 7
 
 
 def _fake_form(errors):
@@ -1067,8 +1262,8 @@ def test_first_error_step_is_none_without_errors():
 
 
 def test_first_error_step_maps_form_errors_to_review():
-    assert first_error_step(_fake_form({'': ['boom']})) == 5
-    assert first_error_step(_fake_form({'from_request_id': ['gone']})) == 5
+    assert first_error_step(_fake_form({'': ['boom']})) == 6
+    assert first_error_step(_fake_form({'from_request_id': ['gone']})) == 6
     assert first_error_step(_fake_form({'': ['boom'], 'name': ['x']})) == 0
 
 
@@ -1076,7 +1271,7 @@ def test_first_error_step_with_a_real_form_error(ctx):
     form = _make_form()
     form.form_errors.append('boom')
 
-    assert first_error_step(form) == 5
+    assert first_error_step(form) == 6
 
 
 def test_create_form_request_box_sits_between_banner_markers():
@@ -1089,7 +1284,7 @@ def test_create_form_request_box_sits_between_banner_markers():
     start = src.index(start_marker)
     end = src.index(end_marker)
     assert start < end
-    assert start < src.index('Preferred end (not a field here):') < end
+    assert start < src.index("_('Preferred end')") < end
     between = src[start:end]
     assert between.count('{% if source_request %}') == 1
     assert between.count('{% endif %}') == 2  # the request box and the labels
@@ -1253,10 +1448,7 @@ def test_create_form_subline_names_party_seats_and_timezone(env, ctx):
 def test_create_form_back_link_uses_the_drafted_style(env, ctx):
     plain = _render(env, _make_form())
 
-    assert (
-        '<a class="lt-wiz-backlink" href="/index">‹ Tournaments</a>'
-        in plain[: plain.index('<h1')]
-    )
+    assert 'lt-wiz-backlink' not in plain
 
     with_request = _render(env, _make_form(), source_request=_source_request())
 
@@ -1353,13 +1545,14 @@ def test_create_form_over_length_text_keeps_its_server_error(env, ctx):
     assert '81 / 80' in out
 
 
-def test_create_form_start_time_sits_in_half_a_row(env, ctx):
+def test_create_form_start_time_shares_its_row_with_the_end(env, ctx):
     out = _render(env, _make_form())
 
     assert re.search(
         r'<div class="lt-wiz-row">\s*'
         r'<div class="form-control-block[^"]*" data-wiz-field="start_time">'
-        r'.*?</div>\s*<div></div>\s*</div>',
+        r'.*?</div>\s*'
+        r'<div class="form-control-block[^"]*" data-wiz-field="planned_end">',
         out,
         re.DOTALL,
     )
@@ -1442,6 +1635,7 @@ def test_create_form_request_prefill_shows_source_tags(env, ctx):
         'description': True,
         'ruleset': True,
         'start_time': True,
+        'planned_end': True,
     }
 
 
@@ -1862,8 +2056,12 @@ def test_create_form_review_placeholder_is_the_short_draft_notice(env, ctx):
 
     review = out[out.index('data-wiz-review>') :]
     review = review[: review.index('</div>') + 6]
-    assert (
-        'The tournament is created as a draft. Registration stays closed.'
-        in review
+    assert 'notification' not in review
+
+    note = out[out.index('data-wiz-review-note>') :]
+    note = note[: note.index('</div>')]
+    assert 'The draft is created with registration closed.' in note
+    assert 'tournament page' not in note
+    assert out.index('name="save_as_template"') < out.index(
+        'data-wiz-review-note'
     )
-    assert 'tournament page' not in review

@@ -194,6 +194,19 @@ def test_token_contrast(foreground, background, minimum):
     assert ratio >= minimum, f'{foreground} on {background}: {ratio:.2f}:1'
 
 
+def test_only_the_head_stamp_is_hidden():
+    css = (STYLE_PATH / 'gv-lan-tournament.css').read_text(encoding='utf-8')
+    hidden = re.findall(r'([^{}]+)\{\s*display: none;', css)
+    selectors = [
+        selector.strip()
+        for group in hidden
+        for selector in group.split(',')
+        if '.ov-stamp' in selector
+    ]
+
+    assert selectors == ['.gv-tour .gv-copy .ov-head .ov-stamp']
+
+
 @pytest.mark.parametrize('status', TournamentStatus)
 def test_state_badge_contrast(status):
     css = (STYLE_PATH / 'gv-lan-tournament.css').read_text(encoding='utf-8')

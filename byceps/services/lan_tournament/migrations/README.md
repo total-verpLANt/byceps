@@ -1047,6 +1047,37 @@ Deployment requires human approval: apply 030 (and any rollback) on the target
 database yourself, after a backup. It is a schema change; the application
 does not apply it.
 
+### 031_add_tournament_editor.sql
+
+Adds the storage of the tournament editor. `lan_tournaments.details` is a
+nullable JSONB column for information-only settings; it is NULL or a JSON
+object (`ck_lan_tournaments_details_object`), and existing rows stay NULL.
+
+`lan_tournament_templates` holds the templates (`name`, `form_values`,
+`image_id`, `created_at`, `creator_id`). All parties of all brands share them;
+`brand_id` is the brand where a template was created.
+`lan_tournament_drafts` holds the unfinished editor runs of a party (`kind` is
+`TOURNAMENT` or `TEMPLATE`, `title`, `form_values`, `step`, `image_id`,
+`version DEFAULT 1`, `created_at`, `creator_id`, `updated_at`,
+`updated_by_id`). `form_values` must be a JSON object. Deleting an image
+empties `image_id` (`ON DELETE SET NULL`). The indexes are
+`ix_lan_tournament_templates_brand_id` and `ix_lan_tournament_drafts_party_id`.
+
+The script is idempotent and `dbmodels/` names every constraint and index the
+same, so `create_all()` already builds the objects on a fresh schema. Apply
+after 030 (it needs `lan_tournament_images` from 018) and before the code that
+selects `details` is deployed.
+
+**Rollback:** `rollback_031.sql` drops the constraint, the `details` column and
+both tables. Every template, draft and stored detail is lost. Tournaments and
+images are kept. Run the rollback only after the application no longer reads
+the column. Its tables reference `lan_tournament_images`, so run it before
+`rollback_018.sql`.
+
+Deployment requires human approval: apply 031 (and any rollback) on the target
+database yourself, after a backup. It is a schema change; the application
+does not apply it.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:

@@ -1,5 +1,5 @@
 import dataclasses
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, UTC
 from functools import wraps
 from urllib.parse import urlparse
@@ -8,23 +8,26 @@ from urllib.parse import urlparse
 from sqlalchemy.exc import IntegrityError
 
 from byceps.database import db
-from byceps.services.user.models import UserID
+from byceps.services.user.models import User, UserID
 from byceps.util.result import Err, Ok, Result
 from byceps.util.uuid import generate_uuid7
 
 from . import (
     signals,
     tournament_domain_service,
+    tournament_log_service,
     tournament_repository,
 )
 from .db_error_helpers import extract_constraint_name
 from .events import (
     CaptainTransferredEvent,
+    ParticipantJoinedEvent,
     TeamCreatedEvent,
     TeamDeletedEvent,
     TeamMemberJoinedEvent,
     TeamMemberLeftEvent,
 )
+from .models.contestant_type import ContestantType
 from .models.tournament import Tournament, TournamentID
 from .models.tournament_match import TournamentMatchID
 from .models.tournament_participant import (
@@ -36,11 +39,13 @@ from .models.tournament_team import TournamentTeam, TournamentTeamID
 from .tournament_participant_service import (
     _changed,
     _close_team_substitutions_flush,
+    _create_or_reactivate_participant,
     _dispatch_roster_invitations_after_signals,
     _lock_roster_matches_flush,
     _operation_time_of,
     _reconcile_roster_timing_flush,
     _refresh_roster_matches_flush,
+    _refuse_if_substituted_out,
 )
 
 
@@ -253,6 +258,24 @@ def _create_team_flush(
     return Ok(team)
 
 
+def check_team_creation(
+    tournament: Tournament, user_id: UserID
+) -> Result[None, str]:
+    """Tell if `create_team` can succeed for the user (unlocked read)."""
+    participant = tournament_repository.find_participant_by_user(
+        tournament.id, user_id
+    )
+    if participant is None:
+        return Err('Join the tournament before you create a team.')
+    if participant.team_id is not None:
+        return Err('You are already in a team in this tournament.')
+
+    return tournament_domain_service.validate_team_count(
+        tournament,
+        len(tournament_repository.get_teams_for_tournament(tournament.id)),
+    )
+
+
 @_rollback_roster_on_failure
 def create_team(
     tournament_id: TournamentID,
@@ -305,6 +328,176 @@ def create_team(
     signals.team_created.send(None, event=event)
 
     return Ok((team, event))
+
+
+@_rollback_roster_on_failure
+def admin_create_team_with_members(
+    tournament_id: TournamentID,
+    name: str,
+    member_ids: Sequence[UserID],
+    *,
+    initiator: User,
+) -> Result[TournamentTeam, str]:
+    """Register the users and create their team, all or nothing.
+
+    The first user is the captain. A registered user without a team joins
+    the new one. The action never acknowledges a coin overbooking: it
+    refuses with `COIN_OVERBOOK_ACK_REQUIRED_ERROR` instead.
+    """
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    tournament = tournament_repository.get_tournament_for_update(tournament_id)
+
+    if (
+        tournament_domain_service.derive_contestant_type(
+            tournament.contestant_type,
+            tournament.max_players_in_team,
+            tournament.min_players_in_team,
+        )
+        != ContestantType.TEAM
+    ):
+        return Err('This tournament is not a team tournament.')
+    if tournament.tournament_status not in (
+        TournamentStatus.REGISTRATION_OPEN,
+        TournamentStatus.REGISTRATION_CLOSED,
+    ):
+        return Err('Participants can only be added during registration.')
+    if not member_ids:
+        return Err('Name at least one member.')
+    if len(set(member_ids)) != len(member_ids):
+        return Err('Each member can only be named once.')
+    if (
+        tournament.max_players_in_team is not None
+        and len(member_ids) > tournament.max_players_in_team
+    ):
+        return Err('Team is full.')
+
+    validated = _validate_new_team(tournament, name, None, None, member_ids[0])
+    if validated.is_err():
+        return Err(validated.unwrap_err())
+
+    existing: dict[UserID, TournamentParticipant] = {}
+    new_ids: list[UserID] = []
+    for user_id in member_ids:
+        participant = tournament_repository.find_participant_by_user(
+            tournament_id, user_id
+        )
+        if participant is None:
+            held = _refuse_if_substituted_out(tournament_id, user_id)
+            if held.is_err():
+                return Err(held.unwrap_err())
+            new_ids.append(user_id)
+            continue
+        participant = tournament_repository.get_participant_for_update(
+            participant.id
+        )
+        if participant.team_id is not None:
+            return Err('Participant is already on a team.')
+        existing[user_id] = participant
+
+    roster_before = tournament_repository.get_participant_count(tournament_id)
+    if (
+        tournament.max_players is not None
+        and roster_before + len(new_ids) > tournament.max_players
+    ):
+        return Err('Tournament is full.')
+
+    free_before = tournament_coin_service.snapshot_free_flush(
+        tournament.party_id, new_ids
+    )
+    created_participants = {
+        user_id: _create_or_reactivate_participant(
+            tournament_id,
+            user_id,
+            substitute_player=False,
+            team_id=None,
+            coin_cost_bound=tournament.coin_cost,
+        )
+        for user_id in new_ids
+    }
+    members = existing | created_participants
+
+    created = _create_team_flush(
+        tournament_id,
+        name,
+        members[member_ids[0]],
+        tag=None,
+        description=None,
+        image_url=None,
+        join_code=None,
+    )
+    if created.is_err():
+        return Err(created.unwrap_err())
+    team = created.unwrap()
+    for user_id in member_ids[1:]:
+        tournament_repository.update_participant_flush(
+            dataclasses.replace(members[user_id], team_id=team.id)
+        )
+
+    overbooked = tournament_coin_service.require_overbook_ack_flush(
+        tournament,
+        free_before,
+        acknowledged=False,
+        initiator_id=initiator.id,
+        reason=None,
+        trigger='admin_create_team_with_members',
+    )
+    if overbooked.is_err():
+        return Err(overbooked.unwrap_err())
+
+    tournament_log_service.create_log_entry(
+        'team-admin-created',
+        tournament_id,
+        initiator.id,
+        data={
+            'team_id': str(team.id),
+            'name': team.name,
+            'user_ids': [str(user_id) for user_id in member_ids],
+            'participant_ids': [
+                str(members[user_id].id) for user_id in member_ids
+            ],
+            'roster_before': roster_before,
+            'roster_after': roster_before + len(new_ids),
+        },
+        commit=False,
+    )
+    tournament_repository.commit_session()
+
+    for participant in created_participants.values():
+        signals.participant_joined.send(
+            None,
+            event=ParticipantJoinedEvent(
+                occurred_at=participant.created_at,
+                initiator=initiator,
+                tournament_id=tournament_id,
+                participant_id=participant.id,
+            ),
+        )
+    signals.team_created.send(
+        None,
+        event=TeamCreatedEvent(
+            occurred_at=team.created_at,
+            initiator=initiator,
+            tournament_id=tournament_id,
+            team_id=team.id,
+        ),
+    )
+    for user_id, participant in existing.items():
+        if user_id == member_ids[0]:
+            continue
+        signals.team_member_joined.send(
+            None,
+            event=TeamMemberJoinedEvent(
+                occurred_at=team.created_at,
+                initiator=initiator,
+                tournament_id=tournament_id,
+                team_id=team.id,
+                participant_id=participant.id,
+            ),
+        )
+
+    return Ok(team)
 
 
 @_rollback_roster_on_failure

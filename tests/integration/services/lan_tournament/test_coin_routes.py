@@ -7,6 +7,7 @@ tournament orgas through the real apps, templates and database.
 """
 
 from collections.abc import Iterator
+from datetime import datetime, UTC
 from html import unescape
 from html.parser import HTMLParser
 import json
@@ -45,6 +46,8 @@ from tests.helpers import create_site, http_client, log_in_user
 from tests.integration.services.lan_tournament import (
     test_coin_rebind_paths as rb,
 )
+
+from .edit_form_helpers import opened_fingerprint
 
 
 SITE = '/lan-tournaments'
@@ -1459,7 +1462,11 @@ def _create(client, world, party, **fields):
 def _update(client, tournament, **fields):
     return client.post(
         f'{ADMIN}/tournaments/{tournament.id}',
-        data=_wizard_form(tournament.name, **fields),
+        data=_wizard_form(
+            tournament.name,
+            settings_fingerprint=opened_fingerprint(tournament.id),
+            **fields,
+        ),
         headers=EN,
     )
 
@@ -1551,3 +1558,32 @@ def test_wizard_hides_coin_cost_when_disabled(
         response = _update(client, edited, coin_cost=raw)
         assert response.status_code == 200, raw
         assert _stored_cost(edited) == 10000, raw
+
+
+def test_coin_page_counts_each_conflicting_user_once(
+    world, admin_app, administrator
+):
+    first = _tournament(world, 'CountA', cost=3)
+    second = _tournament(world, 'CountB', cost=3)
+    victim, other = world.users[0], world.users[1]
+    for tournament in (first, second):
+        for user in (victim, other):
+            rb._join(tournament, user, 3)
+    _enable(world, 4, confirm=True)
+    # `victim` is in both tables and twice in the second, `other` in one.
+    for tournament, user in ((first, victim), (second, victim)):
+        row = tournament_repository.find_participant_by_user(
+            tournament.id, user.id
+        )
+        assert tournament_repository.set_participant_coin_overbooked_flush(
+            row.id, at=datetime.now(UTC), by=world.admin.id, reason='count'
+        )
+    db.session.commit()
+
+    client = _client(admin_app, administrator)
+    response, html = _page(client, world)
+
+    assert response.status_code == 200
+    section = _section(html, 'id="coin-conflicts"', 'id="coin-adjust"')
+    heading = section[: section.index('</h2>')]
+    assert re.findall(r'\d+', heading.split('Conflicts', 1)[1]) == ['2']

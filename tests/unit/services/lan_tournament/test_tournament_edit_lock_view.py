@@ -127,6 +127,7 @@ def _call_update(app, tournament, form_data: dict):
             patch(f'{_V}.to_user_timezone', side_effect=lambda dt: dt),
             patch(f'{_V}.to_utc', side_effect=lambda dt: dt),
             patch(f'{_V}.flash_success'),
+            patch(f'{_V}._flash_over_maximum'),
             patch(f'{_V}.redirect_to'),
         ):
             g.user = MagicMock()

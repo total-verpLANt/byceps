@@ -1,10 +1,11 @@
 {% extends 'layout/admin/lan_tournament.html' %}
 {% from 'macros/forms.html' import form_field_errors %}
-{% from 'macros/icons.html' import render_icon %}
+{% from 'admin/lan_tournament/_icons.html' import lt_icon %}
 {% set is_edit = wizard.get('mode') == 'edit' %}
+{% set template_mode = wizard.get('mode') == 'template' %}
 {% set current_page_party = party %}
 {% set current_tab = 'tournaments' %}
-{% set page_title = _('Edit tournament') if is_edit else _('Create tournament') %}
+{% set page_title = _('Edit tournament') if is_edit else (_('Create template') if template_mode else _('Create tournament')) %}
 
 {% block head %}{{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_ffa_admin.css') }}">
@@ -15,18 +16,18 @@
 {{ super() }}
 {% if source_request %}
 <a class="lt-wiz-backlink" href="{{ url_for('.view_request', request_id=source_request.id) }}">← {{ _('Tournament request #%(number)s', number='%04d'|format(source_request.number)) }}</a>
-{% else %}
-<a class="lt-wiz-backlink" href="{{ url_for('.index', party_id=party.id) }}">‹ {{ _('Tournaments') }}</a>
 {% endif %}
 {%- endblock %}
 
 {% block body %}
 
   {%- set source_values = wizard.get('source_values') %}
+  {%- set wiz_config = wizard.config %}
+  {%- set draft_step = wizard.get('draft_step') %}
 
   {#- One field: label, control, counter, caption, server errors. A locked
       field is disabled and says so. -#}
-  {%- macro wiz_field(field, caption=None, optional=False, required=False, counter=None, label=None, locked=False) %}
+  {%- macro wiz_field(field, caption=None, optional=False, required=False, counter=None, label=None, locked=False, after=None, renamed=None) %}
     {%- set attrs = {'class': 'form-control'} %}
     {%- set source_value = source_values.get(field.name) if source_values else none %}
     {%- set current_value = field.data.strftime('%Y-%m-%dT%H:%M') if field.data.strftime is defined else (field._value() if field._value is defined else field.data) %}
@@ -35,11 +36,15 @@
     {%- if locked %}{% set unused = attrs.update({'disabled': True, 'aria-describedby': ((field.id ~ '-cap ') if caption or counter else '') ~ field.id ~ '-lock'}) %}{% endif %}
     {%- set unused = attrs.update(kwargs) %}
     <div class="form-control-block{% if field.errors %} invalid{% endif %}" data-wiz-field="{{ field.name }}"{% if label %} data-wiz-label="{{ field.label.text }}"{% endif %}>
-      <label class="form-label" for="{{ field.id }}">{{ label or field.label.text }}
+      <label class="form-label" for="{{ field.id }}">{{ renamed or label or field.label.text }}
         {%- if required %} <span class="req-mark" aria-hidden="true">*</span>
         {%- elif optional %} <span class="dimmed">{{ _('(optional)') }}</span>{% endif %}
         {%- if source_value %} <span class="tag outl src-tag" data-wiz-src-tag data-wiz-src-field="{{ field.name }}"{% if current_value != source_value %} hidden{% endif %}>{{ _('from request') }}</span>{% endif %}</label>
+      {%- if after %}
+      <div class="lt-wiz-inline">{{ field(**attrs) }}{{ after }}</div>
+      {%- else %}
       {{ field(**attrs) }}
+      {%- endif %}
       {%- if counter %}
       <div class="form-caption lt-wiz-caprow" id="{{ field.id }}-cap">
         <span>{{ caption or '' }}</span>
@@ -49,7 +54,7 @@
       <div class="form-caption" id="{{ field.id }}-cap">{{ caption }}</div>
       {%- endif %}
       {%- if locked %}
-      <div class="form-caption dimmed lt-wiz-lock" id="{{ field.id }}-lock">{{ render_icon('lock') }} {{ _('Locked') }}</div>
+      <div class="form-caption dimmed lt-wiz-lock" id="{{ field.id }}-lock">{{ lt_icon('lock') }} {{ _('Locked') }}</div>
       {%- endif %}
       <div data-wiz-err-for="{{ field.name }}" id="{{ field.id }}-err">{{ form_field_errors(field) }}</div>
     </div>
@@ -97,13 +102,48 @@
         {%- endfor %}
       </div>
       {%- if locked %}
-      <div class="form-caption dimmed lt-wiz-lock" id="{{ field.id }}-lock">{{ render_icon('lock') }} {{ _('Locked') }}</div>
+      <div class="form-caption dimmed lt-wiz-lock" id="{{ field.id }}-lock">{{ lt_icon('lock') }} {{ _('Locked') }}</div>
       {%- endif %}
       <div data-wiz-err-for="{{ field.name }}">{{ form_field_errors(field) }}</div>
     </fieldset>
   {%- endmacro %}
 
-  {%- set wiz_config = wizard.config %}
+  {#- One checkbox with its caption, lock note and server errors. -#}
+  {%- macro wiz_check(field, label=None, caption=None, locked=False) %}
+    {%- set attrs = {} %}
+    {%- if caption %}{% set unused = attrs.update({'aria-describedby': field.id ~ '-cap'}) %}{% endif %}
+    {%- if locked %}{% set unused = attrs.update({'disabled': True, 'aria-describedby': ((field.id ~ '-cap ') if caption else '') ~ field.id ~ '-lock'}) %}{% endif %}
+    <div class="form-control-block{% if field.errors %} invalid{% endif %}" data-wiz-field="{{ field.name }}">
+      <label class="form-check-label">{{ field(**attrs) }} <span>{{ label or field.label.text }}</span></label>
+      {%- if caption %}
+      <div class="form-caption lt-wiz-check-cap" id="{{ field.id }}-cap">{{ caption }}</div>
+      {%- endif %}
+      {%- if locked %}
+      <div class="form-caption dimmed lt-wiz-lock" id="{{ field.id }}-lock">{{ lt_icon('lock') }} {{ _('Locked') }}</div>
+      {%- endif %}
+      <div data-wiz-err-for="{{ field.name }}" id="{{ field.id }}-err">{{ form_field_errors(field) }}</div>
+    </div>
+  {%- endmacro %}
+
+  {#- The note of a step that carries information-only fields. -#}
+  {%- macro wiz_info(text=None) %}
+    <p class="lt-wiz-info">{{ text or _('These details are for information only. The system does not enforce them automatically.') }}</p>
+  {%- endmacro %}
+
+  {#- A rule the engine decides: shown as text, not as a switch. -#}
+  {%- macro wiz_fact(title, text) %}
+    <div class="lt-wiz-fixed lt-wiz-fact">
+      <span class="tag outl">{{ _('automatic') }}</span>
+      <span><strong>{{ title }}.</strong> {{ text }}</span>
+    </div>
+  {%- endmacro %}
+
+  {#- More are registered than the maximum: a warning, saving stays allowed. #}
+  {%- macro wiz_overmax(field, count, message) %}
+    <div class="notification color-warning" role="status" data-wiz-overmax="{{ field.name }}" data-wiz-registered="{{ count }}"{% if field.data is not integer or field.data >= count %} hidden{% endif %}>{{ message }}</div>
+  {%- endmacro %}
+
+  {%- set can_assign_orgas = g.user.has_permission('lan_tournament.orga_assign') %}
   {%- set staged_image = wizard.get('staged_image') %}
   {%- set capacity = wizard.get('capacity') %}
   {%- set first_error_step = wizard.get('first_error_step') %}
@@ -123,8 +163,24 @@
   {%- set status_tag_class = status_tag_classes.get(tournament.tournament_status.name if tournament.tournament_status else '', 'color-disabled') %}
   {%- endif %}
 
+  {%- set save_draft_url = none if is_edit else wizard.get('save_draft_url') or wiz_config.urls.get('saveDraft') %}
+  {%- set cancel_url = wiz_config.urls.get('cancel') or (url_for('.view', tournament_id=tournament.id) if is_edit else url_for('.index', party_id=party.id)) %}
+  {%- set submit_text = _('Save changes') if is_edit else (_('Save template') if template_mode else _('Create draft tournament')) %}
+
   <div class="block lt-wiz-head">
-    <h1 class="title">{{ page_title }}</h1>
+    <div class="lt-wiz-head__row">
+      <h1 class="title">{{ page_title }}</h1>
+      {#- Without the script, the buttons below the form do all of this. #}
+      <div class="lt-wiz-actions" data-wiz-js-only hidden>
+        <a class="lt-wiz-actions__cancel" href="{{ cancel_url }}">{{ _('Cancel') }}</a>
+        {%- if save_draft_url %}
+        <button type="button" class="button" data-wiz-draft-proxy>{{ lt_icon('floppy') }} {{ _('Save for later') }}</button>
+        {%- endif %}
+        {%- if not is_edit %}
+        <button type="button" class="button color-primary" data-wiz-submit-proxy>{{ submit_text }}</button>
+        {%- endif %}
+      </div>
+    </div>
     {%- if source_request %}
     <div class="dimmed lt-wiz-source-line" data-wiz-source-line>
       {%- set request_link -%}
@@ -140,12 +196,15 @@
       {{ _('From %(request)s by %(user)s', request=request_link, user=proposer_link) }}
     </div>
     {%- endif %}
+    {%- if not is_edit %}
+    <p class="lt-wiz-hint">{{ _('The template is listed under "Templates". No tournament is created. You set the start times when you use the template.') if template_mode else _('The tournament is created as a draft. Registration stays closed.') }}</p>
+    {%- endif %}
     <div class="lt-wiz-subline">{% if is_edit %}<span class="tag {{ status_tag_class }}">{{ wizard.tournament_status_label }}</span> {% endif %}{{ ([party.title] + ([_('%(seats)s seats', seats=capacity)] if capacity is not none else []) + [wizard.timezone_name])|join(' · ') }}</div>
   </div>
 
   <div class="notification color-info block" data-wiz-nojs-intro>{{ _('Without JavaScript you see all settings on one page. Sections marked "Only for …" are ignored if they do not match your choice.') }}</div>
 
-  <div class="lt-wiz-layout"{% if first_error_step is not none %} data-first-error-step="{{ first_error_step }}"{% endif %}>
+  <div class="lt-wiz-layout" data-wiz-icons="{{ url_for('static', filename='style/lan_tournament_icons.svg') }}"{% if first_error_step is not none %} data-first-error-step="{{ first_error_step }}"{% endif %}>
     <div class="lt-wiz-main">
       <div class="lt-wiz-sr" role="status" aria-live="polite" data-wiz-announce></div>
 
@@ -155,11 +214,16 @@
       </div>
       {%- endif %}
 
+      {%- if edit_conflict|default(none) %}
+      <div class="notification color-danger block" role="alert" data-wiz-conflict>{{ edit_conflict }}</div>
+      {%- endif %}
+
       <div data-wiz-notices></div>
 
       {%- if is_edit and wizard.get('lock_banner') %}
       <div class="notification color-info block" data-wiz-lock-banner>
-        {{ render_icon('lock') }} {{ _('This tournament is ongoing. Only description, image, and ruleset can be changed.') }}
+        {{ _('After the tournament has started, format and participant limits are locked.') }}
+        {{ _('Description, image, rules and the information fields can still be changed.') }}
         {%- if wizard.get('playoff_lock_note') %} {{ _('The playoff settings stay editable until the release.') }}{% endif %}
       </div>
       {%- endif %}
@@ -176,13 +240,33 @@
       {%- set field_labels = {
         'contestant_type': _('Who competes?'),
         'elimination_mode': _('Tournament mode'),
-        'score_ordering': _('Score sorting'),
-        'advancement_count': _('Advancing per group'),
+        'score_ordering': _('Sort order'),
+        'advancement_count': _('Through per lobby'),
+        'min_players': _('Minimum players'),
+        'max_players': _('Maximum players'),
+        'min_teams': _('Minimum teams'),
+        'max_teams': _('Maximum teams'),
+        'min_players_in_team': _('Minimum line-up to start'),
+        'max_players_in_team': _('Active players per team'),
       } %}
+      {#- Errors name the form labels; this summary uses the words of the fields. #}
+      {%- set field_words = [
+        (_('Min. players per team'), _('Minimum line-up to start')),
+        (_('Max. players per team'), _('Active players per team')),
+        (_('Min. players'), _('Minimum players')),
+        (_('Max. players'), _('Maximum players')),
+        (_('Min. teams'), _('Minimum teams')),
+        (_('Max. teams'), _('Maximum teams')),
+      ] %}
       <div class="notification color-danger block" role="alert" tabindex="-1" data-wiz-errsum>
         <strong>{{ ngettext('%(n)s entry needs attention', '%(n)s entries need attention', summary_entries|length, n=summary_entries|length) }}</strong>
         <ul>
-          {%- for name, error in summary_entries %}
+          {%- for name, raw_error in summary_entries %}
+          {%- set words = namespace(text=raw_error|string) %}
+          {%- for old, new in field_words %}
+          {%- set words.text = words.text|replace(old|string, new|string) %}
+          {%- endfor %}
+          {%- set error = words.text %}
           {%- if name not in hidden_field_names %}
           <li><a href="#{{ form[name].id }}">{{ field_labels.get(name, form[name].label.text) }}</a>: {{ error }}</li>
           {%- else %}
@@ -194,37 +278,44 @@
       {% endif %}
 
       {%- if is_edit %}
-      <form action="{{ url_for('.update', tournament_id=tournament.id) }}" method="post" enctype="multipart/form-data" data-lt-wizard data-wiz-mode="edit">
+      <form action="{{ url_for('.update', tournament_id=tournament.id) }}" method="post" enctype="multipart/form-data" data-lt-wizard data-wiz-mode="edit" id="lt-wiz-form"{% if edit_conflict|default(none) %} data-wiz-unsaved{% endif %}>
+        {{ form.image_id() }}
+        {{ form.settings_fingerprint(autocomplete='off') }}
+      {%- elif template_mode %}
+      <form action="{{ wiz_config.urls.get('action') }}" method="post" enctype="multipart/form-data" data-lt-wizard data-wiz-mode="template" id="lt-wiz-form"{% if draft_step|default(none) %} data-wiz-draft-step="{{ draft_step }}"{% endif %}>
         {{ form.image_id() }}
       {%- else %}
-      <form action="{{ url_for('.create', party_id=party.id) }}" method="post" enctype="multipart/form-data" data-lt-wizard>
+      <form action="{{ url_for('.create', party_id=party.id) }}" method="post" enctype="multipart/form-data" data-lt-wizard id="lt-wiz-form"{% if draft_step|default(none) %} data-wiz-draft-step="{{ draft_step }}"{% endif %}>
         {{ form.from_request_id() }}
         {{ form.submission_token() }}
         {{ form.image_id() }}
       {%- endif %}
 
+        {#- Without this marker, the server does not read the detail fields. -#}
+        <input type="hidden" name="has_details" value="y">
+        {%- if save_draft_url %}
+        {{ form.draft_id() }}
+        {{ form.draft_version() }}
+        <input type="hidden" name="draft_kind" value="{{ 'TEMPLATE' if template_mode else 'TOURNAMENT' }}">
+        <input type="hidden" name="step" value="1" data-wiz-step-input>
+        {%- endif %}
+
         <fieldset class="lt-wiz-step box" data-wiz-step="0">
-          <legend><h2 tabindex="-1" data-wiz-step-heading>1 · {{ _('Basics') }}</h2></legend>
+          <legend><h2 tabindex="-1" data-wiz-step-heading>1 · {{ _('Foundations') }}</h2></legend>
           <div class="lt-wiz-row">
-            {{ wiz_field(form.name, required=True, counter=80, autofocus='autofocus', maxlength=False, locked=('name' in locked_names)) }}
+            {{ wiz_field(form.name, required=True, counter=80, label=_('Template name') if template_mode else _('Tournament title'), autofocus='autofocus', maxlength=False, locked=('name' in locked_names)) }}
             {{ wiz_field(form.game, optional=True, counter=80, placeholder=_('e.g. Mario Kart 8 Deluxe'), maxlength=False, locked=('game' in locked_names)) }}
           </div>
           {{ wiz_field(form.category, required=True, locked=('category' in locked_names)) }}
-          <div class="lt-wiz-row">
-            {%- if wizard.timezone_detail %}
-            {%- set timezone_caption = _('In your timezone: %(tz)s (%(offset)s).', tz=wizard.timezone_name, offset=wizard.timezone_detail) %}
-            {%- else %}
-            {%- set timezone_caption = _('In your timezone: %(timezone)s.', timezone=wizard.timezone_name) %}
-            {%- endif %}
-            {{ wiz_field(form.start_time, optional=True, caption=timezone_caption ~ ' ' ~ _('Party: %(dates)s.', dates=wizard.party_dates), locked=('start_time' in locked_names)) }}
-            <div></div>
-          </div>
           {{ wiz_field(form.description, optional=True, counter=10000, caption=_('Shown on the tournament page.'), rows=4, maxlength=False) }}
           {{ wiz_field(form.ruleset, optional=True, counter=10000, rows=4, maxlength=False) }}
 
           <div class="form-control-block lt-wiz-image" data-wiz-image>
             <div class="form-label" id="wiz-image-label">{{ form.image.label.text }} <span class="dimmed">{{ _('(optional)') }}</span></div>
-            <div class="form-caption" id="wiz-image-req">{{ _('JPEG, PNG or WebP · max. 5 MB · recommended 1920 × 1080 (16:9), at least 960 × 540. No cropping, the centre stays visible.') }}</div>
+            <div class="form-caption" id="wiz-image-req">{{ _('JPEG, PNG or WebP · up to 5 MB · at least 960 × 540 px · recommended 1920 × 1080 px (16:9). No cropping, the centre stays visible.') }}</div>
+            <div class="lt-wiz-noimage" data-wiz-noimage hidden>
+              <span class="dimmed" data-wiz-noimage-text>{{ _('No tournament image') }}</span>
+            </div>
             {%- if staged_image %}
             <div class="lt-wiz-image-staged" data-wiz-image-staged>
               <img src="{{ staged_image.url }}" alt="" width="{{ staged_image.width }}" height="{{ staged_image.height }}">
@@ -236,14 +327,15 @@
             {%- endif %}
             <div class="lt-wiz-drop" data-wiz-drop>
               {{ form.image(accept='image/jpeg,image/png,image/webp', **{'data-wiz-file': True, 'aria-labelledby': 'wiz-image-label', 'aria-describedby': 'wiz-image-req'}) }}
-              <button type="button" class="button is-compact" data-wiz-lib-open hidden>{{ _('Choose existing image …') }}</button>
+              <button type="button" class="button is-compact" data-wiz-lib-open hidden>{{ lt_icon('grid') }} {{ _('Choose existing image …') }}</button>
             </div>
             <div data-wiz-err-for="image">{{ form_field_errors(form.image) }}</div>
             <div data-wiz-err-for="image_id">{{ form_field_errors(form.image_id) }}</div>
 
             <details class="lt-wiz-urlalt"{% if form.image_url.data or form.image_url.errors %} open{% endif %}>
               <summary>{{ _('Use an image URL instead') }}</summary>
-              {{ wiz_field(form.image_url, caption=_('For older tournaments and externally hosted images. An uploaded image takes precedence.'), placeholder='https://') }}
+              {%- set url_apply %}<button type="button" class="button" data-wiz-url-apply data-wiz-js-only hidden>{{ _('Apply') }}</button>{% endset %}
+              {{ wiz_field(form.image_url, caption=_('For older tournaments and externally hosted images. An uploaded image takes precedence.') ~ ' ' ~ _('Apply loads the image from this address.'), placeholder='https://', after=url_apply) }}
             </details>
 
             {{ wiz_field(form.image_alt_text, optional=True, caption=_('Only needed if the image carries information such as text or a logo. Leave empty if purely decorative.'), placeholder=_('e.g. Logo "Blitz chess by the fireplace" with a chessboard')|forceescape) }}
@@ -251,7 +343,7 @@
         </fieldset>
 
         <fieldset class="lt-wiz-step box" data-wiz-step="1">
-          <legend><h2 tabindex="-1" data-wiz-step-heading>2 · {{ _('Competition') }}</h2></legend>
+          <legend><h2 tabindex="-1" data-wiz-step-heading>2 · {{ _('Game format') }}</h2></legend>
           {{ wiz_cards(form.contestant_type, [
             {'value': 'SOLO', 'label': _('Solo'), 'description': _('Each person registers individually.')},
             {'value': 'TEAM', 'label': _('Teams'), 'description': _('Teams register. A captain manages the members.')},
@@ -268,9 +360,9 @@
              'example': ('<span class="lt-wiz-chip">A ' ~ 12400|numberformat ~ '</span><span class="lt-wiz-chip">B ' ~ 11950|numberformat ~ '</span><span class="lt-wiz-chip">C ' ~ 9800|numberformat ~ '</span>')|safe},
           ], required=True, cols=3, intro=_('Defines how a single match works.'), locked=('game_format' in locked_names)) }}
           {{ wiz_cards(form.elimination_mode, [
-            {'value': 'SINGLE_ELIMINATION', 'label': _('Single knockout'), 'description': _('Losers are eliminated.'),
+            {'value': 'SINGLE_ELIMINATION', 'label': _('Single elimination'), 'description': _('Losers are eliminated.'),
              'examples': {'ONE_V_ONE': _('Example with 8: 3 rounds, 7 matches'), 'FREE_FOR_ALL': _('The best of each group advance to the next round.')}},
-            {'value': 'DOUBLE_ELIMINATION', 'label': _('Double knockout'), 'description': _('The first loss leads to the losers bracket, the second eliminates.'),
+            {'value': 'DOUBLE_ELIMINATION', 'label': _('Double elimination'), 'description': _('The first loss leads to the losers bracket, the second eliminates.'),
              'examples': {'ONE_V_ONE': _('Example with 8: 14 or 15 matches'), 'FREE_FOR_ALL': _('Whoever does not advance in the winners bracket keeps playing in the losers bracket.')}},
             {'value': 'ROUND_ROBIN', 'label': _('Everyone plays everyone'), 'description': _('Everyone plays everyone once. The table decides.'),
              'examples': {'ONE_V_ONE': _('Example with 8: 7 rounds, 28 matches')}, 'why': _('Only for 1v1'),
@@ -278,10 +370,33 @@
             {'value': 'NONE', 'label': _('No knockout'), 'description': _('Only for Highscore, set automatically.'), 'hidden_with_script': True,
              'nojs_hint': _('only for Highscore, automatic there')},
           ], required=True, cols=3, intro=_('Defines who is eliminated when.'), legend=_('Tournament mode'), mode_area=True, locked=('elimination_mode' in locked_names)) }}
+
+          <div class="lt-wiz-infogroup">
+          {{ wiz_info() }}
+          {{ wiz_cards(form.seeding_method, [
+            {'value': 'RANDOM', 'label': _('Random'), 'description': _('Draw lots for the starting places')},
+            {'value': 'MANUAL', 'label': _('Manual'), 'description': _('Set the order')},
+            {'value': 'RATING', 'label': _('By skill rating'), 'description': _('Highest rating first')},
+          ], cols=3, intro=_('Order of the players in the bracket or in the groups.')) }}
+          {%- if is_edit %}
+          <div class="lt-wiz-seedview">
+            <a class="button" href="{{ url_for('.seeding', tournament_id=tournament.id) }}" data-wiz-seed-link>{{ lt_icon('users') }} {{ _('View seeding list') }}</a>
+            {%- if wizard.get('registrations') is not none %}
+            <span class="dimmed">{{ _('%(n)s registered', n=wizard.registrations.split(' / ')[0]) }}</span>
+            {%- endif %}
+          </div>
+          {%- else %}
+          <div class="lt-wiz-seedview" data-wiz-js-only hidden>
+            <button type="button" class="button" data-wiz-seed-open>{{ lt_icon('users') }} {{ _('View seeding list') }}</button>
+            <span class="dimmed">{{ _('Preview with placeholders') }}</span>
+          </div>
+          {%- endif %}
+          {{ wiz_check(form.participation_prizes) }}
+          </div>
         </fieldset>
 
         <fieldset class="lt-wiz-step box" data-wiz-step="2">
-          <legend><h2 tabindex="-1" data-wiz-step-heading>3 · {{ _('Participants') }}</h2></legend>
+          <legend><h2 tabindex="-1" data-wiz-step-heading>3 · {{ _('Participation') }}</h2></legend>
           <p class="lt-wiz-intro">{{ _('All limits are optional. Without them, registration is only limited by the party\'s seats.') }}</p>
 
           {% if source_request %}
@@ -303,34 +418,54 @@
           {% endif %}
 
           {%- set numeric = {'type': 'text', 'inputmode': 'numeric', 'autocomplete': 'off'} %}
+          <fieldset class="lt-wiz-scope" data-wiz-scope="team-players">
+            <legend>{{ _('Team size') }}</legend>
+            <div class="lt-wiz-row lt-wiz-row--keep">
+              {{ wiz_field(form.max_players_in_team, optional=True, renamed=_('Active players per team'), caption=_('Leave empty for no limit.'), placeholder=_('no limit'), locked=('max_players_in_team' in locked_names), **numeric) }}
+              {{ wiz_field(form.min_players_in_team, optional=True, renamed=_('Minimum line-up to start'), caption=_('Smaller teams are reported as incomplete.'), placeholder='–', locked=('min_players_in_team' in locked_names), **numeric) }}
+            </div>
+            <div class="lt-wiz-capline{% if capacity is not none %} notification color-info{% endif %}" data-wiz-capacity>
+              {%- if capacity is not none %}{{ _('Without max. teams and max. players per team there is no limit (party: %(seats)s seats).', seats=capacity) }}{% endif -%}
+            </div>
+          </fieldset>
+
+          <div data-wiz-scope="team">
+            <div class="lt-wiz-infogroup">
+              {{ wiz_info() }}
+              <div class="lt-wiz-row">
+                {{ wiz_field(form.max_substitutes, optional=True, **numeric) }}
+              </div>
+              {{ wiz_check(form.individual_signup) }}
+              {{ wiz_check(form.team_search) }}
+            </div>
+          </div>
+
           <fieldset class="lt-wiz-scope" data-wiz-scope="solo">
             <legend><span class="lt-wiz-legend-js">{{ _('Solo · players') }}</span><span class="lt-wiz-legend-nojs">{{ _('3 · Participants – only for Solo') }}</span></legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
-              {{ wiz_field(form.min_players, optional=True, caption=_('Displayed on the tournament page.'), placeholder='–', locked=('min_players' in locked_names), **numeric) }}
-              {{ wiz_field(form.max_players, optional=True, caption=_('Leave empty for no limit. Then registration is full.') ~ ' ' ~ form.max_players.description, placeholder=_('no limit'), locked=('max_players' in locked_names), **numeric) }}
+              {{ wiz_field(form.min_players, optional=True, renamed=_('Minimum players'), caption=_('Displayed on the tournament page.'), placeholder='–', locked=('min_players' in locked_names), **numeric) }}
+              {{ wiz_field(form.max_players, optional=True, renamed=_('Maximum players'), caption=_('Leave empty for no limit. Then registration is full.') ~ ' ' ~ form.max_players.description, placeholder=_('no limit'), locked=('max_players' in locked_names), **numeric) }}
             </div>
-            <div class="form-caption lt-wiz-capline" data-wiz-capacity>
+            <div class="lt-wiz-capline{% if capacity is not none %} notification color-info{% endif %}" data-wiz-capacity>
               {%- if capacity is not none %}{{ _('No limit: up to %(seats)s party seats.', seats=capacity) }}{% endif -%}
             </div>
+            {%- if is_edit and wizard.get('registrations') is not none and tournament.contestant_type.name|default('') != 'TEAM' %}
+            {%- set registered = wizard.registrations.split(' / ')[0]|int %}
+            {{ wiz_overmax(form.max_players, registered, _('The maximum is below the number of registered players: %(count)s. Nobody is removed.', count=registered)) }}
+            {%- endif %}
+            {{ wiz_fact(_('Waitlist'), _('With a participant limit, further sign-ups go onto the waitlist and move up automatically.')) }}
           </fieldset>
 
           <fieldset class="lt-wiz-scope" data-wiz-scope="team">
             <legend><span class="lt-wiz-legend-js">{{ _('Teams') }}</span><span class="lt-wiz-legend-nojs">{{ _('3 · Participants – only for Teams') }}</span></legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
-              {{ wiz_field(form.min_teams, optional=True, caption=_('Displayed on the tournament page.'), placeholder='–', locked=('min_teams' in locked_names), **numeric) }}
-              {{ wiz_field(form.max_teams, optional=True, caption=_('Leave empty for no limit. Then no more teams can be created.'), placeholder=_('no limit'), locked=('max_teams' in locked_names), **numeric) }}
+              {{ wiz_field(form.min_teams, optional=True, renamed=_('Minimum teams'), caption=_('Displayed on the tournament page.'), placeholder='–', locked=('min_teams' in locked_names), **numeric) }}
+              {{ wiz_field(form.max_teams, optional=True, renamed=_('Maximum teams'), caption=_('Leave empty for no limit. Then no more teams can be created.'), placeholder=_('no limit'), locked=('max_teams' in locked_names), **numeric) }}
             </div>
-          </fieldset>
-
-          <fieldset class="lt-wiz-scope" data-wiz-scope="team-players">
-            <legend>{{ _('Players per team') }}</legend>
-            <div class="lt-wiz-row lt-wiz-row--keep">
-              {{ wiz_field(form.min_players_in_team, optional=True, label=_('Minimum'), caption=_('Smaller teams are reported as incomplete.'), placeholder='–', locked=('min_players_in_team' in locked_names), **numeric) }}
-              {{ wiz_field(form.max_players_in_team, optional=True, label=_('Maximum'), caption=_('Leave empty for no limit.'), placeholder=_('no limit'), locked=('max_players_in_team' in locked_names), **numeric) }}
-            </div>
-            <div class="form-caption lt-wiz-capline" data-wiz-capacity>
-              {%- if capacity is not none %}{{ _('Without max. teams and max. players per team there is no limit (party: %(seats)s seats).', seats=capacity) }}{% endif -%}
-            </div>
+            {%- if is_edit and wizard.get('registrations') is not none and tournament.contestant_type.name|default('') == 'TEAM' %}
+            {%- set registered = wizard.registrations.split(' / ')[0]|int %}
+            {{ wiz_overmax(form.max_teams, registered, _('The maximum is below the number of registered teams: %(count)s. Nobody is removed.', count=registered)) }}
+            {%- endif %}
           </fieldset>
 
           {#- Outside the solo and team scopes: the cost applies to both, and
@@ -339,86 +474,116 @@
           <fieldset class="lt-wiz-scope">
             <legend>{{ _('Coins') }}</legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
-              {{ wiz_field(form.coin_cost, optional=True, caption=_('0 means free. Changing it later affects new sign-ups only.'), placeholder='0', **numeric) }}
+              {{ wiz_field(form.coin_cost, optional=True, placeholder='0', **numeric) }}
+              {%- if wizard.get('coin_budget') is not none %}
+              <div class="lt-wiz-line"><span>{{ _('Standard budget') }}</span><b>{{ _('%(n)s Coins', n=wizard.coin_budget) }}</b></div>
+              {%- endif %}
             </div>
+            <div class="form-caption">{{ _('0 means free. Changing it later affects new sign-ups only.') }}</div>
           </fieldset>
           {%- endif %}
         </fieldset>
 
         <fieldset class="lt-wiz-step box" data-wiz-step="3">
-          <legend><h2 tabindex="-1" data-wiz-step-heading>4 · {{ _('Scoring and groups') }}</h2></legend>
+          <legend><h2 tabindex="-1" data-wiz-step-heading>4 · {{ _('Rules') }}</h2></legend>
 
-          <div data-wiz-scope="one-v-one" hidden>
+          <div data-wiz-scope="one-v-one">
+            <div class="lt-wiz-nojs-legend">{{ _('4 · Only for 1v1') }}</div>
             <div class="lt-wiz-fixed" data-wiz-fixed>
-              <span class="tag outl">{{ _('nothing to set') }}</span>
+              <span class="tag outl">{{ _('automatic') }}</span>
               <span><strong>1v1 · <span data-wiz-1v1-mode>–</span></strong>. {{ _('Every match has a winner, the result is entered per match.') }} <span data-wiz-1v1-tail>{{ _('The bracket is generated before the start.') }}</span></span>
             </div>
-            <p class="form-caption lt-wiz-note" data-wiz-note>{{ _('This step is skipped for 1v1. You only see it when you open it directly.') }}</p>
+            <div data-wiz-only-mode="SINGLE_ELIMINATION">{{ wiz_fact(_('Third place'), _('Single elimination with at least 4 participants has a match for third place.')) }}</div>
+            <div data-wiz-only-mode="ROUND_ROBIN">{{ wiz_fact(_('Draws'), _('Only the round robin allows draws.')) }}</div>
+            {{ wiz_fact(_('Result confirmation'), _('The loser or an orga enters the result. This confirms it.')) }}
+            <div class="lt-wiz-infogroup">
+            {{ wiz_info() }}
+            <div class="lt-wiz-row">
+              {{ wiz_field(form.best_of, optional=True) }}
+              {{ wiz_field(form.best_of_semifinal, optional=True) }}
+            </div>
+            <div class="lt-wiz-row">
+              {{ wiz_field(form.best_of_final, optional=True) }}
+              <div data-wiz-only-mode="SINGLE_ELIMINATION">{{ wiz_field(form.best_of_third_place, optional=True) }}</div>
+            </div>
+            <div class="lt-wiz-row">
+              <div data-wiz-only-mode="SINGLE_ELIMINATION">{{ wiz_check(form.consolation_round) }}</div>
+              {{ wiz_check(form.map_veto) }}
+            </div>
+            <div class="lt-wiz-row">
+              {{ wiz_field(form.map_pool, optional=True, rows=3, maxlength=False) }}
+              {{ wiz_field(form.side_choice, optional=True) }}
+            </div>
+            </div>
+          </div>
+
+          {#- The marker shares the scope: a hidden switch posts neither. -#}
+          <div data-wiz-scope="bracket-reset">
+            <input type="hidden" name="has_bracket_reset" value="y">
+            {{ wiz_check(form.use_bracket_reset, caption=_('Double elimination only: a second grand final if the winner of the losers bracket wins the first one.'), locked=('use_bracket_reset' in locked_names)) }}
           </div>
 
           <div data-wiz-scope="highscore">
             <div class="lt-wiz-nojs-legend">{{ _('4 · Only for Highscore') }}</div>
-            {{ wiz_cards(form.score_ordering, [
-              {'value': 'HIGHER_IS_BETTER', 'label': _('Higher is better'), 'description': _('e.g. points, kills, distance')},
-              {'value': 'LOWER_IS_BETTER', 'label': _('Lower is better'), 'description': _('e.g. lap time, failed attempts')},
-            ], required=True, cols=2, intro=_('Defines the order of the leaderboard.'), legend=_('Score sorting'), locked=('score_ordering' in locked_names)) }}
+            <div class="lt-wiz-row lt-wiz-choicerow">
+              <div class="lt-wiz-infogroup">{{ wiz_field(form.result_kind, optional=True) }}</div>
+              {{ wiz_cards(form.score_ordering, [
+                {'value': 'HIGHER_IS_BETTER', 'label': _('Higher wins'), 'description': _('e.g. points, kills, distance')},
+                {'value': 'LOWER_IS_BETTER', 'label': _('Lower wins'), 'description': _('e.g. lap time, failed attempts')},
+              ], required=True, cols=1, intro=_('Defines the order of the leaderboard.'), legend=_('Sort order'), locked=('score_ordering' in locked_names)) }}
+            </div>
+            <div class="lt-wiz-infogroup">
+            {{ wiz_info() }}
+            <div class="lt-wiz-row">
+              {{ wiz_field(form.attempts, optional=True, type='text', inputmode='numeric', autocomplete='off') }}
+              {{ wiz_field(form.aggregation, optional=True) }}
+            </div>
+            <div class="lt-wiz-row">
+              {%- if not template_mode %}
+              {{ wiz_field(form.submission_deadline, optional=True) }}
+              {%- endif %}
+              {{ wiz_field(form.tie_rule, optional=True) }}
+            </div>
+            {{ wiz_check(form.screenshot_required) }}
+            {{ wiz_check(form.orga_verification) }}
+            </div>
           </div>
 
           <div data-wiz-slot="ffa-points">
           <div data-wiz-scope="ffa" data-wiz-piece="ffa-points">
             <div class="lt-wiz-nojs-legend">{{ _('4 · Only for Free-for-All') }}</div>
+            <div class="lt-wiz-row lt-wiz-groups">
+              <div data-wiz-slot="ffa-mode"></div>
+              {{ wiz_field(form.group_size_min, optional=True, caption=_('Smaller lobbies are not formed.'), placeholder='2', locked=('group_size_min' in locked_names), **numeric) }}
+              {{ wiz_field(form.group_size_max, required=True, caption=_('At most this many %(unit)s play at once.', unit=_('teams or players')), locked=('group_size_max' in locked_names), **numeric) }}
+              {{ wiz_field(form.advancement_count, caption=_('The best of each lobby advance.'), placeholder='–', locked=('advancement_count' in locked_names), **numeric) }}
+            </div>
             <div class="form-control-block{% if form.point_table.errors %} invalid{% endif %}" data-wiz-field="point_table">
-              <div data-wiz-js-only hidden>
-                <div class="ffa-point-editor" data-ffa-editor data-no-drag role="group" aria-labelledby="point_table-label"
-                     data-field-id="{{ form.point_table.id }}"
-                     data-field-name="{{ form.point_table.name }}"
-                     data-field-value="{{ form.point_table.data or '' }}"{% if 'point_table' in locked_names %}
-                     data-locked{% endif %}
-                     data-label-points="{{ _('Points for place %(n)s', n='%(n)s') }}"
-                     data-label-remove="{{ _('Remove place %(n)s', n='%(n)s') }}">
-                  <div class="form-label" id="point_table-label">{{ _('Points by placement') }} <span class="req-mark" aria-hidden="true">*</span></div>
-                  {%- if 'point_table' not in locked_names %}
-                  <div class="ffa-point-editor__toolbar">
-                    <span class="dimmed lt-wiz-toolbar-label">{{ _('Template:') }}</span>
-                    <button type="button" data-ffa-preset="10,8,6,4,2,1">F1 (10-8-6-4-2-1)</button>
-                    <button type="button" data-ffa-preset="25,18,15,12,10,8,6,4,2,1">Top 10</button>
-                    <button type="button" data-ffa-add>{{ _('+ Add place') }}</button>
-                  </div>
-                  {%- endif %}
-                  <div class="ffa-point-cards" data-ffa-cards-container data-wiz-empty="{{ _('No points yet. Choose a template or add places.') }}"></div>
-                </div>
-                <div class="form-caption">{{ _('Place 1 first. Places without an entry get 0 points.') }}</div>
-                {%- if 'point_table' in locked_names %}
-                <div class="form-caption dimmed lt-wiz-lock" id="{{ form.point_table.id }}-lock">{{ render_icon('lock') }} {{ _('Locked') }}</div>
-                {%- endif %}
+              <label class="form-label" for="{{ form.point_table.id }}">{{ form.point_table.label.text }} <span class="req-mark" aria-hidden="true">*</span></label>
+              {{ form.point_table(class='form-control', autocomplete='off', placeholder='10, 8, 6, 4, 2, 1', disabled=('point_table' in locked_names), **{'aria-describedby': form.point_table.id ~ '-cap'}) }}
+              {%- if 'point_table' not in locked_names %}
+              <div class="lt-wiz-presetrow" data-wiz-js-only hidden>
+                <button type="button" class="button" data-wiz-points="10, 8, 6, 4, 2, 1">F1</button>
+                <button type="button" class="button" data-wiz-points="25, 18, 15, 12, 10, 8, 6, 4, 2, 1">Top 10</button>
               </div>
-              <noscript>
-                <label class="form-label" for="{{ form.point_table.id }}">{{ form.point_table.label.text }} <span class="req-mark" aria-hidden="true">*</span></label>
-                {{ form.point_table(class='form-control', disabled=('point_table' in locked_names)) }}
-                <div class="form-caption">{{ _('Comma-separated, place 1 first.') }}</div>
-              </noscript>
+              {%- endif %}
+              <div class="form-caption" id="{{ form.point_table.id }}-cap">{{ _('Comma-separated, place 1 first. Places without an entry get 0 points.') }}</div>
+              {%- if 'point_table' in locked_names %}
+              <div class="form-caption dimmed lt-wiz-lock" id="{{ form.point_table.id }}-lock">{{ lt_icon('lock') }} {{ _('Locked') }}</div>
+              {%- endif %}
               <div data-wiz-err-for="point_table">{{ form_field_errors(form.point_table) }}</div>
             </div>
-
-            <fieldset class="lt-wiz-scope lt-wiz-groups">
-              <legend>{{ _('Groups · size in %(unit)s', unit=_('teams or players')) }}</legend>
-              <div class="lt-wiz-row lt-wiz-row--three lt-wiz-row--keep">
-                {{ wiz_field(form.group_size_min, optional=True, caption=_('Smaller groups are not formed.'), placeholder='2', locked=('group_size_min' in locked_names), **numeric) }}
-                {{ wiz_field(form.group_size_max, required=True, caption=_('At most this many %(unit)s play at once.', unit=_('teams or players')), locked=('group_size_max' in locked_names), **numeric) }}
-                {{ wiz_field(form.advancement_count, label=_('Advancing per group'), caption=_('The best of each group advance.'), placeholder='–', locked=('advancement_count' in locked_names), **numeric) }}
-              </div>
-            </fieldset>
           </div>
           </div>
 
           <div data-wiz-slot="ffa-carry">
           <fieldset class="lt-wiz-scope" data-wiz-scope="ffa-de" data-wiz-piece="ffa-carry">
-            <legend>{{ _('Only for Double Elimination') }}</legend>
+            <legend>{{ _('Only for double elimination') }}</legend>
             <div class="form-control-block{% if form.points_carry_to_losers.errors %} invalid{% endif %}" data-wiz-field="points_carry_to_losers">
               <label class="form-check-label">{{ form.points_carry_to_losers(**{'aria-describedby': form.points_carry_to_losers.id ~ '-cap', 'disabled': 'points_carry_to_losers' in locked_names}) }} <span><strong>{{ _('Carry points into the losers bracket') }}</strong></span></label>
               <div class="form-caption lt-wiz-check-cap" id="{{ form.points_carry_to_losers.id }}-cap"><strong>{{ _('On:') }}</strong> {{ _('All points from the winners and losers brackets count for seeding into the final.') }}<br><strong>{{ _('Off:') }}</strong> {{ _('In the losers bracket only points scored there count. Whoever comes from the winners bracket is seeded first.') }}</div>
               {%- if 'points_carry_to_losers' in locked_names %}
-              <div class="form-caption dimmed lt-wiz-lock">{{ render_icon('lock') }} {{ _('Locked') }}</div>
+              <div class="form-caption dimmed lt-wiz-lock">{{ lt_icon('lock') }} {{ _('Locked') }}</div>
               {%- endif %}
               <div data-wiz-err-for="points_carry_to_losers">{{ form_field_errors(form.points_carry_to_losers) }}</div>
             </div>
@@ -429,14 +594,11 @@
             <div class="data-label">{{ _('Preview') }}</div>
             <div class="empty-hint">{{ _('The preview appears once a max. group size is set.') }}</div>
           </div>
-        </fieldset>
 
-        <fieldset class="lt-wiz-step box" data-wiz-step="4">
-          <legend><h2 tabindex="-1" data-wiz-step-heading>5 · {{ _('Playoffs') }} <span class="tag outl lt-wiz-h2-tag" data-wiz-scope="playoff-none" hidden>{{ _('nothing to set') }}</span></h2></legend>
+          <h3 data-wiz-scope="playoff-toggle">{{ _('Playoffs') }}</h3>
 
           <div data-wiz-scope="playoff-none" hidden>
             <div class="lt-wiz-fixed" data-wiz-fixed>
-              <span class="tag color-disabled">{{ _('Skipped') }}</span>
               {%- set skipped_text = _('Playoffs exist only for 1v1 with "Everyone plays everyone" and for Highscore. Other formats have one phase and behave as before.') %}
               <span data-wiz-playoff-skip data-wiz-default="{{ skipped_text|forceescape }}">{{ skipped_text }}</span>
             </div>
@@ -459,7 +621,7 @@
               <label class="form-check-label">{{ form.playoff_enabled(**{'aria-describedby': form.playoff_enabled.id ~ '-cap', 'disabled': 'playoff_enabled' in locked_names}) }} <span><strong>{{ _('Add playoff phase') }}</strong></span></label>
               <div class="form-caption lt-wiz-check-cap" id="{{ form.playoff_enabled.id }}-cap">{{ _('Off: one phase, as before.') }}</div>
               {%- if 'playoff_enabled' in locked_names %}
-              <div class="form-caption dimmed lt-wiz-lock">{{ render_icon('lock') }} {{ _('Locked') }}</div>
+              <div class="form-caption dimmed lt-wiz-lock">{{ lt_icon('lock') }} {{ _('Locked') }}</div>
               {%- endif %}
               <div data-wiz-err-for="playoff_enabled">{{ form_field_errors(form.playoff_enabled) }}</div>
             </div>
@@ -469,18 +631,9 @@
             <legend>{{ _('Group phase') }}</legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
               {{ wiz_field(form.playoff_group_count, required=True, caption=_('At least 1; each group needs at least 2 %(unit)s.', unit=_('teams or players')), locked=('playoff_group_count' in locked_names), **numeric) }}
-              {{ wiz_field(form.playoff_qualifiers_per_group, required=True, caption=_('Fewer than the smallest group. Groups × qualifiers: at least 2. Double knockout with fewer than 4 runs as single knockout.'), locked=('playoff_qualifiers_per_group' in locked_names), **numeric) }}
+              {{ wiz_field(form.playoff_qualifiers_per_group, required=True, caption=_('Fewer than the smallest group. Groups × qualifiers: at least 2. Double elimination with fewer than 4 runs as single elimination.'), locked=('playoff_qualifiers_per_group' in locked_names), **numeric) }}
             </div>
           </fieldset>
-
-          <div data-wiz-scope="playoff-rr-mode">
-            <div data-wiz-slot="playoff-mode">
-              {{ wiz_cards(form.playoff_elimination_mode, [
-                {'value': 'SINGLE_ELIMINATION', 'label': _('Single knockout'), 'examples': {'ONE_V_ONE': _('The loser is out.'), 'HIGHSCORE': _('Whoever does not advance is out.')}},
-                {'value': 'DOUBLE_ELIMINATION', 'label': _('Double knockout'), 'examples': {'ONE_V_ONE': _('The first defeat leads to the losers bracket.'), 'HIGHSCORE': _('Whoever does not advance keeps playing in the losers bracket.')}},
-              ], required=True, cols=2, legend=_('Playoff mode'), piece='playoff-mode', locked=('playoff_elimination_mode' in locked_names)) }}
-            </div>
-          </div>
 
           <fieldset class="lt-wiz-scope" data-wiz-scope="playoff-hs">
             <legend>{{ _('Qualification') }}</legend>
@@ -494,12 +647,25 @@
             <div data-wiz-slot="ffa-carry-moved"></div>
           </fieldset>
 
-          <div data-wiz-scope="playoff-on">
-            {{ wiz_cards(form.playoff_release_mode, [
-              {'value': 'AUTOMATIC', 'label': _('Automatic'), 'description': _('The playoffs start as soon as all results are final and no tie blocks.')},
-              {'value': 'MANUAL', 'label': _('Manual ("Release playoffs")'), 'description': _('The orga checks the prefilled draft and releases the playoffs.')},
-            ], required=True, cols=2, legend=_('Release mode'), locked=('playoff_release_mode' in locked_names)) }}
+          <div class="lt-wiz-row lt-wiz-choicerow">
+            <div data-wiz-scope="playoff-rr-mode">
+              <div data-wiz-slot="playoff-mode">
+                {{ wiz_cards(form.playoff_elimination_mode, [
+                  {'value': 'SINGLE_ELIMINATION', 'label': _('Single elimination'), 'examples': {'ONE_V_ONE': _('The loser is out.'), 'HIGHSCORE': _('Whoever does not advance is out.')}},
+                  {'value': 'DOUBLE_ELIMINATION', 'label': _('Double elimination'), 'examples': {'ONE_V_ONE': _('The first defeat leads to the losers bracket.'), 'HIGHSCORE': _('Whoever does not advance keeps playing in the losers bracket.')}},
+                ], required=True, cols=2, legend=_('Playoff mode'), piece='playoff-mode', locked=('playoff_elimination_mode' in locked_names)) }}
+              </div>
+            </div>
 
+            <div data-wiz-scope="playoff-on">
+              {{ wiz_cards(form.playoff_release_mode, [
+                {'value': 'MANUAL', 'label': _('Manual'), 'description': _('The orga checks the prefilled draft and releases the playoffs.')},
+                {'value': 'AUTOMATIC', 'label': _('Automatic'), 'description': _('The playoffs start as soon as all results are final and no tie blocks.')},
+              ], required=True, cols=2, legend=_('Release mode'), locked=('playoff_release_mode' in locked_names)) }}
+            </div>
+          </div>
+
+          <div data-wiz-scope="playoff-on">
             <div class="lt-wiz-preview" data-wiz-playoff-preview>
               <div class="data-label">{{ _('Preview') }}</div>
               <div class="notification color-info" role="status" data-wiz-playoff-preview-text hidden></div>
@@ -508,8 +674,69 @@
           </div>
         </fieldset>
 
-        <section class="lt-wiz-step box" data-wiz-step="5">
-          <h2 tabindex="-1" data-wiz-step-heading>6 · {{ _('Review and save') if is_edit else _('Review and create') }}</h2>
+        <fieldset class="lt-wiz-step box" data-wiz-step="4">
+          <legend><h2 tabindex="-1" data-wiz-step-heading>5 · {{ _('Schedule') }}</h2></legend>
+          {{ wiz_info() if template_mode else wiz_info(_('Except for the start time, these details are for information only. The system does not enforce them automatically.')) }}
+          {%- if not template_mode %}
+          <div class="lt-wiz-row">
+            {%- if wizard.timezone_detail %}
+            {%- set timezone_caption = _('In your timezone: %(tz)s (%(offset)s).', tz=wizard.timezone_name, offset=wizard.timezone_detail) %}
+            {%- else %}
+            {%- set timezone_caption = _('In your timezone: %(timezone)s.', timezone=wizard.timezone_name) %}
+            {%- endif %}
+            {{ wiz_field(form.start_time, optional=True, caption=timezone_caption ~ ' ' ~ _('Party: %(dates)s.', dates=wizard.party_dates), locked=('start_time' in locked_names)) }}
+            {{ wiz_field(form.planned_end, optional=True) }}
+          </div>
+          {%- endif %}
+          {%- set numeric = {'type': 'text', 'inputmode': 'numeric', 'autocomplete': 'off'} %}
+          <div class="lt-wiz-row">
+            {{ wiz_field(form.match_minutes, optional=True, **numeric) }}
+            {{ wiz_field(form.changeover_minutes, optional=True, **numeric) }}
+          </div>
+          <div class="lt-wiz-row">
+            {{ wiz_field(form.parallel_matches, optional=True, **numeric) }}
+            {{ wiz_field(form.playoff_break_minutes, optional=True, **numeric) }}
+          </div>
+
+          <h3>{{ _('Registration and check-in') }}</h3>
+          {%- if not template_mode %}
+          <div class="lt-wiz-row">
+            {{ wiz_field(form.registration_opens_at, optional=True) }}
+            {{ wiz_field(form.registration_closes_at, optional=True) }}
+          </div>
+          <div class="lt-wiz-row">
+            {{ wiz_field(form.checkin_opens_at, optional=True) }}
+            {{ wiz_field(form.checkin_closes_at, optional=True) }}
+          </div>
+          {%- endif %}
+          <div class="lt-wiz-row">
+            {{ wiz_field(form.checkin_mode, optional=True) }}
+            {{ wiz_field(form.no_show_rule, optional=True) }}
+          </div>
+          <div class="lt-wiz-row">
+            {{ wiz_check(form.late_signup, label=_('Allow late sign-ups')) }}
+            {{ wiz_check(form.reminders) }}
+            {{ wiz_check(form.onsite_only) }}
+          </div>
+        </fieldset>
+
+        <fieldset class="lt-wiz-step box" data-wiz-step="5">
+          <legend><h2 tabindex="-1" data-wiz-step-heading>6 · {{ _('Organisation') }}</h2></legend>
+          {%- if not is_edit and not template_mode and can_assign_orgas %}
+          {{ wiz_field(form.orga_screen_names, optional=True, caption=_('Screen names, separated by commas.'), maxlength=False) }}
+          {%- endif %}
+          <div class="lt-wiz-infogroup">
+          {{ wiz_info() }}
+          <div class="lt-wiz-row">
+            {{ wiz_field(form.contact, optional=True, maxlength=False) }}
+            {{ wiz_field(form.discord, optional=True, maxlength=False) }}
+          </div>
+          {{ wiz_field(form.internal_notes, optional=True, caption=_('Internal notes are visible to the tournament orgas only.'), rows=3, maxlength=False) }}
+          </div>
+        </fieldset>
+
+        <section class="lt-wiz-step box" data-wiz-step="6">
+          <h2 tabindex="-1" data-wiz-step-heading>7 · {{ _('Overview') }}</h2>
           {%- set refusal = wizard.get('refusal') %}
           {%- if refusal %}
           <div class="notification color-danger block" role="alert" tabindex="-1" data-wiz-err-for="review" data-wiz-refusal>
@@ -520,7 +747,7 @@
             </div>
           </div>
           {%- endif %}
-          {%- set review_errors = form.form_errors|list + ([] if is_edit else (form.from_request_id.errors|list if not refusal else []) + form.submission_token.errors|list) %}
+          {%- set review_errors = form.form_errors|list + ([] if is_edit or template_mode else (form.from_request_id.errors|list if not refusal else []) + form.submission_token.errors|list) %}
           {%- if review_errors %}
           <div class="notification color-danger block" data-wiz-err-for="{{ 'review-other' if refusal else 'review' }}">
             <ul>
@@ -531,13 +758,22 @@
           </div>
           {%- endif %}
           <div data-wiz-review>
-            <div class="notification color-info">{{ _('Changes are saved only when you press Save changes.') if is_edit else _('The tournament is created as a draft. Registration stays closed.') }}</div>
+            {%- if is_edit or template_mode %}
+            <div class="notification color-info">{{ _('Changes are saved only when you press Save changes.') if is_edit else _('The template can then be used for new tournaments.') }}</div>
+            {%- endif %}
           </div>
+          {%- if not is_edit and not template_mode %}
+          {{ wiz_check(form.save_as_template, label=_('Also save as template')) }}
+          <div class="notification color-info" data-wiz-review-note>{{ _('The draft is created with registration closed.') }}</div>
+          {%- endif %}
         </section>
 
         <div class="button-row lt-wiz-nav" data-wiz-nav>
-          <button type="submit" class="button color-primary" data-wiz-submit>{{ _('Save changes') if is_edit else _('Create draft tournament') }}</button>
-          <a class="button" href="{{ wiz_config.urls.get('cancel') or (url_for('.view', tournament_id=tournament.id) if is_edit else url_for('.index', party_id=party.id)) }}" data-wiz-cancel>{{ _('Cancel') }}</a>
+          <button type="submit" class="button color-primary" data-wiz-submit>{{ submit_text }}</button>
+          {%- if save_draft_url %}
+          <button type="submit" class="button lt-wiz-draft" formaction="{{ save_draft_url }}" formnovalidate data-wiz-draft>{{ lt_icon('floppy') }} {{ _('Save for later') }}</button>
+          {%- endif %}
+          <a class="button" href="{{ cancel_url }}" data-wiz-cancel>{{ _('Cancel') }}</a>
         </div>
       </form>
     </div>
@@ -547,7 +783,7 @@
       {% if source_request %}
       <div class="notification color-info block">
         <p>{{ _('Prefilled from request #%(number)s by %(name)s.', number='%04d'|format(source_request.number), name=source_proposer_name or _('Unknown')) }} {{ _('Team size: %(team_size)s, limit: %(limit)s.', team_size=source_request.team_size, limit=source_request.participant_limit) }}</p>
-        <p>{{ _('Preferred end (not a field here):') }} {{ source_request.preferred_end_time|dateformat }}, {{ source_request.preferred_end_time|timeformat('short') }}</p>
+        <p>{{ _('Preferred end') }}: {{ source_request.preferred_end_time|dateformat }}, {{ source_request.preferred_end_time|timeformat('short') }}</p>
         {% if source_request_blocking_field_labels %}
         <p>{{ _('Still missing before this request can become a tournament: %(fields)s.', fields=source_request_blocking_field_labels|join(', ')) }}</p>
         {% endif %}
@@ -555,7 +791,9 @@
       {% endif %}
       {# /Provenance banner #}
 
-      <div class="box">
+      <section class="box lt-wiz-summary" aria-label="{{ _('Tournament overview') }}" data-wiz-summary{% if is_edit and tournament.tournament_status %} data-wiz-status="{{ tournament.tournament_status.name }}"{% endif %}{% if is_edit and wizard.get('registrations') is not none %} data-wiz-registrations="{{ wizard.registrations }}"{% endif %} hidden></section>
+
+      <div class="box" data-wiz-aside-nojs>
         <div class="data-label">{{ _('Party') }}</div>
         <div class="data-value">{{ party.title }}</div>
         <div class="data-label">{{ _('Period') }}</div>
@@ -597,15 +835,19 @@
       </div>
       {% endif %}
 
-      <div class="box">
+      <div class="box" data-wiz-aside-nojs>
         {%- if is_edit %}
         <div class="data-label">{{ _('Status') }}</div>
         <div class="data-value"><span class="tag {{ status_tag_class }}">{{ wizard.tournament_status_label }}</span></div>
         <div class="form-caption">{{ _('Changes are saved only when you press Save changes.') }}</div>
+        {%- elif template_mode %}
+        <div class="form-caption">{{ _('The template is listed under "Templates". No tournament is created. You set the start times when you use the template.') }}</div>
         {%- else %}
         <div class="data-label">{{ _('Will be created as') }}</div>
         <div class="data-value"><span class="tag color-disabled">{{ _('Draft') }}</span> {{ _('Registration closed') }}</div>
+        {%- if not save_draft_url %}
         <div class="form-caption">{{ _('Nothing is saved until the last step.') }}</div>
+        {%- endif %}
         {%- endif %}
       </div>
     </aside>
@@ -619,5 +861,6 @@
 <script src="{{ url_for('static', filename='behavior/lan_tournament_ffa.js') }}"></script>
 <script src="{{ url_for('static', filename='behavior/lan_tournament_create_wizard_rules.js') }}"></script>
 <script src="{{ url_for('static', filename='behavior/lan_tournament_create_wizard_image.js') }}"></script>
+<script src="{{ url_for('static', filename='behavior/lan_tournament_schedule.js') }}"></script>
 <script src="{{ url_for('static', filename='behavior/lan_tournament_create_wizard.js') }}"></script>
 {%- endblock %}

@@ -41,6 +41,8 @@ from byceps.services.party.models import PartyID
 
 from tests.helpers import log_in_user
 
+from .edit_form_helpers import opened_fingerprint
+
 
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
 
@@ -70,6 +72,8 @@ _STORED_KEYS = {
     'point_table',
     'start_time',
     'playoff_enabled',
+    'game_format',
+    'elimination_mode',
 }
 
 
@@ -234,6 +238,16 @@ def _update_url(tournament_id) -> str:
 
 def _validate_url(tournament_id) -> str:
     return f'{BASE_URL}/tournaments/{tournament_id}/update/validate'
+
+
+def _save(client, tournament_id, *, data, **kwargs):
+    """Post the edit form of a page opened just now."""
+    opened = opened_fingerprint(tournament_id)
+    return client.post(
+        _update_url(tournament_id),
+        data={**data, 'settings_fingerprint': opened},
+        **kwargs,
+    )
 
 
 def _config(html: str) -> dict:
@@ -434,8 +448,9 @@ def test_edit_post_renames_a_draft(client, party):
     new_name = _name('Renamed draft')
     _flashes(client)
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(new_name, description='Fresh text'),
     )
 
@@ -454,9 +469,7 @@ def test_edit_post_field_error_rerenders_the_wizard_on_the_step(client, party):
     tournament = _solo(party, name)
     _flashes(client)
 
-    response = client.post(
-        _update_url(tournament.id), data=_form(name, min_players='0')
-    )
+    response = _save(client, tournament.id, data=_form(name, min_players='0'))
 
     assert response.status_code == 200
     html = response.get_data(as_text=True)
@@ -495,7 +508,7 @@ def test_edit_post_domain_error_lands_on_its_field_not_on_a_flash(
     tournament = _solo(party, name)
     _flashes(client)
 
-    response = client.post(_update_url(tournament.id), data=_form(name, **data))
+    response = _save(client, tournament.id, data=_form(name, **data))
 
     assert response.status_code == 200
     html = response.get_data(as_text=True)
@@ -519,7 +532,7 @@ def test_edit_post_ongoing_injects_locked_values(client, party):
         description='Allowed change',
     )
 
-    response = client.post(_update_url(tournament.id), data=forged)
+    response = _save(client, tournament.id, data=forged)
 
     assert response.status_code == 302, response.get_data(as_text=True)
     stored = _stored(tournament.id)
@@ -536,8 +549,9 @@ def test_edit_post_ongoing_injects_locked_values(client, party):
 def test_edit_post_ongoing_ffa_fields_are_injected(client, party):
     tournament = _ffa(party, _name('Edit locked ffa'), status='ONGOING')
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data={
             'description': 'Allowed',
             'point_table': '1',
@@ -558,8 +572,9 @@ def test_edit_post_ongoing_ffa_fields_are_injected(client, party):
 def test_edit_post_ongoing_without_the_disabled_fields_saves(client, party):
     tournament = _solo(party, _name('Edit browser'), status='ONGOING')
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data={'description': 'Only this', 'ruleset': 'And this'},
     )
 
@@ -573,11 +588,14 @@ def test_edit_post_released_playoff_change_is_refused_on_the_field(
     client, party
 ):
     name = _name('Edit released')
-    tournament = _grouped(party, name, status='COMPLETED', released=True)
+    tournament = _grouped(
+        party, name, status='REGISTRATION_CLOSED', released=True
+    )
     _flashes(client)
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(name, elimination_mode='SINGLE_ELIMINATION'),
     )
 
@@ -607,7 +625,7 @@ def test_edit_post_forged_playoff_fields_do_not_change_a_released_one(
         description='Allowed change',
     )
 
-    response = client.post(_update_url(tournament.id), data=forged)
+    response = _save(client, tournament.id, data=forged)
 
     assert response.status_code == 302, response.get_data(as_text=True)
     stored = _stored(tournament.id)
@@ -624,8 +642,9 @@ def test_edit_post_playoff_started_switch_is_locked_before_the_release(
     name = _name('Edit started playoff')
     tournament = _grouped(party, name, status='ONGOING')
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_grouped_form(
             name, playoff_enabled='', playoff_group_count='5', description='X'
         ),
@@ -651,11 +670,10 @@ def test_edit_post_legacy_values_still_save(client, party):
         min_teams=0,
     )
 
-    locked = client.post(
-        _update_url(ongoing.id), data={'description': 'Locked new'}
-    )
-    unchanged = client.post(
-        _update_url(draft.id),
+    locked = _save(client, ongoing.id, data={'description': 'Locked new'})
+    unchanged = _save(
+        client,
+        draft.id,
         data=_form(
             draft.name,
             min_players='0',
@@ -664,8 +682,9 @@ def test_edit_post_legacy_values_still_save(client, party):
             description='Draft new',
         ),
     )
-    changed = client.post(
-        _update_url(draft.id),
+    changed = _save(
+        client,
+        draft.id,
         data=_form(draft.name, min_players='0', max_players='5001'),
     )
 
@@ -687,8 +706,9 @@ def test_edit_post_attaches_an_uploaded_image_without_js(
     name = _name('Edit upload')
     tournament = _solo(party, name)
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(
             name,
             image_alt_text='A blue field',
@@ -713,8 +733,9 @@ def test_edit_post_accepts_a_body_above_the_core_limit(client, party):
     data = _noise_png((1200, 1200))  # ~4.3 MB, the core cap is 4,000,000
     assert 4_000_000 < len(data) < tournament_image_service.MAX_UPLOAD_BYTES
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(name, image=(BytesIO(data), 'big.png')),
         content_type='multipart/form-data',
     )
@@ -727,8 +748,9 @@ def test_edit_post_upload_wins_over_a_stale_image_id(client, party):
     name = _name('Edit upload wins')
     tournament = _solo(party, name)
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(
             name,
             image_id=str(uuid4()),
@@ -745,8 +767,9 @@ def test_edit_post_rejects_an_upload_that_is_not_an_image(client, party):
     name = _name('Edit bad upload')
     tournament = _solo(party, name)
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(
             name,
             description='Not saved',
@@ -770,8 +793,9 @@ def test_edit_post_keeps_the_stored_image_when_its_id_comes_back(
     image = _store_image(party, admin.id)
     _attach(tournament, image)
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(
             name,
             image_id=str(image.id),
@@ -794,9 +818,7 @@ def test_edit_post_with_an_empty_image_id_removes_the_image(
     tournament = _solo(party, name)
     _attach(tournament, _store_image(party, admin.id))
 
-    response = client.post(
-        _update_url(tournament.id), data=_form(name, image_id='')
-    )
+    response = _save(client, tournament.id, data=_form(name, image_id=''))
 
     assert response.status_code == 302, response.get_data(as_text=True)
     stored = _stored(tournament.id)
@@ -812,8 +834,8 @@ def test_edit_post_attaches_an_image_picked_from_another_party(
     tournament = _solo(party, name)
     image = _store_image(sibling_party, admin.id, 'sibling.png')
 
-    response = client.post(
-        _update_url(tournament.id), data=_form(name, image_id=str(image.id))
+    response = _save(
+        client, tournament.id, data=_form(name, image_id=str(image.id))
     )
 
     assert response.status_code == 302, response.get_data(as_text=True)
@@ -827,8 +849,9 @@ def test_edit_post_refuses_an_image_of_another_brand(
     tournament = _solo(party, name)
     foreign = _store_image(foreign_party, admin.id, 'foreign.png')
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(name, image_id=str(foreign.id), description='Not saved'),
     )
 
@@ -853,8 +876,9 @@ def test_edit_post_keeps_an_attached_image_the_party_may_no_longer_pick(
     with patch.object(
         tournament_image_service, 'find_attachable_image', return_value=None
     ):
-        response = client.post(
-            _update_url(tournament.id),
+        response = _save(
+            client,
+            tournament.id,
             data=_form(name, image_id=str(image.id), description='Saved'),
         )
 
@@ -868,12 +892,13 @@ def test_edit_post_refuses_an_unknown_or_malformed_image_id(client, party):
     name = _name('Edit unknown image')
     tournament = _solo(party, name)
 
-    unknown = client.post(
-        _update_url(tournament.id),
+    unknown = _save(
+        client,
+        tournament.id,
         data=_form(name, image_id=str(uuid4())),
     )
-    malformed = client.post(
-        _update_url(tournament.id), data=_form(name, image_id='not-a-uuid')
+    malformed = _save(
+        client, tournament.id, data=_form(name, image_id='not-a-uuid')
     )
 
     for response in (unknown, malformed):
@@ -891,8 +916,9 @@ def test_edit_post_body_over_limit_returns_413_with_the_form(client, party):
         tournament_image_service.MAX_REQUEST_BYTES + 1024
     )
 
-    response = client.post(
-        _update_url(tournament.id),
+    response = _save(
+        client,
+        tournament.id,
         data=_form(name, description='Lost', image=(BytesIO(body), 'x.png')),
         content_type='multipart/form-data',
     )

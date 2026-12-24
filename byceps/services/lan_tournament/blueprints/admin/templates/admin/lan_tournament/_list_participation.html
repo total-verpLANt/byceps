@@ -1,0 +1,108 @@
+{#- Content of the participation dialog; needs `_participation_context`. -#}
+{% from 'admin/lan_tournament/_icons.html' import lt_icon %}
+<div class="lt-admin-list__participation" data-list-participation-body="{{ tournament.id }}">
+  <p class="lt-admin-list__entry-title">{{ tournament.name }}</p>
+
+  {%- if coins_enabled %}
+  <div class="lt-admin-list__line">
+    <span>{{ lt_icon('coins') }} {{ _('Per person') }}</span>
+    <b>{{ _('%(n)s Coins', n=tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</b>
+  </div>
+  {%- endif %}
+
+  {%- if may_add %}
+  {%- if is_team %}
+  <form class="lt-admin-list__add" action="{{ url_for('.add_team_entry', tournament_id=tournament.id) }}" method="post">
+    <input type="hidden" name="return_to" value="participation">
+    <label class="form-label" for="lt-admin-list-members">{{ _('Members (comma separated)') }}</label>
+    <input type="text" class="form-control" id="lt-admin-list-members" name="members" required autocomplete="off">
+    <div class="lt-admin-list__add-row">
+      <input type="text" class="form-control" name="name" placeholder="{{ _('Team name') }}" aria-label="{{ _('Team name') }}" maxlength="80" required autocomplete="off">
+      <button type="submit" class="button color-primary">{{ _('Add') }}</button>
+    </div>
+  </form>
+  {%- else %}
+  <form class="lt-admin-list__add" action="{{ url_for('.add_participant', tournament_id=tournament.id) }}" method="post">
+    <input type="hidden" name="return_to" value="participation">
+    <div class="lt-admin-list__add-row">
+      <input type="text" class="form-control" name="screen_name" placeholder="{{ _('Screen name') }}" aria-label="{{ _('Screen name') }}" required autocomplete="off">
+      <button type="submit" class="button color-primary">{{ _('Add') }}</button>
+    </div>
+  </form>
+  {%- endif %}
+  {%- endif %}
+
+  {%- macro remove_form(entry) %}
+  {%- if entry.kind == 'team' %}
+  {%- if may_delete_team %}
+  <form action="{{ url_for('.delete_team', team_id=entry.id) }}" method="post" data-list-confirm="{{ entry.name }}">
+    <input type="hidden" name="return_to" value="participation">
+    <input type="hidden" name="tournament_id" value="{{ tournament.id }}">
+    <button type="submit" class="lt-admin-list__remove">{{ _('Remove') }}</button>
+  </form>
+  {%- endif %}
+  {%- elif may_write %}
+  <form action="{{ url_for('.remove_participant', tournament_id=tournament.id, participant_id=entry.id) }}" method="post" data-list-confirm="{{ entry.name }}">
+    <input type="hidden" name="return_to" value="participation">
+    <button type="submit" class="lt-admin-list__remove">{{ _('Remove') }}</button>
+  </form>
+  {%- endif %}
+  {%- endmacro %}
+
+  {%- macro entry_rows(rows, without_team=false) %}
+  <ul class="lt-admin-list__entries">
+    {%- for entry in rows %}
+    <li data-list-entry="{{ entry.id }}">
+      <div class="lt-admin-list__line">
+        <span class="lt-admin-list__entry-name{% if entry.out %} is-out{% endif %}">{{ entry.name }}
+          {%- if without_team %} <span class="tag lt-admin-list__status--draft">{{ _('Without team') }}</span>{% endif %}
+          {%- if entry.out %} <span class="tag lt-admin-list__out">{{ _('Knocked out') }}</span>{% endif -%}
+        </span>
+        {{ remove_form(entry) }}
+      </div>
+      {%- if entry.kind == 'team' or coins_enabled %}
+      <small>
+        {%- if entry.kind == 'team' %}{{ entry.members|join(', ') }}{% if coins_enabled %} · {% endif %}{% endif %}
+        {%- if coins_enabled %}{{ _('%(n)s Coins bound per person', n=entry.bound or '0') }}{% endif -%}
+      </small>
+      {%- endif %}
+    </li>
+    {%- endfor %}
+  </ul>
+  {%- endmacro %}
+
+  {%- if entries %}
+  {{ entry_rows(entries) }}
+  {%- else %}
+  <p class="lt-admin-list__none">{{ _('No teams have been created yet.') if is_team else _('No participants have joined yet.') }}</p>
+  {%- endif %}
+  {%- if loose %}
+  {{ entry_rows(loose, true) }}
+  {%- endif %}
+
+  <hr>
+  <h3>{{ _('Waitlist') }} ({{ waitlist|length }})</h3>
+  {%- if waitlist %}
+  <ol class="lt-admin-list__waitlist">
+    {%- for name in waitlist %}
+    <li>{{ name }}</li>
+    {%- endfor %}
+  </ol>
+  {%- endif %}
+
+  {%- if may_write %}
+  <a class="button lt-admin-list__option" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ lt_icon('cup') }} <span>{{ _('Change status') }}</span></a>
+  {%- endif %}
+  <a class="button lt-admin-list__option" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ lt_icon('users') }} <span>{{ _('Open the participant page') }}</span></a>
+
+  <dialog class="lt-admin-list__dialog" data-list-confirm-dialog aria-labelledby="lt-admin-list-remove-title">
+    <form method="dialog">
+      <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-remove-title">{{ _('Remove entry?') }}</h2>
+      <p data-list-confirm-name></p>
+      <div class="button-row is-right-aligned">
+        <button type="submit" class="button" autofocus>{{ _('Cancel') }}</button>
+        <button type="button" class="button color-primary" data-list-confirm-yes>{{ _('Remove') }}</button>
+      </div>
+    </form>
+  </dialog>
+</div>

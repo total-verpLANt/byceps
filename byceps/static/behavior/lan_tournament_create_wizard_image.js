@@ -14,6 +14,8 @@
  *   - deletes an image this page uploaded when it is replaced or removed
  *   - shows the chosen image as a row that replaces the drop zone, with the
  *     file input visually hidden behind a button-looking label
+ *   - shows the image of the address field, or "no image", while no image
+ *     is chosen
  *
  * Text comes only from the JSON config island (`strings`, keyed by the
  * English msgid) via `t(msgid, params)`. All DOM patching goes through
@@ -176,12 +178,18 @@
     var altWrap = qs(root, '[data-wiz-field="image_alt_text"]');
     var altInput = qs(root, 'input[name="image_alt_text"]');
     var urlAlt = qs(root, 'details.lt-wiz-urlalt');
+    var urlInput = qs(root, 'input[name="image_url"]');
+    var urlApply = qs(root, '[data-wiz-url-apply]');
+    var noImage = qs(root, '[data-wiz-noimage]');
+    var iconsHost = qs(document, '[data-wiz-icons]');
+    var shownUrl = '';
+    var urlSeq = 0;
 
     var current = blankState();
     var upload = {seq: 0, xhr: null, previous: null};
     var lib = {
       open: false, scope: 'party', q: '', page: 1, hasNext: false, seq: 0,
-      items: [], selected: null, loading: false, failed: false, timer: null
+      items: [], loading: false, failed: false, timer: null
     };
     var live = {};
     var panel = {};
@@ -334,9 +342,6 @@
       live.actions.appendChild(live.button);
       [live.name, live.dims, live.error, live.bar, live.status, live.actions]
         .forEach(function (node) { meta.appendChild(node); });
-      if (altWrap) {
-        meta.appendChild(altWrap);
-      }
       live.root.appendChild(live.thumb);
       live.root.appendChild(meta);
       root.insertBefore(live.root, dropEl);
@@ -411,9 +416,7 @@
       }
       pick.label.textContent = pickText(status);
       placeControls(status);
-      if (altWrap) {
-        setShown(altWrap, status === 'done');
-      }
+      renderNoImage();
       if (!shown) {
         return;
       }
@@ -455,7 +458,105 @@
       live.status.textContent = statusText();
       live.button.textContent = status === 'uploading'
         ? t('Cancel upload')
-        : (status === 'error' ? t('Continue without image') : t('Remove'));
+        : (status === 'error'
+          ? t('Continue without image') : t('Remove image'));
+      live.button.classList.toggle('lt-wiz-img__remove', status === 'done');
+    }
+
+    /* ---------- no image, image of the address field ---------- */
+
+    function externalUrl(value) {
+      try {
+        var url = new URL(String(value || '').trim());
+        return url.protocol === 'http:' || url.protocol === 'https:'
+          ? url.href : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function renderNoImage() {
+      if (!noImage) {
+        return;
+      }
+      setShown(noImage, current.status === 'none');
+      noImage.textContent = '';
+      if (!shownUrl) {
+        noImage.appendChild(el('span', 'dimmed', t('No tournament image')));
+        return;
+      }
+      var img = el('img');
+      img.setAttribute('alt', '');
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      img.setAttribute('src', shownUrl);
+      var meta = el('div', 'lt-wiz-img__meta');
+      meta.appendChild(el('strong', 'lt-wiz-img__name', shownUrl));
+      var remove = el('button', 'lt-wiz-img__remove', t('Remove image'));
+      remove.type = 'button';
+      remove.addEventListener('click', function () {
+        setUrlField('');
+        clearAlt();
+        announce(t('Image removed.'));
+      });
+      meta.appendChild(remove);
+      noImage.appendChild(img);
+      noImage.appendChild(meta);
+    }
+
+    function setUrlField(value) {
+      urlInput.value = value;
+      urlInput.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+
+    function applyUrl() {
+      var url = externalUrl(urlInput.value);
+      clearErrors();
+      if (!url) {
+        paintError(errImageServer,
+          t('Please enter a complete http or https address.'));
+        return;
+      }
+      var seq = ++urlSeq;
+      var probe = new Image();
+      probe.referrerPolicy = 'no-referrer';
+      probe.onload = function () {
+        if (seq !== urlSeq) {
+          return;
+        }
+        // An uploaded image would win over the address: give it up.
+        var base = current.status === 'uploading' ? upload.previous : current;
+        upload.previous = null;
+        abortUpload();
+        releaseState(base);
+        shownUrl = url;
+        setState({status: 'none'});
+        announce(t('Image loaded from the address.'));
+      };
+      probe.onerror = function () {
+        if (seq === urlSeq) {
+          paintError(errImageServer,
+            t('The image could not be loaded. Please check the address.'));
+        }
+      };
+      probe.src = url;
+    }
+
+    if (urlInput) {
+      urlInput.addEventListener('input', function () {
+        urlSeq += 1;
+        shownUrl = '';
+        renderNoImage();
+      });
+      urlInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && urlApply) {
+          event.preventDefault();
+          applyUrl();
+        }
+      });
+      shownUrl = externalUrl(urlInput.value) || '';
+    }
+    if (urlApply) {
+      urlApply.addEventListener('click', applyUrl);
     }
 
     function onLiveAction() {
@@ -540,7 +641,6 @@
 
     function fail(filename, reason) {
       abortUpload();
-      clearAlt();
       setState({status: 'error', filename: filename});
       paintError(live.error, reason);
     }
@@ -693,13 +793,11 @@
         dropEl.insertBefore(hintWrap, dropEl.firstChild);
       }
       drop.actions = el('div', 'lt-wiz-drop__actions');
-      drop.or = el('span', 'dimmed', t('or'));
       pick.label = el('label', 'button is-compact');
       pick.label.id = 'wiz-image-pick';
       pick.label.setAttribute('for', fileInput.id);
       fileInput.classList.add('lt-wiz-sr');
       fileInput.setAttribute('aria-labelledby', 'wiz-image-label wiz-image-pick');
-      drop.actions.appendChild(drop.or);
       dropEl.appendChild(drop.actions);
       dropEl.appendChild(el(
         'div', 'form-caption lt-wiz-drop__note',
@@ -768,8 +866,7 @@
         event.preventDefault();
       });
 
-      panel.root = el('div', 'lt-wiz-lib');
-      panel.root.setAttribute('role', 'region');
+      panel.root = el('dialog', 'lt-wiz-lib');
       panel.root.setAttribute('aria-labelledby', 'wiz-lib-heading');
       panel.root.setAttribute('data-wiz-lib', '');
       var head = el('div', 'lt-wiz-lib__head');
@@ -789,6 +886,7 @@
         scopes.appendChild(button);
       });
       head.appendChild(panel.heading);
+      head.appendChild(closeButton());
       head.appendChild(scopes);
 
       panel.searchLabel = el('label', 'lt-wiz-sr', t('Search by file name'));
@@ -827,23 +925,24 @@
         loadPage(lib.page + 1);
       });
 
-      var actions = el('div', 'button-row lt-wiz-lib__actions');
-      panel.use = el('button', 'button is-compact color-primary', t('Use this image'));
-      panel.use.type = 'button';
-      panel.use.addEventListener('click', onUse);
-      panel.cancel = el('button', 'button is-compact', t('Cancel'));
-      panel.cancel.type = 'button';
-      panel.cancel.addEventListener('click', closeLibrary);
-      actions.appendChild(panel.use);
-      actions.appendChild(panel.cancel);
       var note = el(
         'div', 'form-caption',
         t('The image is not copied. Removing or replacing it here does not change other tournaments.')
       );
 
-      [head, panel.searchLabel, panel.search, panel.grid, panel.more,
-       actions, note].forEach(function (node) {
+      [head, panel.searchLabel, panel.search, panel.grid, panel.more, note]
+        .forEach(function (node) {
         panel.root.appendChild(node);
+      });
+      // Escape, and a click beside the dialog, close it.
+      panel.root.addEventListener('cancel', function (event) {
+        event.preventDefault();
+        closeLibrary();
+      });
+      panel.root.addEventListener('click', function (event) {
+        if (event.target === panel.root) {
+          closeLibrary();
+        }
       });
       panel.root.addEventListener('keydown', function (event) {
         if (event.key === 'Escape') {
@@ -854,7 +953,41 @@
       });
       root.appendChild(stub);
       root.insertBefore(panel.root, urlAlt);
-      setShown(panel.root, false);
+    }
+
+    function closeButton() {
+      var close = el('button', 'lt-wiz-lib__close');
+      close.type = 'button';
+      if (iconsHost && document.createElementNS) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('class', 'icon');
+        svg.setAttribute('aria-hidden', 'true');
+        var use = document.createElementNS(ns, 'use');
+        use.setAttribute(
+          'href', iconsHost.getAttribute('data-wiz-icons') + '#close'
+        );
+        svg.appendChild(use);
+        close.appendChild(svg);
+      }
+      close.appendChild(el('span', 'lt-wiz-sr', t('Close')));
+      close.addEventListener('click', closeLibrary);
+      return close;
+    }
+
+    function showPanel(open) {
+      var dialog = panel.root;
+      if (open) {
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        } else {
+          dialog.setAttribute('open', '');
+        }
+      } else if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
     }
 
     function renderScopes() {
@@ -900,28 +1033,15 @@
         panel.list.appendChild(renderItem(item));
       });
       setShown(panel.more, lib.hasNext && !lib.failed);
-      var chosen = lib.selected !== null;
-      panel.use.disabled = !chosen;
-      panel.use.setAttribute('aria-disabled', String(!chosen));
     }
 
     function renderItem(item) {
-      var label = el('label', 'lt-wiz-lib__item');
-      var radio = el('input');
-      radio.type = 'radio';
-      radio.name = 'wiz-lib';
-      radio.value = item.imageId;
-      radio.setAttribute('form', NO_FORM);
-      radio.checked = lib.selected === item.imageId;
-      radio.addEventListener('change', function () {
-        lib.selected = item.imageId;
-        renderItems();
-        var again = qs(panel.list, 'input[value="' + item.imageId + '"]');
-        if (again) {
-          again.focus();
-        }
+      var button = el('button', 'lt-wiz-lib__item');
+      button.type = 'button';
+      button.setAttribute('data-wiz-lib-item', item.imageId);
+      button.addEventListener('click', function () {
+        pickImage(item);
       });
-      label.classList.toggle('is-on', radio.checked);
       var thumb = el('span', 'lt-wiz-lib__thumb');
       var img = el('img');
       img.setAttribute('alt', '');
@@ -951,10 +1071,9 @@
           ? t('Used by: %(names)s', {names: item.usedBy.join(', ')})
           : t('Not assigned to any tournament yet')
       ));
-      label.appendChild(radio);
-      label.appendChild(thumb);
-      label.appendChild(meta);
-      return label;
+      button.appendChild(thumb);
+      button.appendChild(meta);
+      return button;
     }
 
     function parseItems(data) {
@@ -992,7 +1111,6 @@
       lib.failed = false;
       if (page === 1) {
         lib.items = [];
-        lib.selected = null;
         lib.hasNext = false;
       }
       renderItems();
@@ -1044,7 +1162,7 @@
       }
       lib.open = true;
       libOpen.setAttribute('aria-expanded', 'true');
-      setShown(panel.root, true);
+      showPanel(true);
       renderScopes();
       loadPage(1);
       panel.heading.focus();
@@ -1056,18 +1174,12 @@
       lib.seq += 1;
       libOpen.setAttribute('aria-expanded', 'false');
       if (panel.root) {
-        setShown(panel.root, false);
+        showPanel(false);
       }
       libOpen.focus();
     }
 
-    function onUse() {
-      var chosen = lib.items.filter(function (item) {
-        return item.imageId === lib.selected;
-      })[0];
-      if (!chosen) {
-        return;
-      }
+    function pickImage(chosen) {
       var base = current.status === 'uploading' ? upload.previous : current;
       upload.previous = null;
       abortUpload();
@@ -1098,7 +1210,7 @@
       lib.open = false;
       lib.seq += 1;
       libOpen.setAttribute('aria-expanded', 'false');
-      setShown(panel.root, false);
+      showPanel(false);
       live.root.focus();
     }
 

@@ -15,7 +15,9 @@ from byceps.services.party.models import PartyID
 from byceps.util.image.image_type import ImageType
 
 from .dbmodels.tournament import DbTournament
+from .dbmodels.tournament_draft import DbTournamentDraft
 from .dbmodels.tournament_image import DbTournamentImage
+from .dbmodels.tournament_template import DbTournamentTemplate
 from .models.tournament_image import (
     TournamentImage,
     TournamentImageID,
@@ -65,15 +67,22 @@ def delete_image(image_id: TournamentImageID) -> None:
 
 
 def is_image_referenced(image_id: TournamentImageID) -> bool:
-    """Return `True` if any tournament shows the image.
+    """Return `True` if a tournament, template or draft holds the image.
 
     A tournament shows an image through `image_id`, or through an
     `image_url` that holds the image's served path.
     """
     id_param = literal(image_id, DbTournament.image_id.type)
 
+    return bool(db.session.scalar(select(_is_referenced(id_param))))
+
+
+def is_image_in_template(image_id: TournamentImageID) -> bool:
+    """Return `True` if a template holds the image."""
     return bool(
-        db.session.scalar(select(exists().where(_references(id_param))))
+        db.session.scalar(
+            select(exists().where(DbTournamentTemplate.image_id == image_id))
+        )
     )
 
 
@@ -87,8 +96,16 @@ def _references(image_id):
     )
 
 
+def _is_referenced(image_id):
+    return or_(
+        exists().where(_references(image_id)),
+        exists().where(DbTournamentTemplate.image_id == image_id),
+        exists().where(DbTournamentDraft.image_id == image_id),
+    )
+
+
 def _is_unused():
-    return ~exists().where(_references(DbTournamentImage.id))
+    return ~_is_referenced(DbTournamentImage.id)
 
 
 def find_image_file_names_in_urls() -> set[str]:

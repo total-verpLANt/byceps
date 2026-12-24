@@ -27,6 +27,8 @@ from sqlalchemy import delete
 from byceps.byceps_app import BycepsApp
 from byceps.database import db
 from byceps.services.lan_tournament import (
+    tournament_coin_repository,
+    tournament_coin_service,
     tournament_invitation_service as invitations,
     tournament_orga_service,
     tournament_participant_service as participant_service,
@@ -1319,3 +1321,211 @@ def test_admin_substitute_routes_find_only_rows_of_the_team(
         _row(w, team_b_row),
         _row(other, other_row),
     ) == before
+
+
+# ------------------------------------------------------------------- hints
+
+
+OFFER_HINT = 'The substitution binds 3 coins, you have 2 free.'
+ORGA_HINT = 'Too few coins'
+
+
+@pytest.fixture
+def coins(party, administrator):
+    """Set the party's coins, and switch them off again afterwards."""
+
+    def _set(default, *, enabled=True):
+        current = tournament_coin_repository.find_settings(party.id)
+        changed = tournament_coin_service.set_party_coin_settings(
+            party.id,
+            enabled=enabled,
+            default_coins=default,
+            expected_revision=0 if current is None else current.revision,
+            confirm_overbook=True,
+            initiator=administrator,
+        )
+        assert changed.is_ok(), changed.unwrap_err()
+
+    yield _set
+    _set(0, enabled=False)
+
+
+def _set_cost(world, cost):
+    db.session.get(DbTournament, world.tournament.id).coin_cost = cost
+    db.session.commit()
+
+
+def test_offer_warns_only_the_candidate_who_lacks_coins(
+    any_site_app, world, users, coins
+):
+    app = any_site_app
+    w = world()
+    _set_cost(w, 3)
+    coins(2)
+    _request(w, users, MEMBER_A1, CANDIDATE)
+    page_url = f'{SITE}/{w.tournament.id}'
+    team_url = f'{SITE}/teams/{w.team_a.id}'
+    candidate = users[CANDIDATE]
+
+    page = _get(app, page_url, candidate)
+    assert OFFER_HINT in page
+    assert any(path.endswith('/accept') for path in _forms(page))
+    # Nobody else learns the standing of the candidate.
+    for viewer in (users[CAPTAIN_A], users[MEMBER_A1]):
+        for url in (page_url, team_url):
+            html = _get(app, url, viewer)
+            assert 'data-coin-substitute' not in html
+            assert ORGA_HINT not in html
+
+    for default, enabled in ((3, True), (2, False)):
+        coins(default, enabled=enabled)
+        assert 'data-coin-substitute' not in _get(app, page_url, candidate)
+    coins(2)
+    _set_cost(w, 0)
+    assert 'data-coin-substitute' not in _get(app, page_url, candidate)
+
+
+@pytest.mark.parametrize('accepted', [False, True])
+def test_orga_views_mark_a_candidate_who_lacks_coins(
+    any_site_app,
+    strict_admin_app,
+    world,
+    users,
+    orga,
+    administrator,
+    coins,
+    accepted,
+):
+    w = world(orga=orga)
+    _set_cost(w, 3)
+    coins(2)
+    build = _accepted if accepted else _request
+    build(w, users, MEMBER_A1, CANDIDATE)
+    views = [
+        (any_site_app, f'{SITE}/{w.tournament.id}', orga),
+        (
+            strict_admin_app,
+            f'{ADMIN_HOST}{SITE}/teams/{w.team_a.id}',
+            administrator,
+        ),
+    ]
+
+    for app, url, viewer in views:
+        assert ORGA_HINT in _get(app, url, viewer)
+    coins(3)
+    for app, url, viewer in views:
+        assert ORGA_HINT not in _get(app, url, viewer)
+
+
+@pytest.mark.parametrize('surface', ['orga', 'admin'])
+def test_approval_refused_for_coins_names_the_candidate(
+    site_app,
+    strict_admin_app,
+    world,
+    users,
+    orga,
+    administrator,
+    coins,
+    surface,
+):
+    w = world(orga=orga)
+    _set_cost(w, 3)
+    coins(2)
+    substitution = _accepted(w, users, MEMBER_A1, CANDIDATE)
+    app, user, path = (
+        (site_app, orga, _orga_path(w, substitution, 'approve'))
+        if surface == 'orga'
+        else (
+            strict_admin_app,
+            administrator,
+            _admin_path(w.team_a, f'{substitution.id}/approve'),
+        )
+    )
+
+    response, flashes = _post(app, user, path, reason='')
+
+    assert response.status_code == 302
+    assert flashes == [
+        (
+            'danger',
+            (
+                f'Could not approve the substitution of'
+                f' {users[CANDIDATE].screen_name}: Not enough free coins.'
+            ),
+        )
+    ]
+    assert _row(w, substitution).status == S.ACCEPTED
+
+
+# ------------------------------------------------------------- create team
+
+
+def test_create_team_is_offered_only_when_it_can_succeed(
+    any_site_app, party, users, make_user
+):
+    app = any_site_app
+    result = tournament_service.create_tournament(
+        party.id,
+        f'Create link {generate_uuid7()}',
+        contestant_type=ContestantType.TEAM,
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.SINGLE_ELIMINATION,
+        tournament_status=TournamentStatus.REGISTRATION_OPEN,
+        max_teams=1,
+        max_players_in_team=3,
+    )
+    assert result.is_ok(), result.unwrap_err()
+    tournament, _ = result.unwrap()
+    teams_url = f'{SITE}/{tournament.id}/teams'
+    create_url = f'{teams_url}/create'
+    view_url = f'{SITE}/{tournament.id}'
+    outsider, teamless, captain = (
+        users[BYSTANDER],
+        users[CANDIDATE],
+        users[CAPTAIN_A],
+    )
+
+    def offered(user):
+        return f'href="{create_url}"' in _get(app, teams_url, user)
+
+    def refused(user, message):
+        with http_client(app, user_id=user.id) as client:
+            response = client.get(create_url, headers=EN)
+            assert response.status_code == 302
+            assert response.headers['Location'].endswith(view_url)
+            with client.session_transaction() as session:
+                texts = [m['text'] for _, m in session.pop('_flashes')]
+        assert texts == [message]
+
+    try:
+        for user in (teamless, captain):
+            added = participant_service.admin_add_participant(
+                tournament.id, user.id
+            )
+            assert added.is_ok(), added.unwrap_err()
+
+        assert not offered(outsider)
+        assert offered(teamless)
+        assert offered(captain)
+        assert f'href="{create_url}"' not in _get(app, teams_url)
+        not_registered = 'Join the tournament before you create a team.'
+        refused(outsider, not_registered)
+        response, flashes = _post(app, outsider, create_url, name='Nope')
+        assert response.headers['Location'].endswith(view_url)
+        assert [text for _, text in flashes] == [
+            (
+                'Could not create team: The team captain must be a registered'
+                ' participant in this tournament.'
+            )
+        ]
+
+        created = team_service.create_team(
+            tournament.id, f'Link {generate_uuid7()}', captain.id
+        )
+        assert created.is_ok(), created.unwrap_err()
+        assert not offered(captain)
+        refused(captain, 'You are already in a team in this tournament.')
+        assert not offered(teamless)
+        refused(teamless, 'Maximum number of teams reached.')
+    finally:
+        _purge(tournament.id)

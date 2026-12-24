@@ -12,6 +12,9 @@ from typing import Any
 import unicodedata
 
 from byceps.services.lan_tournament import tournament_domain_service
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.validation_message import (
     ValidationMessage,
 )
@@ -55,6 +58,10 @@ TOURNAMENT_KEYS: tuple[str, ...] = tuple(
     f.name for f in dataclasses.fields(TournamentConfigInput)
 )
 REQUIRED_KEYS = frozenset({'name', 'category'})
+# Internal notes are not part of a document.
+DETAIL_KEYS = frozenset(
+    f.name for f in dataclasses.fields(TournamentDetails)
+) - {'internal_notes'}
 
 _ENVELOPE_KEYS = frozenset({'format', 'version', 'tournament'})
 
@@ -64,6 +71,8 @@ _TIME = 'time'
 _COUNT = 'count'
 _NUMBERS = 'numbers'
 _FLAG = 'flag'
+_SWITCH = 'switch'  # a flag that is on by default, so null is not "off"
+_DETAILS = 'details'
 
 _KEY_TYPES: dict[str, str] = {
     'name': _TEXT,
@@ -94,6 +103,8 @@ _KEY_TYPES: dict[str, str] = {
     'playoff_qualifier_count': _COUNT,
     'playoff_elimination_mode': _TEXT_OR_NULL,
     'playoff_release_mode': _TEXT_OR_NULL,
+    'use_bracket_reset': _SWITCH,
+    'details': _DETAILS,
 }
 
 
@@ -201,8 +212,13 @@ def parse_document(
         value, problem = _read_value(_KEY_TYPES[key], tournament[key])
         if problem is not None:
             add_message(key, problem)
-        else:
-            values[key] = value
+            continue
+
+        if _KEY_TYPES[key] == _DETAILS and value is not None:
+            for detail_key in value:
+                if detail_key not in DETAIL_KEYS:
+                    add('', UNKNOWN_KEY_ERROR, key=_echo(detail_key))
+        values[key] = value
 
     if problems:
         return Err(problems)
@@ -252,6 +268,11 @@ def _read_value(kind: str, value: Any) -> tuple[Any, ValidationMessage | None]:
             return value, None
         return None, ValidationMessage(EXPECTED_BOOLEAN_ERROR)
 
+    if kind == _SWITCH:
+        if type(value) is bool:
+            return value, None
+        return None, ValidationMessage(EXPECTED_BOOLEAN_ERROR)
+
     if value is None:
         if kind == _TEXT:
             return None, ValidationMessage(EXPECTED_TEXT_ERROR)
@@ -264,6 +285,12 @@ def _read_value(kind: str, value: Any) -> tuple[Any, ValidationMessage | None]:
 
     if kind == _NUMBERS:
         return _read_number_list(value)
+
+    if kind == _DETAILS:
+        # The values are checked by `normalize_config`.
+        if isinstance(value, dict):
+            return value, None
+        return None, ValidationMessage(DOCUMENT_NOT_OBJECT_ERROR)
 
     return _read_text(kind, value)
 

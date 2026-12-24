@@ -17,6 +17,7 @@ from .events import (
 from .models.contestant_type import ContestantType
 from .models.tournament import Tournament, TournamentID
 from .models.tournament_category import TournamentCategory
+from .models.tournament_details import TournamentDetails
 from .models.score_ordering import ScoreOrdering
 from .models.game_format import GameFormat, is_valid_combination
 from .models.elimination_mode import EliminationMode
@@ -112,6 +113,8 @@ def create_tournament(
     image_alt_text: str | None = None,
     creation_token: UUID | None = None,
     coin_cost: int = 0,
+    details: TournamentDetails | None = None,
+    use_bracket_reset: bool = True,
 ) -> tuple[Tournament, TournamentCreatedEvent]:
     """Create a new tournament."""
     tournament_id = TournamentID(generate_uuid7())
@@ -156,6 +159,8 @@ def create_tournament(
         image_alt_text=image_alt_text,
         creation_token=creation_token,
         coin_cost=coin_cost,
+        details=details or TournamentDetails(),
+        use_bracket_reset=use_bracket_reset,
     )
 
     event = TournamentCreatedEvent(
@@ -279,6 +284,30 @@ def check_point_values(point_table: list[int]) -> ValidationMessage | None:
     return None
 
 
+DE_TOO_SMALL_MSGID = 'Double elimination needs at least four contestants.'
+MIN_DE_CONTESTANTS = 4
+
+
+def de_too_small_field(settings: TournamentSettings) -> str | None:
+    """Return the maximum field that is too small for double elimination."""
+    if (
+        settings.game_format != GameFormat.ONE_V_ONE
+        or settings.elimination_mode != EliminationMode.DOUBLE_ELIMINATION
+    ):
+        return None
+    match settings.contestant_type:
+        case ContestantType.SOLO:
+            field = 'max_players'
+        case ContestantType.TEAM:
+            field = 'max_teams'
+        case _:
+            return None
+    maximum = getattr(settings, field)
+    if maximum is None or maximum >= MIN_DE_CONTESTANTS:
+        return None
+    return field
+
+
 def validate_tournament_settings(
     settings: TournamentSettings, *, require_structure: bool
 ) -> Result[None, dict[str, ValidationMessage]]:
@@ -348,6 +377,10 @@ def validate_tournament_settings(
         _check_free_for_all(settings, add)
 
     _check_playoffs(settings, add)
+
+    too_small = de_too_small_field(settings)
+    if too_small is not None:
+        add(too_small, DE_TOO_SMALL_MSGID)
 
     if ffa_cut_missing(settings):
         add('advancement_count', FFA_CUT_REQUIRED_MSGID)

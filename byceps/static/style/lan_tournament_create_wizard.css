@@ -1,7 +1,7 @@
 /* ================================================================
    Tournament creation wizard (admin)
    ================================================================
-   Styles the five-step create form. The markup is one server-
+   Styles the seven-step editor. The markup is one server-
    rendered form that is complete without JavaScript; the wizard
    script adds `.lt-wiz.is-enhanced` to `.lt-wiz-layout` and turns
    the sections into steps.
@@ -12,7 +12,7 @@
 
    1. Tokens and base
    2. Layout, aside and navigation
-   3. Stepper (built by the script)
+   3. Step bar (built by the script)
    4. Steps, scopes and fields
    5. Choice cards
    6. Request box
@@ -21,7 +21,9 @@
    9. Point-table editor, groups and preview
   10. Review
   11. Notices and messages
-  12. Narrow screens
+  12. Header, summary, tabs and participant view
+  13. Narrow screens
+  14. Without JavaScript
    ================================================================ */
 
 
@@ -30,8 +32,9 @@
    ──────────────────────────────────────────────────────────────── */
 
 .lt-wiz,
+.lt-wiz-head,
 .lt-wiz-layout,
-.lt-wiz-stepper,
+.lt-wiz-steps,
 .lt-wiz-source-line,
 .lt-wiz-subline {
   --dimmed-color: #767676;
@@ -42,15 +45,22 @@
   --lt-wiz-error-edge: #dd0000;
   --lt-wiz-error-wash: #fffafa;
   --lt-wiz-warn: #6b5600;
-  --lt-wiz-accent: #333333;
+  --lt-wiz-accent: #555555;
+  --lt-wiz-line: #1199ff;
+  --lt-wiz-row: #eef7ff;
+  --lt-wiz-note: #eef4ff;
+  --lt-wiz-note-ink: #2a4fa0;
+  --lt-wiz-radius: 4px;
   --lt-wiz-hairline: #dddddd;
+  --lt-wiz-edge: #cccccc;
   --lt-wiz-well: #f8f8f8;
-  --lt-wiz-selected: #f7f7f7;
+  --lt-wiz-selected: #eef7ff;
   --lt-wiz-focus: 2px solid var(--color-info);
-  --lt-wiz-aside-width: 17.5rem;
+  --lt-wiz-aside-width: 324px;
 }
 
 .lt-wiz [hidden],
+.lt-wiz-head [hidden],
 .lt-wiz-layout [hidden] {
   display: none !important;
 }
@@ -136,7 +146,7 @@
 .lt-wiz-layout {
   align-items: start;
   display: grid;
-  gap: 1.5rem;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr) var(--lt-wiz-aside-width);
 }
 
@@ -145,10 +155,13 @@
 }
 
 .lt-wiz-aside {
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
+  position: sticky;
+  top: 14px;
 }
 
 .lt-wiz-aside > :is(.box, .notification) {
@@ -233,236 +246,157 @@
   opacity: 0.6;
 }
 
-.lt-wiz-layout .button:focus-visible {
+:is(.lt-wiz-head, .lt-wiz-layout) .button:focus-visible {
   outline: var(--lt-wiz-focus);
   outline-offset: 2px;
 }
 
-:is(.lt-wiz-layout, .lt-wiz-stepper) .button {
-  gap: 0.375rem;
+:is(.lt-wiz-head, .lt-wiz-layout) .button {
+  background-color: #eeeeee;
+  border: 1px solid var(--lt-wiz-edge);
+  border-radius: var(--lt-wiz-radius);
+  color: #333333;
+  gap: 10px;
   text-decoration: none !important;
+  text-shadow: none;
 }
 
-:is(.lt-wiz-layout, .lt-wiz-stepper) .button.is-compact {
+.lt-wiz-layout .button {
+  font-size: 0.875rem;
+}
+
+:is(.lt-wiz-head, .lt-wiz-layout) .button:hover {
+  background-color: #dddddd;
+}
+
+:is(.lt-wiz-head, .lt-wiz-layout) .button.color-primary,
+:is(.lt-wiz-head, .lt-wiz-layout) .button[aria-pressed='true'] {
+  background-color: var(--lt-wiz-accent);
+  border-color: var(--lt-wiz-accent);
+  color: #f8f8f8;
+}
+
+:is(.lt-wiz-head, .lt-wiz-layout) .button.color-primary:hover {
+  background-color: #666666;
+  color: #ffffff;
+}
+
+:is(.lt-wiz-head, .lt-wiz-layout) .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+:is(.lt-wiz-head, .lt-wiz-layout) .button[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.lt-wiz-layout .button.is-compact {
   font-size: 0.875rem;
   padding: 0.2rem 0.5rem;
 }
 
-:is(.lt-wiz-layout, .lt-wiz-stepper) .button.color-primary {
-  border-color: #555555;
-  border-width: 1px;
-  text-shadow: none;
-}
-
 
 /* ────────────────────────────────────────────────────────────────
-   3. Stepper (built by the script)
+   3. Step bar (built by the script)
    ──────────────────────────────────────────────────────────────── */
 
-.lt-wiz-stepper {
-  margin-bottom: 1.25rem;
+.lt-wiz-steps {
+  /* The scrolling bar must not widen the page. */
+  contain: inline-size;
+  margin: 0 0 16px;
 }
 
-.lt-wiz-stepper__list {
-  display: grid;
-  gap: 0.25rem;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+.lt-wiz-steps > ol {
+  display: flex;
+  gap: 4px;
   list-style: none;
   margin: 0;
+  overflow-x: auto;
   padding: 0;
+  position: relative;
 }
 
-.lt-wiz-stepper__compact {
-  display: none;
+.lt-wiz-steps li {
+  display: flex;
+  flex: 1 1 auto;
 }
 
-.lt-wiz-stepper__btn {
-  align-items: flex-start;
-  background-color: #ffffff;
-  border: 0;
-  border-top: 3px solid var(--lt-wiz-hairline);
+.lt-wiz-steps__btn {
+  align-items: center;
+  background-color: #eeeeee;
+  border: 1px solid var(--lt-wiz-edge);
+  border-radius: var(--lt-wiz-radius);
   color: var(--lt-wiz-ink);
+  cursor: pointer;
   display: flex;
   font: inherit;
-  gap: 0.625rem;
-  min-height: 3.875rem;
-  padding: 0.625rem 0.75rem;
-  text-align: left;
+  font-size: 12px;
+  gap: 8px;
+  justify-content: center;
+  padding: 8px;
+  white-space: nowrap;
   width: 100%;
 }
 
-.lt-wiz-stepper__btn:is(button) {
-  cursor: pointer;
+.lt-wiz-steps__btn:hover {
+  background-color: #dddddd;
 }
 
-.lt-wiz-stepper__btn:is(button):hover {
-  background-color: #fafafa;
-}
-
-.lt-wiz-stepper__btn:is(button):focus-visible {
+.lt-wiz-steps__btn:focus-visible {
   outline: var(--lt-wiz-focus);
   outline-offset: -2px;
 }
 
-.lt-wiz-stepper__n {
+.lt-wiz-steps__n {
   align-items: center;
-  background-color: #ffffff;
-  border: 1.5px solid #999999;
+  background-color: #dee1e7;
   border-radius: 50%;
-  color: #666666;
   display: flex;
   flex: none;
-  font-size: 0.75rem;
-  font-weight: 600;
-  height: 1.5rem;
+  height: 20px;
   justify-content: center;
-  width: 1.5rem;
+  position: relative;
+  width: 20px;
 }
 
-.lt-wiz-stepper__t {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.8125rem; /* 13px / 16px */
-  font-weight: 600;
-  min-width: 0;
+/* The state is also a mark on the number, not a colour alone. */
+.lt-wiz-steps__btn:is(.is-done, .is-err) .lt-wiz-steps__n::after {
+  background-color: #2e7d32;
+  border-radius: 50%;
+  color: #ffffff;
+  content: '✓';
+  content: '✓' / '';
+  font-size: 8px;
+  height: 11px;
+  line-height: 11px;
+  position: absolute;
+  right: -5px;
+  text-align: center;
+  top: -4px;
+  width: 11px;
 }
 
-.lt-wiz-stepper__s {
-  color: var(--dimmed-color);
-  font-size: 0.75rem;
-  font-weight: normal;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lt-wiz-steps__btn.is-err {
+  border-color: #cc0000;
 }
 
-.lt-wiz-stepper__item.is-cur > .lt-wiz-stepper__btn {
-  border-top-color: var(--lt-wiz-accent);
+.lt-wiz-steps__btn.is-err .lt-wiz-steps__n::after {
+  background-color: #cc0000;
+  content: '!';
+  content: '!' / '';
+  font-weight: bold;
 }
 
-.lt-wiz-stepper__item.is-cur .lt-wiz-stepper__n {
+.lt-wiz-steps__btn.is-cur {
   background-color: var(--lt-wiz-accent);
   border-color: var(--lt-wiz-accent);
-  color: #ffffff;
+  color: #f8f8f8;
 }
 
-.lt-wiz-stepper__item.is-done > .lt-wiz-stepper__btn {
-  border-top-color: #888888;
-}
-
-.lt-wiz-stepper__item.is-done .lt-wiz-stepper__n {
-  border-color: var(--lt-wiz-ink-soft);
-  color: var(--lt-wiz-ink);
-}
-
-.lt-wiz-stepper__item.is-err > .lt-wiz-stepper__btn {
-  border-top-color: var(--color-danger);
-}
-
-.lt-wiz-stepper__item.is-err .lt-wiz-stepper__n {
-  background-color: #cc0000;
-  border-color: #cc0000;
-  color: #ffffff;
-}
-
-.lt-wiz-stepper__item.is-err .lt-wiz-stepper__s {
-  color: #bb0000;
-}
-
-.lt-wiz-stepper__item.is-skip .lt-wiz-stepper__n {
-  border-style: dashed;
-}
-
-.lt-wiz-stepper__item.is-skip .lt-wiz-stepper__t,
-.lt-wiz-stepper__item.is-todo .lt-wiz-stepper__t {
-  color: #777777;
-}
-
-.lt-wiz-stepper__item.is-todo .lt-wiz-stepper__t {
-  font-weight: normal;
-}
-
-/* Compact form: "Step n of 5", a segment bar and a step list. */
-
-.lt-wiz-stepper__head {
-  align-items: center;
-  display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-}
-
-.lt-wiz-stepper__count {
-  display: block;
-}
-
-.lt-wiz-stepper__all {
-  position: relative;
-}
-
-.lt-wiz-stepper__all > summary {
-  list-style: none;
-  width: max-content;
-}
-
-.lt-wiz-stepper__all > summary::-webkit-details-marker {
-  display: none;
-}
-
-.lt-wiz-stepper__list--v {
+.lt-wiz-steps__btn.is-cur .lt-wiz-steps__n {
   background-color: #ffffff;
-  border: 1px solid var(--lt-wiz-hairline);
-  border-radius: var(--border-radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  box-sizing: border-box;
-  gap: 0.125rem;
-  grid-template-columns: minmax(0, 1fr);
-  max-width: calc(100vw - 2rem);
-  padding: 0.25rem;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.375rem);
-  width: 16.25rem;
-  z-index: 5;
-}
-
-.lt-wiz-stepper__list--v .lt-wiz-stepper__btn {
-  border-left: 3px solid var(--lt-wiz-hairline);
-  border-top: 0;
-  min-height: 0;
-  padding: 0.5rem 0.625rem;
-}
-
-.lt-wiz-stepper__list--v .is-cur > .lt-wiz-stepper__btn {
-  border-left-color: var(--lt-wiz-accent);
-}
-
-.lt-wiz-stepper__list--v .is-err > .lt-wiz-stepper__btn {
-  border-left-color: var(--color-danger);
-}
-
-.lt-wiz-stepper__bars {
-  display: grid;
-  gap: 3px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  margin-top: 0.5rem;
-}
-
-.lt-wiz-stepper__bars > i {
-  background-color: var(--lt-wiz-hairline);
-  border-radius: 2px;
-  height: 5px;
-}
-
-.lt-wiz-stepper__bars > i.is-cur {
-  background-color: var(--lt-wiz-accent);
-}
-
-.lt-wiz-stepper__bars > i:is(.is-done, .is-skip) {
-  background-color: #888888;
-}
-
-.lt-wiz-stepper__bars > i.is-err {
-  background-color: #cc0000;
+  color: #0066c6;
 }
 
 
@@ -476,7 +410,17 @@
 }
 
 .lt-wiz-layout .lt-wiz-step:not(:last-child) {
-  margin-bottom: 1.25rem;
+  margin-bottom: 16px;
+}
+
+.lt-wiz-layout .box {
+  border: 1px solid var(--lt-wiz-edge);
+  border-radius: var(--lt-wiz-radius);
+  box-shadow: none;
+}
+
+.lt-wiz-step.box {
+  padding: 16px;
 }
 
 .lt-wiz.is-enhanced .lt-wiz-step:not(.is-current) {
@@ -525,7 +469,7 @@
 .lt-wiz-layout :is(input, select, textarea).form-control:not([type='checkbox']):not([type='radio']) {
   background-color: #ffffff;
   border: 1px solid #999999;
-  border-radius: var(--border-radius);
+  border-radius: var(--lt-wiz-radius);
   font-size: 0.875rem;
   padding: 0.4rem;
 }
@@ -819,14 +763,14 @@
 
 .lt-wiz-card.is-on {
   background-color: var(--lt-wiz-selected);
-  border-color: var(--lt-wiz-accent);
-  box-shadow: inset 0 0 0 1px var(--lt-wiz-accent);
+  border-color: var(--lt-wiz-line);
+  box-shadow: none;
 }
 
 .lt-wiz-card:has(input:checked) {
   background-color: var(--lt-wiz-selected);
-  border-color: var(--lt-wiz-accent);
-  box-shadow: inset 0 0 0 1px var(--lt-wiz-accent);
+  border-color: var(--lt-wiz-line);
+  box-shadow: none;
 }
 
 .lt-wiz-card:has(input:disabled) {
@@ -1317,6 +1261,7 @@
 
 .lt-wiz-preview {
   border-top: 1px solid #eeeeee;
+  margin-bottom: 1rem;
   padding-top: 0.875rem;
 }
 
@@ -1382,8 +1327,8 @@
 
 .lt-wiz-review__sec > h3,
 .lt-wiz-review__head > h3 {
-  font-size: 0.9375rem;
-  font-weight: bold;
+  font-size: 1rem;
+  font-weight: normal;
   margin: 0 0 0.5rem;
 }
 
@@ -1480,8 +1425,9 @@ main:has(.lt-wiz-layout) .notification.color-warning {
 }
 
 main:has(.lt-wiz-layout) .notification.color-info {
-  background-color: #e2f2ff;
-  border-color: #1199ff;
+  background-color: var(--lt-wiz-note, #eef4ff);
+  border-color: var(--lt-wiz-note, #eef4ff);
+  color: var(--lt-wiz-note-ink, #2a4fa0);
 }
 
 main:has(.lt-wiz-layout) .notification.color-success {
@@ -1559,10 +1505,292 @@ main:has(.lt-wiz-layout) .notification:focus {
 
 
 /* ────────────────────────────────────────────────────────────────
-   12. Narrow screens
+   12. Header, summary, tabs and participant view
    ──────────────────────────────────────────────────────────────── */
 
-@media (max-width: 900px) {
+.lt-wiz-head__row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+}
+
+.lt-wiz-head .lt-wiz-head__row > .title {
+  margin: 0;
+}
+
+.lt-wiz-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lt-wiz-actions__cancel {
+  color: #586781;
+  font-size: 14px;
+}
+
+.lt-wiz-head .lt-wiz-actions .button {
+  font-size: 16px;
+  padding: 6px 12px;
+}
+
+.lt-wiz-head .lt-wiz-actions .color-primary {
+  font-weight: 600;
+}
+
+.lt-wiz-hint {
+  color: var(--lt-wiz-ink-soft);
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+
+/* The header offers "save for later"; this button only submits for it. */
+.lt-wiz.is-enhanced .lt-wiz-draft {
+  display: none;
+}
+
+.lt-wiz.is-enhanced .lt-wiz-nav {
+  border-top: 1px solid var(--lt-wiz-hairline);
+  padding-top: 16px;
+}
+
+.lt-wiz.is-enhanced .lt-wiz-step > .lt-wiz-nav {
+  clear: both;
+}
+
+/* The mode selects stand for these cards; errors and locks stay. */
+.lt-wiz.is-enhanced [data-wiz-choice='game_format'],
+.lt-wiz.is-enhanced [data-wiz-choice='contestant_type'] > .lt-wiz-cards__grid,
+.lt-wiz.is-enhanced [data-wiz-choice='elimination_mode'] > :is(
+    .lt-wiz-cards__grid, .empty-hint, .lt-wiz-fixed, [data-wiz-intro]
+  ) {
+  display: none !important;
+}
+
+.lt-wiz-selects > .lt-wiz-cards {
+  margin-bottom: 1rem;
+}
+
+.lt-wiz-selects select {
+  width: 100%;
+}
+
+.lt-wiz-modetext > h3 {
+  margin-bottom: 0.5rem;
+}
+
+.lt-wiz-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 1rem;
+}
+
+.lt-wiz-limit {
+  margin-bottom: 0.75rem;
+}
+
+.lt-wiz-quick {
+  margin-bottom: 1rem;
+}
+
+.lt-wiz-infogroup {
+  border-left: 3px solid var(--lt-wiz-hairline);
+  margin-bottom: 1rem;
+  padding-left: 12px;
+}
+
+.lt-wiz-info {
+  color: var(--dimmed-color);
+  font-size: 0.8125rem;
+  margin: 0 0 0.75rem;
+}
+
+.lt-wiz-summary__kicker {
+  color: #747474;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.lt-wiz-summary h2 {
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+
+.lt-wiz-summary h3 {
+  border-top: 1px solid var(--lt-wiz-hairline);
+  font-size: 1rem;
+  margin: 1rem 0 0.5rem;
+  padding-top: 1rem;
+}
+
+.lt-wiz-status {
+  background-color: #edf0f5;
+  border-radius: var(--lt-wiz-radius);
+  color: #58657a;
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+}
+
+.lt-wiz-status::before {
+  background-color: currentColor;
+  border-radius: 50%;
+  content: '';
+  display: inline-block;
+  height: 6px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  width: 6px;
+}
+
+.lt-wiz-line {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+
+.lt-wiz-line > :is(span, label) {
+  color: #747474;
+}
+
+.lt-wiz-line > b {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.lt-wiz-summary input[type='range'] {
+  margin: 4px 0 10px;
+  width: 100%;
+}
+
+.lt-wiz-rounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.lt-wiz-rounds li {
+  background-color: #edf3ff;
+  border-radius: 6px;
+  color: #2453bc;
+  display: flex;
+  flex: 1 1 56px;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 4px;
+  text-align: center;
+}
+
+.lt-wiz-rounds li > span {
+  color: #747474;
+  font-size: 0.6875rem;
+}
+
+.lt-wiz-tabs {
+  border-bottom: 1px solid var(--lt-wiz-edge);
+  display: flex;
+  gap: 6px;
+  margin-bottom: 1rem;
+}
+
+.lt-wiz-tabs__btn {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: #54657e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 7px 10px;
+}
+
+.lt-wiz-tabs__btn[aria-pressed='true'] {
+  border-bottom-color: var(--lt-wiz-line);
+  color: #333333;
+}
+
+.lt-wiz-tabs__btn:focus-visible {
+  outline: var(--lt-wiz-focus);
+}
+
+.lt-wiz-public {
+  border: 1px solid var(--lt-wiz-edge);
+  border-radius: var(--lt-wiz-radius);
+  margin: 0.75rem 0 1rem;
+  overflow: hidden;
+}
+
+.lt-wiz-public.is-narrow {
+  max-width: 345px;
+}
+
+.lt-wiz-public__hero {
+  background: linear-gradient(135deg, #445267, #122344);
+  color: #ffffff;
+  display: grid;
+  min-height: 142px;
+}
+
+.lt-wiz-public__hero > * {
+  grid-area: 1 / 1;
+}
+
+.lt-wiz-public__hero > img {
+  height: 142px;
+  object-fit: contain;
+  width: 100%;
+}
+
+.lt-wiz-public__title {
+  align-content: end;
+  background: linear-gradient(transparent, rgba(16, 27, 50, 0.9));
+  display: grid;
+  justify-items: start;
+  overflow-wrap: anywhere;
+  padding: 16px 20px;
+}
+
+.lt-wiz-public__title > strong {
+  font-size: 22px;
+  margin-top: 8px;
+}
+
+.lt-wiz-public__body {
+  padding: 16px;
+}
+
+.lt-wiz-public__text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.lt-wiz-public__body .button {
+  justify-content: center;
+  width: 100%;
+}
+
+
+/* ────────────────────────────────────────────────────────────────
+   13. Narrow screens
+   ──────────────────────────────────────────────────────────────── */
+
+@media (max-width: 1020px) {
+  .lt-wiz-layout {
+    --lt-wiz-aside-width: 280px;
+  }
+}
+
+@media (max-width: 940px) {
   .lt-wiz-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1570,27 +1798,47 @@ main:has(.lt-wiz-layout) .notification:focus {
   .lt-wiz-cards--cols-4 > .lt-wiz-cards__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .lt-wiz-aside {
+    position: static;
+  }
+
+  .lt-wiz-steps {
+    background-color: #f4f4f4;
+  }
 }
 
-@media (max-width: 600px) {
-  .lt-wiz-head > .title {
+@media (max-width: 680px) {
+  .lt-wiz-head__row > .title {
     font-size: 1.5rem;
+    width: 100%;
   }
 
-  .lt-wiz-subline {
-    display: block;
+  .lt-wiz-actions {
+    width: 100%;
   }
 
-  .lt-wiz-aside > .box {
-    display: none;
+  .lt-wiz-head .lt-wiz-actions .button {
+    font-size: 13px;
+    padding: 7px;
   }
 
-  .lt-wiz-stepper__list:not(.lt-wiz-stepper__list--v) {
-    display: none;
+  .lt-wiz-head .lt-wiz-actions .color-primary {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+@media (max-width: 590px) {
+  .lt-wiz-steps {
+    padding: 6px 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
   }
 
-  .lt-wiz-stepper__compact {
-    display: block;
+  .lt-wiz-steps li {
+    flex: none;
   }
 
   .lt-wiz-step.box {
@@ -1652,15 +1900,6 @@ main:has(.lt-wiz-layout) .notification:focus {
     flex-direction: column;
   }
 
-  .lt-wiz.is-enhanced .lt-wiz-nav {
-    display: grid;
-    grid-template-columns: auto 1fr;
-  }
-
-  .lt-wiz.is-enhanced .lt-wiz-nav :is([data-wiz-next], [data-wiz-submit]) {
-    margin-left: 0;
-  }
-
   .lt-wiz-nav .color-primary {
     justify-content: center;
     text-align: center;
@@ -1670,7 +1909,7 @@ main:has(.lt-wiz-layout) .notification:focus {
 
 
 /* ────────────────────────────────────────────────────────────────
-   12. Without JavaScript: one compact page
+   14. Without JavaScript: one compact page
    ──────────────────────────────────────────────────────────────── */
 
 .lt-wiz.is-enhanced .lt-wiz-legend-nojs,
@@ -1709,10 +1948,8 @@ main:has(.lt-wiz-layout:not(.is-enhanced)) .lt-wiz-head > .title:not(:last-child
   display: none;
 }
 
-/* Steps 1 and 2 are drafted fieldsets with a small legend. */
-.lt-wiz-layout:not(.is-enhanced) .lt-wiz-step:is(
-    [data-wiz-step='0'], [data-wiz-step='1']
-  ) {
+/* Every step is a box with a small legend as its heading. */
+.lt-wiz-layout:not(.is-enhanced) .lt-wiz-step {
   background-color: #ffffff;
   border: 1px solid var(--lt-wiz-hairline);
   border-radius: var(--border-radius);
@@ -1739,39 +1976,6 @@ main:has(.lt-wiz-layout:not(.is-enhanced)) .lt-wiz-head > .title:not(:last-child
 
 .lt-wiz-layout:not(.is-enhanced) .lt-wiz-step > legend ~ * {
   clear: none;
-}
-
-.lt-wiz-layout:not(.is-enhanced) .lt-wiz-step:is(
-    [data-wiz-step='2'], [data-wiz-step='3'], [data-wiz-step='4'],
-    [data-wiz-step='5']
-  ) {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-}
-
-.lt-wiz-layout:not(.is-enhanced) .lt-wiz-step:is(
-    [data-wiz-step='2'], [data-wiz-step='3'], [data-wiz-step='4'],
-    [data-wiz-step='5']
-  ):not(:last-child) {
-  margin-bottom: 0;
-}
-
-/* Their titles stay for screen readers; the scopes carry the numbering. */
-.lt-wiz-layout:not(.is-enhanced) .lt-wiz-step:is(
-    [data-wiz-step='2'], [data-wiz-step='3'], [data-wiz-step='4']
-  ) > legend,
-.lt-wiz-layout:not(.is-enhanced) .lt-wiz-step[data-wiz-step='5'] > h2 {
-  border: 0;
-  clip: rect(0, 0, 0, 0);
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  padding: 0;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
 }
 
 .lt-wiz-layout:not(.is-enhanced) .lt-wiz-intro,
@@ -1911,4 +2115,616 @@ main:has(.lt-wiz-layout:not(.is-enhanced)) .lt-wiz-head > .title:not(:last-child
   main:has(.lt-wiz-layout:not(.is-enhanced)) .lt-wiz-head.block:not(:last-child) {
     margin-bottom: 1.25rem;
   }
+}
+
+/* Field look of the editor: bold labels, controls over the column. */
+
+.lt-wiz-layout .form-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.lt-wiz-layout .form-control-block :is(input, select, textarea).form-control:not([type='checkbox']):not([type='radio']) {
+  width: 100%;
+}
+
+.lt-wiz-layout .lt-wiz-row input[inputmode='numeric'] {
+  max-width: none;
+  text-align: left;
+}
+
+:is(.lt-wiz-head, .lt-wiz-layout) .button > .icon,
+.lt-wiz-tabs__btn > .icon,
+.lt-wiz-linkbtn > .icon {
+  fill: currentColor;
+  height: 1em;
+  margin-right: 0.4em;
+  vertical-align: -0.125em;
+  width: 1em;
+}
+
+:is(.lt-wiz-head, .lt-wiz-layout) .button > .icon {
+  margin: 0;
+}
+
+.lt-wiz-layout .button > .icon {
+  height: 18px;
+  width: 18px;
+}
+
+/* The upload label gets its text from the image script. */
+.lt-wiz-drop__actions label.button::before {
+  background-color: currentColor;
+  content: '';
+  display: inline-block;
+  height: 1em;
+  margin-right: 0.4em;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4.5M7 9l5-5 5 5M4.5 15.5v4h15v-4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4.5M7 9l5-5 5 5M4.5 15.5v4h15v-4'/%3E%3C/svg%3E") center / contain no-repeat;
+  vertical-align: -0.125em;
+  width: 1em;
+}
+
+.lt-wiz-fact,
+[data-wiz-only-mode] > .lt-wiz-fact {
+  margin-top: 0.5rem;
+}
+
+.lt-wiz-layout .lt-wiz-infogroup {
+  margin-top: 1rem;
+}
+
+/* Step 5: registration and check-in. */
+.lt-wiz-layout [data-wiz-step='4'] > h3 {
+  border-top: 1px solid var(--lt-wiz-hairline);
+  margin: 1.5rem 0 1rem;
+  padding-top: 1.25rem;
+}
+
+[data-wiz-review] {
+  margin-bottom: 1rem;
+}
+
+.lt-wiz-review__dl {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.lt-wiz-review__dl > dd {
+  font-weight: 600;
+  text-align: right;
+}
+
+.lt-wiz-seedview {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-bottom: 1rem;
+}
+
+.lt-wiz-rounds li {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.lt-wiz-seeds {
+  border: 1px solid var(--lt-wiz-edge);
+  border-radius: var(--lt-wiz-radius);
+  box-sizing: border-box;
+  max-height: 85vh;
+  max-width: calc(100vw - 2rem);
+  padding: 1.5rem;
+  width: 35rem;
+}
+
+.lt-wiz-seeds::backdrop {
+  background-color: rgb(30 40 60 / 45%);
+}
+
+.lt-wiz-seeds__head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.lt-wiz-seeds__head h2 {
+  margin: 0;
+}
+
+.lt-wiz-seeds__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lt-wiz-seeds__list li {
+  align-items: center;
+  border-bottom: 1px solid var(--lt-wiz-hairline);
+  display: flex;
+  gap: 0.625rem;
+  min-height: 3rem;
+}
+
+.lt-wiz-seeds__list li b {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+
+.lt-wiz-seeds__list input {
+  max-width: 6rem;
+}
+
+.lt-wiz-seeds__actions {
+  background-color: #ffffff;
+  bottom: -1.5rem;
+  display: flex;
+  gap: 0.625rem;
+  justify-content: flex-end;
+  padding: 0.75rem 0;
+  position: sticky;
+}
+
+/* Overview lines. */
+.lt-wiz-review__dl {
+  gap: 0.625rem 1rem;
+}
+
+.lt-wiz-review__dl > dd {
+  font-weight: 700;
+}
+
+.lt-wiz-review__sec .lt-wiz-linkbtn {
+  font-size: 14px;
+}
+
+.lt-wiz-revert {
+  margin-bottom: 0.75rem;
+}
+
+.lt-wiz-row > .lt-wiz-limit {
+  align-self: center;
+  margin: 0;
+}
+
+.lt-wiz-toast {
+  background-color: #333333;
+  border-radius: var(--lt-wiz-radius, 4px);
+  bottom: 1rem;
+  color: #ffffff;
+  left: 50%;
+  padding: 0.625rem 1rem;
+  position: fixed;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 20;
+}
+
+
+/* ────────────────────────────────────────────────────────────────
+   15. Look of the draft: colours, sizes and controls
+   ──────────────────────────────────────────────────────────────── */
+
+.lt-wiz,
+.lt-wiz-head,
+.lt-wiz-layout,
+.lt-wiz-steps,
+.lt-wiz-source-line,
+.lt-wiz-subline {
+  --dimmed-color: #747474;
+}
+
+.lt-wiz-layout .form-caption {
+  color: #747474;
+}
+
+.lt-wiz-layout :is(input, select, textarea).form-control:not([type='checkbox']):not([type='radio']) {
+  border-color: #cccccc;
+  color: #333333;
+  padding: 7px 9px;
+}
+
+.lt-wiz-layout input.form-control:not([type='checkbox']):not([type='radio']),
+.lt-wiz-layout select.form-control {
+  height: 37px;
+}
+
+.lt-wiz-layout .form-control-block textarea.form-control {
+  height: 79px;
+}
+
+.lt-wiz-layout .form-control-block {
+  margin-bottom: 18px;
+}
+
+.lt-wiz-layout .form-check-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.lt-wiz-steps__n {
+  background-color: rgb(132 150 180 / 17%);
+}
+
+.lt-wiz-layout .lt-wiz-summary.box {
+  padding: 16px;
+}
+
+/* Small headings. */
+.lt-wiz-layout :is(.lt-wiz-modetext > h3, [data-wiz-step='4'] > h3),
+.lt-wiz-layout #wiz-image-label {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.lt-wiz-layout h3[data-wiz-scope='playoff-toggle'] {
+  margin-bottom: 0.75rem;
+}
+
+/* Notices. */
+main:has(.lt-wiz-layout) .notification.color-info {
+  background-color: #edf4ff;
+  border: 0;
+  color: #284f9b;
+  padding: 13px 15px;
+}
+
+main:has(.lt-wiz-layout) .lt-wiz-layout .notification.color-warning {
+  background-color: #fff3dd;
+  border: 0;
+  color: #854c10;
+  padding: 13px 15px;
+}
+
+.lt-wiz-layout .lt-wiz-capline.notification {
+  margin: 0 0 1rem;
+}
+
+.lt-wiz-status.is-draft {
+  background-color: #edf0f5;
+  color: #58657a;
+}
+
+.lt-wiz-status:is(.is-template, .is-ongoing) {
+  background-color: #e3ebff;
+  color: #204cc9;
+}
+
+.lt-wiz-status.is-registration_open {
+  background-color: #d9f6ec;
+  color: #087554;
+}
+
+.lt-wiz-status:is(.is-registration_closed, .is-paused) {
+  background-color: #fff0cf;
+  color: #8a5608;
+}
+
+.lt-wiz-status.is-completed {
+  background-color: #eee6ff;
+  color: #6942b8;
+}
+
+.lt-wiz-status.is-cancelled {
+  background-color: #ffe2de;
+  color: #a13430;
+}
+
+/* Participant view without a picture: the white cup on slate. */
+.lt-wiz-public__hero {
+  background: #445267;
+}
+
+.lt-wiz-public__hero > .icon {
+  align-self: center;
+  height: 3rem;
+  justify-self: center;
+  width: 3rem;
+}
+
+/* Buttons and links. */
+:is(.lt-wiz-head, .lt-wiz-layout) .button.color-primary:hover,
+.lt-wiz-head .button:hover.color-primary {
+  background-color: #333333;
+  border-color: #333333;
+}
+
+.lt-wiz-actions__cancel,
+.lt-wiz-layout .lt-wiz-linkbtn {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--lt-wiz-radius);
+  display: inline-flex;
+  min-height: 47px;
+  padding: 0 10px;
+}
+
+.lt-wiz-actions__cancel:hover,
+.lt-wiz-layout .lt-wiz-linkbtn:hover {
+  background-color: #eff4ff;
+  border-color: #cccccc;
+  text-decoration: none;
+}
+
+/* Seeding block: heading between two lines. */
+.lt-wiz-layout [data-wiz-choice='seeding_method'] {
+  border-top: 1px solid var(--lt-wiz-hairline);
+  margin-bottom: 0.625rem;
+  padding-top: 16px;
+}
+
+.lt-wiz-layout [data-wiz-choice='seeding_method'] > legend {
+  float: left;
+  font-size: 1rem;
+  font-weight: 400;
+  width: 100%;
+}
+
+.lt-wiz-layout [data-wiz-choice='seeding_method'] > legend ~ * {
+  clear: both;
+}
+
+.lt-wiz-layout [data-wiz-choice='seeding_method'] > .form-caption {
+  font-size: 0.75rem;
+  margin-top: 0;
+}
+
+.lt-wiz-layout [data-wiz-choice='seeding_method'] .lt-wiz-card__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.lt-wiz-layout [data-wiz-choice='seeding_method'] .lt-wiz-card__desc {
+  color: #747474;
+  font-size: 0.75rem;
+}
+
+.lt-wiz-seedview {
+  border-bottom: 1px solid var(--lt-wiz-hairline);
+  padding-bottom: 16px;
+}
+
+/* Choices shown as selects once the script runs. */
+.lt-wiz.is-enhanced .lt-wiz-as-select > .lt-wiz-cards__grid {
+  display: none;
+}
+
+.lt-wiz-as-select > select {
+  width: 100%;
+}
+
+.lt-wiz-as-select > select + .form-caption {
+  margin: 4px 0 0;
+}
+
+.lt-wiz-choicerow > * > .lt-wiz-cards,
+.lt-wiz-choicerow > .lt-wiz-cards {
+  margin-bottom: 1rem;
+}
+
+.lt-wiz-layout .lt-wiz-choicerow > .lt-wiz-infogroup {
+  margin-top: 0;
+}
+
+.lt-wiz-layout:not(.is-enhanced) .lt-wiz-choicerow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Lobby sizes: two columns beside the FFA mode. */
+.lt-wiz-groups > [data-wiz-slot]:is(:empty, :has(> [hidden])) {
+  display: none;
+}
+
+.lt-wiz-presetrow {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Picture step. */
+.lt-wiz-drop {
+  border-width: 1px;
+  padding: 12px;
+}
+
+.lt-wiz-drop .button,
+.lt-wiz-drop__actions .button {
+  min-height: 32px;
+}
+
+.lt-wiz-noimage {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  padding: 12px 0;
+}
+
+.lt-wiz-noimage > img {
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  object-fit: cover;
+  width: 160px;
+}
+
+.lt-wiz-noimage > .lt-wiz-img__meta {
+  min-width: 120px;
+}
+
+.lt-wiz-layout .lt-wiz-img__remove {
+  background: none;
+  border: 0;
+  color: #b00000;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.2rem 0;
+}
+
+.lt-wiz-layout .lt-wiz-img__remove.button:hover,
+.lt-wiz-layout .lt-wiz-img__remove:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.lt-wiz-urlalt {
+  border-block: 1px solid var(--lt-wiz-hairline);
+  margin-block: 18px;
+  padding-block: 16px;
+}
+
+.lt-wiz-urlalt > summary {
+  color: #333333;
+  cursor: pointer;
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 700;
+  justify-content: space-between;
+  list-style: none;
+  width: auto;
+}
+
+.lt-wiz-urlalt > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lt-wiz-urlalt > summary::after {
+  content: '+';
+  content: '+' / '';
+}
+
+.lt-wiz-urlalt[open] > summary::after {
+  content: '−';
+  content: '−' / '';
+}
+
+.lt-wiz-inline {
+  display: flex;
+  gap: 10px;
+}
+
+.lt-wiz-inline > .form-control {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Image library and seeding dialogs look like the other dialogs. */
+.lt-wiz-lib,
+.lt-wiz-seeds {
+  border: 1px solid #cccccc;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #333333;
+  font-size: 0.875rem;
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 24px;
+  width: min(560px, 95vw);
+}
+
+.lt-wiz-lib {
+  box-shadow: none;
+  margin: auto;
+}
+
+.lt-wiz-lib::backdrop,
+.lt-wiz-seeds::backdrop {
+  backdrop-filter: blur(3px);
+  background: #0d183d70;
+}
+
+.lt-wiz-lib__list {
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  max-height: 50vh;
+}
+
+.lt-wiz-lib__item {
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.lt-wiz-lib__close,
+.lt-wiz-seeds__head .button {
+  align-items: center;
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+}
+
+.lt-wiz-lib__close {
+  background: #eeeeee;
+  border: 1px solid #cccccc;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.lt-wiz-lib__close > .icon {
+  height: 16px;
+  width: 16px;
+}
+
+.lt-wiz-seeds__actions {
+  justify-content: stretch;
+}
+
+.lt-wiz-seeds__actions > .button {
+  flex: 1;
+  font-size: 0.875rem;
+  justify-content: center;
+}
+
+@media (max-width: 680px) {
+  .lt-wiz-summary .lt-wiz-line {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 590px) {
+  .lt-wiz-layout .form-control-block {
+    margin-bottom: 12px;
+  }
+
+  .lt-wiz-tabs__btn {
+    padding-inline: 5px;
+  }
+
+  .lt-wiz-tabs__btn > .icon {
+    display: none;
+  }
+}
+
+.lt-wiz-layout select.form-control {
+  height: 34px;
+}
+
+.lt-wiz-layout .lt-wiz-tabs__btn > .icon,
+.lt-wiz-layout .lt-wiz-linkbtn > .icon {
+  height: 18px;
+  margin-right: 10px;
+  width: 18px;
+}
+
+.lt-wiz-summary input[type='range'] {
+  height: 32px;
+}
+
+.lt-wiz-layout.is-enhanced .lt-wiz-scope {
+  border: 0;
+  padding: 0;
+}
+
+.lt-wiz-layout.is-enhanced .lt-wiz-scope > legend {
+  color: #333333;
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.lt-wiz-layout.is-enhanced .lt-wiz-infogroup {
+  border-left: 0;
+  padding-left: 0;
 }

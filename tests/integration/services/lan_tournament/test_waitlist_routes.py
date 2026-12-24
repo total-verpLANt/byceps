@@ -7,6 +7,7 @@ through the real apps, templates and database.
 """
 
 from collections.abc import Iterator
+from datetime import datetime, UTC
 from pathlib import Path
 import re
 from uuid import uuid4
@@ -20,8 +21,11 @@ from jinja2 import StrictUndefined
 import pytest
 
 from byceps.byceps_app import BycepsApp
+from byceps.database import db
 from byceps.services.email import email_service
 from byceps.services.lan_tournament import (
+    tournament_coin_repository,
+    tournament_coin_service,
     tournament_log_service,
     tournament_notification_service,
     tournament_orga_service,
@@ -1091,3 +1095,125 @@ def test_orga_waitlist_panel_posts_to_the_orga_routes(
     response, _ = _post(app, orga, remove_first, reason='Page click')
     assert response.status_code == 302
     assert _queued_users(tournament) == [waiting[2].id, waiting[1].id]
+
+
+# -------------------------------------------------------------------- hints
+
+
+COIN_HINT = 'The waitlist skips you until enough coins are free.'
+
+
+@pytest.fixture
+def coins(party, administrator):
+    """Set the party's coins, and switch them off again afterwards."""
+
+    def _set(default, *, enabled=True):
+        current = tournament_coin_repository.find_settings(party.id)
+        changed = tournament_coin_service.set_party_coin_settings(
+            party.id,
+            enabled=enabled,
+            default_coins=default,
+            expected_revision=0 if current is None else current.revision,
+            confirm_overbook=True,
+            initiator=administrator,
+        )
+        assert changed.is_ok(), changed.unwrap_err()
+
+    yield _set
+    _set(0, enabled=False)
+
+
+@pytest.mark.usefixtures('sent_mails')
+def test_site_waitlist_warns_a_user_without_enough_coins(
+    any_site_app, party, make_player, coins
+):
+    app = any_site_app
+    coins(10)
+    tournament, _, (waiting,) = _full_tournament(
+        party, make_player, waiting=1, coin_cost=3
+    )
+    newcomer = make_player('Newcomer')
+    url = f'{SITE}/{tournament.id}'
+    pages = {'join': (newcomer, 'Join waitlist'), 'wait': (waiting, '#1')}
+
+    for user, marker in pages.values():
+        page = _get(app, url, user)
+        assert marker in page
+        assert COIN_HINT not in page
+
+    coins(2)
+    for user, marker in pages.values():
+        page = _get(app, url, user)
+        assert marker in page
+        assert page.count(COIN_HINT) == 1
+
+    coins(2, enabled=False)
+    for user, _ in pages.values():
+        assert COIN_HINT not in _get(app, url, user)
+
+
+@pytest.mark.parametrize(
+    ('reason', 'english', 'german_text'),
+    [
+        (
+            SERVICE.SKIP_NO_COINS,
+            'Not enough free coins.',
+            'Nicht genügend freie Coins.',
+        ),
+        (
+            SERVICE.SKIP_NO_TICKET,
+            'No valid ticket for this party.',
+            'Kein gültiges Ticket für diese Party.',
+        ),
+        (
+            SERVICE.SKIP_ACCOUNT_INACTIVE,
+            'The account is not active.',
+            'Das Konto ist nicht aktiv.',
+        ),
+        (
+            SERVICE.SKIP_HELD_ORIGINAL,
+            'The user was substituted out and may still return.',
+            'Der Nutzer wurde ausgewechselt und kann noch zurückkehren.',
+        ),
+    ],
+)
+@pytest.mark.usefixtures('sent_mails')
+def test_queues_show_why_an_entry_was_skipped(
+    german_site_app,
+    admin_app,
+    party,
+    make_player,
+    make_admin,
+    reason,
+    english,
+    german_text,
+):
+    tournament, _, (waiting,) = _full_tournament(party, make_player, waiting=1)
+    orga = make_player('OrgaDe', ticket=False, locale='de')
+    assigned = tournament_orga_service.assign_orga(
+        tournament.id, orga.id, orga.id
+    )
+    assert assigned.is_ok(), assigned.unwrap_err()
+    administrator = make_admin(
+        {'admin.access', 'lan_tournament.view'},
+        screen_name=f'WlSkip{uuid4().hex[:8]}',
+        locale=Locale('en'),
+    )
+    log_in_user(administrator.id)
+    site_url = f'{SITE}/{tournament.id}'
+    admin_url = f'{ADMIN}/tournaments/{tournament.id}/participants'
+    assert 'übersprungen' not in _get(german_site_app, site_url, orga)
+    assert 'Last skipped' not in _get(admin_app, admin_url, administrator)
+
+    (entry,) = _queue(tournament)
+    tournament_waitlist_repository.set_entry_skip_flush(
+        entry.id, reason=reason, at=datetime.now(UTC)
+    )
+    db.session.commit()
+
+    page = _get(german_site_app, site_url, orga, headers=DE)
+    assert 'Zuletzt übersprungen am ' in page
+    assert german_text in page
+    page = _get(admin_app, admin_url, administrator)
+    assert 'Last skipped on ' in page
+    assert english in page

@@ -1,131 +1,154 @@
 {% extends 'layout/admin/lan_tournament.html' %}
 {% from 'macros/admin.html' import render_extra_in_heading %}
-{% from 'macros/icons.html' import render_icon %}
 {% from 'macros/misc.html' import render_tag %}
+{% from 'admin/lan_tournament/_icons.html' import lt_icon %}
 {% set current_page_party = party %}
 {% set current_tab = 'supervised' if assignment_filter == 'mine' else 'tournaments' %}
-{% set heading = _('Tournaments I supervise') if assignment_filter == 'mine' else _('LAN Tournaments') %}
+{% set heading = _('Tournaments supervised by me') if assignment_filter == 'mine' else _('LAN Tournaments') %}
 {% set page_title = [heading, party.title] %}
 
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_sort.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_category_filter.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_admin_list.css') }}">
 {%- endblock %}
 
 {% block body %}
+<div class="lt-admin-list">
 
-  <div class="row row--space-between block">
-    <div>
-      <h1 class="title">{{ heading }} {{ render_extra_in_heading(filtered_count) }}</h1>
-    </div>
-    <div>
-      {%- if g.user.has_permission('lan_tournament.create') %}
-      <div class="button-row is-right-aligned">
-        <a class="button" href="{{ url_for('.create_form', party_id=party.id) }}">{{ render_icon('add') }} <span>{{ _('Create tournament') }}</span></a>
-        <a class="button" href="{{ url_for('.import_form', party_id=party.id) }}">{{ render_icon('upload') }} <span>{{ _('Import tournament') }}</span></a>
-      </div>
-      {%- endif %}
-    </div>
-  </div>
+  {%- set list_title = _('Tournaments supervised by me') if assignment_filter == 'mine' else _('LAN Tournaments') %}
+  {%- set list_count = filtered_count %}
+  {% include 'admin/lan_tournament/_list_head.html' %}
 
   {% include 'lan_tournament/_category_filter.html' %}
 
   {% if not filtered_count and total_count %}{% include 'lan_tournament/_category_empty.html' %}{% endif %}
 
   {%- if tournaments %}
-  {%- for category, category_tournaments in tournament_groups.items() %}
-  {%- if category_tournaments %}
-  <section class="block" data-tournament-category="{{ category.value }}" data-tournament-count="{{ category_tournaments|length }}"{% if category_filter|default(none) and (category != category_filter or not category_tournaments) %} hidden{% endif %}>
-  <h2>{{ category.label }} {{ render_extra_in_heading(category_tournaments|length) }}</h2>
-  <table class="itemlist is-vcentered is-wide">
-    <thead>
-      <tr>
-        {%- if g.user.has_permission('lan_tournament.update') and assignment_filter|default('all') == 'all' %}
-        <th></th>
-        {%- endif %}
-        <th>{{ _('Name') }}</th>
-        <th>{{ _('Game') }}</th>
-        <th>{{ _('Mode') }}</th>
-        <th>{{ _('Type') }}</th>
-        <th>{{ _('Registrations') }}</th>
-        <th>{{ _('Start') }}</th>
-        <th>{{ _('Status') }}</th>
-      </tr>
-    </thead>
-    <tbody data-tournament-group="{{ category.value }}">
-    {%- for tournament in category_tournaments %}
-      <tr data-tournament-id="{{ tournament.id }}">
-        {%- if g.user.has_permission('lan_tournament.update') and assignment_filter|default('all') == 'all' %}
-        <td class="drag-handle">&#9776;</td>
-        {%- endif %}
-        <td>
-          <a href="{{ url_for('.view', tournament_id=tournament.id) }}" class="disguised">
-            <strong>{{ tournament.name }}</strong>
-          </a>
-        </td>
-        <td>{{ tournament.game|default('', true) }}</td>
-        <td>
-          {%- if tournament.game_format and tournament.elimination_mode %}
-            {{ tournament.game_format.label }} / {{ elimination_mode_labels[tournament.elimination_mode] }}
-          {%- elif tournament.game_format %}
-            {{ tournament.game_format.label }}
-          {%- endif %}
-        </td>
-        <td>
-          {%- if tournament.contestant_type %}
-            {{ tournament.contestant_type.name|title }}
-          {%- endif %}
-        </td>
-        <td>
-          {%- if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
-            {{ team_counts.get(tournament.id, 0) }}{% if tournament.max_teams %}/{{ tournament.max_teams }}{% endif %} {{ _('Teams') }}
-          {%- elif tournament.max_players %}
-            {{ participant_counts.get(tournament.id, 0) }}/{{ tournament.max_players }}
-          {%- else %}
-            —
-          {%- endif %}
-        </td>
-        <td>
-          {%- if tournament.start_time %}
-            {{ tournament.start_time|dateformat }}, {{ tournament.start_time|timeformat('short') }}
-          {%- endif %}
-        </td>
-        <td>
-          {%- if tournament.tournament_status %}
-            {%- if tournament.tournament_status.name == 'DRAFT' %}
-              {{ render_tag(_('Draft'), class='color-disabled') }}
-            {%- elif tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
-              {{ render_tag(_('Registration open'), class='color-info') }}
-            {%- elif tournament.tournament_status.name == 'REGISTRATION_CLOSED' %}
-              {{ render_tag(_('Registration closed'), class='color-warning') }}
-            {%- elif tournament.tournament_status.name == 'ONGOING' %}
-              {{ render_tag(_('Ongoing'), class='color-success') }}
-            {%- elif tournament.tournament_status.name == 'PAUSED' %}
-              {{ render_tag(_('Paused'), class='color-warning') }}
-            {%- elif tournament.tournament_status.name == 'COMPLETED' %}
-              {{ render_tag(_('Completed'), class='color-success') }}
-            {%- elif tournament.tournament_status.name == 'CANCELLED' %}
-              {{ render_tag(_('Cancelled'), class='color-danger') }}
+  {%- set can_sort = g.user.has_permission('lan_tournament.update') and assignment_filter|default('all') == 'all' %}
+  <div class="lt-admin-list__layout" data-list-root data-list-category="{{ category_filter.value if category_filter|default(none) else '' }}">
+    <section class="lt-admin-list__list block">
+      {#- The controls work with JavaScript only, which removes `hidden`. #}
+      <div class="lt-admin-list__bar" data-list-controls hidden>
+        <div class="lt-admin-list__searchbox">
+          {{ lt_icon('search') }}
+          <input type="search" class="form-control lt-admin-list__search" data-list-search placeholder="{{ _('Search tournaments …') }}" aria-label="{{ _('Search tournaments …') }}">
+        </div>
+        <select class="form-control" data-list-status aria-label="{{ _('Status') }}">
+          <option value="">{{ _('All statuses') }}</option>
+          {%- for value, label in [
+            ('REGISTRATION_OPEN', _('Open for registration')),
+            ('ONGOING', _('Ongoing')),
+            ('DRAFT', _('Draft')),
+            ('COMPLETED', _('Completed')),
+            ('REGISTRATION_CLOSED', _('Registration closed')),
+            ('CANCELLED', _('Called off')),
+            ('PAUSED', _('Paused')),
+          ] %}
+          <option value="{{ value }}">{{ label }}</option>
+          {%- endfor %}
+        </select>
+        <select class="form-control" data-list-sort aria-label="{{ _('Sorting') }}">
+          <option value="standard">{{ _('Standard') }}</option>
+          <option value="start">{{ _('Start time') }}</option>
+          <option value="name">{{ _('Name') }}</option>
+          <option value="utilisation">{{ _('Utilisation') }}</option>
+        </select>
+      </div>
+
+      <table class="lt-admin-list__table">
+        <thead>
+          <tr>
+            {%- if can_sort %}
+            <th></th>
             {%- endif %}
-          {%- endif %}
-        </td>
-      </tr>
-    {%- else %}
-      <tr><td colspan="{{ 8 if g.user.has_permission('lan_tournament.update') and assignment_filter|default('all') == 'all' else 7 }}" class="no-data-message">{{ _('No tournaments exist.') }}</td></tr>
-    {%- endfor %}
-    </tbody>
-  </table>
-  </section>
-  {%- endif %}
-  {%- endfor %}
+            <th>{{ _('Tournament') }}</th>
+            <th>{{ _('Starts') }}</th>
+            <th>{{ _('Participation') }}</th>
+            <th>{{ _('Status') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        {%- set position = namespace(value=0) %}
+        {%- for category, category_tournaments in tournament_groups.items() %}
+        {%- if category_tournaments %}
+        <tbody data-tournament-group="{{ category.value }}" data-tournament-category="{{ category.value }}" data-tournament-count="{{ category_tournaments|length }}"{% if category_filter|default(none) and category != category_filter %} hidden{% endif %}>
+          <tr class="lt-admin-list__category">
+            <th colspan="{{ 6 if can_sort else 5 }}">{{ category.label }} {{ render_extra_in_heading(category_tournaments|length) }}</th>
+          </tr>
+          {%- for tournament in category_tournaments %}
+          {%- set row = list_rows[tournament.id] %}
+          {%- set current = tournament.id == selected_id|default(none) %}
+          <tr class="lt-admin-list__row{% if current %} lt-admin-list__row--selected{% endif %}" data-tournament-id="{{ tournament.id }}" data-name="{{ tournament.name }}" data-status="{{ tournament.tournament_status.name if tournament.tournament_status else '' }}" data-start="{{ row.start_key }}" data-utilisation="{{ row.utilisation }}" data-position="{{ position.value }}">
+            {%- set position.value = position.value + 1 %}
+            {%- if can_sort %}
+            <td class="drag-handle">&#9776;</td>
+            {%- endif %}
+            <td>
+              <a class="lt-admin-list__link disguised" href="{{ url_for('.index', party_id=party.id, selected=tournament.id, **link_args|default({})) }}" data-list-select data-pane-url="{{ url_for('.pane', tournament_id=tournament.id) }}"{% if current %} aria-current="true"{% endif %}>
+                <span class="lt-admin-list__tile">
+                  {%- if tournament.image_url %}
+                  <img src="{{ tournament.image_url }}" alt="" loading="lazy">
+                  {%- else %}
+                  {{ lt_icon('cup') }}
+                  {%- endif %}
+                </span>
+                <strong>{{ tournament.name }}</strong>
+              </a>
+              <div class="lt-admin-list__format">
+                {%- if row.size_label %}{{ row.size_label }}{% elif row.size_msgid %}{{ _(row.size_msgid) }}{% endif %}
+                {%- if row.mode_label %}{% if row.size_label or row.size_msgid %} · {% endif %}{{ row.mode_short_label }}{% endif -%}
+              </div>
+              <div class="lt-admin-list__mobile">
+                {%- if tournament.start_time %}{{ tournament.start_time|dateformat('EE') }} {{ tournament.start_time|timeformat('short') }} · {% endif %}{{ row.count }}/{{ row.maximum or '∞' -}}
+              </div>
+            </td>
+            <td class="lt-admin-list__start">
+              {%- if tournament.start_time %}
+              {{ tournament.start_time|dateformat('EE') }} {{ tournament.start_time|timeformat('short') }}
+              <small>{{ tournament.start_time|dateformat('EEEE') }}</small>
+              {%- else %}
+              —
+              {%- endif %}
+            </td>
+            <td class="lt-admin-list__registrations">
+              <b>{{ row.count }}</b> / {{ row.maximum or '∞' }} {{ _(row.unit_msgid) }}
+              {%- if row.maximum %}
+              <progress class="lt-admin-list__progress" max="{{ row.maximum }}" value="{{ row.count }}"></progress>
+              {%- endif %}
+            </td>
+            <td>
+              {%- if row.status_msgid %}
+              {{ render_tag(_(row.status_msgid), class=row.status_class) }}
+              {%- endif %}
+            </td>
+            <td class="lt-admin-list__chevron" aria-hidden="true">{{ lt_icon('chevron-right') }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+        {%- endif %}
+        {%- endfor %}
+      </table>
+      <p class="lt-admin-list__foot" role="status" data-list-foot data-total="{{ party_total|default(total_count) }}" data-template="{{ _('%(shown)s of %(total)s tournaments', shown='{shown}', total='{total}') }}">{{ _('%(shown)s of %(total)s tournaments', shown=filtered_count, total=party_total|default(total_count)) }}</p>
+    </section>
+
+    <aside class="lt-admin-list__pane block" data-list-pane{% if not pane|default(none) %} hidden{% endif %}>
+      {%- if pane|default(none) %}
+      {% include 'admin/lan_tournament/_list_pane.html' %}
+      {%- endif %}
+    </aside>
+  </div>
   {%- else %}
   <div class="box no-data-message">{{ _('No tournaments are assigned to you at this party.') if assignment_filter == 'mine' else _('No tournaments exist.') }}</div>
   {%- endif %}
 
+</div>
 {%- endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='behavior/lan_tournament_category_filter.js') }}" defer></script>
+<script src="{{ url_for('static', filename='behavior/lan_tournament_schedule.js') }}" defer></script>
+<script src="{{ url_for('static', filename='behavior/lan_tournament_admin_list.js') }}" defer></script>
 {%- if tournaments and g.user.has_permission('lan_tournament.update') and assignment_filter|default('all') == 'all' %}
 <script src="{{ url_for('static', filename='behavior/sortable.min.js') }}"></script>
 <script src="{{ url_for('static', filename='behavior/lan_tournament_sort.js') }}" data-sort-url="{{ url_for('.sort_tournaments', party_id=party.id) }}"></script>
