@@ -24,6 +24,7 @@ from byceps.services.lan_tournament import (
     dashboard_view_helpers,
     match_feeder_labels,
     tournament_checkin_service,
+    tournament_coin_history_service,
     tournament_coin_service,
     tournament_dashboard_coordination_service,
     tournament_dashboard_service,
@@ -250,6 +251,14 @@ register_blueprints(
 def repair_schedule_queue() -> None:
     """Notice lost jobs of planned actions."""
     tournament_schedule_service.repair_queue()
+
+
+@blueprint.after_request
+def record_coin_movements(response):
+    """Record the coins that a write bound or released."""
+    if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
+        tournament_coin_history_service.record_all()
+    return response
 
 
 @blueprint.context_processor

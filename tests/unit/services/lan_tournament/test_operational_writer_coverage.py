@@ -432,6 +432,7 @@ NO_TIMING = {
     (SUBSTITUTE, 'approve_substitution'): 'membership only: the swap stays inside one team, no match entry or defwin; the roster refresh follows',
     (SUBSTITUTE, 'return_original'): 'membership only: the swap stays inside one team, no match entry or defwin; the roster refresh follows',
     (COIN, 'set_party_coin_settings'): 'party settings and the coin snapshot of live participations; no roster membership, no match fact',
+    ('tournament_coin_history_service.py', 'record_movements'): 'the coin history after the commit of others; no roster row, no match fact',
     (COIN, 'adjust_user_coins'): 'a coin account and its history; no roster row, no match fact',
     ('tournament_template_service.py', 'create_template'): 'editor templates, no tournament row and no match',
     ('tournament_template_service.py', 'delete_template'): 'editor templates, no tournament row and no match',

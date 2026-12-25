@@ -13,6 +13,35 @@
   {%- endfor -%}
 {%- endmacro %}
 
+{% macro render_page_nav(shown, balance, history, anchor) -%}
+  {%- if shown.pages > 1 %}
+    {%- set is_balance = anchor == 'coin-balances' %}
+    <nav class="pagination is-hcentered" aria-label="{{ _('Pages') }}">
+      <ol>
+      {%- if shown.page > 1 %}
+        <li class="pagination-item"><a href="{{ page_url(shown.page - 1, is_balance, balance, history, anchor) }}" title="{{ _('Previous page') }}">{{ render_icon('arrow-left') }}</a></li>
+      {%- endif %}
+      {%- for page in range(1, shown.pages + 1) %}
+        {%- if page == shown.page %}
+        <li class="pagination-item pagination--current"><span aria-current="page">{{ page }}</span></li>
+        {%- elif page in (1, shown.pages) or (page - shown.page)|abs <= 2 %}
+        <li class="pagination-item"><a href="{{ page_url(page, is_balance, balance, history, anchor) }}">{{ page }}</a></li>
+        {%- elif (page - shown.page)|abs == 3 %}
+        <li>…</li>
+        {%- endif %}
+      {%- endfor %}
+      {%- if shown.page < shown.pages %}
+        <li class="pagination-item"><a href="{{ page_url(shown.page + 1, is_balance, balance, history, anchor) }}" title="{{ _('Next page') }}">{{ render_icon('arrow-right') }}</a></li>
+      {%- endif %}
+      </ol>
+    </nav>
+  {%- endif %}
+{%- endmacro %}
+
+{% macro page_url(page, is_balance, balance, history, anchor) -%}
+  {{ url_for('.coins_for_party', party_id=party.id, balance_page=page if is_balance else balance.page, history_page=history.page if is_balance else page) }}#{{ anchor }}
+{%- endmacro %}
+
 {% block head %}
 {{ super() }}
   <style>
@@ -22,6 +51,14 @@
     }
     .coins-box textarea {
       margin-bottom: 0.25rem;
+    }
+    .coins-box .pagination {
+      margin-top: 1rem;
+    }
+    .coins-box .pagination--current span {
+      background-color: #0066bb;
+      border-color: #0066bb;
+      color: #ffffff;
     }
     .coins-hint {
       margin-top: 0.25rem;
@@ -168,7 +205,7 @@
   {%- endif %}
 
   <section class="box coins-box" id="coin-balances">
-    <h2>{{ _('Balances') }} {{ render_extra_in_heading(balance_rows|length) }}</h2>
+    <h2>{{ _('Balances') }} {{ render_extra_in_heading(balance_page.total) }}</h2>
     {%- if balance_rows %}
     <div class="lt-table-scroll">
       <table class="itemlist is-vcentered is-wide">
@@ -194,7 +231,7 @@
             <td class="lt-bindings">{{ render_bindings(row.bindings) }}</td>
             <td class="bared">
               {%- if may_administrate %}
-              <a class="button is-compact" href="{{ url_for('.coins_for_party', party_id=party.id, user=row.name) }}#coin-adjust">{{ _('Adjust') }}</a>
+              <a class="button is-compact" href="{{ url_for('.coins_for_party', party_id=party.id, user=row.name, balance_page=balance_page.page, history_page=history_page.page) }}#coin-adjust">{{ _('Adjust') }}</a>
               {%- endif %}
             </td>
           </tr>
@@ -202,40 +239,47 @@
         </tbody>
       </table>
     </div>
+    {{ render_page_nav(balance_page, balance_page, history_page, 'coin-balances') }}
     {%- else %}
     <p class="dimmed">{{ _('Nobody holds coins or has an adjustment yet.') }}</p>
     {%- endif %}
   </section>
 
-  <section class="box coins-box" id="coin-adjustments">
-    <h2>{{ _('Recent adjustments') }}</h2>
-    {%- if adjustment_rows %}
+  <section class="box coins-box" id="coin-history">
+    <h2>{{ _('Coin history') }} {{ render_extra_in_heading(history_page.total) }}</h2>
+    {%- if history_rows %}
     <div class="lt-table-scroll">
       <table class="itemlist is-vcentered is-wide">
         <thead>
           <tr>
             <th>{{ _('Date') }}</th>
             <th>{{ _('User') }}</th>
-            <th class="coins-num">{{ _('Adjustment') }}</th>
-            <th>{{ _('Reason') }}</th>
+            <th>{{ _('Action') }}</th>
+            <th class="coins-num">{{ _('Coins') }}</th>
+            <th>{{ _('Tournament or reason') }}</th>
             <th>{{ _('By') }}</th>
           </tr>
         </thead>
         <tbody>
-          {%- for row in adjustment_rows %}
+          {%- for row in history_rows %}
           <tr>
             <td>{{ row.at|dateformat }}, {{ row.at|timeformat('short') }}</td>
             <td>{{ row.name }}</td>
+            <td>{{ row.action }}</td>
             <td class="coins-num">{{ '%+d'|format(row.delta) }}</td>
-            <td>{{ row.reason }}</td>
-            <td>{{ row.by }}</td>
+            <td>
+              {%- if row.tournament_id %}<a href="{{ url_for('.view', tournament_id=row.tournament_id) }}">{{ row.tournament_name }}</a>
+              {%- else %}{{ row.tournament_name or row.reason }}{% endif -%}
+            </td>
+            <td>{% if row.by %}{{ row.by }}{% else %}<span class="dimmed">&ndash;</span>{% endif %}</td>
           </tr>
           {%- endfor %}
         </tbody>
       </table>
     </div>
+    {{ render_page_nav(history_page, balance_page, history_page, 'coin-history') }}
     {%- else %}
-    <p class="dimmed">{{ _('No adjustments yet.') }}</p>
+    <p class="dimmed">{{ _('No coin history yet.') }}</p>
     {%- endif %}
   </section>
 

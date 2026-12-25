@@ -2,6 +2,7 @@ import base64
 from collections import Counter
 from contextlib import suppress
 import dataclasses
+from dataclasses import dataclass
 from datetime import datetime, UTC
 from enum import Enum
 from functools import wraps
@@ -70,6 +71,7 @@ from byceps.util.views import (
 from byceps.services.lan_tournament import (
     editor_values,
     tournament_checkin_service,
+    tournament_coin_history_service,
     tournament_coin_repository,
     tournament_coin_service,
     tournament_config_document,
@@ -111,6 +113,7 @@ from byceps.services.lan_tournament import (
 from byceps.services.lan_tournament.tournament_edit_conflict import (
     EditConflict,
 )
+from byceps.services.lan_tournament.models.coin import CoinMovementKind
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
     TournamentID,
@@ -369,6 +372,14 @@ logger = logging.getLogger(__name__)
 def repair_schedule_queue() -> None:
     """Notice lost jobs of planned actions."""
     tournament_schedule_service.repair_queue()
+
+
+@blueprint.after_request
+def record_coin_movements(response):
+    """Record the coins that a write bound or released."""
+    if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
+        tournament_coin_history_service.record_all()
+    return response
 
 MAX_ORGA_NAMES = 10
 
@@ -7237,7 +7248,23 @@ def _left_out_boxes(tournament: Tournament) -> dict[str, set]:
 _COIN_FIELD_LENGTH = 64
 _COIN_NUMBER_DIGITS = 6
 _COIN_REASON_LENGTH = 500
-_COIN_ADJUSTMENT_ROWS = 50
+_COIN_ROWS_PER_PAGE = 50
+
+
+@dataclass(frozen=True, kw_only=True)
+class CoinTablePage:
+    """The shown page of one of the coin tables."""
+
+    page: int
+    pages: int
+    total: int
+    per_page: int
+
+    @property
+    def offset(self) -> int:
+        return (self.page - 1) * self.per_page
+
+
 _COIN_TERMINAL_STATUSES = frozenset(
     {TournamentStatus.COMPLETED, TournamentStatus.CANCELLED}
 )
@@ -7598,16 +7625,22 @@ def _coin_tables(party: Party) -> dict:
         if participant.coin_overbooked_at is not None
         and status not in _COIN_TERMINAL_STATUSES
     ]
-    adjustments = tournament_coin_repository.get_adjustments(party.id)
-    adjustments = adjustments[-_COIN_ADJUSTMENT_ROWS:][::-1]
+    history_page = _coin_page(
+        'history_page', tournament_coin_repository.count_history(party.id)
+    )
+    history = tournament_coin_repository.get_history(
+        party.id, offset=history_page.offset, limit=_COIN_ROWS_PER_PAGE
+    )
 
     user_ids = {*balances, *(c.user_id for c in conflicts)}
     for participant, _ in marked:
         user_ids.add(participant.user_id)
         if participant.coin_overbooked_by is not None:
             user_ids.add(participant.coin_overbooked_by)
-    for adjustment in adjustments:
-        user_ids.update((adjustment.user_id, adjustment.initiator_id))
+    for entry in history:
+        user_ids.add(entry.user_id)
+        if entry.initiator_id is not None:
+            user_ids.add(entry.initiator_id)
     users = user_service.get_users_indexed_by_id(user_ids)
 
     def name(user_id) -> str:
@@ -7627,16 +7660,25 @@ def _coin_tables(party: Party) -> dict:
             'is_conflict': balance.user_id in conflict_ids,
         }
 
+    balance_rows = sorted(
+        (balance_row(b) for b in balances.values()),
+        key=lambda row: (row['name'].casefold(), str(row['user_id'])),
+    )
+    balance_page = _coin_page('balance_page', len(balance_rows))
+    tournament_ids = {
+        t.id for t in tournament_service.get_tournaments_for_party(party.id)
+    }
+
     return {
         # One user may sit in both tables, or in several rows of the second.
         'conflict_user_count': len(
             {str(c.user_id) for c in conflicts}
             | {str(p.user_id) for p, _ in marked}
         ),
-        'balance_rows': sorted(
-            (balance_row(b) for b in balances.values()),
-            key=lambda row: (row['name'].casefold(), str(row['user_id'])),
-        ),
+        'balance_rows': balance_rows[
+            balance_page.offset : balance_page.offset + _COIN_ROWS_PER_PAGE
+        ],
+        'balance_page': balance_page,
         'conflict_rows': sorted(
             (balance_row(c) for c in conflicts),
             key=lambda row: (row['free'], row['name'].casefold()),
@@ -7656,17 +7698,60 @@ def _coin_tables(party: Party) -> dict:
             }
             for participant, tournament_name in marked
         ],
-        'adjustment_rows': [
+        'history_page': history_page,
+        'history_rows': [
             {
-                'name': name(a.user_id),
-                'delta': a.delta,
-                'reason': a.reason,
-                'by': name(a.initiator_id),
-                'at': a.created_at,
+                'name': name(entry.user_id),
+                'delta': entry.delta,
+                'action': _coin_history_action(entry.kind),
+                # A deleted tournament has no page to link to.
+                'tournament_id': (
+                    entry.tournament_id
+                    if entry.tournament_id in tournament_ids
+                    else None
+                ),
+                'tournament_name': entry.tournament_name,
+                'reason': entry.reason,
+                'by': (
+                    None
+                    if entry.initiator_id is None
+                    else name(entry.initiator_id)
+                ),
+                'at': entry.occurred_at,
             }
-            for a in adjustments
+            for entry in history
         ],
     }
+
+
+def _coin_page(argument: str, total: int) -> CoinTablePage:
+    """Return the page the URL asks for; anything invalid is page 1."""
+    page = _parse_coin_number(request.args.get(argument), signed=False) or 1
+    pages = max(1, -(-total // _COIN_ROWS_PER_PAGE))
+    return CoinTablePage(
+        page=min(page, pages),
+        pages=pages,
+        total=total,
+        per_page=_COIN_ROWS_PER_PAGE,
+    )
+
+
+def _coin_history_action(kind: CoinMovementKind | None) -> str:
+    match kind:
+        case None:
+            return gettext('Adjustment')
+        case CoinMovementKind.BOUND:
+            return gettext('Spent on a tournament')
+        case CoinMovementKind.COST_CHANGED:
+            return gettext('Coin cost changed')
+        case CoinMovementKind.ELIMINATED:
+            return gettext('Returned: eliminated')
+        case CoinMovementKind.LEFT:
+            return gettext('Returned: no longer signed up')
+        case CoinMovementKind.TOURNAMENT_ENDED:
+            return gettext('Returned: tournament ended')
+        case CoinMovementKind.TOURNAMENT_DELETED:
+            return gettext('Returned: tournament deleted')
 
 
 # -------------------------------------------------------------------- #

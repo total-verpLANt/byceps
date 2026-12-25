@@ -18,6 +18,7 @@ from byceps.util import jobqueue
 
 from . import (
     tournament_checkin_service,
+    tournament_coin_history_service,
     tournament_log_service,
     tournament_notification_service,
     tournament_repository,
@@ -235,6 +236,8 @@ def _run_due_actions(tournament_id: TournamentID) -> None:
                     action.kind.name,
                     tournament_id,
                 )
+
+    tournament_coin_history_service.record_all()
 
 
 def remind_promoted(

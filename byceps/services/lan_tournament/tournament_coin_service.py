@@ -136,6 +136,13 @@ def get_balances(
     )
 
 
+def get_paid_bindings(
+    party_id: PartyID,
+) -> dict[UserID, tuple[CoinBinding, ...]]:
+    """Return the bindings that cost coins now, by user."""
+    return _load_bindings(party_id, None, paid_only=True)
+
+
 def get_conflicts(party_id: PartyID) -> list[CoinBalance]:
     """Return the balances of the users who hold more coins than they own."""
     settings = tournament_coin_repository.find_settings(party_id)
@@ -678,6 +685,7 @@ def _load_bindings(
     user_ids: Collection[UserID] | None,
     *,
     cost_from_tournament: bool = False,
+    paid_only: bool = False,
 ) -> dict[UserID, tuple[CoinBinding, ...]]:
     """Load the coins the users hold, with the elimination rule applied.
 
@@ -685,6 +693,8 @@ def _load_bindings(
     tournament, as `rebind_live_participations_flush` would snapshot it.
     """
     rows = tournament_coin_repository.get_participation_rows(party_id, user_ids)
+    if paid_only:
+        rows = [row for row in rows if row[0].coin_cost_bound > 0]
     if not rows:
         return {}
 

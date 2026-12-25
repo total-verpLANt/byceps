@@ -13,28 +13,39 @@ from html.parser import HTMLParser
 import json
 import re
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from babel import Locale
 from jinja2 import StrictUndefined
 from markupsafe import escape
 import pytest
+from sqlalchemy import update
 
 from byceps.byceps_app import BycepsApp
 from byceps.database import db
 from byceps.services.lan_tournament import (
+    tournament_coin_history_service as coin_history,
     tournament_coin_repository as coin_repo,
     tournament_coin_service as coins,
     tournament_match_service,
     tournament_orga_service,
     tournament_repository,
+    tournament_schedule_service,
     tournament_service,
     tournament_team_service,
+)
+from byceps.services.lan_tournament.blueprints.admin import (
+    views as admin_views,
+)
+from byceps.services.lan_tournament.dbmodels.participant import (
+    DbTournamentParticipant,
 )
 from byceps.services.lan_tournament.models import (
     ContestantType,
     TournamentStatus,
 )
+from byceps.services.lan_tournament.models.coin import CoinMovementKind
 from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
@@ -42,6 +53,7 @@ from byceps.services.lan_tournament.models.game_format import GameFormat
 from byceps.services.party.models import PartyID
 from byceps.services.site import site_service
 from byceps.services.site.models import Site, SiteID
+from byceps.services.ticketing import ticket_service
 
 from tests.helpers import create_site, http_client, log_in_user
 from tests.integration.services.lan_tournament import (
@@ -687,7 +699,7 @@ def test_double_submit_adjustment_applies_once(world, admin_app, administrator):
 
     # The history lists it once, and the balance holds it once.
     _, html = _page(client, world)
-    history = _section(html, 'id="coin-adjustments"')
+    history = _section(html, 'id="coin-history"')
     assert history.count('Extra for the host') == 1
     assert coins.get_balance(world.party.id, player.id).total == 15
 
@@ -1674,7 +1686,7 @@ def test_free_bindings_are_not_listed(world, admin_app, administrator):
     page = _get(
         admin_app, f'{ADMIN}/for_party/{world.party.id}/coins', administrator
     )
-    table = _section(page, 'id="coin-balances"', 'id="coin-adjustments"')
+    table = _section(page, 'id="coin-balances"', 'id="coin-history"')
     bindings = {row[0]: row[4] for row in _cells(table) if row}
     assert bindings[free_user.screen_name] == '–'
     assert bindings[paying_user.screen_name] == f'{paid.name} (2)'
@@ -1690,3 +1702,213 @@ def test_free_bindings_are_not_listed(world, admin_app, administrator):
         .get_data(as_text=True)
     )
     assert [row[4] for row in _cells(box)] == [f'{paid.name} (2)']
+
+
+# ============================================================ coin history
+
+
+def _movements(world) -> list[tuple]:
+    """Return who gained or lost coins and why, oldest first."""
+    entries = coin_repo.get_history(world.party.id, offset=0, limit=1000)
+    return [(e.user_id, e.kind, e.delta) for e in reversed(entries) if e.kind]
+
+
+@pytest.fixture
+def with_ticket(monkeypatch):
+    monkeypatch.setattr(
+        ticket_service, 'uses_any_ticket_for_party', lambda *_: True
+    )
+
+
+@pytest.mark.usefixtures('with_ticket')
+def test_joining_and_leaving_on_the_site_is_recorded(world, generic_app):
+    _enable(world)
+    player = world.users[0]
+    tournament = _tournament(world, 'History', cost=4)
+    client = _client(generic_app, player)
+
+    joined = client.post(f'{SITE}/{tournament.id}/join')
+    assert joined.status_code in (302, 303)
+    assert _movements(world) == [(player.id, CoinMovementKind.BOUND, -4)]
+
+    left = client.post(f'{SITE}/{tournament.id}/leave')
+    assert left.status_code in (302, 303)
+    assert _movements(world) == [
+        (player.id, CoinMovementKind.BOUND, -4),
+        (player.id, CoinMovementKind.LEFT, 4),
+    ]
+
+
+def test_each_change_is_recorded_once_with_its_cause(world):
+    _enable(world)
+    player = world.users[0]
+    ended = rb._tournament(world, 'Ended', cost=2)
+    deleted = rb._tournament(world, 'Deleted', cost=3)
+    free = rb._tournament(world, 'Gratis', cost=0)
+    rb._join(ended, player, 2)
+    participant = rb._join(deleted, player, 3)
+    rb._join(free, player)
+    record = coin_history.record_movements
+
+    assert {(m.kind, m.delta) for m in record(world.party.id)} == {
+        (CoinMovementKind.BOUND, -2),
+        (CoinMovementKind.BOUND, -3),
+    }
+    assert record(world.party.id) == []
+
+    db.session.execute(
+        update(DbTournamentParticipant)
+        .where(DbTournamentParticipant.id == participant.id)
+        .values(coin_cost_bound=5)
+    )
+    db.session.commit()
+    (changed,) = record(world.party.id)
+    assert (changed.kind, changed.delta) == (CoinMovementKind.COST_CHANGED, -2)
+
+    tournament_service.change_status(
+        ended.id, TournamentStatus.CANCELLED, world.admin.id
+    ).unwrap()
+    tournament_service.delete_tournament(deleted.id)
+    assert {
+        (m.kind, m.delta, m.tournament_name) for m in record(world.party.id)
+    } == {
+        (CoinMovementKind.TOURNAMENT_ENDED, 2, ended.name),
+        (CoinMovementKind.TOURNAMENT_DELETED, 5, deleted.name),
+    }
+    assert record(world.party.id) == []
+
+
+def test_eliminated_player_gets_the_coins_back_in_the_history(world):
+    _enable(world)
+    tournament = rb._tournament(world, 'Knockout', cost=2)
+    rb._join(tournament, world.users[0], 2)
+    coin_history.record_movements(world.party.id)
+
+    with patch.object(coins, 'get_paid_bindings', return_value={}):
+        (movement,) = coin_history.record_movements(world.party.id)
+
+    assert (movement.kind, movement.delta) == (CoinMovementKind.ELIMINATED, 2)
+
+
+def test_first_run_dates_older_sign_ups_with_their_sign_up(world):
+    _enable(world)
+    tournament = rb._tournament(world, 'Old', cost=2)
+    first = rb._join(tournament, world.users[0], 2)
+    (old,) = coin_history.record_movements(world.party.id)
+    rb._join(tournament, world.users[1], 2)
+    (new,) = coin_history.record_movements(world.party.id)
+
+    assert old.occurred_at.replace(tzinfo=None) == first.created_at.replace(
+        tzinfo=None
+    )
+    assert new.occurred_at > first.created_at
+
+
+def test_worker_records_what_planned_actions_changed(world):
+    _enable(world)
+    tournament = rb._tournament(world, 'Planned', cost=2)
+    rb._join(tournament, world.users[0], 2)
+
+    tournament_schedule_service.run_due(tournament.id)
+
+    assert _movements(world) == [
+        (world.users[0].id, CoinMovementKind.BOUND, -2)
+    ]
+
+
+@pytest.mark.usefixtures('with_ticket')
+def test_failing_recorder_does_not_break_the_request(world, generic_app):
+    _enable(world)
+    player = world.users[0]
+    tournament = _tournament(world, 'Robust', cost=4)
+
+    with patch.object(
+        coin_history, 'record_movements', side_effect=RuntimeError
+    ):
+        response = _client(generic_app, player).post(
+            f'{SITE}/{tournament.id}/join'
+        )
+
+    assert response.status_code in (302, 303)
+    assert coins.get_balance(world.party.id, player.id).bound == 4
+    # The next run catches up.
+    assert len(coin_history.record_movements(world.party.id)) == 1
+
+
+def test_history_shows_actions_and_adjustments(world, admin_app, administrator):
+    _enable(world)
+    player = world.users[0]
+    kept = rb._tournament(world, 'Kept', cost=2)
+    gone = rb._tournament(world, 'Gone', cost=3)
+    rb._join(kept, player, 2)
+    rb._join(gone, player, 3)
+    coin_history.record_movements(world.party.id)
+    tournament_service.delete_tournament(gone.id)
+    coin_history.record_movements(world.party.id)
+    coins.adjust_user_coins(
+        world.party.id,
+        player.id,
+        4,
+        expected_adjustment=0,
+        reason='<b>Helper</b>',
+        confirm_overbook=False,
+        initiator=world.admin,
+    ).unwrap()
+
+    _, html = _page(_client(admin_app, administrator), world)
+
+    history = _section(html, 'id="coin-history"')
+    rows = [row[1:] for row in _cells(history) if row]
+    name = player.screen_name
+    assert rows[:2] == [
+        [name, 'Adjustment', '+4', '<b>Helper</b>', world.admin.screen_name],
+        [name, 'Returned: tournament deleted', '+3', gone.name, '–'],
+    ]
+    assert sorted(rows[2:]) == [
+        [name, 'Spent on a tournament', '-2', kept.name, '–'],
+        [name, 'Spent on a tournament', '-3', gone.name, '–'],
+    ]
+    assert f'/tournaments/{kept.id}"' in history
+    assert str(gone.id) not in history
+    assert '<b>Helper' not in history
+
+
+def test_balances_and_history_are_paginated(
+    world, admin_app, administrator, monkeypatch
+):
+    monkeypatch.setattr(admin_views, '_COIN_ROWS_PER_PAGE', 2)
+    _enable(world)
+    tournament = rb._tournament(world, 'Many', cost=1)
+    players = world.users[:5]
+    for player in players:
+        rb._join(tournament, player, 1)
+    coin_history.record_movements(world.party.id)
+    client = _client(admin_app, administrator)
+
+    def tables(**args):
+        response, html = _page(client, world, **args)
+        assert response.status_code == 200
+        parts = (
+            _section(html, 'id="coin-balances"', 'id="coin-history"'),
+            _section(html, 'id="coin-history"'),
+        )
+        return html, *([row for row in _cells(part) if row] for part in parts)
+
+    balance_names, history_names = [], []
+    for page in (1, 2, 3):
+        _, balances, history = tables(balance_page=page, history_page=page)
+        assert len(balances) == len(history) == (1 if page == 3 else 2)
+        balance_names += [row[0] for row in balances]
+        history_names += [row[1] for row in history]
+    names = sorted(p.screen_name for p in players)
+    assert sorted(balance_names) == sorted(history_names) == names
+
+    # A link of one table keeps the page of the other one.
+    html, *_ = tables(balance_page=2, history_page=3)
+    assert 'balance_page=3&amp;history_page=3#coin-balances"' in html
+    assert 'balance_page=2&amp;history_page=2#coin-history"' in html
+
+    first, last = tables()[1:], tables(balance_page=3, history_page=3)[1:]
+    for value in ('0', '-1', 'x', '', '9999999', '٣'):
+        assert tables(balance_page=value, history_page=value)[1:] == first
+    assert tables(balance_page=99, history_page=99)[1:] == last

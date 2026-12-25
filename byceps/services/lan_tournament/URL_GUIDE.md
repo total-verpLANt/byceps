@@ -1212,7 +1212,7 @@ The coin party page lives under the party, next to the dashboard and the mainten
 
 | Route | Method | Permission | Purpose |
 |---|---|---|---|
-| `/lan-tournaments/for_party/<party_id>/coins` | GET | `lan_tournament.view` | The page. Optional `?user=<screen name or user ID>` prefills the adjust form with that user and the adjustment their account holds now. |
+| `/lan-tournaments/for_party/<party_id>/coins` | GET | `lan_tournament.view` | The page. Optional `?user=<screen name or user ID>` prefills the adjust form with that user and the adjustment their account holds now. `balance_page` and `history_page` choose the page of the balances and of the coin history (50 rows each); an invalid number is page 1, a too high one the last page. |
 | `/lan-tournaments/for_party/<party_id>/coins/settings` | POST | `lan_tournament.administrate` | Turn coins on or off and set the default coins. Fields `enabled`, `default_coins`, hidden `revision`, `confirm_overbook`, `csrf_token`. |
 | `/lan-tournaments/for_party/<party_id>/coins/adjust` | POST | `lan_tournament.administrate` | Add or remove coins of one user. Fields `user` (screen name or user ID), `delta` (signed whole number), `reason` (required), `confirm_overbook`, hidden `expected_adjustment`, `csrf_token`. |
 

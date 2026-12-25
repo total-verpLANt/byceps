@@ -7,7 +7,13 @@ from collections.abc import Collection
 from datetime import datetime, UTC
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import (
+    func,
+    literal,
+    select,
+    union_all,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.sql.base import Executable
 
@@ -16,14 +22,23 @@ from byceps.services.party.models import PartyID
 from byceps.services.user.models import UserID
 from byceps.util.uuid import generate_uuid7
 
-from .dbmodels.coin import DbCoinAccount, DbCoinAdjustment, DbPartyCoinSettings
+from .dbmodels.coin import (
+    DbCoinAccount,
+    DbCoinAdjustment,
+    DbCoinMovement,
+    DbPartyCoinSettings,
+)
 from .dbmodels.participant import DbTournamentParticipant
 from .dbmodels.tournament import DbTournament
 from .models.coin import (
     CoinAccount,
     CoinAdjustment,
     CoinAdjustmentID,
+    CoinHistoryEntry,
+    CoinMovement,
+    CoinMovementKind,
     PartyCoinSettings,
+    RecordedBinding,
 )
 from .models.tournament_participant import TournamentParticipant
 from .models.tournament_status import TournamentStatus
@@ -204,6 +219,144 @@ def get_adjustments(
     ).execution_options(populate_existing=True)
     db_adjustments = db.session.scalars(stmt).all()
     return [_db_adjustment_to_adjustment(a) for a in db_adjustments]
+
+
+def get_party_ids_with_coins() -> list[PartyID]:
+    """Return the parties whose coins are on."""
+    return list(
+        db.session.scalars(
+            select(DbPartyCoinSettings.party_id)
+            .where(DbPartyCoinSettings.enabled.is_(True))
+            .order_by(DbPartyCoinSettings.party_id)
+        ).all()
+    )
+
+
+def lock_settings(party_id: PartyID) -> None:
+    """Lock the settings row, so that only one recorder runs per party."""
+    db.session.execute(
+        select(DbPartyCoinSettings.party_id)
+        .where(DbPartyCoinSettings.party_id == party_id)
+        .with_for_update()
+    )
+
+
+def has_movements(party_id: PartyID) -> bool:
+    """Tell if the party has any recorded movement."""
+    return bool(
+        db.session.scalar(
+            select(select(DbCoinMovement).filter_by(party_id=party_id).exists())
+        )
+    )
+
+
+def get_recorded_bindings(party_id: PartyID) -> list[RecordedBinding]:
+    """Return what each participation holds according to the movements."""
+    rows = db.session.execute(
+        select(
+            DbCoinMovement.user_id,
+            DbCoinMovement.participant_id,
+            DbCoinMovement.tournament_id,
+            func.max(DbCoinMovement.tournament_name),
+            -func.sum(DbCoinMovement.delta),
+        )
+        .where(DbCoinMovement.party_id == party_id)
+        .group_by(
+            DbCoinMovement.user_id,
+            DbCoinMovement.participant_id,
+            DbCoinMovement.tournament_id,
+        )
+        .having(func.sum(DbCoinMovement.delta) != 0)
+    ).all()
+    return [
+        RecordedBinding(
+            user_id=user_id,
+            participant_id=participant_id,
+            tournament_id=tournament_id,
+            tournament_name=tournament_name,
+            cost=int(cost),
+        )
+        for user_id, participant_id, tournament_id, tournament_name, cost in rows
+    ]
+
+
+def add_movements_flush(movements: Collection[CoinMovement]) -> None:
+    """Store the movements (flush only)."""
+    db.session.add_all(
+        DbCoinMovement(
+            m.id,
+            m.party_id,
+            m.user_id,
+            m.participant_id,
+            m.tournament_id,
+            m.tournament_name,
+            m.kind.name,
+            m.delta,
+            _aware_utc(m.occurred_at),
+        )
+        for m in movements
+    )
+    db.session.flush()
+
+
+def count_history(party_id: PartyID) -> int:
+    """Count the movements and adjustments of the party."""
+    return sum(
+        db.session.scalar(
+            select(func.count()).select_from(model).filter_by(party_id=party_id)
+        )
+        or 0
+        for model in (DbCoinMovement, DbCoinAdjustment)
+    )
+
+
+def get_history(
+    party_id: PartyID, *, offset: int, limit: int
+) -> list[CoinHistoryEntry]:
+    """Return movements and adjustments of the party, newest first."""
+    movements = select(
+        DbCoinMovement.id.label('id'),
+        DbCoinMovement.occurred_at.label('occurred_at'),
+        DbCoinMovement.user_id.label('user_id'),
+        DbCoinMovement.delta.label('delta'),
+        DbCoinMovement.kind.label('kind'),
+        DbCoinMovement.tournament_id.label('tournament_id'),
+        DbCoinMovement.tournament_name.label('tournament_name'),
+        literal(None, db.UnicodeText).label('reason'),
+        literal(None, db.Uuid).label('initiator_id'),
+    ).where(DbCoinMovement.party_id == party_id)
+    adjustments = select(
+        DbCoinAdjustment.id,
+        DbCoinAdjustment.created_at,
+        DbCoinAdjustment.user_id,
+        DbCoinAdjustment.delta,
+        literal(None, db.UnicodeText),
+        literal(None, db.Uuid),
+        literal(None, db.UnicodeText),
+        DbCoinAdjustment.reason,
+        DbCoinAdjustment.initiator_id,
+    ).where(DbCoinAdjustment.party_id == party_id)
+    history = union_all(movements, adjustments).subquery()
+
+    rows = db.session.execute(
+        select(history)
+        .order_by(history.c.occurred_at.desc(), history.c.id.desc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return [
+        CoinHistoryEntry(
+            occurred_at=row.occurred_at,
+            user_id=row.user_id,
+            delta=row.delta,
+            kind=None if row.kind is None else CoinMovementKind[row.kind],
+            tournament_id=row.tournament_id,
+            tournament_name=row.tournament_name,
+            reason=row.reason,
+            initiator_id=row.initiator_id,
+        )
+        for row in rows
+    ]
 
 
 def get_participation_rows(

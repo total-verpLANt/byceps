@@ -19317,3 +19317,30 @@ msgstr "Speichere das Turnier einmal, dann werden sie geplant."
 
 msgid "Format locked"
 msgstr "Format gesperrt"
+
+msgid "Spent on a tournament"
+msgstr "Für Turnier eingesetzt"
+
+msgid "Coin cost changed"
+msgstr "Coin-Kosten geändert"
+
+msgid "Returned: eliminated"
+msgstr "Zurück: ausgeschieden"
+
+msgid "Returned: no longer signed up"
+msgstr "Zurück: nicht mehr angemeldet"
+
+msgid "Returned: tournament ended"
+msgstr "Zurück: Turnier beendet"
+
+msgid "Returned: tournament deleted"
+msgstr "Zurück: Turnier gelöscht"
+
+msgid "Coin history"
+msgstr "Coin-Verlauf"
+
+msgid "Tournament or reason"
+msgstr "Turnier oder Grund"
+
+msgid "No coin history yet."
+msgstr "Noch kein Coin-Verlauf."

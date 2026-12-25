@@ -1125,6 +1125,28 @@ Deployment requires human approval: apply 032 (and any rollback) on the target
 database yourself, after a backup. It is a schema change; the application
 does not apply it.
 
+### 033_add_coin_movements.sql
+
+Adds `lan_tournament_coin_movements`, the history of the coins that
+tournaments took from users and gave back (`party_id`, `user_id`,
+`participant_id`, `tournament_id`, `tournament_name`, `kind`, `delta`,
+`occurred_at`). `delta` is the change of the free coins. Only `user_id` has a
+foreign key, so the rows outlive their tournament.
+
+The table starts empty. The first write in the tournament module adds the
+coins that are bound then, dated with their sign-up. Coins that were returned
+before are not in the history.
+
+The script is idempotent and `dbmodels/` names every constraint and index the
+same, so `create_all()` already builds the objects on a fresh schema. Apply
+after 030 and before the new code is deployed: the coin page reads the table.
+
+**Rollback:** `rollback_033.sql` drops the table and with it the history. Run
+it only after the application no longer reads the table.
+
+Deployment requires human approval: apply 033 (and any rollback) on the target
+database yourself, after a backup.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:
