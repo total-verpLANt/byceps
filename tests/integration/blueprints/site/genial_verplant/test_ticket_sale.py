@@ -485,9 +485,9 @@ def test_homepage_open_sale(make_sale_product, capacity, gv_party, anonymous):
     assert f'<strong>{SHOWN_PRICE}</strong>' in hero
     assert '<span class="gv-live" aria-hidden="true"></span>' in hero
     assert 'data-gv-meter' in html
-    assert f'aria-valuetext="{sold} von 240 Tickets vergeben"' in html
+    assert f'aria-valuetext="{sold} von 240 Tickets verkauft"' in html
     assert '<span class="gv-of">von</span>' in html
-    assert f'{240 - sold} noch nicht vergeben' in html
+    assert f'{240 - sold} noch nicht verkauft' in html
     assert 'data-sale-starts' not in html
 
 

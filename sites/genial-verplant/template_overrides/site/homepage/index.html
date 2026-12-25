@@ -99,7 +99,7 @@
 <section class="gv-status" aria-label="Tickets und Einlass">
   <div class="gv-wrap gv-split{% if not (show_meter and party) %} gv-single{% endif %}">
     {%- if show_meter %}
-    {{ meter(stats.tickets_sold, stats.tickets_max, 'Tickets vergeben', separator='von') }}
+    {{ meter(stats.tickets_sold, stats.tickets_max, 'Tickets verkauft', separator='von') }}
     {%- endif %}
     {%- if party %}
     {%- set over = sale and sale.phase.name == 'over' %}

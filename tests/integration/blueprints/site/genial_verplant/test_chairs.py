@@ -102,7 +102,7 @@ def test_seating_plan_meter_counts_places(hall, anonymous):
     html = _get_html(anonymous, '/seating/areas/gv-chair-hall')
 
     assert '<span class="gv-remaining">1 Platz frei</span>' in html
-    assert 'noch nicht vergeben' not in html
+    assert 'noch nicht verkauft' not in html
 
 
 @pytest.mark.parametrize('url', ['/dashboard', '/seating/areas/gv-chair-hall'])

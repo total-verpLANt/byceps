@@ -187,11 +187,11 @@ def test_homepage_hero_text_and_marquee(anonymous, party_on_sale):
     ('taken', 'total', 'lit', 'free'),
     # fmt: off
     [
-        (0, 240, 0, '240 noch nicht vergeben'),
-        (168, 240, 168, '72 noch nicht vergeben'),
-        (1, 1000, 1, '999 noch nicht vergeben'),
-        (999, 1000, 239, '1 noch nicht vergeben'),
-        (90, 80, 240, 'Alle vergeben'),
+        (0, 240, 0, '240 noch nicht verkauft'),
+        (168, 240, 168, '72 noch nicht verkauft'),
+        (1, 1000, 1, '999 noch nicht verkauft'),
+        (999, 1000, 239, '1 noch nicht verkauft'),
+        (90, 80, 240, 'Alle verkauft'),
     ],
     # fmt: on
 )
@@ -199,7 +199,7 @@ def test_meter_lights(gv_app, taken, total, lit, free):
     with gv_app.test_request_context():
         template = gv_app.jinja_env.from_string(
             "{% from 'layout/_gv_meter.html' import meter %}"
-            "{{ meter(taken, total, 'Tickets vergeben', separator='von') }}"
+            "{{ meter(taken, total, 'Tickets verkauft', separator='von') }}"
         )
         html = template.render(taken=taken, total=total)
 
@@ -207,7 +207,7 @@ def test_meter_lights(gv_app, taken, total, lit, free):
     assert html.count('<i') == 240
     assert free in html
     assert '<span class="gv-of">von</span>' in html
-    assert f'aria-valuetext="{taken} von {total} Tickets vergeben"' in html
+    assert f'aria-valuetext="{taken} von {total} Tickets verkauft"' in html
     assert 'frei' not in html
 
 

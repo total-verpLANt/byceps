@@ -367,7 +367,7 @@
       });
       const free = Math.max(total - value, 0);
       filled.textContent = String(value);
-      remaining.textContent = free === 0 ? 'Alle vergeben' : `${free} noch nicht vergeben`;
+      remaining.textContent = free === 0 ? 'Alle verkauft' : `${free} noch nicht verkauft`;
       percent.textContent =
         `${((value * 100) / total).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
     };
