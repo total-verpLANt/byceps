@@ -13,8 +13,14 @@ from byceps.services.lan_tournament import (
     tournament_participant_service,
     tournament_personal_service,
 )
+from byceps.services.ticketing import (
+    ticket_creation_service,
+    ticket_revocation_service,
+)
 
 from .conftest import BASE
+
+from tests.helpers import log_in_user
 
 
 def _get(lan, who, path):
@@ -191,13 +197,46 @@ def test_team_cards_escape_names(lan):
     assert '<gv-x>' not in html
 
 
-@pytest.mark.parametrize(
-    ('who', 'action'), [('orga', 'join'), ('player', 'leave')]
-)
-def test_participation_forms_keep_action(lan, who, action):
-    html = _get(lan, who, f'/{lan.teams.id}')
-    forms = re.findall(
+def _participation_forms(html):
+    return re.findall(
         r'<form class="gv-panel-actions" action="([^"]+)" method="post">', html
     )
 
-    assert forms == [f'{BASE}/{lan.teams.id}/{action}']
+
+@pytest.fixture
+def ticket_holder(lan, gv_app, make_user, make_client, make_ticket_category):
+    """A logged-in user with a ticket who has not signed up."""
+    user = make_user()
+    category = make_ticket_category(
+        lan.teams.party_id, f'Entry GV Holder {user.screen_name}'
+    )
+    ticket = ticket_creation_service.create_ticket(category, user, user=user)
+    log_in_user(user.id)
+    client = make_client(gv_app, user_id=user.id)
+    client.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'de'
+    yield client
+    ticket_revocation_service.revoke_ticket(ticket.id, user)
+
+
+def test_participation_form_keeps_leave_action(lan):
+    html = _get(lan, 'player', f'/{lan.teams.id}')
+
+    assert _participation_forms(html) == [f'{BASE}/{lan.teams.id}/leave']
+
+
+def test_participation_form_keeps_join_action(lan, ticket_holder):
+    response = ticket_holder.get(f'{BASE}/{lan.teams.id}')
+
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert _participation_forms(html) == [f'{BASE}/{lan.teams.id}/join']
+    assert 'Ticket erforderlich' not in html
+
+
+def test_without_ticket_hint_replaces_join_form(lan):
+    # The orga owns no ticket.
+    html = _get(lan, 'orga', f'/{lan.teams.id}')
+
+    assert 'Ticket erforderlich' in html
+    assert _participation_forms(html) == []
+    assert f'{BASE}/{lan.teams.id}/join' not in html

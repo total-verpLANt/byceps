@@ -14,17 +14,32 @@ This approach provides:
 
 ## BYCEPS Convention: No Database CASCADE
 
-**CRITICAL:** All migrations in this module follow BYCEPS convention of **NO database-level cascade behaviors** (`ON DELETE CASCADE` or `ON DELETE SET NULL`).
+**CRITICAL:** Migrations in this module follow the BYCEPS convention of **no database-level cascade behaviors** (`ON DELETE CASCADE` or `ON DELETE SET NULL`), with the exceptions listed here. Do not add another one without listing it.
+
+### Exceptions
+
+| Script | Foreign key | `ON DELETE` |
+|--------|-------------|-------------|
+| 031 | `lan_tournament_templates.image_id` -> `lan_tournament_images` | `SET NULL` |
+| 031 | `lan_tournament_drafts.image_id` -> `lan_tournament_images` | `SET NULL` |
+| 032 | `lan_tournament_scheduled_actions.tournament_id` -> `lan_tournaments` | `CASCADE` |
+| 034 | `lan_tournament_waitlist_entries.team_id` -> `lan_tournament_teams` | `CASCADE` |
+| 034 | `lan_tournament_team_search_posts.tournament_id` -> `lan_tournaments` | `CASCADE` |
+| 034 | `lan_tournament_team_search_posts.team_id` -> `lan_tournament_teams` | `CASCADE` |
+| 034 | `lan_tournament_team_invitations.tournament_id` -> `lan_tournaments` | `CASCADE` |
+| 034 | `lan_tournament_team_invitations.team_id` -> `lan_tournament_teams` | `CASCADE` |
+
+So deleting a tournament or a team also deletes these rows in the database. 028, 029, 030 and 033 add no cascading key.
 
 ### Why No CASCADE?
 
-All foreign keys use the default `ON DELETE NO ACTION` behavior. Cleanup of dependent entities is handled **explicitly at the application service layer**:
+All other foreign keys use the default `ON DELETE NO ACTION` behavior. Cleanup of dependent entities is handled **explicitly at the application service layer**:
 
 - **Full audit trail**: Every deletion is logged with domain events
 - **Business logic control**: Application decides deletion order and rules
 - **Event emission**: Signals notify other parts of system of deletions
 - **Transaction safety**: Service layer controls transaction boundaries
-- **No accidental data loss**: Database won't silently cascade deletes
+- **No accidental data loss**: Database won't silently cascade deletes (except as listed above)
 
 ### Application-Level CASCADE Implementation
 
@@ -1147,6 +1162,50 @@ it only after the application no longer reads the table.
 Deployment requires human approval: apply 033 (and any rollback) on the target
 database yourself, after a backup.
 
+### 034_add_team_waitlist_and_search.sql
+
+Adds `team_id` to `lan_tournament_waitlist_entries` (the entry of a waiting
+team), the tables `lan_tournament_team_search_posts` and
+`lan_tournament_team_invitations`, and the coin movement kind `WAITLISTED`.
+`uq_lan_tournament_waitlist_entries_open_user` now ignores team entries.
+
+Constraints and indexes, which `dbmodels/` must name the same:
+
+- waitlist: `fk_lan_tournament_waitlist_entries_team_id` (cascade),
+  `uq_lan_tournament_waitlist_entries_open_user`,
+  `uq_lan_tournament_waitlist_entries_open_team`
+- posts: `pk_lan_tournament_team_search_posts`,
+  `fk_lan_tournament_team_search_posts_tournament_id`,
+  `fk_lan_tournament_team_search_posts_user_id`,
+  `fk_lan_tournament_team_search_posts_team_id`,
+  `ck_lan_tournament_team_search_posts_one_subject`,
+  `uq_lan_tournament_team_search_posts_user`,
+  `uq_lan_tournament_team_search_posts_team`
+- invitations: `pk_lan_tournament_team_invitations`,
+  `fk_lan_tournament_team_invitations_tournament_id`,
+  `fk_lan_tournament_team_invitations_team_id`,
+  `fk_lan_tournament_team_invitations_user_id`,
+  `fk_lan_tournament_team_invitations_invited_by`,
+  `ck_lan_tournament_team_invitations_status`,
+  `ck_lan_tournament_team_invitations_closed_pair`,
+  `uq_lan_tournament_team_invitations_open_or_declined`,
+  `ix_lan_tournament_team_invitations_open_user`
+- coin movements: `ck_lan_tournament_coin_movements_kind`
+
+Unlike most of this module, the foreign keys to the tournament and the team
+cascade (`ON DELETE CASCADE`).
+
+The script is idempotent. Apply after 028 and 033 and before the new code is
+deployed.
+
+**Rollback:** `rollback_034.sql` refuses to run while a team waits. It drops
+the posts, the invitations and the closed team entries, and turns `WAITLISTED`
+coin movements into `LEFT`. Run it only after the application no longer uses
+these objects.
+
+Deployment requires human approval: apply 034 (and any rollback) on the target
+database yourself, after a backup.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:
@@ -1294,7 +1353,20 @@ WHERE tc.constraint_type = 'FOREIGN KEY'
 ORDER BY tc.table_name, kcu.column_name;
 ```
 
-**Expected:** All `delete_rule` values should be `NO ACTION` (never `CASCADE` or `SET NULL`).
+**Expected** (with all scripts up to 034 applied): `delete_rule` is `NO ACTION` for every row except these.
+
+| table_name | column_name | foreign_table_name | delete_rule |
+|------------|-------------|--------------------|-------------|
+| `lan_tournament_drafts` | `image_id` | `lan_tournament_images` | `SET NULL` |
+| `lan_tournament_scheduled_actions` | `tournament_id` | `lan_tournaments` | `CASCADE` |
+| `lan_tournament_team_invitations` | `team_id` | `lan_tournament_teams` | `CASCADE` |
+| `lan_tournament_team_invitations` | `tournament_id` | `lan_tournaments` | `CASCADE` |
+| `lan_tournament_team_search_posts` | `team_id` | `lan_tournament_teams` | `CASCADE` |
+| `lan_tournament_team_search_posts` | `tournament_id` | `lan_tournaments` | `CASCADE` |
+| `lan_tournament_templates` | `image_id` | `lan_tournament_images` | `SET NULL` |
+| `lan_tournament_waitlist_entries` | `team_id` | `lan_tournament_teams` | `CASCADE` |
+
+Any other `CASCADE` or `SET NULL` row is unexpected.
 
 ## Rollback Procedure
 

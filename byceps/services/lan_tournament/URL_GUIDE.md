@@ -453,6 +453,15 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Description**: Bulk removes all participants who lack valid party tickets. In team tournaments, transfers captain roles before removal. During ONGOING status, uses soft-delete to preserve match history.
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/participants/remove_without_tickets`
 
+#### Move Waitlist Entry Up (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/waitlist/<entry_id>/promote`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**:
+  - `reason`: Reason text (optional, at most 2000 characters; it is written to the audit log)
+- **Description**: Moves exactly this open entry (a player, or a team in a team tournament) up into a free place, also with automatic promotion off. It is refused if no place is free, if the tournament status allows no promotion, or if the entry is not eligible (ticket, account, coins). An `entry_id` that is malformed, closed or belongs to another tournament is `404`. Redirects to the participants page otherwise
+- **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/22222222-3333-4444-5555-666666666666/promote`
+
 #### Move Waitlist Entry to Head (Admin)
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/waitlist/<entry_id>/prioritize`
 - **Method**: POST
@@ -747,7 +756,7 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **Authentication**: Required (`@login_required`)
 - **Description**: Allows a tournament participant to join a team
 - **Requirements**:
-  - Must be registered in tournament first
+  - Must be registered in tournament first; with individual sign-up off, joining also signs the user up
   - Not already in another team
   - Registration must be open
 - **Form Fields**:
@@ -760,6 +769,43 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **Authentication**: Required (`@login_required`)
 - **Description**: Allows a team member to leave their team (only during REGISTRATION_OPEN)
 - **Example**: `/lan-tournaments/teams/fedcba98-7654-3210-fedc-ba9876543210/leave`
+
+### Team Search (User)
+
+Only team tournaments with the team search switched on. Every writer needs an open registration.
+
+#### Team Search Page
+- **URL**: `/lan-tournaments/<tournament_id>/team-search`
+- **Method**: GET
+- **Authentication**: Not required; the lists show only to participants, and with individual sign-up off to ticket holders of the party
+- **Description**: Players and teams that look for each other, own entry and received invitations. `404` with the team search off, for solo tournaments and drafts
+
+#### Save or Remove Own Entry
+- **URL**: `/lan-tournaments/<tournament_id>/team-search` and `/lan-tournaments/<tournament_id>/team-search/withdraw`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`)
+- **Form Fields**: `note` (save only; one line, 1 to 200 characters)
+
+#### Team Entry (Captain)
+- **URL**: `/lan-tournaments/teams/<team_id>/recruiting`
+- **Method**: POST
+- **Authentication**: Required, captain of the team
+- **Form Fields**: `note`; with `stop` present the entry is removed
+
+#### Invite a Player (Captain)
+- **URL**: `/lan-tournaments/teams/<team_id>/invitations`
+- **Method**: POST
+- **Authentication**: Required, captain of the team
+- **Form Fields**: `user_id` of a listed player
+
+#### Answer or Withdraw an Invitation
+- **URL** (accept): `/lan-tournaments/team-invitations/<invitation_id>/accept`
+- **URL** (decline): `/lan-tournaments/team-invitations/<invitation_id>/decline`
+- **URL** (withdraw): `/lan-tournaments/team-invitations/<invitation_id>/withdraw`
+- **Method**: POST
+- **Authentication**: Required; accept and decline by the invited player, withdraw by the captain
+- **Form Fields**: `next` (`overview`, `teams`, `search` with `tournament_id`, or `team` with `team_id`; anything else returns to the tournament list)
+- **Description**: A foreign or unknown invitation, also one of another party, answers "Invitation not found." and changes nothing. A malformed `invitation_id` is `404`
 
 ### Match Viewing
 
@@ -884,10 +930,11 @@ Tournament orgas (and global administrators) run the seeding flow on the site. A
 
 ### Orga Waitlist (Site)
 
-Tournament orgas (and global administrators) manage the waitlist of their tournament in the "Waitlist" panel of the tournament page. Both routes need `@login_required` and `@scoped_orga_required` (403 for anyone who may not administrate the tournament in the URL). The service looks the entry up by the pair (`tournament_id`, `entry_id`), so an `entry_id` of another tournament under this URL answers "Waitlist entry not found." and changes nothing; this lookup is the only guard against a cross-tournament entry, because `@scoped_orga_required` authorizes the URL's `tournament_id` alone. Behaviour, form field and audit entries match the admin routes of the same name (see Participant Management (Admin)). Both redirect to the tournament page after every outcome.
+Tournament orgas (and global administrators) manage the waitlist of their tournament in the "Waitlist" panel of the tournament page. All routes need `@login_required` and `@scoped_orga_required` (403 for anyone who may not administrate the tournament in the URL). The entry is looked up by the pair (`tournament_id`, `entry_id`), so an `entry_id` of another tournament under this URL changes nothing (`promote` answers `404`, the other two "Waitlist entry not found."); this lookup is the only guard against a cross-tournament entry, because `@scoped_orga_required` authorizes the URL's `tournament_id` alone. Behaviour, form field and audit entries match the admin routes of the same name (see Participant Management (Admin)). They redirect to the tournament page after every other outcome.
 
 | Route | Method | Admin counterpart |
 |-------|--------|-------------------|
+| `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/promote` | POST | Move Waitlist Entry Up (`reason` optional) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/prioritize` | POST | Move Waitlist Entry to Head (`reason` required) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/remove` | POST | Remove Waitlist Entry (`reason` required) |
 

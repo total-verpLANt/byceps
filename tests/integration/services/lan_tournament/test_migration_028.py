@@ -26,6 +26,7 @@ MIGRATIONS = (
 )
 FORWARD = '028_add_waitlist.sql'
 ROLLBACK = 'rollback_028.sql'
+FORWARD_034 = '034_add_team_waitlist_and_search.sql'
 PARTY_ID = PartyID('lan-party-2024-migration-028')
 
 TABLE = 'lan_tournament_waitlist_entries'
@@ -45,6 +46,9 @@ INDEXES = {
     f'uq_{TABLE}_open_user',
     f'ix_{TABLE}_open',
 }
+# What 034 adds to the table; the dbmodel has both migrations.
+CONSTRAINTS_034 = {f'fk_{TABLE}_team_id'}
+INDEXES_034 = {f'uq_{TABLE}_open_team'}
 COLUMN_COUNT = 11
 NO_SCHEMA = {'columns': [], 'constraints': [], 'indexes': []}
 
@@ -216,6 +220,7 @@ def test_migration_028_constraint_names_match_dbmodel():
 
             _drop_table(connection)
             connection.exec_driver_sql(_sql(FORWARD))
+            connection.exec_driver_sql(_sql(FORWARD_034))
             migration = _schema(connection)
 
             declared_constraints = {c.name for c in table.constraints if c.name}
@@ -226,8 +231,11 @@ def test_migration_028_constraint_names_match_dbmodel():
             assert declared_indexes <= {
                 name for name, _ in migration['indexes']
             }
-            assert declared_constraints == CONSTRAINTS - {f'{TABLE}_pkey'}
-            assert declared_indexes == INDEXES - {f'{TABLE}_pkey'}
+            pkey = {f'{TABLE}_pkey'}
+            assert (
+                declared_constraints == (CONSTRAINTS | CONSTRAINTS_034) - pkey
+            )
+            assert declared_indexes == (INDEXES | INDEXES_034) - pkey
 
             # Names, definitions, column types and nullability, side by side.
             assert migration == orm

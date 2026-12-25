@@ -14,6 +14,10 @@ from .signals import (
     substitution_activated,
     substitution_requested,
     substitution_returned,
+    team_invitation_accepted,
+    team_invitation_sent,
+    team_promoted,
+    team_promotion_skipped,
     tournament_request_accepted,
     tournament_request_rejected,
     tournament_status_changed,
@@ -23,6 +27,7 @@ from . import (
     tournament_invitation_service,
     tournament_lobby_mail_service,
     tournament_notification_service,
+    tournament_repository,
     tournament_request_repository,
     tournament_schedule_service,
     tournament_waitlist_service,
@@ -154,6 +159,56 @@ def _on_waitlist_promotion_skipped(sender, *, event=None) -> None:
     )
 
 
+def _on_team_promoted(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_notification_service.send_team_waitlist_promoted_email(
+        event.tournament_id, event.team_id
+    )
+    try:
+        members = tournament_repository.get_participants_for_team(event.team_id)
+    except Exception:
+        log.exception(
+            'Could not remind the promoted team',
+            tournament_id=str(event.tournament_id),
+            team_id=str(event.team_id),
+        )
+        return
+    for member in members:
+        tournament_schedule_service.remind_promoted(
+            event.tournament_id, member.user_id, event.occurred_at
+        )
+
+
+def _on_team_promotion_skipped(sender, *, event=None) -> None:
+    """Mail the skip reason, unless the reason is one nobody is told."""
+    if event is None:
+        return
+    if event.reason in tournament_waitlist_service._INTERNAL_SKIP_REASONS:
+        return
+    tournament_notification_service.send_team_waitlist_skipped_email(
+        event.tournament_id, event.team_id, event.reason
+    )
+
+
+def _on_team_invitation_sent(sender, *, event=None) -> None:
+    """Send the invitation email after a committed invitation."""
+    if event is None:
+        return
+    tournament_notification_service.send_team_invitation_email(
+        event.tournament_id, event.team_id, event.user_id
+    )
+
+
+def _on_team_invitation_accepted(sender, *, event=None) -> None:
+    """Tell the captain after a committed acceptance."""
+    if event is None:
+        return
+    tournament_notification_service.send_team_invitation_accepted_email(
+        event.tournament_id, event.team_id, event.user_id
+    )
+
+
 def _on_substitution_requested(sender, *, event=None) -> None:
     if event is None:
         return
@@ -195,3 +250,7 @@ def enable_match_notifications() -> None:
     substitution_requested.connect(_on_substitution_requested)
     substitution_activated.connect(_on_substitution_activated)
     substitution_returned.connect(_on_substitution_returned)
+    team_promoted.connect(_on_team_promoted)
+    team_promotion_skipped.connect(_on_team_promotion_skipped)
+    team_invitation_sent.connect(_on_team_invitation_sent)
+    team_invitation_accepted.connect(_on_team_invitation_accepted)

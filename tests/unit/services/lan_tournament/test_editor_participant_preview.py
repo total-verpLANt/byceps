@@ -35,6 +35,9 @@ def _render(*, coins_enabled, coin_cost, details=None, outside=False, ruleset=No
     )
     env.globals['url_for'] = lambda endpoint, **kw: f"/{kw.get('filename')}"
     env.globals['_'] = lambda s, **kw: s % kw if kw else s
+    env.globals['ngettext'] = lambda s, p, num: (s if num == 1 else p) % {
+        'num': num
+    }
     env.globals['lan_tournament_is_outside_party'] = lambda moment, party: (
         outside
     )
@@ -72,7 +75,8 @@ def _render(*, coins_enabled, coin_cost, details=None, outside=False, ruleset=No
 
 
 @pytest.mark.parametrize(
-    ('coin_cost', 'price'), [(6, '6 Coins'), (0, 'Free of charge')]
+    ('coin_cost', 'price'),
+    [(1, '1 Coin'), (6, '6 Coins'), (0, 'Free of charge')],
 )
 def test_preview_names_the_price_per_person(coin_cost, price):
     out = _render(coins_enabled=True, coin_cost=coin_cost)

@@ -2154,7 +2154,7 @@ def test_unrelease_is_refused_on_a_terminal_tournament(
     _play_groups(tournament, users[0])
     assert _release(tournament, users[0]).is_ok()
     changed = tournament_service.change_status(
-        tournament.id, terminal, users[0].id
+        tournament.id, terminal, users[0].id, ack_open_matches=True
     )
     assert changed.is_ok(), changed.unwrap_err()
     assert not _qualification(tournament).can_unrelease

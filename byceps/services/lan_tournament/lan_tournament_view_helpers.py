@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, UTC
 from enum import Enum
@@ -39,6 +39,7 @@ from byceps.services.lan_tournament import (
     tournament_substitute_repository,
     tournament_substitute_service,
     tournament_team_service,
+    tournament_waitlist_repository,
     tournament_waitlist_service,
 )
 from byceps.services.lan_tournament.models.substitution import SubstitutionID
@@ -81,6 +82,10 @@ from byceps.services.lan_tournament.models.tournament_match import (
     CorrectionCase,
     TournamentMatch,
     TournamentMatchID,
+)
+from byceps.services.lan_tournament.models.tournament_match_comment import (
+    TournamentMatchComment,
+    TournamentMatchCommentID,
 )
 from byceps.services.lan_tournament.models.tournament_match_to_contestant import (
     TournamentMatchToContestant,
@@ -488,6 +493,13 @@ def build_contestant_name_lookups(
                     tournament_id
                 )
             )
+        # Removed participants keep their name in the matches they played.
+        removed_ids = participant_ids - {p.id for p in participants}
+        if removed_ids:
+            participants = [
+                *participants,
+                *tournament_repository.get_participants_by_ids(removed_ids),
+            ]
         user_ids = {p.user_id for p in participants if p.id in participant_ids}
         users_by_id = user_service.get_users_indexed_by_id(user_ids)
         participants_by_id = {
@@ -583,6 +595,31 @@ def build_hover_lookups(
         team_members_by_team_id = {}
 
     return seats_by_user_id, team_members_by_team_id
+
+
+def find_outdated_confirmation_ids(
+    confirmations: Sequence[TournamentMatchComment],
+    *,
+    match_confirmed: bool,
+    retracted_at: Collection[datetime],
+) -> set[TournamentMatchCommentID]:
+    """Return the confirmations a later event has overtaken."""
+
+    def naive(moment: datetime) -> datetime:
+        if moment.tzinfo is None:
+            return moment
+        return moment.astimezone(UTC).replace(tzinfo=None)
+
+    if not match_confirmed:
+        return {c.id for c in confirmations}
+
+    newest = max((naive(c.created_at) for c in confirmations), default=None)
+    return {
+        c.id
+        for c in confirmations
+        if naive(c.created_at) < newest
+        or any(naive(moment) > naive(c.created_at) for moment in retracted_at)
+    }
 
 
 def build_round_robin_standings(
@@ -1325,6 +1362,8 @@ CREATE_WIZARD_STEP_FIELDS: tuple[tuple[str, ...], ...] = (
         'max_substitutes',
         'individual_signup',
         'team_search',
+        'waitlist_enabled',
+        'waitlist_auto_promote',
         'min_players',
         'max_players',
         'coin_cost',
@@ -2294,8 +2333,8 @@ def build_create_wizard_strings() -> dict[str, str]:
         'Shown on the tournament page.': gettext(
             'Shown on the tournament page.'
         ),
-        'Smaller teams are reported as incomplete.': gettext(
-            'Smaller teams are reported as incomplete.'
+        'The tournament cannot start with smaller teams. On the waitlist they move up only once they are complete.': gettext(
+            'The tournament cannot start with smaller teams. On the waitlist they move up only once they are complete.'
         ),
         'Up to %(t)s teams × %(p)s players = %(n)s of %(seats)s party seats.': gettext(
             'Up to %(t)s teams × %(p)s players = %(n)s of %(seats)s party seats.'
@@ -2570,6 +2609,7 @@ def build_create_wizard_strings() -> dict[str, str]:
         'No knockout': gettext('No knockout'),
         '%(min)s to approx. %(max)s': gettext('%(min)s to approx. %(max)s'),
         '%(n)s / %(seats)s seats': gettext('%(n)s / %(seats)s seats'),
+        '%(n)s Coin': gettext('%(n)s Coin'),
         '%(n)s Coins': gettext('%(n)s Coins'),
         '1 against 1': gettext('1 against 1'),
         '8 places · Single elimination · 10 minutes per match': gettext(
@@ -3179,6 +3219,7 @@ def separation_message(
 
 START_CONFIRM_FIELD = 'confirm_generated_layout'
 START_COIN_ACK_FIELD = 'ack_coin_conflicts'
+COMPLETE_ACK_FIELD = 'ack_open_matches'
 
 START_NOT_GENERATED_ERROR = (
     'Cannot start tournament without generated brackets. '
@@ -3197,12 +3238,15 @@ class StartGate:
     shown beside the button; they never change the state.
     `coin_conflicts` are the screen names of the participants in a coin
     conflict; the start needs `START_COIN_ACK_FIELD` while it is set.
+    `incomplete_teams` are the names and sizes of the teams that block the
+    start because they are below the minimum line-up.
     """
 
     state: str
     reason: str | None = None
     notices: tuple[str, ...] = ()
     coin_conflicts: tuple[str, ...] = ()
+    incomplete_teams: tuple[str, ...] = ()
 
 
 _START_OPEN = StartGate('open')
@@ -3223,7 +3267,12 @@ def start_gate(tournament: Tournament) -> StartGate:
             tournament
         )
     ) + _check_in_notices(tournament)
-    gate = _start_gate_state(tournament)
+    incomplete_teams = _incomplete_team_labels(tournament)
+    gate = (
+        StartGate('blocked', tournament_service.TEAMS_INCOMPLETE_START_ERROR)
+        if incomplete_teams
+        else _start_gate_state(tournament)
+    )
     coin_conflicts: tuple[str, ...] = ()
     if (
         gate.state != 'blocked'
@@ -3232,13 +3281,36 @@ def start_gate(tournament: Tournament) -> StartGate:
         coin_conflicts = _coin_conflict_names(tournament)
         if coin_conflicts:
             gate = replace(gate, state='confirm')
-    return replace(gate, notices=notices, coin_conflicts=coin_conflicts)
+    return replace(
+        gate,
+        notices=notices,
+        coin_conflicts=coin_conflicts,
+        incomplete_teams=incomplete_teams,
+    )
+
+
+def _incomplete_team_labels(tournament: Tournament) -> tuple[str, ...]:
+    """Return the teams below the minimum line-up, as `Name (1/2)`."""
+    if (
+        tournament.tournament_status
+        is not TournamentStatus.REGISTRATION_CLOSED
+    ):
+        return ()
+    return tuple(
+        f'{team.name} ({count}/{tournament.min_players_in_team})'
+        for team, count in (
+            tournament_participant_service.get_teams_below_minimum_size(
+                tournament.id, tournament=tournament
+            )
+        )
+    )
 
 
 def _check_in_notices(tournament: Tournament) -> tuple[str, ...]:
     """Return the notice about players who did not check in yet.
 
-    Members of a team that counts as checked in are not missing.
+    Members of a team that counts as checked in are not missing, and a
+    waiting team does not check in.
     """
     if (
         tournament.tournament_status is not TournamentStatus.REGISTRATION_CLOSED
@@ -3262,6 +3334,11 @@ def _check_in_notices(tournament: Tournament) -> tuple[str, ...]:
         )
     ):
         groups[participant.team_id if is_team else None].append(participant)
+    if is_team:
+        for team_id in tournament_waitlist_repository.get_waiting_team_ids(
+            tournament.id
+        ):
+            groups.pop(team_id, None)
 
     missing = sum(
         participant.checked_in_at is None
@@ -3733,6 +3810,20 @@ _SEEDING_EVENT_LABELS: dict[str, Callable[[], str]] = {
     'participant-substitute-returned': lambda: gettext('Original returned'),
     _COIN_OVERBOOKED_EVENT: lambda: gettext('Coin overbooking'),
     'tournament-restarted': lambda: gettext('Tournament restarted'),
+    'team-waitlisted': lambda: gettext('Team joined the waitlist'),
+    'team-waitlist-prioritized': lambda: gettext(
+        'Team moved to the head of the waitlist'
+    ),
+    'team-waitlist-removed': lambda: gettext('Team removed from the waitlist'),
+    'team-waitlist-expired': lambda: gettext('Waitlist ended for the team'),
+    'team-promoted': lambda: gettext('Team moved up from the waitlist'),
+    'team-promotion-skipped': lambda: gettext('Team promotion skipped'),
+    'team-search-post-set': lambda: gettext('Team search post saved'),
+    'team-search-post-cleared': lambda: gettext('Team search post removed'),
+    'team-invitation-sent': lambda: gettext('Invitation sent'),
+    'team-invitation-withdrawn': lambda: gettext('Invitation withdrawn'),
+    'team-invitation-declined': lambda: gettext('Invitation declined'),
+    'team-invitation-accepted': lambda: gettext('Invitation accepted'),
 }
 
 
@@ -4090,6 +4181,93 @@ def _audit_user_id(
         return None
 
 
+# Skip reasons that are codes, not msgids.
+_SKIP_REASON_LABELS: dict[str, Callable[[], str]] = {
+    tournament_waitlist_service.SKIP_ACCOUNT_INACTIVE: lambda: gettext(
+        'The account is not active.'
+    ),
+    tournament_waitlist_service.SKIP_HELD_ORIGINAL: lambda: gettext(
+        'Substituted out of this tournament.'
+    ),
+}
+_TEAM_SKIP_REASON_LABELS: dict[str, Callable[[], str]] = {
+    tournament_waitlist_service.SKIP_ACCOUNT_INACTIVE: lambda: gettext(
+        'A member of the team has an inactive account.'
+    ),
+    tournament_waitlist_service.SKIP_HELD_ORIGINAL: lambda: gettext(
+        'A member of the team was substituted out.'
+    ),
+}
+_TEAM_SEARCH_PREFIXES = ('team-search-', 'team-invitation-')
+
+
+def _skip_reason_text(
+    reason: str, labels: Mapping[str, Callable[[], str]]
+) -> str:
+    label = labels.get(reason)
+    return label() if label is not None else gettext(reason)
+
+
+def _team_search_user_ids(entries: Sequence[Any]) -> set[UserID]:
+    """Return the players of search entries that name no team."""
+    ids = (
+        _audit_user_id(entry.data)
+        for entry in entries
+        if entry.event_type.startswith(_TEAM_SEARCH_PREFIXES)
+        and 'team_id' not in entry.data
+    )
+    return {user_id for user_id in ids if user_id is not None}
+
+
+def _team_search_team_names(
+    tournament_id: TournamentID, entries: Sequence[Any]
+) -> dict[str, str]:
+    """Return team names for the search entries, waiting teams included."""
+    if not any(
+        entry.event_type.startswith(_TEAM_SEARCH_PREFIXES)
+        and 'team_id' in entry.data
+        for entry in entries
+    ):
+        return {}
+
+    teams = tournament_repository.get_teams_for_tournament(
+        tournament_id, include_removed=True, include_waiting=True
+    )
+    return {str(team.id): team.name for team in teams}
+
+
+def _team_event_details(
+    event_type: str,
+    data: Mapping[str, Any],
+    names: Mapping[str, str],
+    users_by_id: Mapping[UserID, User],
+) -> str:
+    """Return the team, or the player of a solo post, and the reason.
+
+    Members of a team are never named.
+    """
+    parts: list[str] = []
+    if event_type.startswith(_TEAM_SEARCH_PREFIXES):
+        team_id = data.get('team_id')
+        if isinstance(team_id, str):
+            name = names.get(team_id)
+        else:
+            user_id = _audit_user_id(data)
+            user = users_by_id.get(user_id) if user_id is not None else None
+            name = user.screen_name if user is not None else None
+    else:
+        name = data.get('team_name')
+    if isinstance(name, str) and name:
+        parts.append(name)
+
+    reason = _audit_reason(data)
+    if reason is not None:
+        if event_type == 'team-promotion-skipped':
+            reason = _skip_reason_text(reason, _TEAM_SKIP_REASON_LABELS)
+        parts.append(f'{gettext("Reason")}: {reason}')
+    return ' \u00b7 '.join(parts)
+
+
 def _waitlist_user_ids(entries: Sequence[Any]) -> set[UserID]:
     """Return the users the waitlist entries of the audit log are about."""
     ids = (
@@ -4113,7 +4291,7 @@ def _waitlist_event_details(
     reason = _audit_reason(data)
     if reason is not None:
         if event_type == 'participant-promotion-skipped':
-            reason = gettext(reason)
+            reason = _skip_reason_text(reason, _SKIP_REASON_LABELS)
         parts.append(f'{gettext("Reason")}: {reason}')
     return ' \u00b7 '.join(parts)
 
@@ -4305,6 +4483,10 @@ def _seeding_event_details(
         )
     if event_type.startswith('participant-'):
         return _participant_event_details(event_type, data, users_by_id or {})
+    if event_type.startswith('team-'):
+        return _team_event_details(
+            event_type, data, names or {}, users_by_id or {}
+        )
     if event_type == 'tournament-restarted':
         return _restart_event_details(data)
     if event_type == 'scheduled-action-run':
@@ -4371,6 +4553,12 @@ SEEDING_LOG_PREFIXES = (
     'tournament-restarted',
     'scheduled-action-run',
 )
+_ROSTER_LOG_PREFIXES = (
+    'participant-',
+    'team-waitlist',
+    'team-promot',
+    *_TEAM_SEARCH_PREFIXES,
+)
 SEEDING_AUDIT_LIMIT = 200
 
 
@@ -4380,7 +4568,7 @@ def seeding_audit_context(
     """Return the audit rows of the seeding pages and the shown limit."""
     entries = tournament_log_service.get_recent_entries_for_tournament(
         tournament_id,
-        (*SEEDING_LOG_PREFIXES, 'participant-'),
+        (*SEEDING_LOG_PREFIXES, *_ROSTER_LOG_PREFIXES),
         limit=SEEDING_AUDIT_LIMIT + 1,
         registration_statuses=tuple(_REGISTRATION_STATUS_LABELS),
     )
@@ -4392,7 +4580,9 @@ def seeding_audit_context(
         | _substitute_user_ids(entries)
         | _coin_user_ids(entries)
         | _check_in_user_ids(entries)
+        | _team_search_user_ids(entries)
     )
+    names = {**names, **_team_search_team_names(tournament_id, entries)}
     return {
         'audit_rows': seeding_audit_rows(entries, users, names),
         'audit_limit': SEEDING_AUDIT_LIMIT if truncated else None,
@@ -4433,7 +4623,7 @@ _RELEASE_CODE_WINDOW = timedelta(minutes=1)
 def is_seeding_audit_entry(entry: Any) -> bool:
     """Tell whether a log entry belongs on the seeding boards' audit log."""
     event_type = entry.event_type
-    if event_type.startswith((*SEEDING_LOG_PREFIXES, 'participant-')):
+    if event_type.startswith((*SEEDING_LOG_PREFIXES, *_ROSTER_LOG_PREFIXES)):
         return True
     return (
         event_type == _STATUS_CHANGED

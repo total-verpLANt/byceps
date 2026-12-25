@@ -1,6 +1,7 @@
 /* Admin tournament list, templates and drafts. */
 
-.lt-admin-list {
+.lt-admin-list,
+.lt-admin-list__tabs {
   --lt-list-line: #1199ff;
   --lt-list-row: #eef7ff;
   --lt-list-note: #edf4ff;
@@ -66,7 +67,8 @@
   color: #333333;
 }
 
-.lt-admin-list :is(a, button, summary, input, select):focus-visible {
+.lt-admin-list__tab:focus-visible,
+.lt-admin-list :is(a, button, summary, input, select, textarea):focus-visible {
   outline: 2px solid var(--lt-list-line);
   outline-offset: 2px;
 }
@@ -1256,6 +1258,14 @@
   overflow-wrap: anywhere;
 }
 
+.lt-admin-list__waitlist .lt-admin-list__line {
+  margin: 0;
+}
+
+.lt-admin-list__participation .lt-admin-list__waitlist .lt-admin-list__promote {
+  flex: none;
+}
+
 .lt-admin-list__participation .lt-admin-list__option {
   box-sizing: border-box;
   margin-top: 10px;
@@ -1266,4 +1276,202 @@
   .lt-admin-list__participation .lt-admin-list__remove {
     font-size: 0.8125rem;
   }
+}
+
+/* participants and teams of one tournament */
+
+.lt-admin-people .lt-admin-list__table .tag + .tag {
+  margin-left: 6px;
+}
+
+.lt-admin-list .lt-admin-table td small {
+  color: var(--lt-list-muted);
+  display: block;
+  font-size: 0.71875rem;
+  margin-top: 3px;
+}
+
+.lt-admin-list .lt-admin-table td a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lt-admin-list .lt-admin-table :is(th, td):first-child {
+  padding-left: 16px;
+}
+
+.lt-admin-list .lt-admin-table :is(th, td):last-child {
+  padding-right: 16px;
+}
+
+.lt-admin-list .lt-admin-table .is-num {
+  white-space: nowrap;
+}
+
+.lt-admin-list .lt-admin-table .is-action {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lt-admin-list .lt-admin-table .is-action form {
+  display: inline;
+  margin: 0;
+}
+
+.lt-admin-list .lt-admin-table .is-action a.button {
+  margin: 0 14px 0 0;
+  padding: 6px 9px;
+  vertical-align: middle;
+}
+
+.lt-admin-list .lt-admin-table :is(thead th, tbody td) {
+  display: table-cell;
+}
+
+.lt-admin-list .lt-admin-wait__link {
+  background: none;
+  border: 0;
+  color: #bc3748;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 8px 0;
+}
+
+.lt-admin-list .lt-admin-wait {
+  padding: 16px;
+}
+
+.lt-admin-wait h2 {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.lt-admin-wait h2 small {
+  color: var(--lt-list-muted);
+  font-weight: 400;
+}
+
+.lt-admin-wait ol {
+  counter-reset: waitlist;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lt-admin-wait ol > li {
+  counter-increment: waitlist;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 18px 0;
+}
+
+.lt-admin-wait ol > li + li {
+  border-top: 1px solid var(--lt-list-hairline);
+}
+
+.lt-admin-wait__name {
+  margin: 0;
+}
+
+.lt-admin-wait__name::before {
+  content: counter(waitlist) '. ';
+}
+
+.lt-admin-wait__name .tag {
+  margin-left: 6px;
+}
+
+.lt-admin-wait__sub {
+  color: var(--lt-list-muted);
+  font-size: 0.75rem;
+  margin: 3px 0 0;
+}
+
+.lt-admin-wait__skip {
+  color: #99600f;
+  font-size: 0.75rem;
+  margin: 8px 0 0;
+}
+
+.lt-admin-wait .form-label {
+  display: block;
+  font-size: 0.75rem;
+  margin: 12px 0 4px;
+}
+
+.lt-admin-list .lt-admin-wait textarea.form-control[rows] {
+  border: 1px solid var(--lt-list-edge);
+  border-radius: var(--lt-list-radius);
+  margin: 0;
+  min-height: 37px;
+  resize: vertical;
+  width: 100%;
+}
+
+.lt-admin-wait__actions {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 12px;
+}
+
+.lt-admin-wait__actions .button {
+  justify-content: center;
+  margin: 0;
+}
+
+.lt-admin-list .lt-admin-wait__remove {
+  color: #bc3748;
+}
+
+.lt-admin-list .tag.is-phone {
+  display: none;
+}
+
+@media (max-width: 940px) {
+  .lt-admin-people .lt-admin-wait {
+    order: -1;
+  }
+}
+
+@media (max-width: 680px) {
+  .lt-admin-list .lt-admin-table :is(thead th, tbody td):is(.is-date, .is-status) {
+    display: none;
+  }
+
+  .lt-admin-list .lt-admin-table .tag.is-phone {
+    display: inline-flex;
+    margin-top: 6px;
+    padding: 3px 7px;
+  }
+}
+
+@media (max-width: 590px) {
+  .lt-admin-list .lt-admin-table {
+    display: table;
+  }
+
+  .lt-admin-list .lt-admin-table tbody {
+    display: table-row-group;
+  }
+
+  .lt-admin-list .lt-admin-table thead {
+    display: table-header-group;
+  }
+
+  .lt-admin-list .lt-admin-table :is(th, td) {
+    padding-inline: 6px;
+  }
+}
+
+/* The pane of a row that a filter has just hidden. */
+.lt-admin-list__pane[inert] {
+  opacity: 0.5;
+}
+
+.lt-admin-list__hint {
+  font-size: 0.875rem;
+  opacity: 0.8;
 }

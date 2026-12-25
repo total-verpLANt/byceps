@@ -1,9 +1,34 @@
   {%- set my_waitlist_place = current_user_waitlist_position|default(none) %}
+  {%- set my_team_place = own_team_waitlist_position|default(none) %}
+  {%- set auto_promote = waitlist_auto_promote|default(true) %}
   {# Waitlist #}
-  {%- if my_waitlist_place %}
+  {%- if my_team_place %}
+  <div class="block lt-waitlist">
+    <span class="ov-stamp ov-stamp--info">{{ _('Waitlist') }} #{{ my_team_place }}</span>
+    <p class="dimmed">
+      {%- if auto_promote -%}
+        {{ _('Your team moves up automatically when a place becomes free.') }}
+      {%- else -%}
+        {{ _('An orga decides when your team moves up from the waitlist.') }}
+      {%- endif %}
+      {%- if coins_enabled|default(false) and tournament.coin_cost %} {{ _('Until then your coins are free.') }}{% endif -%}
+    </p>
+    {%- if own_team_size|default(0) < (tournament.min_players_in_team or 0) %}
+    <p class="notification color-warning" data-team-incomplete>{{ _('Your team is incomplete: %(count)s of at least %(minimum)s players. It cannot move up until it is complete. If a place becomes free before that, the next team takes its turn.', count=own_team_size|default(0), minimum=tournament.min_players_in_team) }}</p>
+    {%- endif %}
+  </div>
+  {%- elif team_will_wait|default(false) %}
+    {#- `_participation.html` says it above its buttons #}
+  {%- elif my_waitlist_place %}
   <div class="block lt-waitlist">
     <span class="ov-stamp ov-stamp--info">{{ _('Waitlist') }} #{{ my_waitlist_place }}</span>
-    <p class="dimmed">{{ _('You will be registered automatically when a place becomes free.') }}</p>
+    <p class="dimmed">
+      {%- if auto_promote -%}
+        {{ _('You will be registered automatically when a place becomes free.') }}
+      {%- else -%}
+        {{ _('An orga decides who moves up from the waitlist.') }}
+      {%- endif -%}
+    </p>
     {%- if coin_short|default(false) %}
     <p class="dimmed" data-coin-waitlist>{{ _('You do not have enough free coins. The waitlist skips you until enough coins are free.') }}</p>
     {%- endif %}
@@ -13,7 +38,13 @@
   </div>
   {%- elif can_join_waitlist|default(false) %}
   <div class="block lt-waitlist">
-    <p class="dimmed">{{ _('This tournament is full. Join the waitlist to be registered automatically when a place becomes free.') }}</p>
+    <p class="dimmed">
+      {%- if auto_promote -%}
+        {{ _('This tournament is full. Join the waitlist to be registered automatically when a place becomes free.') }}
+      {%- else -%}
+        {{ _('This tournament is full. Join the waitlist: an orga decides who moves up.') }}
+      {%- endif -%}
+    </p>
     {%- if coin_short|default(false) %}
     <p class="dimmed" data-coin-waitlist>{{ _('You do not have enough free coins. The waitlist skips you until enough coins are free.') }}</p>
     {%- endif %}

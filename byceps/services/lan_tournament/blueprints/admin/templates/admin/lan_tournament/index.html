@@ -138,6 +138,7 @@
       {% include 'admin/lan_tournament/_list_pane.html' %}
       {%- endif %}
     </aside>
+    <p class="lt-admin-list__pane block notification color-danger" role="alert" data-list-pane-error hidden>{{ _('The details could not be loaded.') }} <a href="#">{{ _('Try again') }}</a></p>
   </div>
   {%- else %}
   <div class="box no-data-message">{{ _('No tournaments are assigned to you at this party.') if assignment_filter == 'mine' else _('No tournaments exist.') }}</div>

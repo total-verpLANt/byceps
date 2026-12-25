@@ -1,0 +1,122 @@
+{#- Own post and both lists of the team search. -#}
+<div class="gv-finder">
+{%- if board is none %}
+  <p class="dimmed">
+    {%- if not g.user.authenticated %}
+      {{ _('Please log in to use the team search.') }}
+    {%- elif ticket_holders_may_see %}
+      {{ _('Only players with a ticket for this party see this page.') }}
+    {%- else %}
+      {{ _('Only registered participants see this page.') }}
+    {%- endif -%}
+  </p>
+  {%- if g.user.authenticated and ticket_holders_may_see %}
+  <a class="button secondary gv-btn" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
+  {%- endif %}
+{%- else %}
+  <p class="dimmed">
+    {%- if ticket_holders_may_see %}
+      {{ _('Only players with a ticket for this party see this page.') }}
+    {%- else %}
+      {{ _('Only registered participants see this page.') }}
+    {%- endif -%}
+  </p>
+
+  {%- set captain_team = board.captain_team %}
+  {%- if registration_open and (captain_team or not has_team) %}
+  <div class="block gv-post">
+    <form class="box gv-panel" method="post" action="
+      {%- if captain_team -%}
+        {{ url_for('.set_team_recruiting', team_id=captain_team.id) }}
+      {%- else -%}
+        {{ url_for('.set_team_search_post', tournament_id=tournament.id) }}
+      {%- endif -%}
+    ">
+      <h3 class="title gv-panel-title">
+        {%- if captain_team -%}
+          {{ _('%(team)s is looking for players', team=captain_team.name) }}
+        {%- else -%}
+          {{ _('Looking for a team?') }}
+        {%- endif -%}
+      </h3>
+      <label class="form-label" for="note">{{ _('Short text') }}</label>
+      <input class="form-control" type="text" id="note" name="note" maxlength="200" required value="{{ board.own_post.note if board.own_post else '' }}">
+      <div class="button-row gv-panel-actions">
+        {%- if board.own_post %}
+        <button type="submit" class="button secondary gv-btn" formnovalidate
+          {%- if captain_team %} name="stop" value="y"
+          {%- else %} formaction="{{ url_for('.clear_team_search_post', tournament_id=tournament.id) }}"
+          {%- endif %}>{{ _('Stop searching') }}</button>
+        {%- endif %}
+        <button type="submit" class="button color-primary gv-btn gv-primary">{{ _('Save') if board.own_post else _('List me') }}</button>
+      </div>
+      <small class="dimmed">
+        {%- if captain_team -%}
+          {{ _('The entry is visible as long as the team is not full.') }}
+        {%- else -%}
+          {{ _('At most 200 characters. Captains can then invite you. The entry disappears as soon as you are in a team.') }}
+        {%- endif -%}
+      </small>
+    </form>
+  </div>
+  {%- endif %}
+
+  <div class="gv-team-search">
+    <section class="box block gv-panel">
+      <h3 class="title gv-panel-title">{{ _('Players looking for a team') }}</h3>
+      {%- if board.players %}
+      <ul class="gv-find">
+        {%- for post in board.players %}
+        <li>
+          <b>{{ render_hover_name(player_names[post.user_id], user_id=post.user_id) }}</b>
+          {%- if captain_team %}
+            {%- set state = (board.player_states or {}).get(post.user_id) %}
+            {%- if state and state.name == 'OPEN' %}
+          <span class="ov-stamp ov-stamp--info gv-stamp gv-stamp--info">{{ _('Invited') }}</span>
+            {%- elif state and state.name == 'DECLINED' %}
+          <span class="ov-stamp gv-stamp">{{ _('Turned down') }}</span>
+            {%- elif can_invite and post.user_id not in board.used_up_players %}
+          <form action="{{ url_for('.invite_player', team_id=captain_team.id) }}" method="post">
+            <input type="hidden" name="user_id" value="{{ post.user_id }}">
+            <button type="submit" class="button is-compact secondary gv-btn">{{ _('Invite') }}</button>
+          </form>
+            {%- endif %}
+          {%- endif %}
+          <q>{{ post.note }}</q>
+        </li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="dimmed">{{ _('No player is looking for a team yet.') }}</p>
+      {%- endif %}
+    </section>
+
+    <section class="box block gv-panel">
+      <h3 class="title gv-panel-title">{{ _('Teams looking for players') }}</h3>
+      {%- if board.teams %}
+      <ul class="gv-find">
+        {%- for listed in board.teams %}
+        {%- set position = team_positions[listed.team.id] %}
+        <li>
+          <b>
+            <a href="{{ url_for('.view_team', team_id=listed.team.id) }}">{{ listed.team.name }}</a>
+            <small>{{ listed.member_count }}{% if tournament.max_players_in_team %} / {{ tournament.max_players_in_team }}{% endif %} {{ _('players') }}</small>
+          </b>
+          {%- if not captain_team %}
+          <a class="button is-compact secondary gv-btn" href="{{ url_for('.view_team', team_id=listed.team.id) }}">{{ _('View team') }}</a>
+          {%- endif %}
+          <q>
+            {%- if position %}{{ _('Waitlist') }} #{{ position }} · {% endif -%}
+            {{ listed.post.note }}
+            {%- if listed.team.join_code %} · {{ _('Join with code') }}{% endif -%}
+          </q>
+        </li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="dimmed">{{ _('No team is looking for players yet.') }}</p>
+      {%- endif %}
+    </section>
+  </div>
+{%- endif %}
+</div>

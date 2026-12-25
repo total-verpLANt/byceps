@@ -416,7 +416,10 @@ def test_orga_reopen_race_preserves_completed_winner(
                 winner_participant_id=winner,
             ).unwrap()
             return tournament_service.change_status(
-                tournament.id, TournamentStatus.COMPLETED, admin.id
+                tournament.id,
+                TournamentStatus.COMPLETED,
+                admin.id,
+                ack_open_matches=True,
             )
 
         peer, _ = spawn('complete', complete)
@@ -450,7 +453,10 @@ def test_admin_reopen_clears_winner_atomically(
         winner_participant_id=winner,
     ).unwrap()
     tournament_service.change_status(
-        tournament.id, TournamentStatus.COMPLETED, admin.id
+        tournament.id,
+        TournamentStatus.COMPLETED,
+        admin.id,
+        ack_open_matches=True,
     ).unwrap()
     url = f'/lan-tournaments/tournaments/{tournament.id}/reopen'
     # Real authorization negative control; the assigned Orga is not an admin.

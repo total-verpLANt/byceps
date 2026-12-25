@@ -1,5 +1,5 @@
 {% extends 'layout/site/lan_tournament.html' %}
-{% from 'macros/forms.html' import form_buttons, form_field %}
+{% from 'macros/forms.html' import form_field %}
 {% set page_title = [_('Tournament'), tournament.name, _('Team'), team.name, _('Edit')] %}
 
 {% block body %}
@@ -23,7 +23,9 @@
       {{ form_field(form.join_code, maxlength=80, caption=_('Optional code to restrict team joins. Leave empty to remove.')) }}
     </div>
 
-    {{ form_buttons(_('Save'), cancel_url=url_for('.view_team', team_id=team.id)) }}
+    {%- set submit_label = _('Save') %}
+    {%- set cancel_url = url_for('.view_team', team_id=team.id) %}
+    {% include 'site/lan_tournament/_team_form_buttons.html' %}
   </form>
 
 {%- endblock %}

@@ -206,7 +206,10 @@ def test_a_released_completed_tournament_refuses_a_playoff_edit(admin, running):
     _play_groups(tournament, admin)
     assert _found(tournament).playoff_released_at is not None
     tournament_service.change_status(
-        tournament.id, TournamentStatus.COMPLETED, admin.id
+        tournament.id,
+        TournamentStatus.COMPLETED,
+        admin.id,
+        ack_open_matches=True,
     ).unwrap()
     stored = _found(tournament)
 

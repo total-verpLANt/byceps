@@ -153,6 +153,8 @@ _PARSERS: dict[str, Callable[[Any], _Parsed]] = {
     'max_substitutes': partial(_parse_number, 0, 32),
     'individual_signup': _parse_flag,
     'team_search': _parse_flag,
+    'waitlist_enabled': _parse_flag,
+    'waitlist_auto_promote': _parse_flag,
     'best_of': _parse_best_of,
     'best_of_semifinal': _parse_best_of,
     'best_of_final': _parse_best_of,
@@ -296,6 +298,7 @@ PUBLIC_DETAIL_LABELS = {
     'max_substitutes': 'Substitutes per team',
     'individual_signup': 'Individual sign-up',
     'team_search': 'Team search',
+    'waitlist_enabled': 'Waitlist',
     'best_of': 'Best of (preliminary rounds)',
     'best_of_semifinal': 'Best of (semi-final)',
     'best_of_final': 'Best of (final)',
@@ -350,6 +353,9 @@ PUBLIC_DETAIL_CHOICE_LABELS: dict[Enum, str] = {
 }
 
 PUBLIC_DETAIL_FLAG_LABEL = 'Yes'
+PUBLIC_DETAIL_OFF_LABEL = 'No'
+
+_DEFAULT_DETAILS = TournamentDetails()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -368,17 +374,20 @@ class PublicDetail:
 
 
 def build_public_details(tournament: Tournament) -> list[PublicDetail]:
-    """Return the set details that may be shown to everyone."""
+    """Return the non-default details that may be shown to everyone."""
     details = tournament.details
     entries = []
     for field in PUBLIC_DETAIL_FIELDS:
         label = PUBLIC_DETAIL_LABELS.get(field)
         value = getattr(details, field)
-        if label is None or value is None or value is False or value == '':
+        default = getattr(_DEFAULT_DETAILS, field)
+        if label is None or value == default or value is None or value == '':
             continue
 
         if value is True:
             value, kind = PUBLIC_DETAIL_FLAG_LABEL, 'flag'
+        elif value is False:
+            value, kind = PUBLIC_DETAIL_OFF_LABEL, 'flag'
         elif isinstance(value, Enum):
             value, kind = PUBLIC_DETAIL_CHOICE_LABELS[value], 'choice'
         elif isinstance(value, datetime):

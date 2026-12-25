@@ -113,7 +113,7 @@ def test_overview_shows_the_draft_tag_and_the_tiles(
         html,
     )
     overview = html[html.index('data-wiz-overview>') :]
-    overview = overview[: overview.index('button-row subnav')]
+    overview = overview[: overview.index('lt-admin-list__tabs')]
     assert 'Chess.com' in overview
     assert re.search(r'Solo · 1v1 · \S', overview)
     # An unset minimum reads as a dash, not as "– – 16".

@@ -1,4 +1,17 @@
   {# Join/Leave buttons #}
+  {%- if ticket_required|default(false) %}
+  <div class="block lt-ticket-required">
+    <p class="dimmed">{{ _('Ticket required') }}: {{ _('You need a ticket for this party to take part.') }}</p>
+    <a class="button secondary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
+  </div>
+  {%- endif %}
+  {%- if team_will_wait|default(false) and current_user_participant %}
+  <div class="block lt-team-full">
+    <p class="dimmed">{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
+    <a class="button secondary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    <a class="button color-info" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
+  </div>
+  {%- endif %}
   {%- if can_join and coin_join_blocked|default(false) %}
   <div class="block lt-coin-join">
     <button type="button" class="button color-info" disabled aria-describedby="coin-join-reason">{{ _('Join tournament') }}</button>
@@ -19,6 +32,17 @@
   {%- elif current_user_participant %}
   <div class="block">
     <p class="dimmed">{{ _('You are registered for this tournament.') }}</p>
+  </div>
+  {%- elif signup_needs_team|default(false) and registration_open|default(false) and not ticket_required|default(false) %}
+  <div class="block">
+    <p class="dimmed">{{ _('In this tournament you sign up with a team: join a team or create one. This signs you up at the same time.') }}</p>
+    {%- if team_will_wait|default(false) %}
+    <p class="dimmed">{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
+    {%- endif %}
+    {%- if can_create_team|default(false) %}
+    <a class="button secondary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    {%- endif %}
+    <a class="button color-info" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
   </div>
   {%- endif %}
 

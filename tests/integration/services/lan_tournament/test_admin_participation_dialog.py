@@ -36,6 +36,10 @@ from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
+from byceps.services.lan_tournament.models.elimination_mode import (
+    EliminationMode,
+)
+from byceps.services.lan_tournament.models.game_format import GameFormat
 from byceps.services.lan_tournament.models.tournament_details import (
     CheckinMode,
     TournamentDetails,
@@ -47,6 +51,7 @@ from byceps.services.lan_tournament.tournament_elimination_domain_service import
     OutReason,
 )
 from byceps.services.party.models import PartyID
+from byceps.services.ticketing import ticket_creation_service
 
 from tests.helpers import log_in_user
 
@@ -922,3 +927,230 @@ def test_check_in_names_are_escaped(actors, party):
     )
 
     assert '<img' not in _fragment(actors.client, tournament)
+
+
+@pytest.mark.parametrize('cost', [1, 2])
+def test_coins_use_the_singular_for_one(actors, party, cost):
+    tournament = _make(party, coin_cost=cost)
+    _enable_coins(actors, party, 5)
+    _add_solo(actors.client, tournament, actors.users[0].screen_name)
+
+    fragment = _fragment(actors.client, tournament)
+
+    noun = 'Coin' if cost == 1 else 'Coins'
+    assert f'<b>{cost} {noun}</b>' in fragment
+    assert f'{cost} {noun} bound per person' in fragment
+    pane = actors.client.get(
+        f'{BASE_URL}/for_party/{party.id}?selected={tournament.id}'
+    ).get_data(as_text=True)
+    # The side pane and the participant preview.
+    assert pane.count(f'<dd>{cost} {noun}</dd>') == 2
+
+
+@pytest.mark.parametrize('auto', [True, False])
+def test_waitlist_entry_can_move_up_from_the_dialog(
+    actors, party, make_ticket_category, auto
+):
+    tournament = _make(
+        party,
+        max_players=1,
+        details=TournamentDetails(
+            waitlist_enabled=True, waitlist_auto_promote=auto
+        ),
+    )
+    holder, waiting = actors.users[:2]
+    ticket_creation_service.create_ticket(
+        make_ticket_category(party.id, 'Dialog Entry'), waiting, user=waiting
+    )
+    _add_solo(actors.client, tournament, holder.screen_name)
+    entry = tournament_waitlist_repository.create_entry_flush(
+        tournament.id, waiting.id, datetime.now(UTC)
+    )
+    db.session.commit()
+    url = _url(tournament, f'waitlist/{entry.id}/promote')
+
+    assert url.removeprefix('http://admin.acmecon.test') not in _fragment(
+        actors.client, tournament
+    )
+
+    db.session.execute(
+        update(DbTournament)
+        .where(DbTournament.id == tournament.id)
+        .values(max_players=2)
+    )
+    db.session.commit()
+    path = url.removeprefix('http://admin.acmecon.test')
+    assert f'action="{path}"' in _fragment(actors.client, tournament)
+    assert path not in _fragment(actors.viewer, tournament)
+
+    response = actors.client.post(url, data={'return_to': 'participation'})
+
+    _assert_back(response, tournament)
+    assert 'moved up from the waitlist' in _messages(actors.client)
+    assert str(waiting.id) in [p[0] for p in _state(tournament)[0]]
+    assert path not in _fragment(actors.client, tournament)
+
+
+def _flat(html):
+    return re.sub(r'\s+', ' ', unescape(html))
+
+
+def _line(fragment, attribute):
+    found = re.search(rf'{attribute}>.*?<b>(.*?)</b>', fragment)
+    return found and found.group(1)
+
+
+def test_dialog_counts_persons_and_complete_line_ups(actors, party):
+    tournament = _checkin_tournament(
+        party,
+        team=True,
+        min_players_in_team=2,
+        max_players_in_team=2,
+        details=TournamentDetails(
+            checkin_mode=CheckinMode.EVERYONE, max_substitutes=1
+        ),
+    )
+    a, b, c, d = actors.users[:4]
+    _add_team(
+        actors.client,
+        tournament,
+        f'{a.screen_name}, {b.screen_name}, {c.screen_name}',
+        'North',
+    )
+    _add_team(actors.client, tournament, d.screen_name, 'South')
+
+    fragment = _flat(_fragment(actors.client, tournament))
+
+    assert _line(fragment, 'data-list-check-in-count') == '0 of 2'
+    assert _line(fragment, 'data-list-persons-count') == '0 of 4'
+    assert _line(fragment, 'data-list-line-up-count') == '1 of 2'
+
+
+def test_dialog_explains_the_team_name_and_the_captain(actors, party):
+    tournament = _make(party, team=True, max_players_in_team=2)
+
+    fragment = _flat(_fragment(actors.client, tournament))
+
+    assert re.search(
+        r'<label [^>]*for="lt-admin-list-team-name">Team name</label>', fragment
+    )
+    assert 'The first name becomes captain.' in fragment
+    assert 'Names beyond the 2 active places become substitutes.' in fragment
+    assert 'data-list-full' not in fragment
+
+
+@pytest.mark.parametrize('team', [False, True])
+def test_dialog_says_that_a_full_tournament_takes_no_more(actors, party, team):
+    limit = {'max_teams': 1} if team else {'max_players': 1}
+    tournament = _make(party, team=team, **limit)
+    name = actors.users[0].screen_name
+    if team:
+        _add_team(actors.client, tournament, name, 'Only')
+    else:
+        _add_solo(actors.client, tournament, name)
+
+    fragment = _flat(_fragment(actors.client, tournament))
+
+    assert 'The tournament is full.' in fragment
+
+
+def test_free_tournament_has_no_line_about_zero_coins(actors, party):
+    tournament = _make(party, coin_cost=0)
+    _enable_coins(actors, party, 5)
+    _add_solo(actors.client, tournament, actors.users[0].screen_name)
+
+    assert 'bound per person' not in _fragment(actors.client, tournament)
+
+
+def test_free_tournament_still_shows_bound_coins(actors, party):
+    tournament = _make(party, coin_cost=3)
+    _enable_coins(actors, party, 5)
+    _add_solo(actors.client, tournament, actors.users[0].screen_name)
+    db.session.execute(
+        update(DbTournament).filter_by(id=tournament.id).values(coin_cost=0)
+    )
+    db.session.commit()
+
+    fragment = _fragment(actors.client, tournament)
+
+    assert '3 Coins bound per person' in fragment
+
+
+@pytest.mark.parametrize(
+    ('team', 'sizes', 'expected'),
+    [
+        (True, (2, 2), '2v2'),
+        (True, (2, 5), 'Team against team · 2–5 active players per team'),
+        (True, (None, None), 'Team against team'),
+        (False, (None, None), '1v1'),
+    ],
+)
+def test_detail_page_names_the_format_by_team_size(
+    actors, party, team, sizes, expected
+):
+    kwargs = {
+        'game_format': GameFormat.ONE_V_ONE,
+        'elimination_mode': EliminationMode.SINGLE_ELIMINATION,
+    }
+    if team:
+        kwargs['min_players_in_team'], kwargs['max_players_in_team'] = sizes
+    tournament = _make(party, team=team, **kwargs)
+
+    response = actors.client.get(f'{BASE_URL}/tournaments/{tournament.id}')
+
+    assert response.status_code == 200
+    page = _flat(response.get_data(as_text=True))
+    assert f'· {expected} · Single knockout' in page
+    assert f'{expected} / Single knockout' in page
+    if team:
+        assert '1v1' not in page
+
+
+@pytest.mark.parametrize(('locale', 'suffixed'), [('en', False), ('de', True)])
+def test_pane_adds_oclock_to_24_hour_times_only(
+    actors, party, make_admin, make_client, admin_app, locale, suffixed
+):
+    user = make_admin(
+        _ADMIN,
+        screen_name=f'DlgClock{uuid4().hex[:6]}',
+        locale=Locale(locale),
+    )
+    log_in_user(user.id)
+    client = make_client(admin_app, user_id=user.id)
+    tournament = _make(party, start_time=datetime(2030, 3, 2, 12, 0))
+    flask_babel.refresh()
+
+    response = client.get(
+        f'{BASE_URL}/for_party/{party.id}?selected={tournament.id}'
+    )
+
+    page = _flat(response.get_data(as_text=True))
+    starts = re.search(r'Saturday, .{0,30}?</dd>|Samstag, .{0,30}?</dd>', page)
+    assert starts, page[:500]
+    if suffixed:
+        # "Uhr" needs the compiled catalogue, else the msgid shows.
+        assert re.search(r'00 (Uhr|o’clock)</dd>$', starts.group(0))
+    else:
+        assert re.search(r'00.PM</dd>$', starts.group(0))
+
+
+def test_create_team_form_names_the_captain_precondition(
+    actors, party, make_admin, make_client, admin_app
+):
+    user = make_admin(
+        _ADMIN | {'lan_tournament.create'},
+        screen_name=f'DlgMaker{uuid4().hex[:6]}',
+        locale=Locale('en'),
+    )
+    log_in_user(user.id)
+    client = make_client(admin_app, user_id=user.id)
+    tournament = _make(party, team=True)
+
+    response = client.get(
+        f'{BASE_URL}/tournaments/{tournament.id}/teams/create'
+    )
+
+    assert response.status_code == 200
+    page = _flat(response.get_data(as_text=True))
+    note = page.index('The captain must already be a participant')
+    assert note < page.index('name="captain"')

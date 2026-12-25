@@ -5,7 +5,7 @@ byceps.services.lan_tournament.tournament_notification_service
 Email notifications for tournament matches.
 """
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import datetime
 
 from flask_babel import force_locale, format_datetime, gettext
@@ -37,6 +37,7 @@ from . import (
     tournament_participant_service,
     tournament_repository,
     tournament_substitute_repository,
+    tournament_waitlist_repository,
 )
 from .models.match_readiness import ContestantIdentity
 from .models.substitution import SubstitutionID
@@ -44,7 +45,9 @@ from .models.tournament import Tournament, TournamentID
 from .models.tournament_details import CheckinMode, NoShowRule
 from .models.tournament_match import TournamentMatch, TournamentMatchID
 from .models.tournament_match_to_contestant import TournamentMatchToContestant
+from .models.tournament_participant import TournamentParticipant
 from .models.tournament_request import TournamentRequest
+from .models.tournament_team import TournamentTeam, TournamentTeamID
 
 
 log = structlog.get_logger()
@@ -68,6 +71,22 @@ SNIPPET_NAME_WAITLIST_PROMOTED_BODY = 'email_waitlist_promoted_body'
 SNIPPET_NAME_WAITLIST_PROMOTED_SUBJECT = 'email_waitlist_promoted_subject'
 SNIPPET_NAME_WAITLIST_SKIPPED_BODY = 'email_waitlist_skipped_body'
 SNIPPET_NAME_WAITLIST_SKIPPED_SUBJECT = 'email_waitlist_skipped_subject'
+SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_BODY = 'email_team_waitlist_promoted_body'
+SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_SUBJECT = (
+    'email_team_waitlist_promoted_subject'
+)
+SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_BODY = 'email_team_waitlist_skipped_body'
+SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_SUBJECT = (
+    'email_team_waitlist_skipped_subject'
+)
+SNIPPET_NAME_TEAM_INVITATION_BODY = 'email_team_invitation_body'
+SNIPPET_NAME_TEAM_INVITATION_SUBJECT = 'email_team_invitation_subject'
+SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_BODY = (
+    'email_team_invitation_accepted_body'
+)
+SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_SUBJECT = (
+    'email_team_invitation_accepted_subject'
+)
 SNIPPET_NAME_SUBSTITUTE_REQUESTED_BODY = 'email_substitute_requested_body'
 SNIPPET_NAME_SUBSTITUTE_REQUESTED_SUBJECT = 'email_substitute_requested_subject'
 SNIPPET_NAME_SUBSTITUTE_ACTIVATED_BODY = 'email_substitute_activated_body'
@@ -559,6 +578,117 @@ def send_waitlist_skipped_email(
         )
 
 
+def send_team_waitlist_promoted_email(
+    tournament_id: TournamentID,
+    team_id: TournamentTeamID,
+) -> None:
+    """Tell all members that their team moved up from the waitlist.
+
+    Fire-and-forget: call only after the commit that promoted the team.
+    Never raises; a failure is logged and the mail is lost.
+    """
+    try:
+        _send_team_emails(
+            tournament_id,
+            team_id,
+            notification_label='team-waitlist-promoted',
+            body_snippet_name=SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_BODY,
+            subject_snippet_name=SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_SUBJECT,
+        )
+    except Exception:
+        log.exception(
+            'Team-waitlist-promoted email failed',
+            tournament_id=str(tournament_id),
+            team_id=str(team_id),
+        )
+
+
+def send_team_waitlist_skipped_email(
+    tournament_id: TournamentID,
+    team_id: TournamentTeamID,
+    reason: str,
+) -> None:
+    """Tell all members why a free place did not go to their team.
+
+    `reason` is the English msgid of the general skip reason; it names no
+    member and is translated into each recipient's language.
+    Fire-and-forget: call only after the commit that recorded the skip.
+    Never raises; a failure is logged and the mail is lost.
+    """
+    try:
+        _send_team_emails(
+            tournament_id,
+            team_id,
+            notification_label='team-waitlist-skipped',
+            body_snippet_name=SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_BODY,
+            subject_snippet_name=SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_SUBJECT,
+            reason=reason,
+        )
+    except Exception:
+        log.exception(
+            'Team-waitlist-skipped email failed',
+            tournament_id=str(tournament_id),
+            team_id=str(team_id),
+        )
+
+
+def send_team_invitation_email(
+    tournament_id: TournamentID,
+    team_id: TournamentTeamID,
+    user_id: UserID,
+) -> None:
+    """Tell the player `user_id` that the team invited them.
+
+    Fire-and-forget: call only after the commit that recorded the
+    invitation. Never raises; a failure is logged and the mail is lost.
+    """
+    try:
+        _send_team_emails(
+            tournament_id,
+            team_id,
+            notification_label='team-invitation',
+            body_snippet_name=SNIPPET_NAME_TEAM_INVITATION_BODY,
+            subject_snippet_name=SNIPPET_NAME_TEAM_INVITATION_SUBJECT,
+            pick_recipients=lambda team: [user_id],
+        )
+    except Exception:
+        log.exception(
+            'Team-invitation email failed',
+            tournament_id=str(tournament_id),
+            team_id=str(team_id),
+            user_id=str(user_id),
+        )
+
+
+def send_team_invitation_accepted_email(
+    tournament_id: TournamentID,
+    team_id: TournamentTeamID,
+    user_id: UserID,
+) -> None:
+    """Tell the captain that the player `user_id` accepted the invitation.
+
+    Fire-and-forget: call only after the commit that added the player.
+    Never raises; a failure is logged and the mail is lost.
+    """
+    try:
+        _send_team_emails(
+            tournament_id,
+            team_id,
+            notification_label='team-invitation-accepted',
+            body_snippet_name=SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_BODY,
+            subject_snippet_name=SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_SUBJECT,
+            pick_recipients=lambda team: [team.captain_user_id],
+            player_id=user_id,
+        )
+    except Exception:
+        log.exception(
+            'Team-invitation-accepted email failed',
+            tournament_id=str(tournament_id),
+            team_id=str(team_id),
+            user_id=str(user_id),
+        )
+
+
 def send_substitute_requested_email(
     tournament_id: TournamentID,
     substitution_id: SubstitutionID,
@@ -661,6 +791,7 @@ def get_checkin_reminder_recipients(
         )
         if participant.checked_in_at is None
     ]
+    participants = _without_waiting_teams(tournament_id, participants)
     if mode == CheckinMode.CAPTAIN:
         captains = {
             team.id: team.captain_user_id
@@ -681,13 +812,24 @@ def get_checkin_reminder_recipients(
 def get_start_reminder_recipients(
     tournament_id: TournamentID,
 ) -> list[UserID]:
-    """Return all active participants."""
+    """Return all active participants, without members of waiting teams."""
+    participants = tournament_repository.get_participants_for_tournament(
+        tournament_id
+    )
     return [
         participant.user_id
-        for participant in tournament_repository.get_participants_for_tournament(
-            tournament_id
-        )
+        for participant in _without_waiting_teams(tournament_id, participants)
     ]
+
+
+def _without_waiting_teams(
+    tournament_id: TournamentID,
+    participants: list[TournamentParticipant],
+) -> list[TournamentParticipant]:
+    waiting_team_ids = tournament_waitlist_repository.get_waiting_team_ids(
+        tournament_id
+    )
+    return [p for p in participants if p.team_id not in waiting_team_ids]
 
 
 def send_checkin_reminder_emails(
@@ -884,6 +1026,81 @@ def _send_waitlist_skipped_email(
         notification_label='waitlist-skipped',
         extra_log_fields={'tournament_id': str(tournament_id)},
     )
+
+
+def _send_team_emails(
+    tournament_id: TournamentID,
+    team_id: TournamentTeamID,
+    *,
+    notification_label: str,
+    body_snippet_name: str,
+    subject_snippet_name: str,
+    pick_recipients: Callable[[TournamentTeam], list[UserID]] | None = None,
+    reason: str | None = None,
+    player_id: UserID | None = None,
+) -> None:
+    """Mail all active members of the team, or those `pick_recipients`
+    returns. One failing recipient does not stop the others.
+    """
+    team = tournament_repository.find_team(team_id)
+    if team is None or team.tournament_id != tournament_id:
+        log.warning(
+            'Team not found, skipping %s notification',
+            notification_label,
+            tournament_id=str(tournament_id),
+            team_id=str(team_id),
+        )
+        return
+
+    context = _load_tournament_mail_context(tournament_id, notification_label)
+    if context is None:
+        return
+    tournament, brand, email_config = context
+
+    if pick_recipients is None:
+        user_ids = [
+            p.user_id
+            for p in tournament_repository.get_participants_for_team(team_id)
+        ]
+    else:
+        user_ids = pick_recipients(team)
+
+    format_kwargs = {
+        'tournament_name': tournament.name,
+        'team_name': team.name,
+    }
+    if player_id is not None:
+        player = user_service.get_user(player_id)
+        format_kwargs['player_name'] = player.screen_name or 'Unknown'
+
+    for user_id in sorted(user_ids, key=str):
+        try:
+            if reason is not None:
+                locale = (
+                    user_service.find_locale(user_id) or get_default_locale()
+                )
+                with force_locale(locale):
+                    format_kwargs['reason'] = gettext(reason)
+            _send_formatted_email(
+                user_id=user_id,
+                sender=email_config.sender,
+                brand=brand,
+                body_snippet_name=body_snippet_name,
+                subject_snippet_name=subject_snippet_name,
+                format_kwargs=format_kwargs,
+                notification_label=notification_label,
+                extra_log_fields={
+                    'tournament_id': str(tournament_id),
+                    'team_id': str(team_id),
+                },
+            )
+        except Exception:
+            log.exception(
+                'Team email failed for one recipient',
+                notification_label=notification_label,
+                team_id=str(team_id),
+                user_id=str(user_id),
+            )
 
 
 def _send_substitute_emails(
@@ -1199,6 +1416,23 @@ _REQUIRED_SNIPPET_PAIRS: tuple[tuple[str, str], ...] = (
     (SNIPPET_NAME_WAITLIST_SKIPPED_SUBJECT,  'en'),
     (SNIPPET_NAME_WAITLIST_SKIPPED_SUBJECT,  'de'),
 
+    (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_BODY, 'en'),
+    (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_BODY, 'de'),
+    (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_SUBJECT, 'en'),
+    (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_SUBJECT, 'de'),
+    (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_BODY, 'en'),
+    (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_BODY, 'de'),
+    (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_SUBJECT, 'en'),
+    (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_SUBJECT, 'de'),
+    (SNIPPET_NAME_TEAM_INVITATION_BODY, 'en'),
+    (SNIPPET_NAME_TEAM_INVITATION_BODY, 'de'),
+    (SNIPPET_NAME_TEAM_INVITATION_SUBJECT, 'en'),
+    (SNIPPET_NAME_TEAM_INVITATION_SUBJECT, 'de'),
+    (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_BODY, 'en'),
+    (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_BODY, 'de'),
+    (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_SUBJECT, 'en'),
+    (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_SUBJECT, 'de'),
+
     (SNIPPET_NAME_SUBSTITUTE_REQUESTED_BODY,    'en'),
     (SNIPPET_NAME_SUBSTITUTE_REQUESTED_BODY,    'de'),
     (SNIPPET_NAME_SUBSTITUTE_REQUESTED_SUBJECT, 'en'),
@@ -1315,7 +1549,7 @@ def create_match_ready_email_snippets(
     creator: User,
 ) -> bool:
     """Idempotently create default email snippets for the match-ready,
-    opponent-ready, FFA-lobby, waitlist, substitution and reminder
+    opponent-ready, FFA-lobby, waitlist, team, substitution and reminder
     notifications.
 
     Returns True if snippets were created, False if they already exist.
@@ -1510,6 +1744,144 @@ def create_match_ready_email_snippets(
         ),
         (SNIPPET_NAME_WAITLIST_SKIPPED_SUBJECT, 'de'): (
             '[{tournament_name}] Wir konnten dich nicht von der Warteliste nachrücken lassen'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\U0001f389 YOUR TEAM IS IN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'A place became free in {tournament_name} and your team '
+            '{team_name} moved up from the waitlist. The team is now '
+            'registered.\n'
+            '\n'
+            'Check the tournament page for the next steps and contact the '
+            'tournament staff if you run into any problems.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_SUBJECT, 'en'): (
+            '[{tournament_name}] Your team {team_name} moved up from the waitlist! \U0001f389'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\U0001f389 DEIN TEAM IST DABEI\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Im Turnier {tournament_name} ist ein Platz frei geworden und '
+            'dein Team {team_name} ist von der Warteliste nachgerückt. Das '
+            'Team ist jetzt angemeldet.\n'
+            '\n'
+            'Die nächsten Schritte findest du auf der Turnierseite. Wende '
+            'dich bei Problemen an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_PROMOTED_SUBJECT, 'de'): (
+            '[{tournament_name}] Dein Team {team_name} ist von der Warteliste nachgerückt! \U0001f389'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f3 STILL ON THE WAITLIST\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'A place is available in {tournament_name}, but we could not '
+            'move your team {team_name} up from the waitlist.\n'
+            '\n'
+            'Reason: {reason}\n'
+            '\n'
+            'Your team keeps its place on the waitlist. Once the problem is '
+            'resolved, it can move up the next time a place is available. '
+            'Contact the tournament staff if you have any questions.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_SUBJECT, 'en'): (
+            '[{tournament_name}] We could not move your team {team_name} up from the waitlist'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u23f3 WEITERHIN AUF DER WARTELISTE\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Im Turnier {tournament_name} ist ein Platz verfügbar, wir '
+            'konnten dein Team {team_name} aber nicht von der Warteliste '
+            'nachrücken lassen.\n'
+            '\n'
+            'Grund: {reason}\n'
+            '\n'
+            'Dein Team behält seinen Platz auf der Warteliste. Sobald das '
+            'Problem behoben ist, kann es beim nächsten freien Platz '
+            'nachrücken. Bei Fragen wende dich an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_WAITLIST_SKIPPED_SUBJECT, 'de'): (
+            '[{tournament_name}] Wir konnten dein Team {team_name} nicht nachrücken lassen'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\U0001f4e8 TEAM INVITATION\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Team {team_name} in {tournament_name} invites you to join.\n'
+            '\n'
+            'Open the tournament page to accept or decline. Nothing changes '
+            'until you accept. Contact the tournament staff if you have any '
+            'questions.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_SUBJECT, 'en'): (
+            '[{tournament_name}] Team {team_name} invites you'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\U0001f4e8 EINLADUNG INS TEAM\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Das Team {team_name} im Turnier {tournament_name} lädt dich '
+            'ein.\n'
+            '\n'
+            'Auf der Turnierseite kannst du die Einladung annehmen oder '
+            'ablehnen. Solange du nicht zusagst, ändert sich nichts. Bei '
+            'Fragen wende dich an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_SUBJECT, 'de'): (
+            '[{tournament_name}] Das Team {team_name} lädt dich ein'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u2705 INVITATION ACCEPTED\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            '{player_name} accepted your invitation and is now a member of '
+            'your team {team_name} in {tournament_name}.\n'
+            '\n'
+            'Open the tournament page to see the current team. Contact the '
+            'tournament staff if you run into any problems.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_SUBJECT, 'en'): (
+            '[{tournament_name}] {player_name} joined your team'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\u2705 EINLADUNG ANGENOMMEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            '{player_name} hat deine Einladung angenommen und gehört jetzt '
+            'zu deinem Team {team_name} im Turnier {tournament_name}.\n'
+            '\n'
+            'Das aktuelle Team siehst du auf der Turnierseite. Wende dich '
+            'bei Problemen an die Turnier-Orga.\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TEAM_INVITATION_ACCEPTED_SUBJECT, 'de'): (
+            '[{tournament_name}] {player_name} ist deinem Team beigetreten'
         ),
         (SNIPPET_NAME_SUBSTITUTE_REQUESTED_BODY, 'en'): (
             '━━━━━━━━━━━━━━━━━━━━━━\n'
@@ -1805,7 +2177,7 @@ def create_tournament_request_email_snippets(
 
 def email_templates_exist(brand: Brand) -> bool:
     """Check whether every required tournament-notification email
-    snippet -- match-ready, opponent-ready, FFA-lobby, waitlist,
+    snippet -- match-ready, opponent-ready, FFA-lobby, waitlist, team,
     substitution, reminder and request-decision, en and de -- exists for the
     brand. A single missing pair makes this False.
     """

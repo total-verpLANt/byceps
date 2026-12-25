@@ -35,6 +35,7 @@ from byceps.services.lan_tournament.tournament_details_domain_service import (
     PUBLIC_DETAIL_CHOICE_LABELS,
     PUBLIC_DETAIL_FLAG_LABEL,
     PUBLIC_DETAIL_LABELS,
+    PUBLIC_DETAIL_OFF_LABEL,
     PublicDetail,
     details_from_json,
     details_to_json,
@@ -53,8 +54,10 @@ FULL = TournamentDetails(
     seeding_method=SeedingMethod.RATING,
     participation_prizes=True,
     max_substitutes=0,
-    individual_signup=True,
+    individual_signup=False,
     team_search=True,
+    waitlist_enabled=False,
+    waitlist_auto_promote=False,
     best_of=1,
     best_of_semifinal=3,
     best_of_final=5,
@@ -118,7 +121,7 @@ def test_json_round_trip_keeps_all_fields():
 
     data = json.loads(json.dumps(details_to_json(FULL)))
 
-    assert len(data) == 37
+    assert len(data) == 39
     assert data['planned_end'] == '2026-10-09T23:00:00Z'
     assert data['seeding_method'] == 'RATING'
     assert details_from_json(data) == FULL
@@ -281,7 +284,9 @@ def test_fields_of_other_formats_are_reset():
     assert highscore.best_of is None
     assert highscore.attempts == 3
     assert highscore.max_substitutes is None
-    assert highscore.individual_signup is False
+    assert highscore.individual_signup is True
+    assert highscore.waitlist_enabled is False
+    assert highscore.waitlist_auto_promote is False
     assert highscore.team_search is False
     assert highscore.checkin_mode is None
     assert one_v_one.best_of == 1
@@ -303,6 +308,7 @@ def test_public_fields_exclude_internal_notes():
         'parallel_matches',
         'playoff_break_minutes',
         'reminders',
+        'waitlist_auto_promote',
     }
     names = {f.name for f in dataclasses.fields(TournamentDetails)}
 
@@ -340,6 +346,7 @@ def test_every_public_msgid_has_german():
         *PUBLIC_DETAIL_LABELS.values(),
         *PUBLIC_DETAIL_CHOICE_LABELS.values(),
         PUBLIC_DETAIL_FLAG_LABEL,
+        PUBLIC_DETAIL_OFF_LABEL,
     ]
 
     missing = [
@@ -358,7 +365,9 @@ def test_public_details_leave_out_unset_and_private_values():
 
     entries = build_public_details(_tournament(details))
 
-    assert entries == [PublicDetail('Substitutes per team', 0, 'number')]
+    assert entries == [
+        PublicDetail('Substitutes per team', 0, 'number', enforced=True)
+    ]
     assert build_public_details(_tournament(TournamentDetails())) == []
 
 

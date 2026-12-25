@@ -240,6 +240,10 @@
     /* ----- participation ----- */
 
     var participationRequest = 0;
+    // What the open dialog was painted from, and how long it counts as fresh.
+    var participationHtml = null;
+    var participationTimer = null;
+    var PARTICIPATION_STALE_MS = 60000;
 
     // The page's own notifications say what the dialog's action did.
     function copyMessages(target) {
@@ -248,6 +252,106 @@
           target.appendChild(note.cloneNode(true));
         }
       });
+    }
+
+    function participationBody(html, id) {
+      var body = new DOMParser().parseFromString(html, 'text/html')
+        .querySelector('[data-list-participation-body]');
+      return body && body.getAttribute('data-list-participation-body') === id
+        ? body : null;
+    }
+
+    function showNewer(dialog, shown) {
+      var hint = dialog.querySelector('[data-list-participation-newer]');
+      if (hint) {
+        hint.hidden = !shown;
+      }
+    }
+
+    function paintParticipation(dialog, body, html) {
+      var slot = dialog.querySelector('[data-list-participation-slot]');
+      slot.replaceChildren(document.importNode(body, true));
+      participationHtml = html;
+      showNewer(dialog, false);
+      enhance(slot);
+    }
+
+    function copyCheckInCount(dialog) {
+      var count = dialog.querySelector('[data-list-check-in-count] b');
+      var line = page.querySelector('[data-list-check-in-line] b');
+      if (count && line) {
+        line.textContent = count.textContent;
+      }
+    }
+
+    // A post is under way, or the removal of an entry is being asked.
+    function participationBusy(dialog) {
+      var confirm = dialog.querySelector('[data-list-confirm-dialog]');
+      return (confirm && confirm.open) ||
+        all(dialog, '[data-list-check-in]').some(function (box) {
+          return box.disabled;
+        });
+    }
+
+    function hasUnsavedInput(dialog) {
+      return all(dialog, 'input[type="text"]').some(function (input) {
+        return input.value !== input.defaultValue;
+      });
+    }
+
+    function watchParticipation(dialog) {
+      clearTimeout(participationTimer);
+      participationTimer = null;
+      if (dialog.open) {
+        participationTimer = setTimeout(
+          refreshParticipation, PARTICIPATION_STALE_MS);
+      }
+    }
+
+    // Others change the entries too. Typed input is never overwritten.
+    function refreshParticipation() {
+      var dialog = page.querySelector('[data-list-participation-dialog]');
+      var link = page.querySelector('[data-list-participation]');
+      if (!dialog || !dialog.open || !link) {
+        return;
+      }
+      watchParticipation(dialog);
+      if (document.hidden || participationBusy(dialog)) {
+        return;
+      }
+      var id = link.getAttribute('data-list-participation');
+      var mine = participationRequest;
+      fetch(link.getAttribute('data-fragment-url'), {credentials: 'same-origin'})
+        .then(function (response) {
+          return response.ok ? response.text() : null;
+        })
+        .then(function (html) {
+          if (html === null || mine !== participationRequest ||
+              !dialog.open || participationBusy(dialog)) {
+            return;
+          }
+          var body = participationBody(html, id);
+          if (!body) {
+            return;
+          }
+          if (html === participationHtml) {
+            showNewer(dialog, false);
+          } else if (hasUnsavedInput(dialog)) {
+            showNewer(dialog, true);
+          } else {
+            var focused = document.activeElement;
+            paintParticipation(dialog, body, html);
+            copyCheckInCount(dialog);
+            var again = focused && focused.id &&
+              dialog.querySelector('#' + focused.id);
+            if (again) {
+              again.focus();
+            }
+          }
+        })
+        .catch(function () {
+          // The dialog keeps what it shows; the next round tries again.
+        });
     }
 
     function openParticipation(link, withMessages, done) {
@@ -265,27 +369,24 @@
           if (mine !== participationRequest) {
             return;
           }
-          var body = new DOMParser().parseFromString(html, 'text/html')
-            .querySelector('[data-list-participation-body]');
-          if (!body ||
-              body.getAttribute('data-list-participation-body') !== id) {
+          var body = participationBody(html, id);
+          if (!body) {
             throw new Error('Unexpected fragment');
           }
-          var slot = dialog.querySelector('[data-list-participation-slot]');
           var messages = dialog.querySelector(
             '[data-list-participation-messages]');
-          slot.replaceChildren(document.importNode(body, true));
+          paintParticipation(dialog, body, html);
           messages.textContent = '';
           if (withMessages) {
             copyMessages(messages);
           }
-          enhance(slot);
           if (!dialog.open) {
             showModal(dialog, link);
           }
           if (done) {
             done();
           }
+          watchParticipation(dialog);
         })
         .catch(function () {
           if (mine === participationRequest) {
@@ -325,11 +426,7 @@
             notes.forEach(function (note) {
               messages.appendChild(document.importNode(note, true));
             });
-            var count = dialog.querySelector('[data-list-check-in-count] b');
-            var line = page.querySelector('[data-list-check-in-line] b');
-            if (count && line) {
-              line.textContent = count.textContent;
-            }
+            copyCheckInCount(dialog);
             var again = dialog.querySelector('#' + input.id);
             if (again) {
               again.focus();
@@ -410,6 +507,11 @@
         openMore(summary.parentNode);
         return;
       }
+      if (event.target.closest('[data-list-participation-reload]')) {
+        openParticipation(
+          page.querySelector('[data-list-participation]'), false);
+        return;
+      }
       var close = event.target.closest('[data-list-close]');
       if (close) {
         close.closest('dialog').close();
@@ -442,6 +544,10 @@
         confirmed.submit();
       }
     });
+
+    if (document.addEventListener) {
+      document.addEventListener('visibilitychange', refreshParticipation);
+    }
 
     var copyOpen = page.querySelector('.lt-admin-list__more[open]');
     var copyBody = page.querySelector('[data-list-copy-body]');
@@ -552,10 +658,16 @@
           ? 'Attempts incl. playoffs' : 'Encounters'),
         plan.matches + (plan.extraMatch ? '–' + (plan.matches + 1) : '')
       ));
-      result.appendChild(line(t('Matches per entrant'), t(
-        '%(min)s to approx. %(max)s',
-        {min: plan.minPerEntrant, max: plan.maxPerEntrant}
-      )));
+      var averaged = result.getAttribute('data-list-average');
+      result.appendChild(line(
+        t('Matches per entrant'),
+        plan.avgPerEntrant && averaged
+          ? averaged.replace('{min}', plan.minPerEntrant)
+            .replace('{max}', plan.maxPerEntrant)
+            .replace('{avg}', plan.avgPerEntrant)
+          : t('%(min)s to approx. %(max)s',
+            {min: plan.minPerEntrant, max: plan.maxPerEntrant})
+      ));
       result.appendChild(line(t('Byes'), String(plan.byes)));
       result.appendChild(line(t('Time slots'), String(plan.slots)));
       result.appendChild(line(t('Duration'), t(
@@ -581,6 +693,31 @@
       )));
     }
 
+    /* ----- participants and teams of one tournament ----- */
+
+    var people = page.querySelector('[data-list-people-search]');
+    if (people) {
+      var peopleFoot = page.querySelector('[data-list-people-foot]');
+      var filterPeople = function () {
+        var query = {text: people.value};
+        var shown = 0;
+        var total = 0;
+        all(page, '[data-list-person]').forEach(function (row) {
+          row.hidden = !matches(
+            {name: row.getAttribute('data-list-person')}, query);
+          if (!row.hasAttribute('data-list-person-extra')) {
+            total += 1;
+            shown += row.hidden ? 0 : 1;
+          }
+        });
+        peopleFoot.textContent = countText(
+          peopleFoot.getAttribute('data-template'), shown, total);
+      };
+      people.addEventListener('input', filterPeople);
+      // The browser may restore the field on the way back.
+      filterPeople();
+    }
+
     /* ----- list ----- */
 
     var root = page.querySelector('[data-list-root]');
@@ -602,6 +739,25 @@
       all(root, '[data-tournament-id]').length;
     var appliedOrder = 'standard';
     var request = 0;
+    var pendingRow = null;
+    var paneError = root.querySelector('[data-list-pane-error]');
+
+    function isShown(row) {
+      return !row.hidden && !row.parentNode.hidden;
+    }
+
+    // A pane whose row is filtered away must not offer its actions.
+    function setStale(stale) {
+      pane.toggleAttribute('inert', stale);
+      if (paneError) {
+        paneError.hidden = true;
+      }
+    }
+
+    function dropRequest() {
+      request++;
+      pendingRow = null;
+    }
 
     function rowData(element) {
       return {
@@ -640,6 +796,7 @@
       var link = row.querySelector('[data-list-select]');
       var id = row.getAttribute('data-tournament-id');
       var mine = ++request;
+      pendingRow = row;
       fetch(link.getAttribute('data-pane-url'), {credentials: 'same-origin'})
         .then(function (response) {
           if (!response.ok) {
@@ -656,7 +813,9 @@
           if (!detail || detail.getAttribute('data-list-detail') !== id) {
             throw new Error('Unexpected pane');
           }
+          pendingRow = null;
           pane.replaceChildren(document.importNode(detail, true));
+          setStale(false);
           pane.hidden = false;
           enhance(pane);
           mark(row);
@@ -665,7 +824,8 @@
           }
         })
         .catch(function () {
-          if (mine === request && fail) {
+          if (mine === request) {
+            pendingRow = null;
             fail(link);
           }
         });
@@ -709,16 +869,27 @@
       }
 
       var current = selectedRow();
-      var visibleRows = rows().filter(function (row) {
-        return !row.hidden && !row.parentNode.hidden;
-      });
+      var visibleRows = rows().filter(isShown);
+      if (pendingRow && !isShown(pendingRow)) {
+        dropRequest();
+      }
       if (!visibleRows.length) {
-        request++;
+        dropRequest();
         pane.hidden = true;
       } else if (current && visibleRows.indexOf(current) !== -1) {
+        setStale(false);
         pane.hidden = false;
-      } else {
-        load(visibleRows[0], null, function (link) {
+        return;
+      }
+      setStale(true);
+      if (visibleRows.length && !pendingRow) {
+        load(visibleRows[0], function (link) {
+          pane.hidden = true;
+          if (paneError) {
+            paneError.querySelector('a').href = link.href;
+            paneError.hidden = false;
+          }
+        }, function (link) {
           history.replaceState(null, '', link.href);
         });
       }

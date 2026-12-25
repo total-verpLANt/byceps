@@ -17,15 +17,18 @@ from . import (
     tournament_domain_service,
     tournament_log_service,
     tournament_repository,
+    tournament_waitlist_repository,
 )
 from .db_error_helpers import extract_constraint_name
 from .events import (
     CaptainTransferredEvent,
     ParticipantJoinedEvent,
+    ParticipantLeftEvent,
     TeamCreatedEvent,
     TeamDeletedEvent,
     TeamMemberJoinedEvent,
     TeamMemberLeftEvent,
+    TeamWaitlistedEvent,
 )
 from .models.contestant_type import ContestantType
 from .models.tournament import Tournament, TournamentID
@@ -38,6 +41,7 @@ from .models.tournament_status import TournamentStatus
 from .models.tournament_team import TournamentTeam, TournamentTeamID
 from .tournament_participant_service import (
     _changed,
+    _close_team_search_flush,
     _close_team_substitutions_flush,
     _create_or_reactivate_participant,
     _dispatch_roster_invitations_after_signals,
@@ -46,6 +50,9 @@ from .tournament_participant_service import (
     _reconcile_roster_timing_flush,
     _refresh_roster_matches_flush,
     _refuse_if_substituted_out,
+    _stage_participant_log_entry,
+    check_new_signup_flush,
+    needs_team_to_sign_up,
 )
 
 
@@ -126,6 +133,73 @@ def _remove_team_contestants_flush(
         tournament_match_service._audit_engine_pairing_change_flush(match)
 
 
+def settle_substitutes_flush(
+    tournament: Tournament,
+    team_id: TournamentTeamID,
+    *,
+    bench_first_id: TournamentParticipantID | None = None,
+) -> set[TournamentParticipantID] | None:
+    """Set who of the team is a substitute (flush only).
+
+    Members above the active places are substitutes, `bench_first_id`
+    first, else the latest registration. Before the start, a free active
+    place goes to the substitute who registered first. The captain is
+    never a substitute. Without a team size there is none before the
+    start. The caller holds the tournament lock.
+    Return the substitutes, or `None` if there is nothing to settle.
+    """
+    has_started = tournament.tournament_status in (
+        TournamentStatus.ONGOING,
+        TournamentStatus.PAUSED,
+        TournamentStatus.COMPLETED,
+        TournamentStatus.CANCELLED,
+    )
+    limit = tournament.max_players_in_team
+    if limit is None and has_started:
+        return None
+
+    team = tournament_repository.find_team(team_id)
+    if team is None or team.removed_at is not None:
+        return None
+
+    members = sorted(
+        tournament_repository.get_participants_for_team(team_id),
+        key=lambda m: (m.created_at, str(m.id)),
+    )
+    bench_first = str(bench_first_id)
+    bench = {
+        m.id
+        for m in members
+        if m.substitute_player
+        and m.user_id != team.captain_user_id
+        and str(m.id) != bench_first
+    }
+    active = [m for m in members if m.id not in bench]
+    if limit is None:
+        limit = len(members)
+
+    excess = len(active) - limit
+    if excess > 0:
+        movable = sorted(
+            (m for m in active if m.user_id != team.captain_user_id),
+            key=lambda m: str(m.id) == bench_first,
+        )
+        bench.update(m.id for m in movable[-excess:])
+    elif excess < 0 and not has_started:
+        waiting = [m for m in members if m.id in bench]
+        bench.difference_update(m.id for m in waiting[:-excess])
+
+    for member in members:
+        if member.substitute_player != (member.id in bench):
+            tournament_repository.update_participant_flush(
+                dataclasses.replace(
+                    member, substitute_player=member.id in bench
+                )
+            )
+
+    return bench
+
+
 def _validate_image_url(image_url: str | None) -> Result[None, str]:
     """Validate image URL to prevent XSS/SSRF attacks."""
     if image_url is None or image_url == '':
@@ -143,31 +217,123 @@ def _validate_image_url(image_url: str | None) -> Result[None, str]:
     return Ok(None)
 
 
+def _check_team_place(tournament: Tournament) -> Result[bool, str]:
+    """Check a player's new team against the places and the queue.
+
+    `Ok(True)` means that the team will wait.
+    """
+    team_count = len(
+        tournament_repository.get_teams_for_tournament(tournament.id)
+    )
+    closed = tournament_domain_service.is_closed_for_newcomers(
+        tournament,
+        free=tournament_domain_service.free_team_slots(tournament, team_count),
+        open_entries=len(
+            tournament_waitlist_repository.get_waiting_team_ids(tournament.id)
+        ),
+    )
+    if not closed:
+        return Ok(False)
+    if not tournament.details.waitlist_enabled:
+        return Err('Maximum number of teams reached.')
+
+    return Ok(True)
+
+
+def _is_waiting(team_id: TournamentTeamID) -> bool:
+    return (
+        tournament_waitlist_repository.find_open_entry_by_team(team_id)
+        is not None
+    )
+
+
+def _free_coins_flush(participant_id: TournamentParticipantID) -> None:
+    """Unbind the coins of a player of a waiting team (flush only)."""
+    tournament_repository.set_participants_coin_cost_bound_flush(
+        [participant_id], 0
+    )
+
+
+def _send_participants_left(
+    tournament_id: TournamentID,
+    members: Sequence[TournamentParticipant],
+    *,
+    occurred_at: datetime,
+) -> None:
+    """Announce the sign-offs; call it after the commit only."""
+    for member in members:
+        signals.participant_left.send(
+            None,
+            event=ParticipantLeftEvent(
+                occurred_at=occurred_at,
+                initiator=None,
+                tournament_id=tournament_id,
+                participant_id=member.id,
+            ),
+        )
+
+
+def _stage_sign_off_log_entries(
+    tournament_id: TournamentID,
+    members: Sequence[TournamentParticipant],
+    actor_id: UserID | None,
+    *,
+    roster_before: int,
+) -> None:
+    for member in members:
+        _stage_participant_log_entry(
+            'participant-left'
+            if member.user_id == actor_id
+            else 'participant-removed',
+            tournament_id,
+            member,
+            actor_id,
+            roster_before=roster_before,
+            roster_after=roster_before - 1,
+        )
+        roster_before -= 1
+
+
+def _sign_off_flush(
+    tournament_id: TournamentID,
+    participant: TournamentParticipant,
+    actor_id: UserID | None,
+) -> None:
+    """Sign a player of a waiting team off the tournament (flush only)."""
+    roster_before = tournament_repository.get_participant_count(tournament_id)
+    tournament_repository.delete_participants_by_ids({participant.id})
+    _stage_sign_off_log_entries(
+        tournament_id, [participant], actor_id, roster_before=roster_before
+    )
+
+
 def _validate_new_team(
     tournament: Tournament,
     name: str,
     tag: str | None,
     image_url: str | None,
     captain_user_id: UserID,
+    *,
+    check_count: bool = True,
 ) -> Result[tuple[str | None, TournamentParticipant | None], str]:
     """Check a new team against the tournament it is created in.
 
     Read-only. Return the upper-cased tag and the locked captain
     participant, or `None` for a captain who is not registered. The caller
     holds the tournament lock and decides what a missing captain means.
+    `check_count=False` leaves the places to a caller that may queue.
     """
     validation_result = _validate_image_url(image_url)
     if validation_result.is_err():
         return Err(validation_result.unwrap_err())
 
-    current_count = len(
-        tournament_repository.get_teams_for_tournament(tournament.id)
-    )
-    count_result = tournament_domain_service.validate_team_count(
-        tournament, current_count
-    )
-    if count_result.is_err():
-        return Err(count_result.unwrap_err())
+    if check_count:
+        count_result = tournament_domain_service.validate_team_count(
+            tournament,
+            len(tournament_repository.get_teams_for_tournament(tournament.id)),
+        )
+        if count_result.is_err():
+            return Err(count_result.unwrap_err())
 
     # Normalize tag to uppercase
     tag = tag.upper() if tag else None
@@ -253,27 +419,73 @@ def _create_team_flush(
 
     # Auto-assign captain to the new team
     tournament_repository.update_participant_flush(
-        dataclasses.replace(captain, team_id=team_id)
+        dataclasses.replace(captain, team_id=team_id, substitute_player=False)
     )
+    _close_team_search_flush(tournament_id, captain.user_id)
     return Ok(team)
+
+
+def _register_for_team_flush(
+    tournament: Tournament, user_id: UserID, *, waits: bool
+) -> Result[TournamentParticipant, str]:
+    """Sign up a player who creates or joins a team (flush only).
+
+    Coins are free while a team waits.
+    """
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    allowed = check_new_signup_flush(tournament, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
+
+    count_result = tournament_domain_service.validate_participant_count(
+        tournament,
+        tournament_repository.get_participant_count(tournament.id),
+    )
+    if count_result.is_err():
+        return Err(count_result.unwrap_err())
+
+    coin_cost_bound = 0
+    if not waits:
+        coin_cost = tournament_coin_service.require_free_coins_flush(
+            tournament, user_id
+        )
+        if coin_cost.is_err():
+            return Err(coin_cost.unwrap_err())
+        coin_cost_bound = coin_cost.unwrap()
+
+    return Ok(
+        _create_or_reactivate_participant(
+            tournament.id,
+            user_id,
+            substitute_player=False,
+            team_id=None,
+            coin_cost_bound=coin_cost_bound,
+        )
+    )
 
 
 def check_team_creation(
     tournament: Tournament, user_id: UserID
-) -> Result[None, str]:
-    """Tell if `create_team` can succeed for the user (unlocked read)."""
+) -> Result[bool, str]:
+    """Tell if `create_team` can succeed for the user (unlocked read).
+
+    `Ok(True)` means that the team will wait.
+    """
     participant = tournament_repository.find_participant_by_user(
         tournament.id, user_id
     )
     if participant is None:
-        return Err('Join the tournament before you create a team.')
-    if participant.team_id is not None:
+        if not needs_team_to_sign_up(tournament):
+            return Err('Join the tournament before you create a team.')
+        allowed = check_new_signup_flush(tournament, user_id)
+        if allowed.is_err():
+            return Err(allowed.unwrap_err())
+    elif participant.team_id is not None:
         return Err('You are already in a team in this tournament.')
 
-    return tournament_domain_service.validate_team_count(
-        tournament,
-        len(tournament_repository.get_teams_for_tournament(tournament.id)),
-    )
+    return _check_team_place(tournament)
 
 
 def _check_player_signup(
@@ -306,11 +518,22 @@ def create_team(
     """Create a team in a tournament.
 
     `by_player` applies the sign-up rules; orgas are not limited by them.
+    A player's team in a full tournament is put on the waitlist. Without
+    individual sign-up, it also registers an unregistered captain.
     """
     if by_player:
         from . import tournament_participant_service
 
         tournament_participant_service.run_due_actions(tournament_id)
+
+        # Waiting teams take a free place first. It commits before this
+        # call's own transaction, which would roll it back on an `Err`.
+        if tournament_waitlist_repository.count_open_entries(tournament_id) > 0:
+            from . import tournament_waitlist_service
+
+            tournament_waitlist_service.promote_pending(
+                tournament_id, initiator_id=captain_user_id
+            )
 
     # Use SELECT FOR UPDATE to prevent race conditions
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
@@ -320,12 +543,38 @@ def create_team(
         if allowed.is_err():
             return Err(allowed.unwrap_err())
 
+    # Only a player's team waits; orgas are bound by the places.
+    waits = False
+    if by_player:
+        place = _check_team_place(tournament)
+        if place.is_err():
+            return Err(place.unwrap_err())
+        waits = place.unwrap()
+
     validated = _validate_new_team(
-        tournament, name, tag, image_url, captain_user_id
+        tournament,
+        name,
+        tag,
+        image_url,
+        captain_user_id,
+        check_count=not by_player,
     )
     if validated.is_err():
         return Err(validated.unwrap_err())
     tag, captain_participant = validated.unwrap()
+
+    registered = None
+    if (
+        captain_participant is None
+        and by_player
+        and needs_team_to_sign_up(tournament)
+    ):
+        signup = _register_for_team_flush(
+            tournament, captain_user_id, waits=waits
+        )
+        if signup.is_err():
+            return Err(signup.unwrap_err())
+        captain_participant = registered = signup.unwrap()
 
     # Captain must be a registered participant in this tournament
     if captain_participant is None:
@@ -346,6 +595,14 @@ def create_team(
     if created.is_err():
         return Err(created.unwrap_err())
     team = created.unwrap()
+    entry = None
+    if waits:
+        from . import tournament_waitlist_service
+
+        _free_coins_flush(captain_participant.id)
+        entry = tournament_waitlist_service.queue_team_flush(
+            tournament, team, team.created_at, captain_user_id
+        )
     tournament_repository.commit_session()
 
     event = TeamCreatedEvent(
@@ -354,7 +611,29 @@ def create_team(
         tournament_id=tournament_id,
         team_id=team.id,
     )
-    signals.team_created.send(None, event=event)
+    if registered is not None:
+        signals.participant_joined.send(
+            None,
+            event=ParticipantJoinedEvent(
+                occurred_at=registered.created_at,
+                initiator=None,
+                tournament_id=tournament_id,
+                participant_id=registered.id,
+            ),
+        )
+    if entry is None:
+        signals.team_created.send(None, event=event)
+    else:
+        signals.team_waitlisted.send(
+            None,
+            event=TeamWaitlistedEvent(
+                occurred_at=team.created_at,
+                initiator=None,
+                tournament_id=tournament_id,
+                team_id=team.id,
+                entry_id=entry.id,
+            ),
+        )
 
     return Ok((team, event))
 
@@ -397,8 +676,8 @@ def admin_create_team_with_members(
     if len(set(member_ids)) != len(member_ids):
         return Err('Each member can only be named once.')
     if (
-        tournament.max_players_in_team is not None
-        and len(member_ids) > tournament.max_players_in_team
+        tournament.max_team_roster is not None
+        and len(member_ids) > tournament.max_team_roster
     ):
         return Err('Team is full.')
 
@@ -462,6 +741,10 @@ def admin_create_team_with_members(
     for user_id in member_ids[1:]:
         tournament_repository.update_participant_flush(
             dataclasses.replace(members[user_id], team_id=team.id)
+        )
+        _close_team_search_flush(tournament_id, user_id)
+        settle_substitutes_flush(
+            tournament, team.id, bench_first_id=members[user_id].id
         )
 
     overbooked = tournament_coin_service.require_overbook_ack_flush(
@@ -705,6 +988,9 @@ def delete_team(
     longer out, because their match has no winner left. Their coins bind
     again: that needs `ack_coin_overbook`, a `coin_overbook_reason` and
     the `initiator_id` when it overbooks someone.
+
+    A waiting team signs its players off. A regular team that goes before
+    the start frees its place for the queue.
     """
     team = _find_locked_team(team_id)
     if team is None:
@@ -720,11 +1006,31 @@ def delete_team(
     )
     changed_at = _operation_time_of(tournament)
     before = _coin_snapshot_flush(tournament)
+    waiting = _is_waiting(team_id)
+    signed_off: tuple[TournamentParticipant, ...] = ()
     # Remove references without committing before pairing/history cleanup.
-    tournament_repository.remove_team_from_participants_flush(team_id)
+    if not waiting:
+        tournament_repository.remove_team_from_participants_flush(team_id)
     _remove_team_contestants_flush(team_id, affected, changed_at=changed_at)
     _clear_team_winner_flush(team)
-    tournament_repository.delete_team_flush(team_id)
+    if waiting:
+        # Function-local: the waitlist service imports the participant one.
+        from . import tournament_waitlist_service
+
+        roster_before = tournament_repository.get_participant_count(
+            team.tournament_id
+        )
+        signed_off = tournament_waitlist_service.dissolve_waiting_team_flush(
+            tournament, team
+        )
+        _stage_sign_off_log_entries(
+            team.tournament_id,
+            signed_off,
+            initiator_id or current_user_id,
+            roster_before=roster_before,
+        )
+    else:
+        tournament_repository.delete_team_flush(team_id)
     _close_team_substitutions_flush(
         team.tournament_id,
         team_id,
@@ -748,6 +1054,16 @@ def delete_team(
     if refreshed.is_err():
         return Err(refreshed.unwrap_err())
     pending = refreshed.unwrap()
+    from . import tournament_waitlist_service
+
+    # A waiting team held no place.
+    promotion = tournament_waitlist_service.PromotionOutcome()
+    if not waiting:
+        promotion = tournament_waitlist_service.promote_after_free_slot_flush(
+            tournament,
+            now=datetime.now(UTC),
+            initiator_id=initiator_id or current_user_id,
+        )
     tournament_repository.commit_session()
 
     now = datetime.now(UTC)
@@ -758,7 +1074,13 @@ def delete_team(
         team_id=team_id,
     )
     with _dispatch_roster_invitations_after_signals(pending):
+        _send_participants_left(
+            team.tournament_id, signed_off, occurred_at=now
+        )
         signals.team_deleted.send(None, event=event)
+        tournament_waitlist_service.dispatch_promotion_signals(
+            team.tournament_id, promotion, initiator=None
+        )
 
     return Ok(event)
 
@@ -779,9 +1101,13 @@ def get_team(
 
 def get_teams_for_tournament(
     tournament_id: TournamentID,
+    *,
+    include_waiting: bool = False,
 ) -> list[TournamentTeam]:
-    """Return all teams for that tournament."""
-    return tournament_repository.get_teams_for_tournament(tournament_id)
+    """Return the teams of that tournament, by default without waiting ones."""
+    return tournament_repository.get_teams_for_tournament(
+        tournament_id, include_waiting=include_waiting
+    )
 
 
 def get_team_members(
@@ -810,6 +1136,101 @@ def get_teams_by_ids(
 ) -> list[TournamentTeam]:
     """Return teams matching the given IDs."""
     return tournament_repository.get_teams_by_ids(team_ids)
+
+
+@dataclasses.dataclass(frozen=True)
+class TeamJoin:
+    """What `_join_team_flush` staged, for the caller's commit and signals."""
+
+    participant: TournamentParticipant
+    registered: bool
+
+
+def _join_team_flush(
+    tournament: Tournament,
+    team: TournamentTeam,
+    user_id: UserID,
+    *,
+    join_code: str | None,
+    invited: bool = False,
+    by_player: bool = True,
+    participant: TournamentParticipant | None = None,
+) -> Result[TeamJoin, str]:
+    """Put a user on a team (flush only).
+
+    A player who is not registered yet is signed up, if the tournament has
+    no individual sign-up. `invited` skips the join code and nothing else.
+    `by_player=False` is the orga path, which the sign-up rules don't limit.
+
+    The caller holds the tournament lock, has locked the roster with
+    `_lock_roster_matches_flush` (the team, and the participant if there
+    is one), refreshes those matches, commits, and sends the signals.
+    """
+    if participant is None:
+        participant = tournament_repository.find_participant_by_user(
+            tournament.id, user_id
+        )
+    if participant is None:
+        if not (by_player and needs_team_to_sign_up(tournament)):
+            return Err('You must join the tournament first.')
+    elif participant.team_id is not None:
+        return Err('Participant is already on a team.')
+
+    # Validate join code if team has one
+    if not invited and team.join_code is not None:
+        if join_code is None:
+            return Err('Join code required.')
+        if team.join_code != join_code:
+            return Err('Invalid join code.')
+
+    if by_player and participant is not None:
+        allowed = _check_player_signup(tournament, user_id)
+        if allowed.is_err():
+            return Err(allowed.unwrap_err())
+
+    # Check team capacity if max_players_in_team is set
+    if tournament.max_team_roster is not None:
+        current_members = tournament_repository.get_participants_for_team(
+            team.id
+        )
+        if len(current_members) >= tournament.max_team_roster:
+            return Err('Team is full.')
+
+    waiting = _is_waiting(team.id)
+    registered = participant is None
+    if participant is None:
+        signup = _register_for_team_flush(tournament, user_id, waits=waiting)
+        if signup.is_err():
+            return Err(signup.unwrap_err())
+        participant = signup.unwrap()
+    updated = dataclasses.replace(participant, team_id=team.id)
+    tournament_repository.update_participant_flush(updated)
+    _close_team_search_flush(tournament.id, user_id)
+    if waiting:
+        _free_coins_flush(participant.id)
+    settle_substitutes_flush(
+        tournament, team.id, bench_first_id=participant.id
+    )
+
+    return Ok(TeamJoin(updated, registered))
+
+
+def promote_joined_team(
+    tournament_id: TournamentID,
+    team_id: TournamentTeamID,
+    initiator_id: UserID | None,
+) -> None:
+    """Let the queue move after a join: a waiting team may be complete now.
+
+    Call it after the commit of the join. It has a transaction of its own,
+    because it locks the coin accounts of all waiting players in order.
+    """
+    from . import tournament_waitlist_service
+
+    if _is_waiting(team_id):
+        tournament_waitlist_service.promote_pending(
+            tournament_id, initiator_id=initiator_id
+        )
 
 
 @_rollback_roster_on_failure
@@ -845,37 +1266,23 @@ def join_team(
         return Err('Unknown team.')
     if participant.tournament_id != team.tournament_id:
         return Err('Participant does not belong to this tournament.')
-    if participant.team_id is not None:
-        return Err('Participant is already on a team.')
-
-    # Validate join code if team has one
-    if team.join_code is not None:
-        if join_code is None:
-            return Err('Join code required.')
-        if team.join_code != join_code:
-            return Err('Invalid join code.')
 
     # Get tournament to check team capacity limits (with lock)
     tournament = tournament_repository.get_tournament(team.tournament_id, fresh=True)
 
-    if by_player:
-        allowed = _check_player_signup(tournament, participant.user_id)
-        if allowed.is_err():
-            return Err(allowed.unwrap_err())
-
-    # Check team capacity if max_players_in_team is set
-    if tournament.max_players_in_team is not None:
-        current_members = tournament_repository.get_participants_for_team(
-            team_id
-        )
-        if len(current_members) >= tournament.max_players_in_team:
-            return Err('Team is full.')
-
     affected = _lock_roster_matches_flush(
         team.tournament_id, participant_ids=[participant_id], team_ids=[team_id]
     )
-    updated = dataclasses.replace(participant, team_id=team_id)
-    tournament_repository.update_participant_flush(updated)
+    joined = _join_team_flush(
+        tournament,
+        team,
+        participant.user_id,
+        join_code=join_code,
+        by_player=by_player,
+        participant=participant,
+    )
+    if joined.is_err():
+        return Err(joined.unwrap_err())
     refreshed = _refresh_roster_matches_flush(affected, occurred_at=datetime.now(UTC))
     if refreshed.is_err():
         return Err(refreshed.unwrap_err())
@@ -892,6 +1299,81 @@ def join_team(
     )
     with _dispatch_roster_invitations_after_signals(pending):
         signals.team_member_joined.send(None, event=event)
+    promote_joined_team(tournament.id, team.id, participant.user_id)
+
+    return Ok(event)
+
+
+@_rollback_roster_on_failure
+def join_team_by_user(
+    team_id: TournamentTeamID,
+    user_id: UserID,
+    join_code: str | None = None,
+) -> Result[TeamMemberJoinedEvent, str]:
+    """Let a player join a team, under the sign-up rules.
+
+    Without individual sign-up, this also registers an unregistered player,
+    in the same transaction.
+    """
+    from . import tournament_participant_service
+
+    unlocked = tournament_repository.find_team(team_id)
+    if unlocked is not None:
+        tournament_participant_service.run_due_actions(unlocked.tournament_id)
+
+    team = _find_locked_team(team_id)
+    if team is None or team.removed_at is not None:
+        return Err('Unknown team.')
+    tournament = tournament_repository.get_tournament(
+        team.tournament_id, fresh=True
+    )
+
+    participant = tournament_repository.find_participant_by_user(
+        team.tournament_id, user_id
+    )
+    affected = _lock_roster_matches_flush(
+        team.tournament_id,
+        participant_ids=[] if participant is None else [participant.id],
+        team_ids=[team.id],
+    )
+    joined = _join_team_flush(
+        tournament,
+        team,
+        user_id,
+        join_code=join_code,
+        participant=participant,
+    )
+    if joined.is_err():
+        return Err(joined.unwrap_err())
+    join = joined.unwrap()
+    refreshed = _refresh_roster_matches_flush(
+        affected, occurred_at=datetime.now(UTC)
+    )
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    tournament_repository.commit_session()
+
+    event = TeamMemberJoinedEvent(
+        occurred_at=datetime.now(UTC),
+        initiator=None,
+        tournament_id=team.tournament_id,
+        team_id=team.id,
+        participant_id=join.participant.id,
+    )
+    with _dispatch_roster_invitations_after_signals(pending):
+        if join.registered:
+            signals.participant_joined.send(
+                None,
+                event=ParticipantJoinedEvent(
+                    occurred_at=join.participant.created_at,
+                    initiator=None,
+                    tournament_id=team.tournament_id,
+                    participant_id=join.participant.id,
+                ),
+            )
+        signals.team_member_joined.send(None, event=event)
+    promote_joined_team(tournament.id, team.id, user_id)
 
     return Ok(event)
 
@@ -900,7 +1382,10 @@ def join_team(
 def leave_team(
     participant_id: TournamentParticipantID,
 ) -> Result[TeamMemberLeftEvent, str]:
-    """Remove a participant from their team."""
+    """Remove a participant from their team.
+
+    Leaving a waiting team signs the participant off the tournament.
+    """
     participant = tournament_repository.find_participant(participant_id)
     if participant is None:
         return Err('Participant not found.')
@@ -938,8 +1423,17 @@ def leave_team(
     affected = _lock_roster_matches_flush(
         participant.tournament_id, participant_ids=[participant_id], team_ids=[team_id]
     )
-    updated = dataclasses.replace(participant, team_id=None)
-    tournament_repository.update_participant_flush(updated)
+    waiting = _is_waiting(team_id)
+    if waiting:
+        _sign_off_flush(
+            participant.tournament_id, participant, participant.user_id
+        )
+    else:
+        updated = dataclasses.replace(
+            participant, team_id=None, substitute_player=False
+        )
+        tournament_repository.update_participant_flush(updated)
+    settle_substitutes_flush(tournament, team_id)
 
     now = datetime.now(UTC)
     event = TeamMemberLeftEvent(
@@ -951,7 +1445,8 @@ def leave_team(
     )
     # Auto-delete empty team: If captain was the last member, delete team
     remaining_members = tournament_repository.get_participants_for_team(team_id)
-    if len(remaining_members) == 0:
+    emptied = len(remaining_members) == 0
+    if emptied:
         _remove_team_contestants_flush(team_id, affected)
         _clear_team_winner_flush(team)
         tournament_repository.delete_team_flush(team_id)
@@ -960,9 +1455,33 @@ def leave_team(
     if refreshed.is_err():
         return Err(refreshed.unwrap_err())
     pending = refreshed.unwrap()
+    from . import tournament_waitlist_service
+
+    promotion = tournament_waitlist_service.PromotionOutcome()
+    if emptied and not waiting:
+        promotion = tournament_waitlist_service.promote_after_free_slot_flush(
+            tournament, now=now, initiator_id=participant.user_id
+        )
     tournament_repository.commit_session()
     with _dispatch_roster_invitations_after_signals(pending):
         signals.team_member_left.send(None, event=event)
+        if waiting:
+            _send_participants_left(
+                participant.tournament_id, [participant], occurred_at=now
+            )
+            if emptied:
+                signals.team_deleted.send(
+                    None,
+                    event=TeamDeletedEvent(
+                        occurred_at=now,
+                        initiator=None,
+                        tournament_id=participant.tournament_id,
+                        team_id=team_id,
+                    ),
+                )
+        tournament_waitlist_service.dispatch_promotion_signals(
+            participant.tournament_id, promotion, initiator=None
+        )
 
     return Ok(event)
 
@@ -999,6 +1518,20 @@ def transfer_captain(
 
     old_captain_user_id = team.captain_user_id
     tournament_repository.update_team_captain_flush(team_id, new_captain_user_id)
+    # A substitute who takes over swaps places with the old captain.
+    if any(
+        m.substitute_player for m in members if m.user_id == new_captain_user_id
+    ):
+        settle_substitutes_flush(
+            tournament_repository.get_tournament(
+                team.tournament_id, fresh=True
+            ),
+            team_id,
+            bench_first_id=next(
+                (m.id for m in members if m.user_id == old_captain_user_id),
+                None,
+            ),
+        )
     refreshed = _refresh_roster_matches_flush(affected, occurred_at=datetime.now(UTC))
     if refreshed.is_err():
         return Err(refreshed.unwrap_err())
@@ -1054,11 +1587,11 @@ def admin_add_member(
 
     # Check team capacity
     tournament = tournament_repository.get_tournament(team.tournament_id, fresh=True)
-    if tournament.max_players_in_team is not None:
+    if tournament.max_team_roster is not None:
         current_members = tournament_repository.get_participants_for_team(
             team_id
         )
-        if len(current_members) >= tournament.max_players_in_team:
+        if len(current_members) >= tournament.max_team_roster:
             return Err('Team is full.')
 
     affected = _lock_roster_matches_flush(
@@ -1067,6 +1600,10 @@ def admin_add_member(
     before = _coin_snapshot_flush(tournament, [participant.user_id])
     updated = dataclasses.replace(participant, team_id=team_id)
     tournament_repository.update_participant_flush(updated)
+    _close_team_search_flush(team.tournament_id, participant.user_id)
+    if _is_waiting(team_id):
+        _free_coins_flush(participant.id)
+    settle_substitutes_flush(tournament, team_id, bench_first_id=participant.id)
     gate = _coin_gate_flush(
         tournament,
         before,
@@ -1093,6 +1630,7 @@ def admin_add_member(
     )
     with _dispatch_roster_invitations_after_signals(pending):
         signals.team_member_joined.send(None, event=event)
+    promote_joined_team(tournament.id, team.id, initiator_id)
 
     return Ok(event)
 
@@ -1108,6 +1646,8 @@ def remove_team_member(
     coin_overbook_reason: str | None = None,
 ) -> Result[TeamMemberLeftEvent, str]:
     """Remove a non-captain member from a team.
+
+    A member of a waiting team is signed off the tournament.
 
     The `initiator_id` confirms the byes of an automatic playoff
     release that the removal makes due; it defaults to the captain.
@@ -1150,8 +1690,19 @@ def remove_team_member(
         team.tournament_id, fresh=True
     )
     before = _coin_snapshot_flush(tournament)
-    updated = dataclasses.replace(participant, team_id=None)
-    tournament_repository.update_participant_flush(updated)
+    waiting = _is_waiting(team_id)
+    if waiting:
+        _sign_off_flush(
+            team.tournament_id,
+            participant,
+            initiator_id or acting_captain_id,
+        )
+    else:
+        updated = dataclasses.replace(
+            participant, team_id=None, substitute_player=False
+        )
+        tournament_repository.update_participant_flush(updated)
+    settle_substitutes_flush(tournament, team_id)
 
     now = datetime.now(UTC)
     event = TeamMemberLeftEvent(
@@ -1225,6 +1776,15 @@ def remove_team_member(
     if refreshed.is_err():
         return Err(refreshed.unwrap_err())
     pending = refreshed.unwrap()
+    from . import tournament_waitlist_service
+
+    promotion = tournament_waitlist_service.PromotionOutcome()
+    if team_deleted_event is not None and not waiting:
+        promotion = tournament_waitlist_service.promote_after_free_slot_flush(
+            tournament,
+            now=now,
+            initiator_id=initiator_id or acting_captain_id,
+        )
     tournament_repository.commit_session()
     with _dispatch_roster_invitations_after_signals(pending):
         signals.team_member_left.send(None, event=event)
@@ -1235,8 +1795,15 @@ def remove_team_member(
                 signals.match_confirmed.send(None, event=confirmed_event)
             for completed_event in defwin.completed:
                 signals.tournament_completed.send(None, event=completed_event)
+        if waiting:
+            _send_participants_left(
+                team.tournament_id, [participant], occurred_at=now
+            )
         if team_deleted_event is not None:
             signals.team_deleted.send(None, event=team_deleted_event)
+        tournament_waitlist_service.dispatch_promotion_signals(
+            team.tournament_id, promotion, initiator=None
+        )
         if release_due:
             from . import tournament_qualification_service
 

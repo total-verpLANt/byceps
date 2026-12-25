@@ -140,8 +140,9 @@ def is_eligible_candidate(
         return Err(SUBSTITUTE_NOT_ELIGIBLE_ERROR)
 
     out_states = tournament_elimination_service.get_out_states(tournament.id)
-    if out_states.get(str(registered.team_id), OutReason.NOT_OUT) == (
-        OutReason.NOT_OUT
+    if out_states.get(str(registered.team_id), OutReason.NOT_OUT) in (
+        OutReason.NOT_OUT,
+        OutReason.WAITING,
     ):
         return Err(SUBSTITUTE_NOT_ELIGIBLE_ERROR)
 
@@ -564,7 +565,7 @@ def return_original(
         team_ids=[team.id],
     )
 
-    if tournament.max_players_in_team is not None:
+    if tournament.max_team_roster is not None:
         member_ids = {
             m.id
             for m in tournament_repository.get_participants_for_team(team.id)
@@ -573,7 +574,7 @@ def return_original(
         if substitute is not None:
             leaving.add(substitute.id)
         size = len(member_ids - leaving) + 1
-        if size > tournament.max_players_in_team:
+        if size > tournament.max_team_roster:
             return Err(SUBSTITUTE_TEAM_FULL_ERROR)
 
     free_before = tournament_coin_service.snapshot_free_flush(
@@ -605,6 +606,9 @@ def return_original(
 
     handovers = _restore_captaincy_flush(
         substitution, original, removed_substitute
+    )
+    tournament_participant_service._settle_substitutes_flush(
+        tournament, team.id, bench_first_id=original.id
     )
 
     refreshed = tournament_participant_service._refresh_roster_matches_flush(
@@ -942,6 +946,13 @@ def _activate_flush(
         )
         if handover is not None:
             handovers.append(handover)
+    tournament_participant_service._settle_substitutes_flush(
+        tournament, team.id, bench_first_id=substitute.id
+    )
+    if previous_team is not None:
+        tournament_participant_service._settle_substitutes_flush(
+            tournament, previous_team.id
+        )
 
     # The status stays `ACTIVE`; this only records the substitute's row.
     tournament_substitute_repository.transition_status_flush(

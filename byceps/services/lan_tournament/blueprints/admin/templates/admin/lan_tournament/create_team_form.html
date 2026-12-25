@@ -33,6 +33,9 @@
   </div>
   {%- endif %}
 
+  <div class="notification color-info">{{ _('The captain must already be a participant of this tournament.') }}
+    <a href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ _('Participants') }}</a></div>
+
   <form action="{{ url_for('.create_team', tournament_id=tournament.id) }}" method="post"
     {%- if restart_required %} data-confirm="{{ _('Restart the tournament and create this team? All matches and results will be deleted.') }}" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
     <div class="box">

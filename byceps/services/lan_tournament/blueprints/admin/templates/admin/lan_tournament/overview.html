@@ -161,13 +161,16 @@
             {%- endif %}
           </td>
           <td class="centered">
-            {%- set count = participant_counts.get(tournament.id, 0) %}
             {%- if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
-              {%- set cap = tournament.max_teams %}
+              {%- set count = team_counts.get(tournament.id, 0) %}
+              {%- if tournament.max_teams %}
+            {{ _('%(count)s / %(max)s teams', count=count, max=tournament.max_teams) }}
+              {%- else %}
+            {{ ngettext('%(num)s team', '%(num)s teams', count) }}
+              {%- endif %}
             {%- else %}
-              {%- set cap = tournament.max_players %}
+            {{ participant_counts.get(tournament.id, 0) }}{% if tournament.max_players %} / {{ tournament.max_players }}{% endif %}
             {%- endif %}
-            {{ count }}{% if cap %} / {{ cap }}{% endif %}
           </td>
           <td>
             {%- if tournament.start_time %}

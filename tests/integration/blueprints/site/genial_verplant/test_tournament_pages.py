@@ -100,6 +100,12 @@ TOURNAMENT_PAGES = [
         'anonymous',
         lambda lan: f'{BASE}/teams/{lan.team.id}',
     ),
+    (
+        'team-search',
+        '/lan-tournaments/<tournament_id>/team-search',
+        'player',
+        _tournament('teams', '/team-search'),
+    ),
     *[
         (
             f'{state}-{page or "view"}-{who}',

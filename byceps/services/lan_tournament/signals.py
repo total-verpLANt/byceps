@@ -19,6 +19,13 @@ participant_waitlisted     = lan_tournament_signals.signal('participant-waitlist
 participant_promoted       = lan_tournament_signals.signal('participant-promoted')
 waitlist_promotion_skipped = lan_tournament_signals.signal('waitlist-promotion-skipped')
 
+team_waitlisted        = lan_tournament_signals.signal('team-waitlisted')
+team_promoted          = lan_tournament_signals.signal('team-promoted')
+team_promotion_skipped = lan_tournament_signals.signal('team-promotion-skipped')
+
+team_invitation_sent     = lan_tournament_signals.signal('team-invitation-sent')
+team_invitation_accepted = lan_tournament_signals.signal('team-invitation-accepted')
+
 substitution_requested = lan_tournament_signals.signal('substitution-requested')
 substitution_activated = lan_tournament_signals.signal('substitution-activated')
 substitution_returned  = lan_tournament_signals.signal('substitution-returned')

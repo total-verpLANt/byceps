@@ -1134,6 +1134,7 @@ def test_a_row_is_assembled_from_its_record_and_batches(make_environment):
         pin_revision=2,
         has_prior_episode=True,
         reopened_same_pairing=True,
+        result_retracted=True,
         closed_episode_wait_us=None,
     )
 
@@ -1326,10 +1327,12 @@ def test_the_reason_an_acknowledgement_is_unavailable(
     ({'state': DashboardRowState.AWAITING_LOBBY, 'contestant_count': 1,
       'location': DashboardMatchLocation(phase=1)},
      'lobby_waiting', {'filled': 1}),
+    ({'state': DashboardRowState.DUE, 'reopened_same_pairing': True,
+      'result_retracted': True}, 'corrected_reopened', {}),
+    ({'state': DashboardRowState.PAUSED, 'reopened_same_pairing': True,
+      'result_retracted': True}, 'corrected_reopened', {}),
     ({'state': DashboardRowState.DUE, 'reopened_same_pairing': True},
-     'corrected_reopened', {}),
-    ({'state': DashboardRowState.PAUSED, 'reopened_same_pairing': True},
-     'corrected_reopened', {}),
+     'due_again', {}),
     ({'state': DashboardRowState.DONE, 'confirmed': True,
       'reopened_same_pairing': True}, None, None),
 ])

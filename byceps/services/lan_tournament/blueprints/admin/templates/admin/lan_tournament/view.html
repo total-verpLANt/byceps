@@ -233,9 +233,22 @@
     'ROUND_ROBIN': _('Everyone plays everyone'),
     'NONE': _('No knockout'),
   } %}
+  {#- The engine calls a meeting of two sides "1v1"; say who plays. #}
+  {%- set format_label = tournament.game_format.label if tournament.game_format else none %}
+  {%- if is_team_tournament and tournament.game_format and tournament.game_format.name == 'ONE_V_ONE' %}
+    {%- set size_min = tournament.min_players_in_team %}
+    {%- set size_max = tournament.max_players_in_team %}
+    {%- if size_min and size_min == size_max %}
+      {%- set format_label = '%dv%d'|format(size_min, size_max) %}
+    {%- elif size_min or size_max %}
+      {%- set format_label = _('Team against team · %(min)s–%(max)s active players per team', min=size_min or 1, max=size_max or '∞') %}
+    {%- else %}
+      {%- set format_label = _('Team against team') %}
+    {%- endif %}
+  {%- endif %}
   {%- set format_parts = [] %}
   {%- if tournament.contestant_type %}{% set unused = format_parts.append(contestant_names.get(tournament.contestant_type.name, tournament.contestant_type.name)) %}{% endif %}
-  {%- if tournament.game_format %}{% set unused = format_parts.append(tournament.game_format.label) %}{% endif %}
+  {%- if tournament.game_format %}{% set unused = format_parts.append(format_label) %}{% endif %}
   {%- if tournament.elimination_mode %}{% set unused = format_parts.append(elimination_names.get(tournament.elimination_mode.name, tournament.elimination_mode.name)) %}{% endif %}
   {%- set unbounded = '∞' %}
   <div class="box block" data-wiz-overview>
@@ -414,9 +427,9 @@
         <div class="data-label">{{ _('Tournament mode') }}</div>
         <div class="data-value">
           {%- if tournament.game_format and tournament.elimination_mode %}
-            {{ tournament.game_format.label }} / {{ elimination_names.get(tournament.elimination_mode.name, tournament.elimination_mode.name) }}
+            {{ format_label }} / {{ elimination_names.get(tournament.elimination_mode.name, tournament.elimination_mode.name) }}
           {%- elif tournament.game_format %}
-            {{ tournament.game_format.label }}
+            {{ format_label }}
           {%- else %}
             {{ _('not set') }}
           {%- endif %}
@@ -521,15 +534,17 @@
         <tr>
           <th>{{ _('Name') }}</th>
           <th>{{ _('Tag') }}</th>
-          <th>{{ _('Members') }}</th>
+          <th>{{ _('Players') }}</th>
         </tr>
       </thead>
       <tbody>
+        {%- set _size = tournament.max_players_in_team %}
         {%- for team in teams %}
+        {%- set _count = member_counts.get(team.id, 0) %}
         <tr>
           <td><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></td>
           <td>{{ team.tag|default('–', true) }}</td>
-          <td>{{ member_counts.get(team.id, 0) }}</td>
+          <td>{% if _size %}{{ [_count, _size]|min }} / {{ _size }}{% else %}{{ _count }}{% endif %}</td>
         </tr>
         {%- endfor %}
       </tbody>
@@ -697,7 +712,12 @@
       <span class="lt-start-gate" data-lt-start-gate="blocked">
         <button type="button" class="button color-success" disabled aria-describedby="start-gate-why">{{ _('Start tournament') }}</button>
         <span class="lt-start-gate__why" id="start-gate-why">{{ _(start_gate.reason) }}
-          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a></span>
+          {%- if start_gate.incomplete_teams|default(()) %}
+          {{ start_gate.incomplete_teams|join(', ') }}
+          <a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
+          {%- else %}
+          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a>
+          {%- endif %}</span>
         {%- for text in (start_gate.notices if start_gate else ()) %}
         <p class="lt-start-gate__why">{{ text }}</p>
         {%- endfor %}
@@ -741,7 +761,16 @@
       <form action="{{ url_for('.pause', tournament_id=tournament.id) }}" method="post">
         <button type="submit" class="button color-warning">{{ _('Pause') }}</button>
       </form>
-      <form action="{{ url_for('.complete', tournament_id=tournament.id) }}" method="post" data-action="complete-tournament">
+      <form action="{{ url_for('.complete', tournament_id=tournament.id) }}" method="post" data-action="complete-tournament"{% if unfinished_play|default(none) %} class="lt-start-gate"{% endif %}>
+        {%- if unfinished_play|default(none) %}
+        {%- if unfinished_play.open_match_count %}
+        <p class="lt-start-gate__why">{{ ngettext('%(num)s match has no confirmed result yet.', '%(num)s matches have no confirmed result yet.', unfinished_play.open_match_count) }}</p>
+        {%- endif %}
+        {%- if unfinished_play.playoffs_pending %}
+        <p class="lt-start-gate__why">{{ _('The playoffs have not been released yet.') }}</p>
+        {%- endif %}
+        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_open_matches" value="1" required> {{ _('Complete anyway, without the open results') }}</label>
+        {%- endif %}
         <button type="submit" class="button color-success">{{ _('Complete') }}</button>
       </form>
       <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
@@ -796,7 +825,7 @@
     <div class="confirm-modal confirm-modal--warning">
       <h3>{{ render_icon('warning') }} {{ _('Complete Tournament?') }}</h3>
       <p>{{ _('You are about to complete the tournament "%(name)s".', name=tournament.name) }}</p>
-      <p><strong>{{ _('This action is irreversible. A completed tournament cannot be reopened.') }}</strong></p>
+      <p><strong>{{ _('A completed tournament can only be reopened by an administrator.') }}</strong></p>
       <div class="button-row">
         <button type="button" class="button" id="complete-modal-dismiss">{{ _('Go back') }}</button>
         <button type="button" class="button color-warning" id="complete-modal-confirm">{{ _('Yes, complete tournament') }}</button>

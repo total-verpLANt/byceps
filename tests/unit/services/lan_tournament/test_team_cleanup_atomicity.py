@@ -16,6 +16,7 @@ from byceps.services.lan_tournament import (
     tournament_readiness_service,
     tournament_substitute_repository,
     tournament_team_service,
+    tournament_waitlist_repository,
 )
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
@@ -333,6 +334,30 @@ def no_substitutions(monkeypatch):
         tournament_substitute_repository,
         'get_substitutions_for_team',
         lambda team_id, **kwargs: [],
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_waiting_teams(monkeypatch):
+    """Every team here holds a place; none is on the waitlist."""
+    monkeypatch.setattr(
+        tournament_waitlist_repository,
+        'find_open_entry_by_team',
+        lambda team_id: None,
+    )
+    monkeypatch.setattr(
+        tournament_waitlist_repository,
+        'get_open_entries',
+        lambda tournament_id, **kwargs: [],
+    )
+
+
+@pytest.fixture(autouse=True)
+def team_search(monkeypatch):
+    monkeypatch.setattr(
+        tournament_participant_service,
+        'tournament_team_search_repository',
+        MagicMock(),
     )
 
 

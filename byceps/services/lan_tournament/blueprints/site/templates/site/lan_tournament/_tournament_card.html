@@ -32,6 +32,9 @@
         {{ render_tag(_('Cancelled'), class='color-danger') }}
       {%- endif %}
     {%- endif %}
+    {%- for team_name in (inviting_teams_by_tournament_id|default({})).get(tournament.id, []) %}
+    <div class="tournament-invitation">{{ _('Invitation from %(team)s', team=team_name) }}</div>
+    {%- endfor %}
   </div>
   <div class="tournament-meta">
     {%- if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}

@@ -57,6 +57,7 @@ from .dbmodels.match_readiness import DbMatchPairing
 from .dbmodels.participant import DbTournamentParticipant
 from .dbmodels.team import DbTournamentTeam
 from .dbmodels.tournament import DbTournament
+from .dbmodels.tournament_log_entry import DbTournamentLogEntry
 from .dbmodels.tournament_orga import DbTournamentOrga
 from .models.bracket import Bracket
 from .models.elimination_mode import EliminationMode
@@ -198,6 +199,7 @@ class DashboardMatchRecord:
     earlier_open_round: int | None
     lobby_size: int | None
     has_conflict: bool = False
+    result_retracted: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1121,6 +1123,17 @@ def _rows_statement(relation: CTE, query: DashboardQuery) -> Select:
     return (
         select(
             *(r.c[name] for name in _RECORD_COLUMNS),
+            # Read for the reopened matches of the page only.
+            case(
+                (
+                    r.c.reopened_same_pairing,
+                    exists().where(
+                        DbTournamentLogEntry.tournament_id == r.c.tournament_id,
+                        _retracted_result(cast(r.c.match_id, Text)),
+                    ),
+                ),
+                else_=false(),
+            ).label('result_retracted'),
             # What the order of the page reads back as.
             func.row_number(type_=BigInteger)
             .over(order_by=order)
@@ -1206,6 +1219,7 @@ def _row_to_record(row: Mapping) -> DashboardMatchRecord:
             else None
         ),
         has_conflict=bool(row['has_conflict']),
+        result_retracted=bool(row['result_retracted']),
     )
 
 
@@ -1632,3 +1646,28 @@ def _as_uuid(value: object) -> UUID | None:
         return None
 
     return value if isinstance(value, UUID) else UUID(str(value))
+
+
+def _retracted_result(match_id_text):
+    """Match the audit entries that took back the result of a match."""
+    log = DbTournamentLogEntry
+    return and_(
+        log.event_type == 'match-result-retracted',
+        or_(
+            log.data['match_id'].astext == match_id_text,
+            log.data['cascaded_retracted_scores'].has_key(match_id_text),
+        ),
+    )
+
+
+def find_latest_result_retraction(
+    tournament_id: TournamentID, match_id: TournamentMatchID
+) -> datetime | None:
+    """Return when a result of that match was last taken back."""
+    log = DbTournamentLogEntry
+    return db.session.execute(
+        select(func.max(log.occurred_at)).where(
+            log.tournament_id == tournament_id,
+            _retracted_result(str(match_id)),
+        )
+    ).scalar_one()

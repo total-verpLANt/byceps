@@ -361,7 +361,7 @@
           ], required=True, cols=3, intro=_('Defines how a single match works.'), locked=('game_format' in locked_names)) }}
           {{ wiz_cards(form.elimination_mode, [
             {'value': 'SINGLE_ELIMINATION', 'label': _('Single elimination'), 'description': _('Losers are eliminated.'),
-             'examples': {'ONE_V_ONE': _('Example with 8: 3 rounds, 7 matches'), 'FREE_FOR_ALL': _('The best of each group advance to the next round.')}},
+             'examples': {'ONE_V_ONE': _('Example with 8: 7 main matches plus 1 third-place match'), 'FREE_FOR_ALL': _('The best of each group advance to the next round.')}},
             {'value': 'DOUBLE_ELIMINATION', 'label': _('Double elimination'), 'description': _('The first loss leads to the losers bracket, the second eliminates.'),
              'examples': {'ONE_V_ONE': _('Example with 8: 14 or 15 matches'), 'FREE_FOR_ALL': _('Whoever does not advance in the winners bracket keeps playing in the losers bracket.')}},
             {'value': 'ROUND_ROBIN', 'label': _('Everyone plays everyone'), 'description': _('Everyone plays everyone once. The table decides.'),
@@ -376,7 +376,7 @@
           {{ wiz_cards(form.seeding_method, [
             {'value': 'RANDOM', 'label': _('Random'), 'description': _('Draw lots for the starting places')},
             {'value': 'MANUAL', 'label': _('Manual'), 'description': _('Set the order')},
-            {'value': 'RATING', 'label': _('By skill rating'), 'description': _('Highest rating first')},
+            {'value': 'RATING', 'label': _('By skill rating'), 'description': _('Rule text only. You set the order by hand in the seeding.')},
           ], cols=3, intro=_('Order of the players in the bracket or in the groups.')) }}
           {%- if is_edit %}
           <div class="lt-wiz-seedview">
@@ -422,51 +422,61 @@
             <legend>{{ _('Team size') }}</legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
               {{ wiz_field(form.max_players_in_team, optional=True, renamed=_('Active players per team'), caption=_('Leave empty for no limit.'), placeholder=_('no limit'), locked=('max_players_in_team' in locked_names), **numeric) }}
-              {{ wiz_field(form.min_players_in_team, optional=True, renamed=_('Minimum line-up to start'), caption=_('Smaller teams are reported as incomplete.'), placeholder='–', locked=('min_players_in_team' in locked_names), **numeric) }}
-            </div>
-            <div class="lt-wiz-capline{% if capacity is not none %} notification color-info{% endif %}" data-wiz-capacity>
-              {%- if capacity is not none %}{{ _('Without max. teams and max. players per team there is no limit (party: %(seats)s seats).', seats=capacity) }}{% endif -%}
+              {{ wiz_field(form.min_players_in_team, optional=True, renamed=_('Minimum line-up to start'), caption=_('The tournament cannot start with smaller teams. On the waitlist they move up only once they are complete.'), placeholder='–', locked=('min_players_in_team' in locked_names), **numeric) }}
             </div>
           </fieldset>
 
           <div data-wiz-scope="team">
-            <div class="lt-wiz-infogroup">
-              {{ wiz_info() }}
-              <div class="lt-wiz-row">
-                {{ wiz_field(form.max_substitutes, optional=True, **numeric) }}
-              </div>
-              {{ wiz_check(form.individual_signup) }}
-              {{ wiz_check(form.team_search) }}
+            <div class="lt-wiz-row">
+              {%- set substitutes_caption %}{{ _('Additional places in the roster, on top of the active players.') }} <span data-wiz-roster-sum="{{ _('A team here has at most %(active)s + %(substitutes)s = %(total)s players.', active='{active}', substitutes='{substitutes}', total='{total}') }}" hidden></span>{% endset %}
+              {{ wiz_field(form.max_substitutes, optional=True, caption=substitutes_caption, **numeric) }}
             </div>
+            {{ wiz_check(form.individual_signup, caption=_('Off: players sign up only by founding or joining a team.')) }}
+            {{ wiz_check(form.team_search, caption=_('Players and teams find each other in the "Team search" tab. Captains can invite players.')) }}
           </div>
 
           <fieldset class="lt-wiz-scope" data-wiz-scope="solo">
             <legend><span class="lt-wiz-legend-js">{{ _('Solo · players') }}</span><span class="lt-wiz-legend-nojs">{{ _('3 · Participants – only for Solo') }}</span></legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
               {{ wiz_field(form.min_players, optional=True, renamed=_('Minimum players'), caption=_('Displayed on the tournament page.'), placeholder='–', locked=('min_players' in locked_names), **numeric) }}
-              {{ wiz_field(form.max_players, optional=True, renamed=_('Maximum players'), caption=_('Leave empty for no limit. Then registration is full.') ~ ' ' ~ form.max_players.description, placeholder=_('no limit'), locked=('max_players' in locked_names), **numeric) }}
-            </div>
-            <div class="lt-wiz-capline{% if capacity is not none %} notification color-info{% endif %}" data-wiz-capacity>
-              {%- if capacity is not none %}{{ _('No limit: up to %(seats)s party seats.', seats=capacity) }}{% endif -%}
+              {{ wiz_field(form.max_players, optional=True, renamed=_('Maximum players'), caption=_('Leave empty for no limit. Then registration is full.'), placeholder=_('no limit'), locked=('max_players' in locked_names), **numeric) }}
             </div>
             {%- if is_edit and wizard.get('registrations') is not none and tournament.contestant_type.name|default('') != 'TEAM' %}
             {%- set registered = wizard.registrations.split(' / ')[0]|int %}
             {{ wiz_overmax(form.max_players, registered, _('The maximum is below the number of registered players: %(count)s. Nobody is removed.', count=registered)) }}
             {%- endif %}
-            {{ wiz_fact(_('Waitlist'), _('With a participant limit, further sign-ups go onto the waitlist and move up automatically.')) }}
           </fieldset>
 
           <fieldset class="lt-wiz-scope" data-wiz-scope="team">
             <legend><span class="lt-wiz-legend-js">{{ _('Teams') }}</span><span class="lt-wiz-legend-nojs">{{ _('3 · Participants – only for Teams') }}</span></legend>
             <div class="lt-wiz-row lt-wiz-row--keep">
               {{ wiz_field(form.min_teams, optional=True, renamed=_('Minimum teams'), caption=_('Displayed on the tournament page.'), placeholder='–', locked=('min_teams' in locked_names), **numeric) }}
-              {{ wiz_field(form.max_teams, optional=True, renamed=_('Maximum teams'), caption=_('Leave empty for no limit. Then no more teams can be created.'), placeholder=_('no limit'), locked=('max_teams' in locked_names), **numeric) }}
+              {{ wiz_field(form.max_teams, optional=True, renamed=_('Maximum teams'), caption=_('Leave empty for no limit. After that, new teams go onto the waitlist.'), placeholder=_('no limit'), locked=('max_teams' in locked_names), **numeric) }}
             </div>
             {%- if is_edit and wizard.get('registrations') is not none and tournament.contestant_type.name|default('') == 'TEAM' %}
             {%- set registered = wizard.registrations.split(' / ')[0]|int %}
             {{ wiz_overmax(form.max_teams, registered, _('The maximum is below the number of registered teams: %(count)s. Nobody is removed.', count=registered)) }}
             {%- endif %}
           </fieldset>
+
+          {#- Outside the solo and team scopes: a disabled box reads as off. -#}
+          <fieldset class="lt-wiz-scope" data-wiz-waitlist-orga="{{ _('by an orga') }}">
+            <legend>{{ _('Waitlist') }}</legend>
+            <input type="hidden" name="has_signup_switches" value="y">
+            {{ wiz_check(form.waitlist_enabled, caption=_('Off: once the tournament is full, no further sign-up is possible.')) }}
+            {{ wiz_check(form.waitlist_auto_promote, caption=_('On: incomplete teams are skipped. Off: a free place stays reserved for the waitlist until an orga moves someone up.')) }}
+          </fieldset>
+
+          <div data-wiz-scope="team-players">
+            <div class="lt-wiz-capline{% if capacity is not none %} notification color-info{% endif %}" data-wiz-capacity>
+              {%- if capacity is not none %}{{ _('Without max. teams and max. players per team there is no limit (party: %(seats)s seats).', seats=capacity) }}{% endif -%}
+            </div>
+          </div>
+          <div data-wiz-scope="solo">
+            <div class="lt-wiz-capline{% if capacity is not none %} notification color-info{% endif %}" data-wiz-capacity>
+              {%- if capacity is not none %}{{ _('No limit: up to %(seats)s party seats.', seats=capacity) }}{% endif -%}
+            </div>
+          </div>
 
           {#- Outside the solo and team scopes: the cost applies to both, and
               a scope the script hides would also disable the input. -#}
@@ -476,7 +486,7 @@
             <div class="lt-wiz-row lt-wiz-row--keep">
               {{ wiz_field(form.coin_cost, optional=True, placeholder='0', **numeric) }}
               {%- if wizard.get('coin_budget') is not none %}
-              <div class="lt-wiz-line"><span>{{ _('Standard budget') }}</span><b>{{ _('%(n)s Coins', n=wizard.coin_budget) }}</b></div>
+              <div class="lt-wiz-line"><span>{{ _('Standard budget') }}</span><b>{{ ngettext('%(num)s Coin', '%(num)s Coins', wizard.coin_budget) }}</b></div>
               {%- endif %}
             </div>
             <div class="form-caption">{{ _('0 means free. Changing it later affects new sign-ups only.') }}</div>
@@ -598,7 +608,8 @@
           <h3 data-wiz-scope="playoff-toggle">{{ _('Playoffs') }}</h3>
 
           <div data-wiz-scope="playoff-none" hidden>
-            <div class="lt-wiz-fixed" data-wiz-fixed>
+            <p class="lt-wiz-intro" data-wiz-no-mode hidden>{{ _('Choose a tournament mode in step 2 first.') }}</p>
+            <div class="lt-wiz-fixed" data-wiz-fixed data-wiz-playoff-note>
               {%- set skipped_text = _('Playoffs exist only for 1v1 with "Everyone plays everyone" and for Highscore. Other formats have one phase and behave as before.') %}
               <span data-wiz-playoff-skip data-wiz-default="{{ skipped_text|forceescape }}">{{ skipped_text }}</span>
             </div>
@@ -758,7 +769,7 @@
             </ul>
           </div>
           {%- endif %}
-          <div data-wiz-review>
+          <div data-wiz-rating-note="{{ _('Rule text only. You set the order by hand in the seeding.') }}" data-wiz-review>
             {%- if is_edit or template_mode %}
             <div class="notification color-info">{{ _('Changes are saved only when you press Save changes.') if is_edit else _('The template can then be used for new tournaments.') }}</div>
             {%- endif %}
@@ -792,7 +803,7 @@
       {% endif %}
       {# /Provenance banner #}
 
-      <section class="box lt-wiz-summary" aria-label="{{ _('Tournament overview') }}" data-wiz-summary{% if is_edit and tournament.tournament_status %} data-wiz-status="{{ tournament.tournament_status.name }}"{% endif %}{% if is_edit and wizard.get('registrations') is not none %} data-wiz-registrations="{{ wizard.registrations }}"{% endif %} hidden></section>
+      <section class="box lt-wiz-summary" aria-label="{{ _('Tournament overview') }}" data-wiz-summary data-wiz-average="{{ _('%(min)s to %(max)s, %(avg)s on average', min='{min}', max='{max}', avg='{avg}') }}"{% if is_edit and tournament.tournament_status %} data-wiz-status="{{ tournament.tournament_status.name }}"{% endif %}{% if is_edit and wizard.get('registrations') is not none %} data-wiz-registrations="{{ wizard.registrations }}"{% endif %} hidden></section>
 
       <div class="box" data-wiz-aside-nojs>
         <div class="data-label">{{ _('Party') }}</div>

@@ -10,6 +10,14 @@
   {%- endif %}
 {%- endmacro %}
 
+{%- set gv_rosters = lineup_rosters|default({}) %}
+{%- macro roster_rows(rows) %}
+  <ul>
+  {%- for name, seat, is_captain in rows %}
+  <li><span>{{ name }}{% if is_captain %} · {{ _('Captain') }}{% endif %}</span><b>{{ seat or '–' }}</b></li>
+  {%- endfor %}
+  </ul>
+{%- endmacro %}
 {%- macro seat_rows(rows) %}
   {%- for name, seat in rows %}
   <li><span>{{ name or '?' }}</span><b>{{ seat or '–' }}</b></li>
@@ -29,8 +37,21 @@
   {%- for c in gv_entrants %}
   <div class="gv-lineup">
     <h2 class="title">{{ entrant_name(c) }}</h2>
+    {%- set gv_roster = gv_rosters.get(c.id) %}
+    {%- if gv_roster %}
+    <p class="gv-muted">
+      {%- if gv_roster.size %}{{ _('Active %(count)s/%(total)s', count=gv_roster.active|length, total=gv_roster.size) }}
+      {%- else %}{{ _('Active %(count)s', count=gv_roster.active|length) }}
+      {%- endif %}</p>
+    {{- roster_rows(gv_roster.active) }}
+    {%- if gv_roster.substitutes %}
+    <p class="gv-muted">{{ _('Substitutes %(count)s', count=gv_roster.substitutes|length) }}</p>
+    {{- roster_rows(gv_roster.substitutes) }}
+    {%- endif %}
+    {%- else %}
     <ul>{{ seat_rows(gv_lineups.get(c.id, [])) }}
     </ul>
+    {%- endif %}
   </div>
   {%- endfor %}
 </section>

@@ -91,7 +91,10 @@ def test_a_completed_round_robin_can_be_reopened(party, ticketed, admin):
         tournament.id, TournamentStatus.ONGOING, admin.id
     ).is_ok()
     assert tournament_service.change_status(
-        tournament.id, TournamentStatus.COMPLETED, admin.id
+        tournament.id,
+        TournamentStatus.COMPLETED,
+        admin.id,
+        ack_open_matches=True,
     ).is_ok()
     assert (
         tournament_service.get_tournament(tournament.id).tournament_status
@@ -132,7 +135,10 @@ def test_reopening_clears_the_recorded_winner(party, ticketed, admin):
     ).is_ok()
     tournament_repository.commit_session()
     assert tournament_service.change_status(
-        tournament.id, TournamentStatus.COMPLETED, admin.id
+        tournament.id,
+        TournamentStatus.COMPLETED,
+        admin.id,
+        ack_open_matches=True,
     ).is_ok()
     assert (
         tournament_service.get_tournament(tournament.id).winner_participant_id
@@ -163,7 +169,7 @@ def test_reopening_is_logged_with_its_initiator(party, ticketed, admin):
     ).is_ok()
     for status in (TournamentStatus.ONGOING, TournamentStatus.COMPLETED):
         assert tournament_service.change_status(
-            tournament.id, status, admin.id
+            tournament.id, status, admin.id, ack_open_matches=True
         ).is_ok()
 
     assert tournament_service.change_status(
@@ -196,7 +202,7 @@ def test_completed_is_still_not_cancellable(party, ticketed, admin):
     ).is_ok()
     for status in (TournamentStatus.ONGOING, TournamentStatus.COMPLETED):
         assert tournament_service.change_status(
-            tournament.id, status, admin.id
+            tournament.id, status, admin.id, ack_open_matches=True
         ).is_ok()
 
     result = tournament_service.change_status(
@@ -234,7 +240,7 @@ def test_reopening_skips_the_pre_start_bracket_validation(
     ).is_ok()
     for status in (TournamentStatus.ONGOING, TournamentStatus.COMPLETED):
         assert tournament_service.change_status(
-            tournament.id, status, admin.id
+            tournament.id, status, admin.id, ack_open_matches=True
         ).is_ok()
 
     calls = []

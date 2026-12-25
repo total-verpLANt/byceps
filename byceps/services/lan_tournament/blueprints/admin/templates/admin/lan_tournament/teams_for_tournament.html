@@ -1,25 +1,14 @@
 {% extends 'layout/admin/lan_tournament.html' %}
 {% from 'admin/lan_tournament/_subnav.html' import render_admin_subnav %}
 {% from 'macros/admin.html' import render_extra_in_heading %}
-{% from 'macros/icons.html' import render_icon %}
+{% from 'admin/lan_tournament/_icons.html' import lt_icon %}
 {% set current_page_party = party %}
 {% set current_tab = 'tournaments' %}
 {% set page_title = [_('LAN'), party.title, _('Tournaments'), tournament.name, _('Teams')] %}
 
 {% block head %}
 {{ super() }}
-  <style>
-    .team-list .column-name {
-      width: 30%;
-    }
-    .column-tag {
-      width: 10%;
-    }
-    .column-members {
-      width: 10%;
-      text-align: center;
-    }
-  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_admin_list.css') }}">
 {%- endblock %}
 
 {% block body %}
@@ -31,66 +20,109 @@
     </ol>
   </nav>
 
-  <h1 class="title">{{ _('Teams') }}</h1>
+<div class="lt-admin-list">
+
+  <div class="row row--space-between block lt-admin-list__head">
+    <div>
+      <h1 class="title">{{ _('Teams') }} {{ render_extra_in_heading(teams|length) }}</h1>
+    </div>
+    <div class="button-row is-right-aligned lt-admin-list__actions">
+      <a class="button color-primary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ lt_icon('plus') }} <span>{{ _('Create team') }}</span></a>
+    </div>
+  </div>
 
   {{ render_admin_subnav(tournament, 'teams') }}
 
-  <div class="button-row is-right-aligned block">
-    <a href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}" class="button">{{ render_icon('add') }} <span>{{ _('Create team') }}</span></a>
-  </div>
-
+  <div class="lt-admin-list__list lt-admin-people">
   {%- if teams %}
-  <div class="lt-table-scroll">
-    <table class="itemlist is-vcentered is-wide team-list">
-      <thead>
-        <tr>
-          <th class="column-name">{{ _('Name') }}</th>
-          <th class="column-tag">{{ _('Tag') }}</th>
-          <th class="column-members">{{ _('Members') }}</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- for team in teams %}
-        <tr>
-          <td class="column-name"><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></td>
-          <td class="column-tag">
-            {%- if team.tag %}
-              <span class="dimmed">[{{ team.tag }}]</span>
-            {%- endif %}
-          </td>
-          <td class="column-members">
-            {{ member_counts.get(team.id, 0) }}
-          </td>
-          <td class="bared">
-            <div class="button-row is-compact is-right-aligned">
-              <a href="{{ url_for('.update_team_form', team_id=team.id) }}" class="button is-compact" title="{{ _('Edit') }}">{{ render_icon('edit') }}</a>
-              <form action="{{ url_for('.delete_team', team_id=team.id) }}" method="post" id="delete-team-{{ team.id }}" style="display: inline;">
-                <button type="submit" class="button is-compact" title="{{ _('Delete') }}" onclick="return confirm('{{ _('Delete team?') }}');">{{ render_icon('delete') }}</button>
+    <div class="lt-admin-list__bar" data-list-needs-js hidden>
+      <div class="lt-admin-list__searchbox">
+        {{ lt_icon('search') }}
+        <input type="search" class="form-control" data-list-people-search placeholder="{{ _('Search teams …') }}" aria-label="{{ _('Search teams …') }}">
+      </div>
+    </div>
+    <div class="lt-table-scroll">
+      <table class="lt-admin-list__table lt-admin-table">
+        <thead>
+          <tr>
+            <th>{{ _('Team') }}</th>
+            <th class="is-date">{{ _('Captain') }}</th>
+            <th>{{ _('Players') }}</th>
+            <th class="is-status">{{ _('Status') }}</th>
+            <th><span class="lt-admin-list__sr">{{ _('Actions') }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for team in teams %}
+          {%- set _captain_name = captain_names.get(team.captain_user_id) or team.captain_user_id|string %}
+          {%- set _search = team.name ~ ' ' ~ (team.tag or '') ~ ' ' ~ _captain_name %}
+          {%- set _size = tournament.max_players_in_team %}
+          {%- set _count = member_counts.get(team.id, 0) %}
+          {%- set _position = waitlist_positions.get(team.id) %}
+          {%- if _position %}
+          {%- set _status = _('Waitlist #%(position)s', position=_position) %}
+          {%- set _status_class = 'lt-admin-list__status--paused' %}
+          {%- else %}
+          {%- set _status = _('Taking part') %}
+          {%- set _status_class = 'lt-admin-list__status--registration_open' %}
+          {%- endif %}
+          <tr data-list-person="{{ _search }}">
+            <td>
+              <a href="{{ url_for('.view_team', team_id=team.id) }}"><b>{{ team.name }}</b></a>
+              {%- if team.tag %}
+              <small>{{ team.tag }}</small>
+              {%- endif %}
+              <span class="tag {{ _status_class }} is-phone">{{ _status }}</span>
+            </td>
+            <td class="is-date">{{ _captain_name }}</td>
+            <td class="is-num">
+              {%- if _size %}
+              <b>{{ [_count, _size]|min }}</b> / {{ _size }}
+              <progress class="lt-admin-list__progress" max="{{ _size }}" value="{{ [_count, _size]|min }}"></progress>
+              {%- else %}
+              <b>{{ _count }}</b>
+              {%- endif %}
+            </td>
+            <td class="is-status"><span class="tag {{ _status_class }}">{{ _status }}</span></td>
+            <td class="is-action">
+              <a href="{{ url_for('.update_team_form', team_id=team.id) }}" class="button" title="{{ _('Edit') }}" aria-label="{{ _('Edit') }}: {{ team.name }}">{{ lt_icon('pencil') }}</a>
+              <form action="{{ url_for('.delete_team', team_id=team.id) }}" method="post" id="delete-team-{{ team.id }}">
+                <button type="submit" class="lt-admin-wait__link" aria-label="{{ _('Delete') }}: {{ team.name }}" onclick="return confirm('{{ _('Delete team?') }}');">{{ _('Delete') }}</button>
               </form>
-            </div>
-          </td>
-        </tr>
-        {#- The box joins the delete form by its id; its row opens after a refusal. #}
-        {%- if coin_stake|default(none) is not none and coin_stake.get('delete:' ~ team.id) is not none %}
-        {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
-        <tr>
-          <td colspan="4" class="bared">
-            <details{% if coin_team_id|default(none) == team.id|string %} open{% endif %}>
-              <summary>{{ _('Coins: confirm if deleting %(name)s overbooks a participant', name=team.name) }}</summary>
-              {{ ack_coin_overbook(coin_stake, 'delete:' ~ team.id, coin_ack_form if coin_team_id|default(none) == team.id|string else none, 'coin-ack-delete-' ~ loop.index, 'delete-team-' ~ team.id) }}
-            </details>
-          </td>
-        </tr>
-        {%- endif %}
-        {%- endfor %}
-      </tbody>
-    </table>
-  </div>
+            </td>
+          </tr>
+          {#- The box joins the delete form by its id; its row opens after a refusal. #}
+          {%- if coin_stake|default(none) is not none and coin_stake.get('delete:' ~ team.id) is not none %}
+          {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+          <tr data-list-person="{{ _search }}" data-list-person-extra>
+            <td colspan="5">
+              <details{% if coin_team_id|default(none) == team.id|string %} open{% endif %}>
+                <summary>{{ _('Coins: confirm if deleting %(name)s overbooks a participant', name=team.name) }}</summary>
+                {{ ack_coin_overbook(coin_stake, 'delete:' ~ team.id, coin_ack_form if coin_team_id|default(none) == team.id|string else none, 'coin-ack-delete-' ~ loop.index, 'delete-team-' ~ team.id) }}
+              </details>
+            </td>
+          </tr>
+          {%- endif %}
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    {#- With a waitlist the foot states both numbers, also while searching. #}
+    {%- if waitlist_positions %}
+    {%- set _taking = teams|length - waitlist_positions|length %}
+    {%- set _foot = ngettext('%(num)s team taking part, %(waiting)s on the waitlist', '%(num)s teams taking part, %(waiting)s on the waitlist', _taking, waiting=waitlist_positions|length) %}
+    <p class="lt-admin-list__foot" role="status" data-list-people-foot data-template="{{ _foot }}">{{ _foot }}</p>
+    {%- else %}
+    <p class="lt-admin-list__foot" role="status" data-list-people-foot data-template="{{ _('%(shown)s of %(total)s teams', shown='{shown}', total='{total}') }}">{{ _('%(shown)s of %(total)s teams', shown=teams|length, total=teams|length) }}</p>
+    {%- endif %}
   {%- else %}
-  <div class="box">
-    <div class="dimmed">{{ _('No teams have been created yet.') }}</div>
-  </div>
+    <p class="no-data-message dimmed">{{ _('No teams have been created yet.') }}</p>
   {%- endif %}
+  </div>
 
+</div>
+{%- endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='behavior/lan_tournament_admin_list.js') }}" defer></script>
 {%- endblock %}

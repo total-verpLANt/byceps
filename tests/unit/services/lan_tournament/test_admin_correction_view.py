@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 from types import MappingProxyType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -92,6 +93,7 @@ def app():
     a.config['TESTING'] = True
     a.config['LOCALE'] = 'en'
     a.config['WTF_CSRF_ENABLED'] = False
+    a.config['SECRET_KEY'] = 'test'
     # The view labels the match through `gettext`, which needs Babel.
     Babel(a)
     return a
@@ -998,7 +1000,7 @@ def test_delete_match_comment_rejects_a_malformed_comment_id_with_404():
         mock_match_svc.delete_comment.assert_not_called()
 
 
-def test_delete_match_comment_passes_real_uuids_to_the_service():
+def test_delete_match_comment_passes_real_uuids_to_the_service(app):
     from uuid import UUID
 
     from byceps.services.lan_tournament.blueprints.admin import views
@@ -1017,7 +1019,8 @@ def test_delete_match_comment_passes_real_uuids_to_the_service():
         mock_get_match.return_value = _make_match()
         mock_match_svc.delete_comment.return_value = Ok(None)
 
-        raw_fn(MATCH_ID_STR, str(comment_id))
+        with app.test_request_context('/', method='POST'):
+            raw_fn(MATCH_ID_STR, str(comment_id))
 
     passed_comment_id, passed_match_id = (
         mock_match_svc.delete_comment.call_args.args
@@ -1592,11 +1595,11 @@ def test_view_match_maps_sides_from_the_pairing_not_row_order(app):
     }
 
 
-def _render_heading(match, translate=lambda message: message):
+def _render_heading(match, translate=lambda message: message, **context):
     """Render the page heading of the shipped template with the real macro."""
     source = VIEW_MATCH_TEMPLATE.read_text(encoding='utf-8')
-    start = source.index("<h1 class='title'>")
-    end = source.index('</h1>', start) + len('</h1>')
+    start = source.index('  {%- macro contestant_name(')
+    end = source.index('</p>', source.index("<p class='lt-match__position'>"))
     env = Environment(
         loader=FileSystemLoader(MACROS),
         undefined=StrictUndefined,
@@ -1606,8 +1609,29 @@ def _render_heading(match, translate=lambda message: message):
     env.filters['timeformat'] = lambda value, *args: value
     return env.from_string(
         "{% from 'macros/lan_tournament.html' import render_match_ref %}"
-        + source[start:end]
-    ).render(_=translate, match=match)
+        + source[start : end + len('</p>')]
+    ).render(_=translate, match=match, **context)
+
+
+def _heading_context(*, is_ffa=False):
+    return {
+        'tournament': SimpleNamespace(name='Teamcheck'),
+        'match_label': 'Grand final, match 1',
+        'is_ffa': is_ffa,
+        'contestants': [
+            SimpleNamespace(team_id='n', participant_id=None),
+            SimpleNamespace(team_id='s', participant_id=None),
+        ],
+        'teams_by_id': {
+            'n': SimpleNamespace(name='Nord'),
+            's': SimpleNamespace(name='Sued'),
+        },
+        'participants_by_id': {},
+    }
+
+
+def _text(html):
+    return ' '.join(re.sub(r'<[^>]+>', ' ', html).split())
 
 
 # fmt: off
@@ -1616,14 +1640,32 @@ def _render_heading(match, translate=lambda message: message):
     (Bracket.WINNERS, 1, 0, 'WB R2 M1'),
 ])
 # fmt: on
-def test_admin_match_heading_is_prefixed_with_the_word_match(
+def test_admin_match_header_names_tournament_stage_and_contestants(
     bracket, round_, order, ref
 ):
     match = SimpleNamespace(bracket=bracket, round=round_, match_order=order)
 
-    assert _render_heading(match) == f"<h1 class='title'>Match {ref}</h1>"
-    german = _render_heading(match, {'Match': 'Partie'}.get)
-    assert german == f"<h1 class='title'>Partie {ref}</h1>"
+    text = _text(_render_heading(match, **_heading_context()))
+
+    assert text == (
+        f'Teamcheck · Grand final, match 1 · Nord vs. Sued Match {ref}'
+    )
+    german = _text(
+        _render_heading(
+            match,
+            lambda m: {'Match': 'Partie', 'vs.': 'gegen'}[m],
+            **_heading_context(),
+        )
+    )
+    assert german.endswith(f'Nord gegen Sued Partie {ref}')
+
+
+def test_admin_match_header_of_a_lobby_names_no_contestants():
+    match = SimpleNamespace(bracket=None, round=0, match_order=0)
+
+    text = _text(_render_heading(match, **_heading_context(is_ffa=True)))
+
+    assert text == 'Teamcheck · Grand final, match 1 Match R1 M1'
 
 
 def test_the_match_heading_msgid_has_a_german_translation():

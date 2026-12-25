@@ -362,6 +362,7 @@ def test_edit_form_posts_to_update_and_has_only_the_image_hidden_field(
         'image_id',
         'settings_fingerprint',
         'has_details',
+        'has_signup_switches',
         'has_bracket_reset',
     ]
     assert 'action="/create"' not in out

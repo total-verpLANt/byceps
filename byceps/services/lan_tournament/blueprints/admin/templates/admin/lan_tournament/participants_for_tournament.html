@@ -5,47 +5,24 @@
 {% from 'macros/admin.html' import render_extra_in_heading %}
 {% from 'macros/icons.html' import render_icon %}
 {% from 'macros/lan_tournament.html' import render_hover_name, hover_card_styles %}
+{% from 'admin/lan_tournament/_icons.html' import lt_icon %}
 {% set page_title = [_('LAN'), party.title, _('Tournaments'), tournament.name, _('Participants')] %}
 
 {% block head %}
 {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_admin_list.css') }}">
   {{ hover_card_styles() }}
   <style>
-    .participant-list .column-user {
-      width: 30%;
+    .lt-admin-wait__info {
+      background: var(--lt-list-note);
+      border-radius: var(--lt-list-radius);
+      color: var(--lt-list-note-ink);
+      font-size: 0.8125rem;
+      margin: 0;
+      padding: 12px 14px;
     }
-    .column-substitute {
-      width: 10%;
-      text-align: center;
-    }
-    .column-team {
-      width: 20%;
-    }
-    .column-joined {
-      width: 20%;
-    }
-    .column-ticket {
-      width: 10%;
-      text-align: center;
-    }
-    .waitlist-list .column-rank {
-      width: 8%;
-      text-align: center;
-    }
-    .waitlist-list .column-prioritized {
-      width: 12%;
-    }
-    .waitlist-list .column-actions {
-      width: 30%;
-    }
-    .waitlist-list textarea {
-      margin-bottom: 0.25rem;
-    }
-    @media (max-width: 60rem) {
-      .waitlist-list textarea {
-        min-width: 13rem;
-      }
-    }
+    .lt-admin-wait__actions .lt-admin-wait__promote { grid-column: 1 / -1; }
+    .lt-admin-wait > .lt-admin-wait__note { margin-top: 14px; }
   </style>
 {%- endblock %}
 
@@ -58,187 +35,213 @@
     </ol>
   </nav>
 
-  <h1 class="title">{{ _('Participants') }} {{ render_extra_in_heading(participants|length) }}</h1>
+<div class="lt-admin-list">
+
+  <div class="row row--space-between block lt-admin-list__head">
+    <div>
+      <h1 class="title">{{ _('Participants') }} {{ render_extra_in_heading(participants|length) }}</h1>
+    </div>
+    <div class="button-row is-right-aligned lt-admin-list__actions">
+      {%- if participants and participants_without_tickets %}
+      <form action="{{ url_for('.remove_participants_without_tickets', tournament_id=tournament.id) }}" method="post" id="remove-without-tickets">
+        {%- if is_team_tournament %}
+        <button type="submit" class="button is-warning" onclick="return confirm('{{ _('Remove %(count)s ticketless participants and transfer captain roles?', count=participants_without_tickets|length) }}');">
+          {{ render_icon('delete') }} {{ _('Remove Ticketless Participants') }} ({{ participants_without_tickets|length }})
+        </button>
+        {%- else %}
+        <button type="submit" class="button is-danger" onclick="return confirm('{{ _('Remove %(count)s participants without tickets?', count=participants_without_tickets|length) }}');">
+          {{ render_icon('delete') }} {{ _('Remove All Without Tickets') }} ({{ participants_without_tickets|length }})
+        </button>
+        {%- endif %}
+      </form>
+      {%- endif %}
+      {%- if tournament.tournament_status and tournament.tournament_status.name in ('REGISTRATION_OPEN', 'REGISTRATION_CLOSED') %}
+      <a class="button color-primary" href="{{ url_for('.add_participant_form', tournament_id=tournament.id) }}">{{ lt_icon('plus') }} <span>{{ _('Add participant') }}</span></a>
+      {%- endif %}
+    </div>
+  </div>
 
   {{ render_admin_subnav(tournament, 'participants') }}
 
-  {%- if tournament.tournament_status and tournament.tournament_status.name in ('REGISTRATION_OPEN', 'REGISTRATION_CLOSED') %}
-  <div class="button-row">
-    <a class="button" href="{{ url_for('.add_participant_form', tournament_id=tournament.id) }}">{{ render_icon('add') }} {{ _('Add participant') }}</a>
-  </div>
-  {%- endif %}
-
-  {%- if participants %}
-  {%- if participants_without_tickets %}
-  <div class="button-row">
-    <form action="{{ url_for('.remove_participants_without_tickets', tournament_id=tournament.id) }}" method="post" id="remove-without-tickets" style="display: inline;">
-      {%- if is_team_tournament %}
-      <button type="submit" class="button is-warning" onclick="return confirm('{{ _('Remove %(count)s ticketless participants and transfer captain roles?', count=participants_without_tickets|length) }}');">
-        {{ render_icon('delete') }} {{ _('Remove Ticketless Participants') }} ({{ participants_without_tickets|length }})
-      </button>
-      {%- else %}
-      <button type="submit" class="button is-danger" onclick="return confirm('{{ _('Remove %(count)s participants without tickets?', count=participants_without_tickets|length) }}');">
-        {{ render_icon('delete') }} {{ _('Remove All Without Tickets') }} ({{ participants_without_tickets|length }})
-      </button>
-      {%- endif %}
-    </form>
-  </div>
   {#- The box joins the purge form by its id; it renders after a refusal only. #}
+  {%- if participants and participants_without_tickets %}
   {%- if coin_purge|default(false) and coin_stake|default(none) is not none and coin_stake.get('purge') is not none %}
   {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
   {{ ack_coin_overbook(coin_stake, 'purge', coin_ack_form|default(none), 'coin-ack-purge', 'remove-without-tickets') }}
   {%- endif %}
   {%- endif %}
-  <div class="lt-table-scroll">
-    <table class="itemlist is-vcentered is-wide participant-list">
-      <thead>
-        <tr>
-          <th class="column-user">{{ _('User') }}</th>
-          <th class="column-substitute">{{ _('Substitute') }}</th>
-          <th class="column-team">{{ _('Team') }}</th>
-          <th class="column-joined">{{ _('Joined') }}</th>
-          <th class="column-ticket">{{ _('Ticket') }}</th>
-          {%- if has_checkin|default(false) %}
-          <th class="column-check-in">{{ _('Check-in') }}</th>
-          {%- endif %}
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- for participant in participants %}
-        <tr>
-          <td class="column-user">
-            {%- set _user = users_by_id.get(participant.user_id) -%}
-            {%- if _user -%}
-              {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, link_profiles=False, seats_by_user_id=seats_by_user_id) }}
-            {%- else -%}
-              {{ participant.user_id|string }}
-            {%- endif -%}
-            {%- if coins_enabled|default(false) and participant.coin_overbooked_at %}
-            <span class="tag is-danger"{% if participant.coin_overbook_reason %} title="{{ participant.coin_overbook_reason }}"{% endif %}>{{ render_icon('warning') }} {{ _('Coin overbooking') }}</span>
-            {%- endif %}
-          </td>
-          <td class="column-substitute">
-            {%- if participant.substitute_player %}
-              {{ render_icon('enabled') }}
-            {%- else %}
-              <span class="dimmed">{{ render_icon('disabled') }}</span>
-            {%- endif %}
-          </td>
-          <td class="column-team">
-            {%- if participant.team_id %}
-              {%- set _team = teams_by_id.get(participant.team_id) -%}
-              {%- if _team -%}
-                {{ render_hover_name(_team.name, team_id=_team.id, link_profiles=False, team_members_by_team_id=team_members_by_team_id) }}
-              {%- else -%}
-                {{ participant.team_id|string }}
-              {%- endif -%}
-            {%- else %}
-              <span class="dimmed">-</span>
-            {%- endif %}
-          </td>
-          <td class="column-joined">{{ participant.created_at|dateformat }}</td>
-          <td class="column-ticket">
-            {%- if participant.user_id in users_with_tickets %}
-              <span class="tag is-success">{{ render_icon('success') }} {{ _('Valid') }}</span>
-            {%- else %}
-              <span class="tag is-danger">{{ render_icon('warning') }} {{ _('No ticket') }}</span>
-            {%- endif %}
-          </td>
-          {%- if has_checkin|default(false) %}
-          <td class="column-check-in">
-            {%- if participant.checked_in_at %}
-            <div>{{ participant.checked_in_at|dateformat }}, {{ participant.checked_in_at|timeformat('short') }}</div>
-            {%- else %}
-            <div class="dimmed">{{ _('Not checked in') }}</div>
-            {%- endif %}
-            {%- if may_check_in|default(false) %}
-            {%- set _user = users_by_id.get(participant.user_id) %}
-            {%- set _name = _user.screen_name if _user else participant.user_id|string %}
-            <form action="{{ url_for('.check_in', tournament_id=tournament.id) }}" method="post">
-              <input type="hidden" name="participant_id" value="{{ participant.id }}">
-              <input type="hidden" name="checked_in" value="{{ '0' if participant.checked_in_at else '1' }}">
-              <button type="submit" class="button is-compact" aria-label="{{ _('Undo check-in of %(name)s', name=_name) if participant.checked_in_at else _('Check in %(name)s', name=_name) }}">{{ _('Undo check-in') if participant.checked_in_at else _('Check in') }}</button>
-            </form>
-            {%- endif %}
-          </td>
-          {%- endif %}
-          <td class="bared">
-            <div class="button-row is-compact is-right-aligned">
-              <form action="{{ url_for('.remove_participant', tournament_id=tournament.id, participant_id=participant.id) }}" method="post" id="remove-participant-{{ participant.id }}" style="display: inline;">
-                <button type="submit" class="button is-compact" title="{{ _('Remove') }}" onclick="return confirm('{{ _('Remove participant?') }}');">{{ render_icon('delete') }}</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {#- The box joins the remove form by its id; it renders after a refusal only. #}
-        {%- if coin_participant_id|default(none) == participant.id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ participant.id) is not none %}
-        {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
-        <tr>
-          <td colspan="{{ 7 if has_checkin|default(false) else 6 }}" class="bared">
-            {{ ack_coin_overbook(coin_stake, 'remove:' ~ participant.id, coin_ack_form|default(none), 'coin-ack-remove-participant', 'remove-participant-' ~ participant.id) }}
-          </td>
-        </tr>
-        {%- endif %}
-        {%- endfor %}
-      </tbody>
-    </table>
-  </div>
-  {%- else %}
-  <div class="box">
-    <div class="dimmed">{{ _('No participants have joined yet.') }}</div>
-  </div>
-  {%- endif %}
 
-  {%- if waitlist_entries %}
-  <h2>{{ _('Waitlist') }} {{ render_extra_in_heading(waitlist_entries|length) }}</h2>
-  <div class="lt-table-scroll">
-    <table class="itemlist is-vcentered is-wide waitlist-list">
-      <thead>
-        <tr>
-          <th class="column-rank">{{ _('Rank') }}</th>
-          <th class="column-user">{{ _('User') }}</th>
-          <th class="column-joined">{{ _('Joined') }}</th>
-          <th class="column-prioritized"></th>
-          <th class="column-actions"></th>
-        </tr>
-      </thead>
-      <tbody>
+  <div class="{% if waitlist_entries %}lt-admin-list__layout {% endif %}lt-admin-people">
+    <section class="lt-admin-list__list block">
+    {%- if participants %}
+      <div class="lt-admin-list__bar" data-list-needs-js hidden>
+        <div class="lt-admin-list__searchbox">
+          {{ lt_icon('search') }}
+          <input type="search" class="form-control" data-list-people-search placeholder="{{ _('Search participants …') }}" aria-label="{{ _('Search participants …') }}">
+        </div>
+      </div>
+      <div class="lt-table-scroll">
+        <table class="lt-admin-list__table lt-admin-table">
+          <thead>
+            <tr>
+              <th>{{ _('Player') }}</th>
+              <th class="is-date">{{ _('Signed up') }}</th>
+              <th>{{ _('Ticket') }}</th>
+              {%- if has_checkin|default(false) %}
+              <th>{{ _('Check-in') }}</th>
+              {%- endif %}
+              <th><span class="lt-admin-list__sr">{{ _('Actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {%- for participant in participants %}
+            {%- set _user = users_by_id.get(participant.user_id) %}
+            {%- set _name = _user.screen_name if _user and _user.screen_name else participant.user_id|string %}
+            {%- set _team = teams_by_id.get(participant.team_id) if participant.team_id else none %}
+            {%- set _search = _name ~ ' ' ~ (_team.name if _team else '') %}
+            <tr data-list-person="{{ _search }}">
+              <td class="column-user">
+                <b>
+                {%- if _user -%}
+                  {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, link_profiles=False, seats_by_user_id=seats_by_user_id) }}
+                {%- else -%}
+                  {{ participant.user_id|string }}
+                {%- endif -%}
+                </b>
+                {%- if participant.team_id %}
+                <small class="column-team">
+                  {%- if _team -%}
+                    {{ render_hover_name(_team.name, team_id=_team.id, link_profiles=False, team_members_by_team_id=team_members_by_team_id) }}
+                  {%- else -%}
+                    {{ participant.team_id|string }}
+                  {%- endif -%}
+                </small>
+                {%- elif is_team_tournament %}
+                <small class="column-team">{{ _('Without team') }}</small>
+                {%- endif %}
+                {%- if coins_enabled|default(false) and participant.coin_overbooked_at %}
+                <span class="tag is-danger lt-admin-list__status--registration_closed"{% if participant.coin_overbook_reason %} title="{{ participant.coin_overbook_reason }}"{% endif %}>{{ _('Coin overbooking') }}</span>
+                {%- endif %}
+              </td>
+              <td class="is-date column-joined">{{ participant.created_at|dateformat }}</td>
+              <td class="column-ticket">
+                {%- if participant.user_id in users_with_tickets %}
+                <span class="tag is-success lt-admin-list__status--registration_open">{{ _('Valid') }}</span>
+                {%- else %}
+                <span class="tag is-danger lt-admin-list__status--registration_closed">{{ _('No ticket') }}</span>
+                {%- endif %}
+              </td>
+              {%- if has_checkin|default(false) %}
+              <td class="column-check-in">
+                {%- if participant.checked_in_at %}
+                <div>{{ participant.checked_in_at|dateformat }}, {{ participant.checked_in_at|timeformat('short') }}</div>
+                {%- else %}
+                <div class="dimmed">{{ _('Not checked in') }}</div>
+                {%- endif %}
+                {%- if may_check_in|default(false) and participant.team_id not in waiting_team_ids %}
+                <form action="{{ url_for('.check_in', tournament_id=tournament.id) }}" method="post">
+                  <input type="hidden" name="participant_id" value="{{ participant.id }}">
+                  <input type="hidden" name="checked_in" value="{{ '0' if participant.checked_in_at else '1' }}">
+                  <button type="submit" class="button is-compact" aria-label="{{ _('Undo check-in of %(name)s', name=_name) if participant.checked_in_at else _('Check in %(name)s', name=_name) }}">{{ _('Undo check-in') if participant.checked_in_at else _('Check in') }}</button>
+                </form>
+                {%- endif %}
+              </td>
+              {%- endif %}
+              <td class="is-action">
+                <form action="{{ url_for('.remove_participant', tournament_id=tournament.id, participant_id=participant.id) }}" method="post" id="remove-participant-{{ participant.id }}">
+                  <button type="submit" class="lt-admin-wait__link" aria-label="{{ _('Remove') }}: {{ _name }}" onclick="return confirm('{{ _('Remove participant?') }}');">{{ _('Remove') }}</button>
+                </form>
+              </td>
+            </tr>
+            {#- The box joins the remove form by its id; it renders after a refusal only. #}
+            {%- if coin_participant_id|default(none) == participant.id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ participant.id) is not none %}
+            {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+            <tr data-list-person="{{ _search }}" data-list-person-extra>
+              <td colspan="{{ 5 if has_checkin|default(false) else 4 }}">
+                {{ ack_coin_overbook(coin_stake, 'remove:' ~ participant.id, coin_ack_form|default(none), 'coin-ack-remove-participant', 'remove-participant-' ~ participant.id) }}
+              </td>
+            </tr>
+            {%- endif %}
+            {%- endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="lt-admin-list__foot" role="status" data-list-people-foot data-template="{{ _('%(shown)s of %(total)s participants', shown='{shown}', total='{total}') }}">{{ _('%(shown)s of %(total)s participants', shown=participants|length, total=participants|length) }}</p>
+    {%- else %}
+      <p class="no-data-message dimmed">{{ _('No participants have joined yet.') }}</p>
+    {%- endif %}
+    </section>
+
+    {%- if waitlist_entries %}
+    <aside class="lt-admin-list__pane lt-admin-wait block">
+      <h2>{{ _('Waitlist') }} {{ render_extra_in_heading(waitlist_entries|length) }}</h2>
+      <div class="lt-admin-list__line">
+        <span>{{ _('Occupied places') }}</span>
+        <b>
+        {%- if is_team_tournament -%}
+          {{ _('%(count)s / %(max)s teams', count=places_taken, max=places_max) if places_max else ngettext('%(num)s team', '%(num)s teams', places_taken) }}
+        {%- else -%}
+          {{ _('%(count)s / %(max)s players', count=places_taken, max=places_max) if places_max else ngettext('%(num)s player', '%(num)s players', places_taken) }}
+        {%- endif -%}
+        </b>
+      </div>
+      <div class="lt-admin-list__line">
+        <span>{{ _('Automatic promotion') }}</span>
+        <b>{{ _('On') if tournament.details.waitlist_auto_promote else _('Off') }}</b>
+      </div>
+      {%- if reserved_places %}
+      <p class="lt-admin-wait__info">{{ ngettext('One place is free and stays reserved for the waitlist.', '%(num)s places are free and stay reserved for the waitlist.', reserved_places) }}</p>
+      {%- endif %}
+      <ol>
         {%- for entry in waitlist_entries %}
-        <tr>
-          <td class="column-rank">{{ loop.index }}</td>
-          <td class="column-user">
+        <li>
+          {%- set _waiting = waiting_teams.get(entry.id) %}
+          <p class="lt-admin-wait__name">
+            <b>
             {%- set _user = users_by_id.get(entry.user_id) -%}
-            {%- if _user -%}
+            {%- if _waiting -%}
+              {{ render_hover_name(_waiting.team.name, team_id=_waiting.team.id, link_profiles=False, team_members_by_team_id=team_members_by_team_id) }}
+            {%- elif _user -%}
               {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, link_profiles=False, seats_by_user_id=seats_by_user_id) }}
             {%- else -%}
               {{ entry.user_id|string }}
             {%- endif -%}
-            {%- set _skipped = (waitlist_skips|default({})).get(entry.id) %}
-            {%- if _skipped %}
-            <div class="dimmed">{{ _skipped }}</div>
-            {%- endif %}
-          </td>
-          <td class="column-joined">{{ entry.created_at|dateformat }}, {{ entry.created_at|timeformat('short') }}</td>
-          <td class="column-prioritized">
+            </b>
             {%- if entry.prioritized_at %}
-              <span class="tag color-info">{{ _('Prioritized') }}</span>
+            <span class="tag lt-admin-list__status--ongoing">{{ _('Prioritized') }}</span>
             {%- endif %}
-          </td>
-          <td class="column-actions bared">
-            <form action="{{ url_for('.admin_prioritize_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" method="post">
-              {{ waitlist_form.reason(id='waitlist-reason-' ~ entry.id, class='form-control', rows='2', maxlength='2000', required='required', placeholder=_('Reason (required)'), aria_label=_('Reason')) }}
-              <div class="button-row is-compact is-right-aligned">
-                <button type="submit" class="button is-compact">{{ render_icon('arrow-up') }} {{ _('Move to head') }}</button>
-                <button type="submit" class="button is-compact is-danger" formaction="{{ url_for('.admin_remove_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" onclick="return confirm('{{ _('Remove this entry from the waitlist?') }}');">{{ render_icon('delete') }} {{ _('Remove') }}</button>
-              </div>
-            </form>
-          </td>
-        </tr>
+          </p>
+          {%- if _waiting %}
+          <p class="lt-admin-wait__sub">{{ ngettext('%(num)s player', '%(num)s players', _waiting.players) }} · {{ _('Captain %(name)s', name=_waiting.captain_name) }}</p>
+          {%- else %}
+          <p class="lt-admin-wait__sub">{{ _('Joined') }} {{ entry.created_at|dateformat }}, {{ entry.created_at|timeformat('short') }}</p>
+          {%- endif %}
+          {%- set _skipped = (waitlist_skips|default({})).get(entry.id) %}
+          {%- if _skipped %}
+          <p class="lt-admin-wait__skip">{{ _skipped }}</p>
+          {%- endif %}
+          <form action="{{ url_for('.admin_prioritize_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" method="post">
+            <label class="form-label" for="waitlist-reason-{{ entry.id }}">{{ _('Reason') }}</label>
+            {{ waitlist_form.reason(id='waitlist-reason-' ~ entry.id, class='form-control', rows='1', maxlength='2000') }}
+            <div class="lt-admin-wait__actions">
+              {%- if may_promote %}
+              <button type="submit" class="button color-primary lt-admin-wait__promote" formaction="{{ url_for('.admin_promote_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" formnovalidate>{{ _('Let move up') }}</button>
+              {%- endif %}
+              <button type="submit" class="button">{{ lt_icon('arrow-up') }} {{ _('Move to head') }}</button>
+              <button type="submit" class="button lt-admin-wait__remove" formaction="{{ url_for('.admin_remove_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" onclick="return confirm('{{ _('Remove this team from the waitlist? It is dissolved and its players are signed off.') if _waiting else _('Remove this entry from the waitlist?') }}');">{{ _('Remove') }}</button>
+            </div>
+          </form>
+        </li>
         {%- endfor %}
-      </tbody>
-    </table>
+      </ol>
+      <p class="lt-admin-wait__sub lt-admin-wait__note">{{ _('A reason is only needed to move an entry to the head or to remove it.') }}</p>
+    </aside>
+    {%- endif %}
   </div>
-  {%- endif %}
 
+</div>
+{%- endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='behavior/lan_tournament_admin_list.js') }}" defer></script>
 {%- endblock %}

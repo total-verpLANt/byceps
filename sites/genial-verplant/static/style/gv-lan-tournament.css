@@ -1111,3 +1111,205 @@ body.gv-tour .gv-band .gv-band-title {
 :where(.gv-bp-lan_tournament) .gv-copy .lt-orga-checkin .lt-orga-checkin__entry {
   border-top-color: var(--gv-line);
 }
+
+
+/* team search and received invitations */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note.gv-note--act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--gv-line);
+  border-left: 4px solid var(--gv-orange);
+  border-radius: var(--gv-radius);
+  background: var(--gv-panel);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note--act > div:first-child {
+  flex: 1 1 320px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note--act p {
+  margin: 0;
+  color: var(--gv-lead);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note--act b {
+  color: var(--gv-ink);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note--act .gv-panel-actions {
+  margin: 0 0 0 auto;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note--act p a {
+  color: var(--gv-ink);
+  font-weight: 700;
+  text-decoration: underline 2px var(--gv-orange);
+  text-underline-offset: 5px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-event .gv-event-cap p.gv-event-own--invite {
+  color: var(--gv-orange);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-event-cap :is(.tournament-waiting, .tournament-coins) {
+  margin: 5px 0;
+  color: var(--gv-sub);
+  font-size: 14px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note--act .gv-btn {
+  min-height: 44px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-finder > p {
+  margin: 0 0 16px;
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-post {
+  margin: 0 0 16px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-post .gv-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: end;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-post .gv-panel > :is(h3, label, small) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-post small {
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-post input.form-control {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-post .gv-panel-actions {
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-post .gv-panel-actions .gv-btn {
+  min-height: 44px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-team-search {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-team-search > .gv-panel {
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find form {
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find b a {
+  color: var(--gv-ink);
+  text-decoration: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find b small {
+  margin-left: 6px;
+  color: var(--gv-sub);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find q {
+  grid-column: 1 / -1;
+  color: var(--gv-sub);
+  quotes: none;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 770px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-team-search,
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-post .gv-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy :is(.gv-finder, .gv-note--act, .gv-find, .gv-invites-actions) .button.secondary.gv-btn {
+  border-color: var(--gv-line);
+  background: transparent;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy :is(.gv-finder, .gv-note--act, .gv-find, .gv-invites-actions) .button.secondary.gv-btn:hover {
+  border-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note--act .button.secondary.gv-btn {
+  border-color: color-mix(in srgb, var(--gv-ink) 50%, transparent);
+  background: color-mix(in srgb, var(--gv-base) 30%, transparent);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find .ov-stamp::before {
+  content: none;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-find .lt-hover-wrap {
+  text-decoration: none;
+}
+
+/* phone: full width, the orange button first */
+@media (max-width: 770px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-note--act .gv-panel-actions {
+    flex-direction: column-reverse;
+    width: 100%;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-note--act .gv-panel-actions :is(form, .gv-btn) {
+    width: 100%;
+    margin: 0;
+  }
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel h3.gv-panel-title.gv-invites-title {
+  margin-top: 28px;
+}

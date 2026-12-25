@@ -60,13 +60,13 @@
 
   {%- set gv_final = final_match_id|default(none) %}
   <div class="gv-panel-actions">
-    <a class="gv-btn gv-primary" href="{{ url_for('.highscore' if gv_highscore else '.bracket', tournament_id=tournament.id) }}">
-      {{- _('Leaderboard') if gv_highscore else _('Standings') if gv_standings else _('Bracket') }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
     {%- if is_team_tournament %}
     <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
     {%- endif %}
     {%- if gv_final %}
     <a class="gv-btn" href="{{ url_for('.view_match', match_id=gv_final) }}">Finale ansehen</a>
     {%- endif %}
+    <a class="gv-btn gv-primary" href="{{ url_for('.highscore' if gv_highscore else '.bracket', tournament_id=tournament.id) }}">
+      {{- _('Leaderboard') if gv_highscore else _('Standings') if gv_standings else _('Bracket') }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
   </div>
 </section>

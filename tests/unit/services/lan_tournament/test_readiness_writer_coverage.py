@@ -180,12 +180,12 @@ def test_current_roster_and_generation_adapters_are_covered():
         },
         'tournament_team_service.py': {
             '_refresh_roster_matches_flush': {
-                'delete_team', 'join_team', 'leave_team', 'transfer_captain',
-                'admin_add_member', 'remove_team_member',
+                'delete_team', 'join_team', 'join_team_by_user', 'leave_team',
+                'transfer_captain', 'admin_add_member', 'remove_team_member',
             },
             '_dispatch_roster_invitations_after_signals': {
-                'delete_team', 'join_team', 'leave_team', 'transfer_captain',
-                'admin_add_member', 'remove_team_member',
+                'delete_team', 'join_team', 'join_team_by_user', 'leave_team',
+                'transfer_captain', 'admin_add_member', 'remove_team_member',
             },
         },
         'tournament_seeding_service.py': {
@@ -898,14 +898,20 @@ ROSTER_OWNERS = {
         'admin_remove_participant', 'remove_participants_without_tickets',
     },
     TEAM: {
-        'delete_team', 'join_team', 'leave_team', 'transfer_captain',
-        'admin_add_member', 'remove_team_member',
+        'delete_team', 'join_team', 'join_team_by_user', 'leave_team',
+        'transfer_captain', 'admin_add_member', 'remove_team_member',
     },
 }
 # A new team has no assignment, and a rename keeps every roster identity.
 # An orga-created team is new as well, and takes only players without one.
+# `settle_substitutes_flush` only sets flags; its callers own the commit.
 ROSTER_EXEMPT = {
-    TEAM: {'admin_create_team_with_members', 'create_team', 'update_team'}
+    TEAM: {
+        'admin_create_team_with_members',
+        'create_team',
+        'settle_substitutes_flush',
+        'update_team',
+    }
 }
 
 
@@ -1066,6 +1072,11 @@ def test_signal_handlers_are_not_the_only_intent_creators():
         # The waitlist handlers only send mail; they collect no intent.
         'participant_promoted.connect',
         'waitlist_promotion_skipped.connect',
+        'team_promoted.connect',
+        'team_promotion_skipped.connect',
+        # The invitation handlers only send mail; they collect no intent.
+        'team_invitation_sent.connect',
+        'team_invitation_accepted.connect',
         # The substitution handlers only send mail; they collect no intent.
         'substitution_requested.connect',
         'substitution_activated.connect',

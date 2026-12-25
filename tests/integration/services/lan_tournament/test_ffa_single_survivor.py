@@ -1,7 +1,6 @@
 """Complete single-track FFA without manufacturing a one-player lobby."""
 
 import pytest
-from sqlalchemy.exc import IntegrityError
 
 from byceps.services.lan_tournament import (
     signals,
@@ -58,7 +57,7 @@ def test_single_survivor_cut_tie_is_not_decided_by_completion(
 
 
 @pytest.mark.parametrize('kind', ['plain', 'highscore'])
-def test_generated_final_removal_completes_before_the_terminal_fk_followup(
+def test_generated_final_removal_completes_and_a_later_removal_keeps_it(
     make_engine, engine_admin, kind
 ):
     tournament = make_engine(kind, double=False, size=8)
@@ -92,16 +91,16 @@ def test_generated_final_removal_completes_before_the_terminal_fk_followup(
     assert final.phase == (2 if kind == 'highscore' else 1)
     assert str(persisted.winner_participant_id) == members(first[0])[0]
     assert not entries(tournament, 'bracket-single-survivor')
-    with pytest.raises(
-        IntegrityError,
-        match='lan_tournament_match_contestants_participant_id_fkey',
-    ):
-        tournament_participant_service.admin_remove_participant(
-            tournament.id,
-            TournamentParticipantID(second_victim),
-            initiator=engine_admin,
-        )
-    repo.rollback_session()
+    played = members(first[1])
+    tournament_participant_service.admin_remove_participant(
+        tournament.id,
+        TournamentParticipantID(second_victim),
+        initiator=engine_admin,
+    ).unwrap()
+    after = repo.get_tournament(tournament.id)
+    assert after.tournament_status is TournamentStatus.COMPLETED
+    assert after.winner_participant_id == persisted.winner_participant_id
+    assert members(first[1]) == played
 
 
 @pytest.mark.parametrize('kind', ['plain', 'highscore'])

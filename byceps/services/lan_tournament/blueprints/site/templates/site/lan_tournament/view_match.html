@@ -170,7 +170,7 @@
         {%- endif -%}
       </p>
 
-      <form method='post' action='{{ url_for('.set_score', match_id=match.id) }}' class="score-submit-form">
+      <form method='post' action='{{ url_for('.set_score', match_id=match.id, **(return_args|default({}))) }}' class="score-submit-form">
         <div class="score-submit-grid" role="group" aria-label="{{ _('Match Score') }}">
           {%- for contestant in contestants if contestant.participant_id or contestant.team_id %}
           {%- if not loop.first %}
@@ -216,7 +216,8 @@
         {%- for comment in comments %}
         <div class='comment'>
           <div class='comment-author'>{{ comment_users_by_id.get(comment.created_by, {}).screen_name|default(comment.created_by|string, true) }}
-            {%- if comment.context == 'orga_confirmation' %} · {{ render_icon('success') }} {{ _('Match confirmation by the tournament orga') }}{%- endif %}</div>
+            {%- if comment.context == 'orga_confirmation' %} · {{ render_icon('success') }} {{ _('Match confirmation by the tournament orga') }}{%- endif %}
+            {%- if comment.id in outdated_comment_ids|default([]) %} <span class="ov-stamp gv-stamp">{{ _('Outdated') }}</span>{%- endif %}</div>
           <div class='comment-text'>{{ comment.comment }}</div>
           <div class='comment-timestamp'>
             {{ comment.created_at|dateformat }},
@@ -231,11 +232,11 @@
 
       {%- set _can_confirm = orga_confirm_available and current_user_can_comment %}
       {%- if current_user_can_comment %}
-      <form method='post' action='{{ url_for('.add_comment', match_id=match.id) }}' class='comment-form' id='lt-match-comment-form'>
+      <form method='post' action='{{ url_for('.add_comment', match_id=match.id, **(return_args|default({}))) }}' class='comment-form' id='lt-match-comment-form'>
         {{ comment_form.comment(class='form-control', rows='3', placeholder=_('Write a comment...'), maxlength='1000') }}
         {%- if _can_confirm %}
         {#- Enter in a result control bound by `form=` submits the first submit button in tree order; this twin keeps that the confirm action. #}
-        <button type='submit' class='lt-default-submit' tabindex='-1' aria-hidden='true' formaction='{{ url_for('.orga_submit_ffa_result' if is_ffa else '.orga_confirm_match_with_scores', match_id=match.id) }}'>{{ _('Confirm FFA Match') if is_ffa else _('Confirm Match') }}</button>
+        <button type='submit' class='lt-default-submit' tabindex='-1' aria-hidden='true' formaction='{{ url_for('.orga_submit_ffa_result' if is_ffa else '.orga_confirm_match_with_scores', match_id=match.id, **(return_args|default({}))) }}'>{{ _('Confirm FFA Match') if is_ffa else _('Confirm Match') }}</button>
         {%- endif %}
         {% include 'site/lan_tournament/_comment_submit.html' %}
       </form>
@@ -261,6 +262,8 @@
          results_editable=results_editable,
          phase_lock=phase_lock,
          orga_confirm_available=_can_confirm,
+         return_args=return_args|default({}),
+         orga_draft=orga_draft|default({}),
        ) }}
 
   </div>

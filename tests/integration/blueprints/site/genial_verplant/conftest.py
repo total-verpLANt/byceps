@@ -35,6 +35,9 @@ from byceps.services.lan_tournament.models import (
 )
 from byceps.services.lan_tournament.models.playoff import PlayoffReleaseMode
 from byceps.services.lan_tournament.models.score_ordering import ScoreOrdering
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
 from byceps.services.party import party_service
 from byceps.services.party.models import Party, PartyID
 from byceps.services.site import site_service
@@ -385,6 +388,7 @@ def lan(
             max_teams=4,
             min_players_in_team=1,
             max_players_in_team=3,
+            details=TournamentDetails(team_search=True),
         )
     )
     _status(teams, TournamentStatus.REGISTRATION_OPEN)

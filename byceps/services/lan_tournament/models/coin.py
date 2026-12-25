@@ -84,6 +84,7 @@ class CoinMovementKind(Enum):
     LEFT = 'left'
     TOURNAMENT_ENDED = 'tournament_ended'
     TOURNAMENT_DELETED = 'tournament_deleted'
+    WAITLISTED = 'waitlisted'
 
 
 @dataclass(frozen=True, kw_only=True)

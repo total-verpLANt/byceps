@@ -164,7 +164,12 @@ def test_lifecycle_suppresses_only_retractable_work(setup, new_status, work_stat
     seed_work(setup, work_status)
     before = work_snapshot(setup)
     facts = persisted_snapshot(setup)
-    result = service.change_status(setup.tournament_id, new_status, setup.user_ids[2])
+    result = service.change_status(
+        setup.tournament_id,
+        new_status,
+        setup.user_ids[2],
+        ack_open_matches=True,
+    )
     assert result.is_ok(), result
     assert result.unwrap()[0].tournament_status == new_status
     after = work_snapshot(setup)
@@ -277,7 +282,9 @@ def test_pause_resume_preserves_permanent_failure(setup):
 
 
 def test_completed_reopen_keeps_terminal_work_retired(setup):
-    assert service.end_tournament(setup.tournament_id).is_ok()
+    assert service.end_tournament(
+        setup.tournament_id, ack_open_matches=True
+    ).is_ok()
     before = work_snapshot(setup)
     refused = service.resume_tournament(setup.tournament_id)
     assert refused.is_err()
@@ -292,7 +299,9 @@ def test_completed_reopen_keeps_terminal_work_retired(setup):
 @pytest.mark.parametrize('intervening_pause', [False, True])
 # fmt: on
 def test_terminal_retirement_survives_later_hold_or_pause_reconciliation(setup, intervening_pause):
-    assert service.end_tournament(setup.tournament_id).is_ok()
+    assert service.end_tournament(
+        setup.tournament_id, ack_open_matches=True
+    ).is_ok()
     retired = work_snapshot(setup)
     if not intervening_pause:
         # An outstanding readiness hold must not relabel terminal retirement.

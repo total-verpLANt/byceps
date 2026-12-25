@@ -13,6 +13,7 @@ from .models.tournament_match import (
     TournamentMatchID,
 )
 from .models.substitution import SubstitutionID
+from .models.team_search import TeamInvitationID
 from .models.tournament_participant import TournamentParticipantID
 from .models.tournament_request import TournamentRequestID
 from .models.tournament_status import TournamentStatus
@@ -174,6 +175,39 @@ class TeamMemberLeftEvent(_BaseTeamEvent):
 class CaptainTransferredEvent(_BaseTeamEvent):
     old_captain_user_id: UserID
     new_captain_user_id: UserID
+
+
+@dataclass(frozen=True, kw_only=True)
+class TeamWaitlistedEvent(_BaseTeamEvent):
+    entry_id: WaitlistEntryID
+
+
+@dataclass(frozen=True, kw_only=True)
+class TeamPromotedEvent(_BaseTeamEvent):
+    entry_id: WaitlistEntryID
+    participant_ids: tuple[TournamentParticipantID, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TeamPromotionSkippedEvent(_BaseTeamEvent):
+    entry_id: WaitlistEntryID
+    reason: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class _BaseTeamInvitationEvent(_BaseTeamEvent):
+    invitation_id: TeamInvitationID
+    user_id: UserID
+
+
+@dataclass(frozen=True, kw_only=True)
+class TeamInvitationSentEvent(_BaseTeamInvitationEvent):
+    pass
+
+
+@dataclass(frozen=True, kw_only=True)
+class TeamInvitationAcceptedEvent(_BaseTeamInvitationEvent):
+    pass
 
 
 # match

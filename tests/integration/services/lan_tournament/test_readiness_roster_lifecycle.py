@@ -653,18 +653,21 @@ def test_generated_and_active_removals_preserve_engine_rules(generated_factory, 
         assert start.is_err()
 
 
-def test_generated_team_member_removal_keeps_original_team_contestant(generated_factory, users):
+def test_generated_team_member_removal_deletes_the_emptied_team(generated_factory, users):
     world = generated_factory(team=True)
-    before = _snapshot(world)
+    victim = world.team_ids[0]
+    assert repo.get_team(victim) is not None
     assert participants.admin_remove_participant(
         world.tournament_id, world.participant_ids[0], initiator=users[0],
     ).is_ok()
     after = _snapshot(world)
     assert all(p[0] != world.participant_ids[0] for p in after[0])
-    assert after[1:] == before[1:]
-    assert repo.get_participants_for_team(world.team_ids[0]) == []
-    assert repo.find_team(world.team_ids[0]) is not None
-    assert not seeding.get_board(world.tournament_id).unwrap().stale
+    assert repo.find_team(victim) is None
+    entries = repo.get_contestants_for_tournament(world.tournament_id)
+    assert all(c.team_id != victim for m in entries.values() for c in m)
+    board = seeding.get_board(world.tournament_id).unwrap()
+    assert board.stale
+    assert str(victim) in board.stale_leaver_ids
 
 
 @pytest.mark.parametrize('format_name', ['FREE_FOR_ALL', 'HIGHSCORE'])

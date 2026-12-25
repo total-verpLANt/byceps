@@ -99,6 +99,7 @@ def test_ungenerated_bracket_reports_the_catalogued_sentence(app):
     tournament = MagicMock()
     tournament.id = TOURNAMENT_ID
     tournament.tournament_status = TournamentStatus.REGISTRATION_CLOSED
+    tournament.min_players_in_team = None
     tournament.game_format.requires_bracket_generation = True
 
     _S = 'byceps.services.lan_tournament.tournament_service'

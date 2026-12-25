@@ -43,6 +43,7 @@ EDITOR_FIELD_NAMES = (
             'group_size_max',
             'group_size_min',
             'has_bracket_reset',
+            'has_signup_switches',
             'image_alt_text',
             'image_id',
             'image_url',
@@ -121,6 +122,7 @@ def values_of_tournament(
     data.update(form_data)
     data['use_bracket_reset'] = tournament.use_bracket_reset
     data['has_bracket_reset'] = True
+    data['has_signup_switches'] = True
 
     values = {}
     for name, value in data.items():

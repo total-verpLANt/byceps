@@ -1,15 +1,7 @@
 {#- genial-verplant team page -#}
-<div class="gv-titlerow">
-  <h2>{{ team.name }}{% if team.tag %} <span class="gv-team-tag">[{{ team.tag }}]</span>{% endif %}</h2>
-  <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> {{ _('Teams') }}</a>
-</div>
-
-<div class="gv-st-split">
-  <section class="gv-panel">
-    <h3 class="gv-panel-title">Aufstellung</h3>
-    {%- if team_members %}
+{%- macro member_list(members) %}
     <ul class="gv-st-list">
-      {%- for member in team_members %}
+      {%- for member in members %}
       {%- set _user = users_by_id.get(member.user_id) %}
       {%- set seat_label = seats_by_user_id.get(member.user_id) %}
       <li class="gv-st-row">
@@ -31,9 +23,52 @@
       </li>
       {%- endfor %}
     </ul>
+{%- endmacro %}
+
+<div class="gv-titlerow">
+  <h2>{{ team.name }}{% if team.tag %} <span class="gv-team-tag">[{{ team.tag }}]</span>{% endif %}
+    {%- if team_waitlist_position|default(none) %} <span class="gv-stamp gv-stamp--info">{{ _('Waitlist') }} #{{ team_waitlist_position }}</span>{% endif %}</h2>
+  <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> {{ _('Teams') }}</a>
+</div>
+
+{%- if ticket_required|default(false) %}
+<div class="gv-note">
+  <p>{{ _('Ticket required') }}: {{ _('You need a ticket for this party to take part.') }}</p>
+  <a class="gv-btn gv-primary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
+</div>
+{%- endif %}
+
+{%- if is_team_member and team_waitlist_position|default(none) %}
+<div class="gv-note">
+  <p>
+    {%- if waitlist_auto_promote|default(true) -%}
+        {{ _('Your team is %(strong)snumber %(place)s%(end_strong)s on the waitlist and moves up automatically.', place=team_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+      {%- else -%}
+        {{ _('Your team is %(strong)snumber %(place)s%(end_strong)s on the waitlist. An orga decides when it moves up.', place=team_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+      {%- endif %}
+      {%- if coins_enabled|default(false) and tournament.coin_cost %} {{ _('Coins are only taken then.') }}
+        {%- if waitlist_auto_promote|default(true) %} {{ _('If a member has too few free coins, you keep your place and the next team takes its turn.') }}{% endif %}
+      {%- endif -%}
+  </p>
+</div>
+  {%- if team_members|length < (tournament.min_players_in_team or 0) %}
+  <p class="gv-note" data-team-incomplete>{{ _('Your team is incomplete: %(count)s of at least %(minimum)s players. It cannot move up until it is complete. If a place becomes free before that, the next team takes its turn.', count=team_members|length, minimum=tournament.min_players_in_team) }}</p>
+  {%- endif %}
+{%- endif %}
+
+<div class="gv-st-split">
+  <section class="gv-panel">
+    <h3 class="gv-panel-title">Aufstellung</h3>
+    {%- if team_members %}
+    {{- member_list(active_members) }}
+    {%- if substitute_members %}
+    <h3 class="gv-panel-title gv-panel-title--next">{{ _('Substitutes') }}</h3>
+    {{- member_list(substitute_members) }}
+    {%- endif %}
     {%- else %}
     <p class="dimmed">{{ _('No members in this team yet.') }}</p>
     {%- endif %}
+    {% include 'site/lan_tournament/_team_sent_invitations.html' %}
   </section>
 
   <section class="gv-panel">
@@ -44,7 +79,13 @@
     {%- if team.tag %}
     <p>{{ _('Tag') }}: {{ team.tag }}</p>
     {%- endif %}
-    <p>{{ team_members|length }}{% if tournament.max_players_in_team %} / {{ tournament.max_players_in_team }}{% endif %} Spieler</p>
+    <p>
+      {%- if tournament.max_players_in_team -%}
+        {{ _('%(count)s / %(total)s players', count=shown_member_count, total=tournament.max_players_in_team) }}
+      {%- else -%}
+        {{ ngettext('%(num)s player', '%(num)s players', shown_member_count) }}
+      {%- endif -%}
+    </p>
     <p class="gv-muted">{{ _('Created') }}: {{ team.created_at|dateformat }}</p>
 
     {%- if can_join_team %}
@@ -53,7 +94,7 @@
       <label class="form-label" for="team_join_code">{{ _('Join code') }}</label>
       <input class="form-control" type="password" name="join_code" id="team_join_code" size="20" maxlength="80" placeholder="{{ _('Join code required') }}" required>
       {%- endif %}
-      <button type="submit" class="button color-primary">{{ _('Join team') }}</button>
+      <button type="submit" class="button color-primary">{{ _('Join as substitute') if join_as_substitute|default(false) else _('Join team') }}</button>
     </form>
     {%- elif is_team_member %}
     <p class="gv-muted">{{ _('You are a member of this team.') }}</p>
@@ -76,7 +117,11 @@
     </div>
     {%- endif %}
 
-    {%- if can_manage_team %}
+    {%- if can_leave_team and not can_join_team and team_waitlist_position|default(none) %}
+    <p class="gv-muted">{{ _('Whoever leaves a team on the waitlist is signed off from the tournament.') }}</p>
+    {%- endif %}
+
+    {%- if can_manage_team and team_members|rejectattr('user_id', 'equalto', team.captain_user_id)|list %}
     <div class="team-management-ui">
       <h4>{{ _('Transfer captain') }}</h4>
       <form action="{{ url_for('.site_transfer_captain', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="gv-team-join">

@@ -1,11 +1,36 @@
 {#- genial-verplant team cards -#}
 {% from 'layout/_gv_tournament.html' import badge %}
+{%- macro player_count(team) %}
+  {%- set num = member_counts.get(team.id, 0) %}
+  {%- if tournament.max_players_in_team -%}
+    {{ _('%(count)s / %(total)s players', count=num, total=tournament.max_players_in_team) }}
+  {%- else -%}
+    {{ ngettext('%(num)s player', '%(num)s players', num) }}
+  {%- endif %}
+{%- endmacro %}
 <div class="gv-titlerow">
   <h2>{{ _('Teams') }}</h2>
   {%- if can_create_team|default(false) %}
-  <a class="gv-btn gv-primary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Create team') }}</a>
+  <a class="gv-btn gv-primary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Put team on the waitlist') if team_will_wait|default(false) else _('Create team') }}</a>
   {%- endif %}
 </div>
+{%- if can_create_team|default(false) and team_will_wait|default(false) %}
+<div class="gv-note">
+  <p>
+    {%- if tournament.max_teams and teams|length >= tournament.max_teams -%}
+      {{ _('The %(strong)sone place%(end_strong)s is taken. You can join a team with a free place or put a new team on the waitlist.', strong='<b>'|safe, end_strong='</b>'|safe) if tournament.max_teams == 1 else _('All %(strong)s%(count)s places%(end_strong)s are taken. You can join a team with a free place or put a new team on the waitlist.', count=tournament.max_teams, strong='<b>'|safe, end_strong='</b>'|safe) }}
+    {%- else -%}
+      {{ _('A new team goes on the waitlist behind the teams that already wait.') }}
+    {%- endif -%}
+  </p>
+</div>
+{%- endif %}
+{%- if ticket_required|default(false) %}
+<div class="gv-note">
+  <p>{{ _('Ticket required') }}: {{ _('You need a ticket for this party to take part.') }}</p>
+  <a class="gv-btn gv-primary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
+</div>
+{%- endif %}
 {%- if teams %}
 <ul class="gv-teams">
   {%- for team in teams %}
@@ -17,11 +42,34 @@
       <span class="gv-team-tag">[{{ team.tag }}]</span>
       {%- endif %}
     </div>
-    <p>{{ member_counts.get(team.id, 0) }}{% if tournament.max_players_in_team %} / {{ tournament.max_players_in_team }}{% endif %} Spieler{% if own_team_id|default(none) == team.id %} · Dein Team{% endif %}</p>
+    <p>{{ player_count(team) }}{% if own_team_id|default(none) == team.id %} · Dein Team{% endif %}</p>
     <a class="gv-btn" href="{{ url_for('.view_team', team_id=team.id) }}">Team ansehen <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
   </li>
   {%- endfor %}
 </ul>
 {%- else %}
 <p class="dimmed">{{ _('No teams have been created yet.') }}</p>
+{%- endif %}
+{%- if waiting_teams|default([]) %}
+<div class="gv-sect">
+  <h2>{{ _('Waitlist') }}</h2>
+  <p>
+    {%- if waitlist_auto_promote|default(true) -%}
+      {{ _('When a place becomes free, the first team moves up.') }}
+    {%- else -%}
+      {{ _('An orga decides which team moves up.') }}
+    {%- endif -%}
+  </p>
+  <section class="gv-panel">
+    <ol class="gv-rows gv-queue">
+      {%- for row in waiting_teams %}
+      <li>
+        <em>{{ '%02d'|format(row.position) }}</em>
+        <span class="gv-rows-name"><a href="{{ url_for('.view_team', team_id=row.team.id) }}">{{ row.team.name }}</a></span>
+        <span class="gv-rows-end">{{ player_count(row.team) }}</span>
+      </li>
+      {%- endfor %}
+    </ol>
+  </section>
+</div>
 {%- endif %}

@@ -1,0 +1,22 @@
+{#- Open invitations of the captain's own team, on the team page. -#}
+{%- if is_captain and is_team_member and team_search_enabled %}
+  {%- if sent_invitations %}
+<h3 class="title gv-panel-title gv-invites-title">{{ _('Invitations') }}</h3>
+<ul class="gv-find">
+    {%- for invitation, invitee_name in sent_invitations %}
+  <li>
+    <b><a href="{{ url_for('user_profile.view', user_id=invitation.user_id) }}">{{ invitee_name }}</a></b>
+    <form action="{{ url_for('.withdraw_invitation', invitation_id=invitation.id) }}" method="post">
+      <input type="hidden" name="next" value="team">
+      <input type="hidden" name="team_id" value="{{ team.id }}">
+      <button type="submit" class="button is-compact secondary gv-btn">{{ _('Withdraw') }}</button>
+    </form>
+    <q>{{ _('Invited on %(date)s', date=invitation.created_at|dateformat) }}</q>
+  </li>
+    {%- endfor %}
+</ul>
+  {%- endif %}
+<div class="button-row gv-panel-actions gv-invites-actions">
+  <a class="button secondary gv-btn" href="{{ url_for('.team_search', tournament_id=tournament.id) }}">{{ _('Find players') }}</a>
+</div>
+{%- endif %}

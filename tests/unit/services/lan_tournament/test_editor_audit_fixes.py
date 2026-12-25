@@ -87,19 +87,19 @@ def _form():
     return form
 
 
-def test_waitlist_fact_stands_in_the_solo_fields_only(env, ctx):
+def test_waitlist_switches_stand_outside_the_solo_and_team_fields(env, ctx):
     out = edit_render._visible(edit_render._render_create(env))
 
-    start = out.index('data-wiz-scope="solo"')
-    solo = out[start : out.index('</fieldset>', start)]
-    assert 'onto the waitlist' in solo
-    assert out.count('onto the waitlist') == 1
+    marker = out.index('name="has_signup_switches"')
+    fieldset = out[out.rindex('<fieldset', 0, marker) : marker]
+    assert 'data-wiz-scope' not in fieldset
+    for name in ('waitlist_enabled', 'waitlist_auto_promote'):
+        assert out.count(f'name="{name}"') == 1
+    assert 'move up automatically.' not in out
 
 
-def test_max_players_caption_promises_no_team_waitlist(ctx):
-    assert str(_form().max_players.description) == (
-        'Only solo tournaments have a waitlist.'
-    )
+def test_max_players_has_no_solo_only_waitlist_hint(ctx):
+    assert not _form().max_players.description
 
 
 def test_lock_banner_names_what_can_still_change(env, ctx):

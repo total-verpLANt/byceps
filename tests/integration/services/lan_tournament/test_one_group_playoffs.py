@@ -592,7 +592,10 @@ def test_one_group_force_completed_before_the_final_has_no_third_place(
     assert final.confirmed_by is None
 
     completed = tournament_service.change_status(
-        tournament.id, TournamentStatus.COMPLETED, admin.id
+        tournament.id,
+        TournamentStatus.COMPLETED,
+        admin.id,
+        ack_open_matches=True,
     )
 
     assert completed.is_ok(), completed.unwrap_err()

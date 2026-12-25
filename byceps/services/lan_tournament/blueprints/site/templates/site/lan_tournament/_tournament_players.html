@@ -41,9 +41,31 @@
   </ul>
   {%- endmacro %}
 
+  {%- macro render_team_rows(rows) %}
+    <ul class="ov-list">
+      {%- for place, team in rows %}
+      <li class="lt-player-row">
+        <span class="ov-no">{{ '%02d'|format(place) }}</span>
+        <span class="lt-player-name">
+          {{- render_overview_icon('group') -}}
+          <span class="ov-name-text"><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></span>
+        </span>
+        {%- set num = member_counts.get(team.id, 0) %}
+        <span class="ov-seat ov-seat--text">
+          {%- if tournament.max_players_in_team|default(none) -%}
+            {{ _('%(count)s / %(total)s players', count=num, total=tournament.max_players_in_team) }}
+          {%- else -%}
+            {{ num }} {{ _('members') }}
+          {%- endif -%}
+        </span>
+      </li>
+      {%- endfor %}
+    </ul>
+  {%- endmacro %}
+
   {%- macro render_checkin_count() %}
-    {%- if checkin_enabled|default(false) and participants %}
-    <p class="dimmed lt-checked-count">{{ _('%(count)s of %(total)s checked in', count=checked_in_count, total=participant_count) }}</p>
+    {%- if checkin_enabled|default(false) and checkin_total|default(participant_count) %}
+    <p class="dimmed lt-checked-count">{{ _('%(count)s of %(total)s checked in', count=checked_in_count, total=checkin_total|default(participant_count)) }}</p>
     {%- endif %}
   {%- endmacro %}
 
@@ -55,21 +77,22 @@
       <span class="ov-sec__n">{{ render_overview_icon('group') }}{{ team_count }} {{ _('Teams') }}</span>
     </div>
   {%- if teams %}
-    {{ render_list_head(_('Team'), _('Members')) }}
-    <ul class="ov-list">
-      {%- for team in teams %}
-      <li class="lt-player-row">
-        <span class="ov-no">{{ '%02d'|format(loop.index) }}</span>
-        <span class="lt-player-name">
-          {{- render_overview_icon('group') -}}
-          <span class="ov-name-text"><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></span>
-        </span>
-        <span class="ov-seat ov-seat--text">{{ member_counts.get(team.id, 0) }} {{ _('members') }}</span>
-      </li>
-      {%- endfor %}
-    </ul>
+    {{ render_list_head(_('Team'), _('Players')) }}
+    {%- set team_rows = [] %}
+    {%- for team in teams %}
+      {%- set unused = team_rows.append((loop.index, team)) %}
+    {%- endfor %}
+    {{- render_team_rows(team_rows) }}
   {%- else %}
     <p class="dimmed">{{ _('No teams have registered yet.') }}</p>
+  {%- endif %}
+  {%- if waiting_teams|default([]) %}
+    <h3 class="ov-sec__title">{{ _('Waitlist') }}</h3>
+    {%- set waiting_rows = [] %}
+    {%- for row in waiting_teams %}
+      {%- set unused = waiting_rows.append((row.position, row.team)) %}
+    {%- endfor %}
+    {{- render_team_rows(waiting_rows) }}
   {%- endif %}
   </section>
   {%- if participants %}

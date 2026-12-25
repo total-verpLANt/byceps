@@ -2,6 +2,7 @@
 {% from 'macros/icons.html' import render_icon %}
 {% from 'site/lan_tournament/_personal_contacts.html' import opponent, orgas with context %}
 {% include 'site/lan_tournament/_overview_nav.html' %}
+{% if overview_mode == 'personal' %}{% include 'site/lan_tournament/_team_invitations.html' ignore missing %}{% endif %}
 {% set category_filter_endpoint = '.my_tournaments' if overview_mode == 'personal' else '.supervised_tournaments' %}
 {% if overview_mode == 'supervised' and can_view_all %}
 <nav class="button-row personal-assignment block" aria-label="{{ _('Orga assignment') }}">
@@ -36,6 +37,9 @@
     {% set status_label %}{{ state_symbol(personal_state) }}{{ personal_status }}{% endset %}
     {{ render_tag(status_label, class='personal-status personal-status--' ~ personal_state) }}
     {% else %}{% include 'site/lan_tournament/_tournament_status.html' %}{% endif %}
+    {% for team_name in (inviting_teams_by_tournament_id|default({})).get(tournament.id, []) %}
+    <div class="tournament-invitation">{{ _('Invitation from %(team)s', team=team_name) }}</div>
+    {% endfor %}
   </div>
   {% if overview_mode == 'supervised' %}<div class="tournament-participants">{{ _('Registrations') }}: {{ team_counts.get(tournament.id, 0) if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' else participant_counts.get(tournament.id, 0) }}</div>{% endif %}
 </div>
@@ -52,7 +56,19 @@
       <div class="personal-card-body">
         <div>{{ tournament_header(tournament, waitlist_place=row.position) }}</div>
         <div class="personal-compact-actions">
-          <p>{{ _('You will be registered automatically when a place becomes free.') }}</p>
+          <p>
+            {%- if row.is_team -%}
+              {%- if tournament.details.waitlist_auto_promote -%}
+                {{ _('Your team moves up automatically when a place becomes free.') }}
+              {%- else -%}
+                {{ _('An orga decides when your team moves up from the waitlist.') }}
+              {%- endif -%}
+            {%- elif tournament.details.waitlist_auto_promote -%}
+              {{ _('You will be registered automatically when a place becomes free.') }}
+            {%- else -%}
+              {{ _('An orga decides who moves up from the waitlist.') }}
+            {%- endif -%}
+          </p>
           <a class="button is-outlined" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ _('Overview') }}</a>
         </div>
       </div>

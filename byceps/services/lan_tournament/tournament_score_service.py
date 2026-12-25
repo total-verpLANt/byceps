@@ -6,6 +6,7 @@ from datetime import datetime, UTC
 from byceps.services.lan_tournament import (
     tournament_log_service,
     tournament_repository,
+    tournament_waitlist_repository,
 )
 from byceps.services.lan_tournament.models.tournament import Tournament
 from byceps.services.lan_tournament.models.score_ordering import (
@@ -38,6 +39,10 @@ from byceps.util.result import Err, Ok, Result
 from byceps.util.uuid import generate_uuid7
 
 SCORES_LOCKED_ERROR = 'The qualification is closed. Scores are locked.'
+SCORES_FINAL_ERROR = (
+    'The tournament has ended. Scores can only be changed after it is reopened.'
+)
+TEAM_WAITING_ERROR = 'A team on the waitlist cannot submit a score.'
 
 CLOSE_NOT_ONGOING_ERROR = (
     'The leaderboard can only be closed while the tournament is ongoing.'
@@ -64,6 +69,29 @@ def scores_locked(tournament: Tournament) -> bool:
 _scores_locked = scores_locked
 
 
+def scores_final(tournament: Tournament) -> bool:
+    """Return `True` once the tournament has ended."""
+    return tournament.tournament_status in (
+        TournamentStatus.COMPLETED,
+        TournamentStatus.CANCELLED,
+    )
+
+
+def _write_refusal(tournament: Tournament) -> str | None:
+    if scores_final(tournament):
+        return SCORES_FINAL_ERROR
+    if _scores_locked(tournament):
+        return SCORES_LOCKED_ERROR
+    return None
+
+
+def _is_waiting(team_id: TournamentTeamID) -> bool:
+    return (
+        tournament_waitlist_repository.find_open_entry_by_team(team_id)
+        is not None
+    )
+
+
 def can_submit_score(tournament: Tournament, user_id: UserID) -> bool:
     """Return whether `submit_score_by_participant` would take a score.
 
@@ -82,23 +110,21 @@ def can_submit_score(tournament: Tournament, user_id: UserID) -> bool:
     )
     if participant is None:
         return False
-    return (
-        tournament.contestant_type != ContestantType.TEAM
-        or participant.team_id is not None
+    if tournament.contestant_type != ContestantType.TEAM:
+        return True
+    return participant.team_id is not None and not _is_waiting(
+        participant.team_id
     )
 
 
-def _lock_for_playoffs(tournament: Tournament) -> tuple[Tournament, bool]:
-    """Lock a tournament with playoffs and re-read it under the lock.
+def _lock(tournament_id: TournamentID) -> Tournament:
+    """Lock the tournament and re-read it under the lock.
 
-    A close or release can commit between an unlocked read and the
-    write that follows. Without playoffs neither exists, so no lock is
-    taken. Return the tournament and whether the row is now locked.
+    A completion, a close or a release can commit between an unlocked
+    read and the write that follows.
     """
-    if not tournament.has_playoffs:
-        return tournament, False
-    tournament_repository.lock_tournament_for_update(tournament.id)
-    return tournament_repository.get_tournament(tournament.id), True
+    tournament_repository.lock_tournament_for_update(tournament_id)
+    return tournament_repository.get_tournament(tournament_id, fresh=True)
 
 
 def submit_score(
@@ -125,11 +151,12 @@ def submit_score(
     if tournament.game_format != GameFormat.HIGHSCORE:
         return Err('Tournament mode must be HIGHSCORE to submit scores.')
 
-    tournament, holds_lock = _lock_for_playoffs(tournament)
-    if _scores_locked(tournament):
-        if holds_lock:
-            tournament_repository.rollback_session()
-        return Err(SCORES_LOCKED_ERROR)
+    refusal = _write_refusal(_lock(tournament_id))
+    if refusal is None and team_id is not None and _is_waiting(team_id):
+        refusal = TEAM_WAITING_ERROR
+    if refusal is not None:
+        tournament_repository.rollback_session()
+        return Err(refusal)
 
     now = datetime.now(UTC)
     submission_id = ScoreSubmissionID(generate_uuid7())
@@ -394,12 +421,9 @@ def delete_scores_for_tournament(
     tournament_id: TournamentID,
 ) -> Result[None, str]:
     """Delete all score submissions for a tournament."""
-    tournament, holds_lock = _lock_for_playoffs(
-        tournament_repository.get_tournament(tournament_id)
-    )
-    if _scores_locked(tournament):
-        if holds_lock:
-            tournament_repository.rollback_session()
-        return Err(SCORES_LOCKED_ERROR)
+    refusal = _write_refusal(_lock(tournament_id))
+    if refusal is not None:
+        tournament_repository.rollback_session()
+        return Err(refusal)
     tournament_repository.delete_submissions_for_tournament(tournament_id)
     return Ok(None)

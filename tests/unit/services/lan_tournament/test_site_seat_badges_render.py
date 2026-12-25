@@ -93,7 +93,8 @@ def make_env():
                 'site/lan_tournament/orga_actions.html': (
                     '{% macro render_orga_tournament_status_actions('
                     't, may_administrate, start_gate, grand_final, '
-                    'winner_tie, start_layout_changed) %}{% endmacro %}'
+                    'winner_tie, start_layout_changed, unfinished_play) '
+                    '%}{% endmacro %}'
                 ),
             }
         ),

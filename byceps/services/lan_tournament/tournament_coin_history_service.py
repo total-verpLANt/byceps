@@ -19,6 +19,7 @@ from . import (
     tournament_coin_repository,
     tournament_coin_service,
     tournament_repository,
+    tournament_waitlist_repository,
 )
 from .models.coin import (
     CoinMovement,
@@ -133,5 +134,12 @@ def _release_kind(binding: RecordedBinding) -> CoinMovementKind:
     participant = tournament_repository.find_participant(binding.participant_id)
     if participant is None or participant.removed_at is not None:
         return CoinMovementKind.LEFT
+
+    if (
+        participant.team_id is not None
+        and participant.team_id
+        in tournament_waitlist_repository.get_waiting_team_ids(tournament.id)
+    ):
+        return CoinMovementKind.WAITLISTED
 
     return CoinMovementKind.ELIMINATED

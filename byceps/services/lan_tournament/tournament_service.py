@@ -59,6 +59,8 @@ from .tournament_edit_conflict import EditConflict
 from .tournament_log_service import create_log_entry
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from .models.tournament_match import TournamentMatch
     from .models.tournament_request import TournamentRequestID
 
@@ -67,6 +69,15 @@ DUPLICATE_SUBMISSION_ERROR = 'This tournament has already been created.'
 IMAGE_UNAVAILABLE_ERROR = tournament_image_service.IMAGE_UNAVAILABLE_ERROR
 # Same msgid as the domain's place count rule, which has a German entry.
 TOO_MANY_PLACES_MSGID = 'At most %(max)s places.'
+
+TEAMS_INCOMPLETE_START_ERROR = (
+    'The tournament cannot start: a team has fewer players than the minimum'
+    ' line-up. Complete the team or remove it.'
+)
+COMPLETE_UNFINISHED_ACK_REQUIRED_ERROR = (
+    'Not everything has been played yet. Confirm that you want to complete'
+    ' the tournament anyway.'
+)
 
 # Statuses where only cosmetic fields may be edited.
 EDIT_LOCKED_STATUSES: frozenset[TournamentStatus] = frozenset({
@@ -627,8 +638,9 @@ def update_tournament(
     save is refused if it would overwrite settings changed since then,
     or if the fingerprint is unusable.
 
-    A raised (or removed) `max_players` fills the free slots from the
-    waitlist in the same transaction as the update.
+    A raised (or removed) `max_players` or `max_teams`, or a turned-on
+    automatic, fills the free places from the waitlist in the same
+    transaction as the update.
     """
     if category is not None and not isinstance(category, TournamentCategory):
         return Err('Please choose a valid tournament category.')
@@ -913,6 +925,13 @@ def update_tournament(
     max_players_raised = tournament.max_players is not None and (
         max_players is None or max_players > tournament.max_players
     )
+    max_teams_raised = tournament.max_teams is not None and (
+        max_teams is None or max_teams > tournament.max_teams
+    )
+    auto_promote_turned_on = (
+        updated.details.waitlist_auto_promote
+        and not tournament.details.waitlist_auto_promote
+    )
     waitlist_outcome = tournament_waitlist_service.PromotionOutcome()
 
     # Without any time before and after, there are no actions to touch.
@@ -923,7 +942,7 @@ def update_tournament(
     try:
         # The repository writer commits, so the promotion goes first: both
         # land in one transaction, and a rollback takes both back.
-        if max_players_raised:
+        if max_players_raised or max_teams_raised or auto_promote_turned_on:
             waitlist_outcome = (
                 tournament_waitlist_service.promote_after_free_slot_flush(
                     updated, now=datetime.now(UTC), initiator_id=initiator_id
@@ -931,6 +950,9 @@ def update_tournament(
             )
         if has_schedule:
             tournament_schedule_service.sync_flush(updated, datetime.now(UTC))
+        # A change of the team size after the start was refused above.
+        if max_players_in_team != tournament.max_players_in_team:
+            _settle_all_substitutes_flush(updated)
         tournament_repository.update_tournament(updated)
     except IntegrityError as e:
         tournament_repository.rollback_session()
@@ -968,6 +990,19 @@ def update_tournament(
         )
 
     return Ok(updated)
+
+
+def _settle_all_substitutes_flush(tournament: Tournament) -> None:
+    """Apply the team size to every team, waiting ones too (flush only).
+
+    The caller holds the tournament lock.
+    """
+    teams = tournament_repository.get_teams_for_tournament(
+        tournament.id, include_waiting=True
+    )
+    for team in sorted(teams, key=lambda t: str(t.id)):
+        tournament_repository.get_team_for_update(team.id)
+        tournament_team_service.settle_substitutes_flush(tournament, team.id)
 
 
 def find_tournament_by_creation_token(
@@ -1276,6 +1311,35 @@ def _reconcile_lifecycle_invitations_flush(
     return Ok(tuple(sorted(pending, key=str)))
 
 
+class UnfinishedPlay(NamedTuple):
+    """What a completion would cut off."""
+
+    open_match_count: int
+    playoffs_pending: bool
+
+
+def find_unfinished_play(
+    tournament: Tournament,
+    matches: 'Sequence[TournamentMatch] | None' = None,
+) -> UnfinishedPlay | None:
+    """Return the play still open in the tournament, or `None`.
+
+    A caller that has the matches already passes them.
+    """
+    if matches is None:
+        matches = tournament_repository.get_matches_for_tournament(
+            tournament.id
+        )
+    open_match_count = sum(match.confirmed_by is None for match in matches)
+    playoffs_pending = (
+        tournament.has_playoffs and tournament.playoff_released_at is None
+    )
+    if not open_match_count and not playoffs_pending:
+        return None
+
+    return UnfinishedPlay(open_match_count, playoffs_pending)
+
+
 def change_status(
     tournament_id: TournamentID,
     new_status: TournamentStatus,
@@ -1286,6 +1350,7 @@ def change_status(
     ack_coin_overbook: bool = False,
     coin_overbook_reason: str | None = None,
     ack_coin_conflicts: bool = False,
+    ack_open_matches: bool = False,
 ) -> Result[tuple[Tournament, TournamentStatusChangedEvent], str]:
     """Change the tournament status.
 
@@ -1302,6 +1367,10 @@ def change_status(
     `ack_coin_overbook` and a `coin_overbook_reason`. A start while a
     participant has bound more coins than they own needs
     `ack_coin_conflicts`.
+
+    A start is refused while a team is below the minimum line-up. A
+    completion with unplayed matches or unreleased playoffs needs
+    `ack_open_matches`.
     """
     tournament_repository.lock_tournament_for_update(tournament_id)
     tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
@@ -1337,6 +1406,20 @@ def change_status(
         tournament.tournament_status
         in (None, TournamentStatus.REGISTRATION_CLOSED)
     )
+    if is_start and tournament_participant_service.get_teams_below_minimum_size(
+        tournament_id, tournament=tournament
+    ):
+        tournament_repository.rollback_session()
+        return Err(TEAMS_INCOMPLETE_START_ERROR)
+
+    if (
+        new_status == TournamentStatus.COMPLETED
+        and not ack_open_matches
+        and find_unfinished_play(tournament) is not None
+    ):
+        tournament_repository.rollback_session()
+        return Err(COMPLETE_UNFINISHED_ACK_REQUIRED_ERROR)
+
     if is_start:
         violations: list[str] = []
         has_board = bool(
@@ -1649,10 +1732,15 @@ def resume_tournament(
 def end_tournament(
     tournament_id: TournamentID,
     initiator_id: UserID | None = None,
+    *,
+    ack_open_matches: bool = False,
 ) -> Result[tuple[Tournament, TournamentStatusChangedEvent], str]:
     """End a tournament."""
     return change_status(
-        tournament_id, TournamentStatus.COMPLETED, initiator_id
+        tournament_id,
+        TournamentStatus.COMPLETED,
+        initiator_id,
+        ack_open_matches=ack_open_matches,
     )
 
 

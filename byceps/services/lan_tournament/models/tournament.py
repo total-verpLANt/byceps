@@ -81,5 +81,13 @@ class Tournament:
         return self.playoff_game_format is not None
 
     @property
+    def max_team_roster(self) -> int | None:
+        """Return the active places plus substitutes, or `None`."""
+        if self.max_players_in_team is None:
+            return None
+
+        return self.max_players_in_team + (self.details.max_substitutes or 0)
+
+    @property
     def is_user_organized(self) -> bool:
         return self.category == TournamentCategory.USER_ORGANIZED

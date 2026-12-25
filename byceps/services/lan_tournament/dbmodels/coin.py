@@ -196,7 +196,7 @@ class DbCoinMovement(db.Model):
     """
 
     __tablename__ = 'lan_tournament_coin_movements'
-    # Named as in migration 033.
+    # Named as in migrations 033 and 034.
     __table_args__ = (
         db.PrimaryKeyConstraint('id', name='pk_lan_tournament_coin_movements'),
         db.CheckConstraint(
@@ -205,7 +205,7 @@ class DbCoinMovement(db.Model):
         ),
         db.CheckConstraint(
             "kind IN ('BOUND', 'COST_CHANGED', 'ELIMINATED', 'LEFT', "
-            "'TOURNAMENT_ENDED', 'TOURNAMENT_DELETED')",
+            "'TOURNAMENT_ENDED', 'TOURNAMENT_DELETED', 'WAITLISTED')",
             name='ck_lan_tournament_coin_movements_kind',
         ),
         db.Index(

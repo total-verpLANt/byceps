@@ -1,0 +1,37 @@
+{#- Received invitations of this tournament; `own_invitations` holds
+    (invitation, team name) pairs. The lists of tournaments also pass
+    `invitation_tournaments` by ID to name the tournament. -#}
+{%- set next_page = {'all': 'list', 'personal': 'mine'}.get(overview_mode|default(''))
+    or {'overview': 'overview', 'teams': 'teams', 'team_search': 'search'}.get(active_tab|default(''), 'overview') %}
+{%- for invitation, team_name in own_invitations|default([]) %}
+{%- set team_html = ('<b>'|safe) ~ (team_name|e) ~ ('</b>'|safe) %}
+{%- set tournament_of = (invitation_tournaments|default({})).get(invitation.tournament_id) %}
+<div class="block gv-note gv-note--act">
+  <div><p>
+    {%- if tournament_of -%}
+      {%- set tournament_html = ('<a href="'|safe) ~ (url_for('.view', tournament_id=tournament_of.id)|e) ~ ('">'|safe) ~ (tournament_of.name|e) ~ ('</a>'|safe) -%}
+      {{ _('%(team)s invites you to join their team: %(tournament)s', team=team_html, tournament=tournament_html) }}
+    {%- else -%}
+      {{ _('%(team)s invites you to join their team.', team=team_html) }}
+    {%- endif -%}
+  </p></div>
+  <div class="button-row gv-panel-actions">
+    <form action="{{ url_for('.decline_invitation', invitation_id=invitation.id) }}" method="post">
+      <input type="hidden" name="next" value="{{ next_page }}">
+      <input type="hidden" name="tournament_id" value="{{ invitation.tournament_id }}">
+      {%- if category_filter|default(none) %}
+      <input type="hidden" name="category" value="{{ category_filter.value }}">
+      {%- endif %}
+      <button type="submit" class="button secondary gv-btn">{{ _('Decline invitation') }}</button>
+    </form>
+    <form action="{{ url_for('.accept_invitation', invitation_id=invitation.id) }}" method="post">
+      <input type="hidden" name="next" value="{{ next_page }}">
+      <input type="hidden" name="tournament_id" value="{{ invitation.tournament_id }}">
+      {%- if category_filter|default(none) %}
+      <input type="hidden" name="category" value="{{ category_filter.value }}">
+      {%- endif %}
+      <button type="submit" class="button color-primary gv-btn gv-primary">{{ _('Accept') }}</button>
+    </form>
+  </div>
+</div>
+{%- endfor %}

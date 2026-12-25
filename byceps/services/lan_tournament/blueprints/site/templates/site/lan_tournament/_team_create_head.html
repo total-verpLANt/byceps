@@ -1,1 +1,16 @@
   <h1 class="title">{{ _('Create team') }}</h1>
+{%- if team_will_wait|default(false) %}
+<div class="block lt-team-full">
+  <p class="dimmed">
+    {%- if places_taken|default(none) %}
+      {{ _('The one place is taken.') if places_taken == 1 else _('All %(count)s places are taken.', count=places_taken) }}{{ ' ' }}
+    {%- endif %}
+    {%- if waitlist_auto_promote|default(true) -%}
+      {{ _('Your team gets %(strong)splace %(place)s%(end_strong)s on the waitlist and moves up automatically.', place=next_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+    {%- else -%}
+      {{ _('Your team gets %(strong)splace %(place)s%(end_strong)s on the waitlist. An orga decides when it moves up.', place=next_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+    {%- endif %}
+    {%- if coins_enabled|default(false) and tournament.coin_cost %} {{ _('Coins are only taken then.') }}{% endif -%}
+  </p>
+</div>
+{%- endif %}

@@ -56,6 +56,7 @@ def app():
     """Minimal Flask app for `test_request_context`."""
     a = Flask(__name__)
     a.config['TESTING'] = True
+    a.config['SECRET_KEY'] = 'unit-test-only'
     a.config['LOCALE'] = 'en'
     return a
 
@@ -592,6 +593,7 @@ def test_orga_status_transition_accepts_listed_action(
         confirm_generated_layout=bool(confirmation),
         allow_completed_reopen=False,
         ack_coin_conflicts=False,
+        ack_open_matches=False,
     )
 
 
@@ -612,6 +614,7 @@ def test_orga_status_action_explicitly_disallows_completed_reopen(app, action):
         confirm_generated_layout=True,
         allow_completed_reopen=False,
         ack_coin_conflicts=False,
+        ack_open_matches=False,
     )
 
 
@@ -662,6 +665,7 @@ def test_scoped_orga_cannot_trigger_random_defwin():
         'orga_advance_ffa_round',
         'orga_generate_ffa_grand_final',
         'orga_prioritize_waitlist_entry',
+        'orga_promote_waitlist_entry',
         'orga_remove_waitlist_entry',
         'orga_approve_substitution',
         'orga_reject_substitution',

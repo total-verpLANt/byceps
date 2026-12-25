@@ -1,6 +1,18 @@
 {% from 'macros/icons.html' import render_icon %}
   {%- if can_create_team|default(false) %}
+    {%- set waits = team_will_wait|default(false) %}
+    {%- if waits %}
+  <div class="block lt-team-full">
+    <p class="dimmed">
+      {%- if tournament.max_teams and teams|length >= tournament.max_teams -%}
+        {{ _('The %(strong)sone place%(end_strong)s is taken. You can join a team with a free place or put a new team on the waitlist.', strong='<b>'|safe, end_strong='</b>'|safe) if tournament.max_teams == 1 else _('All %(strong)s%(count)s places%(end_strong)s are taken. You can join a team with a free place or put a new team on the waitlist.', count=tournament.max_teams, strong='<b>'|safe, end_strong='</b>'|safe) }}
+      {%- else -%}
+        {{ _('A new team goes on the waitlist behind the teams that already wait.') }}
+      {%- endif -%}
+    </p>
+  </div>
+    {%- endif %}
   <div class="block">
-    <a href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}" class="button color-info">{{ render_icon('add') }} {{ _('Create team') }}</a>
+    <a href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}" class="button color-info">{{ render_icon('add') }} {{ _('Put team on the waitlist') if waits else _('Create team') }}</a>
   </div>
   {%- endif %}

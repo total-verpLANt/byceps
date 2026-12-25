@@ -30,6 +30,7 @@ class OutReason(Enum):
     FFA_CUT = 'ffa_cut'
     NOT_QUALIFIED = 'not_qualified'
     NOT_ON_ROSTER = 'not_on_roster'
+    WAITING = 'waiting'
 
 
 _STARTED_STATUSES = frozenset(

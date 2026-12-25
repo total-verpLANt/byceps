@@ -44,7 +44,7 @@
     {%- if pane.coins_enabled %}
     <div>
       <dt>{{ _('Per person') }}</dt>
-      <dd>{{ _('%(n)s Coins', n=tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</dd>
+      <dd>{{ ngettext('%(num)s Coin', '%(num)s Coins', tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</dd>
     </div>
     {%- endif %}
     <div>

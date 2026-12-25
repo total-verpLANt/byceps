@@ -13299,8 +13299,8 @@ msgstr "Nur bei Teams"
 msgid "Leave empty for no limit. Then no more teams can be created."
 msgstr "Leer lassen für kein Limit. Danach können keine Teams mehr angelegt werden."
 
-msgid "Smaller teams are reported as incomplete."
-msgstr "Kleinere Teams werden als unvollständig gemeldet."
+msgid "The tournament cannot start with smaller teams. On the waitlist they move up only once they are complete."
+msgstr "Mit kleineren Teams kann das Turnier nicht starten. Von der Warteliste rücken sie erst nach, wenn sie vollständig sind."
 
 msgid "Leave empty for no limit."
 msgstr "Leer lassen für kein Limit."
@@ -19350,3 +19350,569 @@ msgstr "Turnier oder Grund"
 
 msgid "No coin history yet."
 msgstr "Noch kein Coin-Verlauf."
+
+msgid "Enable waitlist"
+msgstr "Warteliste aktivieren"
+
+msgid "Move up automatically"
+msgstr "Automatisch nachrücken"
+
+msgid "Additional places in the roster, on top of the active players."
+msgstr "Zusätzliche Plätze im Kader, über die aktiven Spieler hinaus."
+
+msgid "Off: players sign up only by founding or joining a team."
+msgstr "Aus: Spieler melden sich nur an, indem sie ein Team gründen oder einem beitreten."
+
+msgid "Players and teams find each other in the \"Team search\" tab. Captains can invite players."
+msgstr "Spieler und Teams finden sich im Tab „Teamsuche“. Kapitäne können Spieler einladen."
+
+msgid "Leave empty for no limit. After that, new teams go onto the waitlist."
+msgstr "Leer lassen für kein Limit. Danach kommen neue Teams auf die Warteliste."
+
+msgid "Off: once the tournament is full, no further sign-up is possible."
+msgstr "Aus: Ist das Turnier voll, ist keine weitere Anmeldung möglich."
+
+msgid "On: incomplete teams are skipped. Off: a free place stays reserved for the waitlist until an orga moves someone up."
+msgstr "An: Unvollständige Teams werden übersprungen. Aus: Ein freier Platz bleibt für die Warteliste reserviert, bis die Orga jemanden nachrücken lässt."
+
+msgid "Search participants …"
+msgstr "Teilnehmer suchen …"
+
+msgid "Search teams …"
+msgstr "Team suchen …"
+
+#, python-format
+msgid "%(shown)s of %(total)s participants"
+msgstr "%(shown)s von %(total)s Teilnehmern"
+
+#, python-format
+msgid "%(shown)s of %(total)s teams"
+msgstr "%(shown)s von %(total)s Teams"
+
+msgid "Taking part"
+msgstr "Dabei"
+
+msgid "A member of the team has no valid ticket for this party."
+msgstr "Ein Mitglied des Teams hat kein gültiges Ticket für diese Party."
+
+msgid "A member of the team has too few free coins."
+msgstr "Ein Mitglied des Teams hat zu wenige freie Coins."
+
+msgid "The tournament has no waitlist."
+msgstr "Das Turnier hat keine Warteliste."
+
+msgid "No place is free."
+msgstr "Es ist kein Platz frei."
+
+msgid "This entry cannot move up at the moment."
+msgstr "Dieser Eintrag kann momentan nicht nachrücken."
+
+msgid "by an orga"
+msgstr "durch die Orga"
+
+#, python-format
+msgid "A team here has at most %(active)s + %(substitutes)s = %(total)s players."
+msgstr "Ein Team hat hier höchstens %(active)s + %(substitutes)s = %(total)s Spieler."
+
+msgid "Your team is on the waitlist."
+msgstr "Dein Team steht auf der Warteliste."
+
+msgid "The team is on the waitlist."
+msgstr "Das Team steht auf der Warteliste."
+
+msgid "Occupied places"
+msgstr "Belegte Plätze"
+
+msgid "Automatic promotion"
+msgstr "Automatisch nachrücken"
+
+msgid "On"
+msgstr "An"
+
+msgid "%(count)s / %(max)s teams"
+msgstr "%(count)s / %(max)s Teams"
+
+msgid "%(num)s team"
+msgid_plural "%(num)s teams"
+msgstr[0] "%(num)s Team"
+msgstr[1] "%(num)s Teams"
+
+msgid "%(count)s / %(max)s players"
+msgstr "%(count)s / %(max)s Spieler"
+
+msgid "%(num)s player"
+msgid_plural "%(num)s players"
+msgstr[0] "%(num)s Spieler"
+msgstr[1] "%(num)s Spieler"
+
+msgid "Captain %(name)s"
+msgstr "Kapitän %(name)s"
+
+msgid "One place is free and stays reserved for the waitlist."
+msgid_plural "%(num)s places are free and stay reserved for the waitlist."
+msgstr[0] "Ein Platz ist frei und bleibt für die Warteliste reserviert."
+msgstr[1] "%(num)s Plätze sind frei und bleiben für die Warteliste reserviert."
+
+msgid "Let move up"
+msgstr "Nachrücken lassen"
+
+msgid "Remove this team from the waitlist? It is dissolved and its players are signed off."
+msgstr "Dieses Team von der Warteliste entfernen? Es wird aufgelöst und seine Spieler werden abgemeldet."
+
+msgid "A reason is only needed to move an entry to the head or to remove it."
+msgstr "Eine Begründung ist nur für Vorziehen und Entfernen nötig."
+
+msgid "The entry has moved up from the waitlist."
+msgstr "Der Eintrag ist von der Warteliste nachgerückt."
+
+msgid "Could not move the entry up: %(error)s"
+msgstr "Nachrücken nicht möglich: %(error)s"
+
+msgid "Waitlist #%(position)s"
+msgstr "Warteliste #%(position)s"
+
+msgid "%(num)s team taking part, %(waiting)s on the waitlist"
+msgid_plural "%(num)s teams taking part, %(waiting)s on the waitlist"
+msgstr[0] "%(num)s Team dabei, %(waiting)s auf der Warteliste"
+msgstr[1] "%(num)s Teams dabei, %(waiting)s auf der Warteliste"
+
+msgid "Returned: on the waitlist"
+msgstr "Zurück: auf der Warteliste"
+
+msgid "Sign up with a team: create one or join one."
+msgstr "Melde Dich mit einem Team an: Gründe eines oder tritt einem bei."
+
+msgid "Invitation not found."
+msgstr "Einladung nicht gefunden."
+
+msgid "Invitation is no longer open."
+msgstr "Die Einladung ist nicht mehr offen."
+
+msgid "The team search is not available for this tournament."
+msgstr "Für dieses Turnier gibt es keine Teamsuche."
+
+msgid "You cannot use the team search of this tournament."
+msgstr "Du kannst die Teamsuche dieses Turniers nicht nutzen."
+
+msgid "Only players without a team can list themselves in the team search."
+msgstr "Nur Spieler ohne Team können sich in die Teamsuche eintragen."
+
+msgid "This player is not looking for a team."
+msgstr "Diese Person sucht gerade kein Team."
+
+msgid "This player has declined an invitation of this team."
+msgstr "Diese Person hat eine Einladung dieses Teams abgelehnt."
+
+msgid "This player is already invited."
+msgstr "Diese Person ist bereits eingeladen."
+
+msgid "The team has too many open invitations."
+msgstr "Das Team hat zu viele offene Einladungen."
+
+msgid "The note must have 1 to 200 characters."
+msgstr "Der Text muss 1 bis 200 Zeichen lang sein."
+
+msgid "The note must be a single line."
+msgstr "Der Text darf nur eine Zeile lang sein."
+
+msgid "The note contains characters that cannot be stored."
+msgstr "Der Text enthält Zeichen, die nicht gespeichert werden können."
+
+msgid "Your team moves up automatically when a place becomes free."
+msgstr "Euer Team rückt automatisch nach, sobald ein Platz frei wird."
+
+msgid "An orga decides when your team moves up from the waitlist."
+msgstr "Die Orga entscheidet, wann euer Team von der Warteliste nachrückt."
+
+msgid "Until then your coins are free."
+msgstr "Bis dahin sind eure Coins frei."
+
+msgid "The tournament is full. Your team will be put on the waitlist."
+msgstr "Das Turnier ist voll. Dein Team kommt auf die Warteliste."
+
+msgid "An orga decides who moves up from the waitlist."
+msgstr "Die Orga entscheidet, wer von der Warteliste nachrückt."
+
+msgid "This tournament is full. Join the waitlist: an orga decides who moves up."
+msgstr "Dieses Turnier ist voll. Tritt der Warteliste bei: Die Orga entscheidet, wer nachrückt."
+
+msgid "One place is free. Automatic promotion is off: it stays reserved for the waitlist until you let a team move up."
+msgid_plural "%(num)s places are free. Automatic promotion is off: they stay reserved for the waitlist until you let a team move up."
+msgstr[0] "Ein Platz ist frei. Automatisches Nachrücken ist aus: Der Platz bleibt für die Warteliste reserviert, bis du ein Team nachrücken lässt."
+msgstr[1] "%(num)s Plätze sind frei. Automatisches Nachrücken ist aus: Die Plätze bleiben für die Warteliste reserviert, bis du Teams nachrücken lässt."
+
+msgid "One place is free. Automatic promotion is off: it stays reserved for the waitlist until you let someone move up."
+msgid_plural "%(num)s places are free. Automatic promotion is off: they stay reserved for the waitlist until you let someone move up."
+msgstr[0] "Ein Platz ist frei. Automatisches Nachrücken ist aus: Der Platz bleibt für die Warteliste reserviert, bis du jemanden nachrücken lässt."
+msgstr[1] "%(num)s Plätze sind frei. Automatisches Nachrücken ist aus: Die Plätze bleiben für die Warteliste reserviert, bis du jemanden nachrücken lässt."
+
+msgid "This team cannot invite this player again."
+msgstr "Dieses Team kann diesen Spieler nicht noch einmal einladen."
+
+msgid "Team joined the waitlist"
+msgstr "Team auf die Warteliste gesetzt"
+
+msgid "Team moved to the head of the waitlist"
+msgstr "Team an die Spitze der Warteliste gesetzt"
+
+msgid "Team removed from the waitlist"
+msgstr "Team von der Warteliste entfernt"
+
+msgid "Waitlist ended for the team"
+msgstr "Warteliste für das Team beendet"
+
+msgid "Team moved up from the waitlist"
+msgstr "Team von der Warteliste nachgerückt"
+
+msgid "Team promotion skipped"
+msgstr "Nachrücken des Teams übersprungen"
+
+msgid "Team search post saved"
+msgstr "Teamsuche-Eintrag gespeichert"
+
+msgid "Team search post removed"
+msgstr "Teamsuche-Eintrag entfernt"
+
+msgid "Invitation sent"
+msgstr "Einladung verschickt"
+
+msgid "Invitation withdrawn"
+msgstr "Einladung zurückgezogen"
+
+msgid "Invitation declined"
+msgstr "Einladung abgelehnt"
+
+msgid "Invitation accepted"
+msgstr "Einladung angenommen"
+
+msgid "Substituted out of this tournament."
+msgstr "Aus diesem Turnier ausgewechselt."
+
+msgid "A member of the team has an inactive account."
+msgstr "Das Konto eines Teammitglieds ist nicht aktiv."
+
+msgid "A member of the team was substituted out."
+msgstr "Ein Mitglied des Teams wurde ausgewechselt."
+
+#, python-format
+msgid "%(count)s / %(total)s players"
+msgstr "%(count)s / %(total)s Spieler"
+
+msgid "When a place becomes free, the first team moves up."
+msgstr "Wird ein Platz frei, rückt das erste Team nach."
+
+msgid "An orga decides which team moves up."
+msgstr "Die Orga entscheidet, welches Team nachrückt."
+
+msgid "A new team goes on the waitlist behind the teams that already wait."
+msgstr "Ein neues Team kommt hinter den wartenden Teams auf die Warteliste."
+
+msgid "Put team on the waitlist"
+msgstr "Team auf die Warteliste setzen"
+
+msgid "Put on the waitlist"
+msgstr "Auf die Warteliste setzen"
+
+msgid "In this tournament you sign up with a team: join a team or create one. This signs you up at the same time."
+msgstr "Bei diesem Turnier meldest du dich mit einem Team an: Tritt einem Team bei oder gründe eins. Das meldet dich gleich mit an."
+
+msgid "Find team"
+msgstr "Team finden"
+
+msgid "Join as substitute"
+msgstr "Als Ersatzspieler beitreten"
+
+msgid "Coins are only taken then."
+msgstr "Coins werden erst dann abgezogen."
+
+msgid "If a member has too few free coins, you keep your place and the next team takes its turn."
+msgstr "Hat ein Mitglied zu wenige freie Coins, bleibt ihr auf eurem Platz und das nächste Team kommt dran."
+
+msgid "Whoever leaves a team on the waitlist is signed off from the tournament."
+msgstr "Wer das Team auf der Warteliste verlässt, wird vom Turnier abgemeldet."
+
+#, python-format
+msgid "%(num)s team waiting"
+msgid_plural "%(num)s teams waiting"
+msgstr[0] "%(num)s Team wartet"
+msgstr[1] "%(num)s Teams warten"
+
+msgid "Short text"
+msgstr "Kurzer Text"
+
+msgid "Your team search entry has been saved."
+msgstr "Dein Eintrag in der Teamsuche wurde gespeichert."
+
+msgid "Your team search entry has been removed."
+msgstr "Dein Eintrag in der Teamsuche wurde entfernt."
+
+msgid "The team search entry has been saved."
+msgstr "Der Eintrag in der Teamsuche wurde gespeichert."
+
+msgid "The team search entry has been removed."
+msgstr "Der Eintrag in der Teamsuche wurde entfernt."
+
+msgid "The invitation has been sent."
+msgstr "Die Einladung wurde verschickt."
+
+#, python-format
+msgid "You have joined the team \"%(name)s\"."
+msgstr "Du bist dem Team „%(name)s“ beigetreten."
+
+msgid "You have declined the invitation."
+msgstr "Du hast die Einladung abgelehnt."
+
+msgid "The invitation has been withdrawn."
+msgstr "Die Einladung wurde zurückgezogen."
+
+#, python-format
+msgid "%(team)s invites you to join their team."
+msgstr "Das Team %(team)s lädt dich ein."
+
+msgid "Please log in to use the team search."
+msgstr "Bitte melde dich an, um die Teamsuche zu nutzen."
+
+msgid "Only players with a ticket for this party see this page."
+msgstr "Nur Spieler mit Ticket für diese LAN sehen diese Seite."
+
+msgid "Only registered participants see this page."
+msgstr "Nur angemeldete Teilnehmer sehen diese Seite."
+
+#, python-format
+msgid "%(team)s is looking for players"
+msgstr "%(team)s sucht Spieler"
+
+msgid "Looking for a team?"
+msgstr "Du suchst ein Team?"
+
+msgid "Stop searching"
+msgstr "Suche beenden"
+
+msgid "List me"
+msgstr "Eintragen"
+
+msgid "The entry is visible as long as the team is not full."
+msgstr "Der Eintrag ist sichtbar, solange das Team nicht voll ist."
+
+msgid "At most 200 characters. Captains can then invite you. The entry disappears as soon as you are in a team."
+msgstr "Höchstens 200 Zeichen. Kapitäne können dich dann einladen. Der Eintrag verschwindet, sobald du in einem Team bist."
+
+msgid "Players looking for a team"
+msgstr "Spieler suchen ein Team"
+
+msgid "Invited"
+msgstr "Eingeladen"
+
+msgid "Invite"
+msgstr "Einladen"
+
+msgid "No player is looking for a team yet."
+msgstr "Noch sucht kein Spieler ein Team."
+
+msgid "Teams looking for players"
+msgstr "Teams suchen Spieler"
+
+msgid "View team"
+msgstr "Team ansehen"
+
+msgid "Join with code"
+msgstr "Beitritt mit Code"
+
+msgid "No team is looking for players yet."
+msgstr "Noch sucht kein Team Spieler."
+
+msgid "Invitations"
+msgstr "Einladungen"
+
+msgid "Withdraw"
+msgstr "Zurückziehen"
+
+#, python-format
+msgid "Invited on %(date)s"
+msgstr "Eingeladen am %(date)s"
+
+msgid "Find players"
+msgstr "Spieler suchen"
+
+msgid "Decline invitation"
+msgstr "Ablehnen"
+
+msgid "Turned down"
+msgstr "Abgelehnt"
+
+#, python-format
+msgid "%(team)s invites you to join their team: %(tournament)s"
+msgstr "Das Team %(team)s lädt dich ein: %(tournament)s"
+
+#, python-format
+msgid "Invitation from %(team)s"
+msgstr "Einladung von %(team)s"
+
+msgid "Found a team"
+msgstr "Team gründen"
+
+msgid "Reason (only needed to move to the head or to remove)"
+msgstr "Begründung (nur für Vorziehen und Entfernen nötig)"
+
+msgid "The one place is taken."
+msgstr "Der eine Platz ist vergeben."
+
+#, python-format
+msgid "All %(count)s places are taken."
+msgstr "Alle %(count)s Plätze sind vergeben."
+
+#, python-format
+msgid "The %(strong)sone place%(end_strong)s is taken. You can join a team with a free place or put a new team on the waitlist."
+msgstr "Der %(strong)seine Platz%(end_strong)s ist vergeben. Du kannst einem Team mit freiem Platz beitreten oder ein neues Team auf die Warteliste setzen."
+
+#, python-format
+msgid "All %(strong)s%(count)s places%(end_strong)s are taken. You can join a team with a free place or put a new team on the waitlist."
+msgstr "Alle %(strong)s%(count)s Plätze%(end_strong)s sind vergeben. Du kannst einem Team mit freiem Platz beitreten oder ein neues Team auf die Warteliste setzen."
+
+#, python-format
+msgid "Your team gets %(strong)splace %(place)s%(end_strong)s on the waitlist and moves up automatically."
+msgstr "Dein Team kommt auf %(strong)sPlatz %(place)s%(end_strong)s der Warteliste und rückt automatisch nach."
+
+#, python-format
+msgid "Your team gets %(strong)splace %(place)s%(end_strong)s on the waitlist. An orga decides when it moves up."
+msgstr "Dein Team kommt auf %(strong)sPlatz %(place)s%(end_strong)s der Warteliste. Die Orga entscheidet, wann es nachrückt."
+
+#, python-format
+msgid "Your team is %(strong)snumber %(place)s%(end_strong)s on the waitlist and moves up automatically."
+msgstr "Euer Team steht auf %(strong)sPlatz %(place)s%(end_strong)s der Warteliste und rückt automatisch nach."
+
+#, python-format
+msgid "Your team is %(strong)snumber %(place)s%(end_strong)s on the waitlist. An orga decides when it moves up."
+msgstr "Euer Team steht auf %(strong)sPlatz %(place)s%(end_strong)s der Warteliste. Die Orga entscheidet, wann es nachrückt."
+
+msgid "%(num)s Coin"
+msgid_plural "%(num)s Coins"
+msgstr[0] "%(num)s Coin"
+msgstr[1] "%(num)s Coins"
+
+msgid "%(n)s Coin bound per person"
+msgid_plural "%(n)s Coins bound per person"
+msgstr[0] "%(n)s Coin pro Person gebunden"
+msgstr[1] "%(n)s Coins pro Person gebunden"
+
+msgid "Choose a tournament mode in step 2 first."
+msgstr "Wähle zuerst in Schritt 2 einen Turniermodus."
+
+msgid "%(n)s Coin"
+msgstr "%(n)s Coin"
+
+msgid "The tournament has ended. Scores can only be changed after it is reopened."
+msgstr "Das Turnier ist beendet. Ergebnisse lassen sich erst nach dem Wiedereröffnen ändern."
+
+msgid "A team on the waitlist cannot submit a score."
+msgstr "Ein Team auf der Warteliste kann kein Ergebnis einreichen."
+
+msgid "The team has too few players."
+msgstr "Das Team hat zu wenige Spieler."
+
+msgid "The tournament cannot start: a team has fewer players than the minimum line-up. Complete the team or remove it."
+msgstr "Das Turnier kann nicht starten: Ein Team hat weniger Spieler als die Mindestaufstellung. Vervollständige das Team oder entferne es."
+
+msgid "Not everything has been played yet. Confirm that you want to complete the tournament anyway."
+msgstr "Es ist noch nicht alles gespielt. Bestätige, dass du das Turnier trotzdem abschließen willst."
+
+msgid "The playoffs have not been released yet."
+msgstr "Die Playoffs sind noch nicht freigegeben."
+
+msgid "Complete anyway, without the open results"
+msgstr "Trotzdem abschließen, ohne die offenen Ergebnisse"
+
+msgid "Your team is incomplete: %(count)s of at least %(minimum)s players. It cannot move up until it is complete. If a place becomes free before that, the next team takes its turn."
+msgstr "Dein Team ist unvollständig: %(count)s von mindestens %(minimum)s Spielern. Es kann erst nachrücken, wenn es vollständig ist. Wird vorher ein Platz frei, ist das nächste Team an der Reihe."
+
+msgid "The details could not be loaded."
+msgstr "Die Details konnten nicht geladen werden."
+
+msgid "%(num)s match has no confirmed result yet."
+msgid_plural "%(num)s matches have no confirmed result yet."
+msgstr[0] "%(num)s Match hat noch kein bestätigtes Ergebnis."
+msgstr[1] "%(num)s Matches haben noch kein bestätigtes Ergebnis."
+
+msgid "Rule text only. You set the order by hand in the seeding."
+msgstr "Nur Regeltext. Die Reihenfolge legst du in der Setzliste von Hand fest."
+
+msgid "Example with 8: 7 main matches plus 1 third-place match"
+msgstr "Beispiel mit 8: 7 Hauptspiele plus 1 Spiel um Platz 3"
+
+#, python-format
+msgid "%(min)s to %(max)s, %(avg)s on average"
+msgstr "%(min)s bis %(max)s, im Schnitt %(avg)s"
+
+msgid "Persons checked in"
+msgstr "Personen eingecheckt"
+
+msgid "Teams with a complete line-up"
+msgstr "Vollständig aufgestellte Teams"
+
+msgid "The tournament is full. Orgas can only add to free places."
+msgstr "Das Turnier ist voll. Orgas können nur auf freie Plätze hinzufügen."
+
+msgid "The first name becomes captain."
+msgstr "Der erste Name wird Captain."
+
+#, python-format
+msgid "Names beyond the %(num_active)s active places become substitutes."
+msgstr "Namen über die %(num_active)s aktiven Plätze hinaus werden Ersatz."
+
+msgid "A newer state is available."
+msgstr "Es gibt einen neueren Stand."
+
+msgid "The captain must already be a participant of this tournament."
+msgstr "Der Captain muss bereits an diesem Turnier teilnehmen."
+
+#, python-format
+msgid "Team against team · %(min)s–%(max)s active players per team"
+msgstr "Team gegen Team · %(min)s–%(max)s Aktive je Team"
+
+msgid "You need a ticket for this party to take part."
+msgstr "Zum Mitmachen brauchst du ein Ticket für diese Party."
+
+msgid "My tickets"
+msgstr "Meine Tickets"
+
+msgid "Outdated"
+msgstr "Überholt"
+
+msgid "Active %(count)s/%(total)s"
+msgstr "Aktiv %(count)s/%(total)s"
+
+msgid "Active %(count)s"
+msgstr "Aktiv %(count)s"
+
+msgid "Substitutes %(count)s"
+msgstr "Ersatz %(count)s"
+
+msgid "%(name)s (substitute)"
+msgstr "%(name)s (Ersatz)"
+
+msgid "%(count)s of %(total)s teams checked in"
+msgstr "%(count)s von %(total)s Teams eingecheckt"
+
+msgid "%(count)s of %(total)s persons checked in"
+msgstr "%(count)s von %(total)s Personen eingecheckt"
+
+msgid "%(count)s of %(total)s teams have a complete line-up"
+msgstr "%(count)s von %(total)s Teams vollständig aufgestellt"
+
+msgid "Enter the result here. A comment in the comments section is required and is saved with the confirmation."
+msgstr "Trage hier das Ergebnis ein. Ein Kommentar im Kommentarbereich ist Pflicht und wird mit der Bestätigung gespeichert."
+
+msgid "Score for %(name)s"
+msgstr "Punkte für %(name)s"
+
+msgid "Public comment on the confirmation (required)"
+msgstr "Öffentlicher Kommentar zur Bestätigung (Pflicht)"
+
+msgid "vs."
+msgstr "gegen"
+
+msgid "The match is due again. Earlier checks belong to the previous episode and do not apply here."
+msgstr "Die Partie ist erneut fällig. Frühere Prüfungen gehören zur vorherigen Episode und gelten hier nicht."
+
+msgid "The match is due again since %(time)s. Earlier checks belong to the previous episode and do not apply here."
+msgstr "Die Partie ist seit %(time)s erneut fällig. Frühere Prüfungen gehören zur vorherigen Episode und gelten hier nicht."

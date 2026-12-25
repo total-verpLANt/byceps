@@ -1,0 +1,25 @@
+{% extends 'layout/site/lan_tournament.html' %}
+{% from 'macros/icons.html' import render_icon %}
+{% from 'macros/lan_tournament.html' import render_hover_name, render_tournament_subnav %}
+{% set page_title = [_('Tournament'), tournament.name, _('Team search')] %}
+
+{% block body %}
+
+  <nav class="breadcrumbs">
+    <ol>
+      <li><a href="{{ url_for('.index') }}">{{ _('Tournaments') }}</a></li>
+      <li><a href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ tournament.name }}</a></li>
+    </ol>
+  </nav>
+
+  {{ render_tournament_subnav(tournament, active_tab) }}
+
+  {%- if own_invitations %}
+  {% include 'site/lan_tournament/_team_invitations.html' %}
+  {%- endif %}
+
+  <div class="gv-titlerow"><h2 class="title">{{ _('Team search') }}</h2></div>
+
+  {% include 'site/lan_tournament/_team_search.html' %}
+
+{%- endblock %}

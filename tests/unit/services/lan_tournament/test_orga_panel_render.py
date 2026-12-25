@@ -286,9 +286,10 @@ def test_score_inputs_bind_to_comment_form(env):
     assert len(inputs) == 2
     assert all('form="lt-match-comment-form"' in tag for tag in inputs)
     assert (
-        'Enter the result here. The comment from the comments section '
-        'is saved with the confirmation.'
+        'Enter the result here. A comment in the comments section is '
+        'required and is saved with the confirmation.'
     ) in out
+    assert out.index('is required') < out.index('lt-orga-confirm')
 
 
 @pytest.mark.parametrize('is_ffa', [False, True])

@@ -2153,6 +2153,8 @@ def _process_defwin_entries(
     Does NOT commit — caller handles the transaction and dispatches
     the returned events post-commit. `changed_at` is the operation time
     of the caller, handed to every writer that stamps a match.
+
+    An ended tournament keeps its status and its winner.
     """
     now = datetime.now(UTC)
     advanced_events: list[ContestantAdvancedEvent] = []
@@ -2228,6 +2230,11 @@ def _process_defwin_entries(
                 tournament = tournament_repository.get_tournament(
                     tournament_id
                 )
+                if tournament.tournament_status in (
+                    TournamentStatus.COMPLETED,
+                    TournamentStatus.CANCELLED,
+                ):
+                    continue
                 champion = _resolve_champion(match, sole)
                 result = _try_auto_complete_tournament(
                     match, tournament, champion, **_changed(changed_at)

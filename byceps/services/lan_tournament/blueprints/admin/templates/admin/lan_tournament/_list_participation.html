@@ -6,7 +6,7 @@
   {%- if coins_enabled %}
   <div class="lt-admin-list__line">
     <span>{{ lt_icon('coins') }} {{ _('Per person') }}</span>
-    <b>{{ _('%(n)s Coins', n=tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</b>
+    <b>{{ ngettext('%(num)s Coin', '%(num)s Coins', tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</b>
   </div>
   {%- endif %}
 
@@ -15,6 +15,22 @@
     <span>{{ _('Checked in') }}</span>
     <b>{{ _('%(checked)s of %(total)s', checked=checked_in_count, total=entries|length + loose|length) }}</b>
   </div>
+  {%- if is_team %}
+  <div class="lt-admin-list__line" data-list-persons-count>
+    <span>{{ _('Persons checked in') }}</span>
+    <b>{{ _('%(checked)s of %(total)s', checked=(entries + loose)|sum(attribute='checked_in_members'), total=(entries + loose)|map(attribute='participant_ids')|map('length')|sum) }}</b>
+  </div>
+  {%- endif %}
+  {%- endif %}
+  {%- if is_team and tournament.min_players_in_team %}
+  <div class="lt-admin-list__line" data-list-line-up-count>
+    <span>{{ _('Teams with a complete line-up') }}</span>
+    <b>{{ _('%(checked)s of %(total)s', checked=entries|map(attribute='participant_ids')|map('length')|select('ge', tournament.min_players_in_team)|list|length, total=entries|length) }}</b>
+  </div>
+  {%- endif %}
+
+  {%- if may_add and (tournament.max_teams if is_team else tournament.max_players) and (entries|length if is_team else (entries + loose)|length) >= (tournament.max_teams if is_team else tournament.max_players) %}
+  <p class="lt-admin-list__hint" data-list-full>{{ _('The tournament is full. Orgas can only add to free places.') }}</p>
   {%- endif %}
 
   {%- if may_add %}
@@ -22,9 +38,12 @@
   <form class="lt-admin-list__add" action="{{ url_for('.add_team_entry', tournament_id=tournament.id) }}" method="post">
     <input type="hidden" name="return_to" value="participation">
     <label class="form-label" for="lt-admin-list-members">{{ _('Members (comma separated)') }}</label>
-    <input type="text" class="form-control" id="lt-admin-list-members" name="members" required autocomplete="off">
+    <input type="text" class="form-control" id="lt-admin-list-members" name="members" required autocomplete="off" aria-describedby="lt-admin-list-members-hint">
+    <p class="lt-admin-list__hint" id="lt-admin-list-members-hint">{{ _('The first name becomes captain.') }}
+      {%- if tournament.max_players_in_team %} {{ _('Names beyond the %(num_active)s active places become substitutes.', num_active=tournament.max_players_in_team) }}{% endif %}</p>
+    <label class="form-label" for="lt-admin-list-team-name">{{ _('Team name') }}</label>
     <div class="lt-admin-list__add-row">
-      <input type="text" class="form-control" name="name" placeholder="{{ _('Team name') }}" aria-label="{{ _('Team name') }}" maxlength="80" required autocomplete="off">
+      <input type="text" class="form-control" id="lt-admin-list-team-name" name="name" maxlength="80" required autocomplete="off">
       <button type="submit" class="button color-primary">{{ _('Add') }}</button>
     </div>
   </form>
@@ -93,10 +112,12 @@
         {{ remove_form(entry) }}
       </div>
       {%- if has_checkin %}{{ check_in_state(entry) }}{% endif %}
-      {%- if entry.kind == 'team' or coins_enabled %}
+      {#- Nothing to say about coins if it is free and nothing is bound. #}
+      {%- set show_bound = coins_enabled and (tournament.coin_cost or (entry.bound or '0') != '0') %}
+      {%- if entry.kind == 'team' or show_bound %}
       <small>
-        {%- if entry.kind == 'team' %}{{ entry.members|join(', ') }}{% if coins_enabled %} · {% endif %}{% endif %}
-        {%- if coins_enabled %}{{ _('%(n)s Coins bound per person', n=entry.bound or '0') }}{% endif -%}
+        {%- if entry.kind == 'team' %}{{ entry.members|join(', ') }}{% if show_bound %} · {% endif %}{% endif %}
+        {%- if show_bound %}{{ ngettext('%(n)s Coin bound per person', '%(n)s Coins bound per person', 1 if entry.bound == '1' else 2, n=entry.bound or '0') }}{% endif -%}
       </small>
       {%- endif %}
     </li>
@@ -117,8 +138,18 @@
   <h3>{{ _('Waitlist') }} ({{ waitlist|length }})</h3>
   {%- if waitlist %}
   <ol class="lt-admin-list__waitlist">
-    {%- for name in waitlist %}
-    <li>{{ name }}</li>
+    {%- for entry in waitlist %}
+    <li data-list-waitlist-entry="{{ entry.id }}">
+      <div class="lt-admin-list__line">
+        <span class="lt-admin-list__entry-name">{{ entry.name }}</span>
+        {%- if may_promote %}
+        <form action="{{ url_for('.admin_promote_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" method="post">
+          <input type="hidden" name="return_to" value="participation">
+          <button type="submit" class="button lt-admin-list__promote">{{ _('Let move up') }}<span class="lt-admin-list__sr">: {{ entry.name }}</span></button>
+        </form>
+        {%- endif %}
+      </div>
+    </li>
     {%- endfor %}
   </ol>
   {%- endif %}

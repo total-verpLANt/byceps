@@ -23,6 +23,7 @@ from . import (
     tournament_request_domain_service,
     tournament_schedule_domain_service as schedule_domain,
     tournament_team_service,
+    tournament_waitlist_repository,
 )
 from .models.tournament import Tournament, TournamentID
 from .models.tournament_details import CheckinMode, NoShowRule
@@ -40,6 +41,8 @@ NOT_REGISTERED_ERROR = (
     'You are not registered as a participant in this tournament.'
 )
 FOREIGN_PARTICIPANT_ERROR = 'Participant does not belong to this tournament.'
+TEAM_WAITING_ERROR = 'Your team is on the waitlist.'
+WAITING_TEAM_ORGA_ERROR = 'The team is on the waitlist.'
 NOT_CAPTAIN_ERROR = 'Only the team captain can check in the team.'
 NOT_CAPTAIN_UNDO_ERROR = (
     'Only the team captain can undo the check-in of the team.'
@@ -136,6 +139,12 @@ def set_by_orga(
     named = [p for p in _lock_participants(tournament_id) if p.id in wanted]
     if len(named) != len(wanted):
         return Err(FOREIGN_PARTICIPANT_ERROR)
+    if checked_in:
+        waiting = tournament_waitlist_repository.get_waiting_team_ids(
+            tournament_id
+        )
+        if any(p.team_id in waiting for p in named):
+            return Err(WAITING_TEAM_ORGA_ERROR)
     targets = [p for p in named if (p.checked_in_at is None) == checked_in]
 
     return _store(
@@ -172,11 +181,17 @@ def remove_no_shows(
             current = {p.id: p for p in _lock_participants(tournament_id)}
             if target_ids is None:
                 at_start = current
+                waiting_team_ids = (
+                    tournament_waitlist_repository.get_waiting_team_ids(
+                        tournament_id
+                    )
+                )
                 target_ids = {
                     p.id
                     for p in schedule_domain.no_shows(
                         tournament, list(current.values()), due_at
                     )
+                    if p.team_id not in waiting_team_ids
                 }
 
             # Keep the removed ones, or a team would shrink to its
@@ -261,6 +276,10 @@ def _select_own(
     own = next((p for p in participants if p.user_id == user_id), None)
     if own is None:
         return Err(NOT_REGISTERED_ERROR)
+    if own.team_id in tournament_waitlist_repository.get_waiting_team_ids(
+        tournament.id
+    ):
+        return Err(TEAM_WAITING_ERROR)
 
     refusal = schedule_domain.checkin_refusal(tournament, datetime.now(UTC))
     if refusal is not None:
@@ -357,8 +376,12 @@ def _remove_no_show(
             },
             commit=False,
         )
+        # `_delete_emptied_team` has its own guards for an emptied team.
         result = tournament_participant_service.admin_remove_participant(
-            tournament_id, participant.id, initiator=None
+            tournament_id,
+            participant.id,
+            initiator=None,
+            delete_emptied_team=False,
         )
     except Exception:
         tournament_repository.rollback_session()

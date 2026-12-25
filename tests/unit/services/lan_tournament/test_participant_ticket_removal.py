@@ -5,6 +5,7 @@ import pytest
 
 from byceps.services.lan_tournament import (
     tournament_participant_service,
+    tournament_team_service,
 )
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
@@ -59,6 +60,15 @@ def audit_log():
         'byceps.services.lan_tournament.tournament_participant_service.tournament_log_service'
     ) as mock_log:
         yield mock_log.create_log_entry
+
+
+@pytest.fixture(autouse=True)
+def no_substitutes():
+    with patch(
+        'byceps.services.lan_tournament.tournament_team_service.settle_substitutes_flush',
+        return_value=None,
+    ):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -484,12 +494,23 @@ def test_remove_ticketless_team_all_members_ticketless_deletes_team(
     mock_repo.get_teams_by_ids.return_value = [team]
     _mock_locked_roster(mock_repo, [captain], [team])
 
-    result = tournament_participant_service.remove_participants_without_tickets(
-        TOURNAMENT_ID, PARTY_ID
-    )
+    with (
+        patch.object(
+            tournament_team_service, '_remove_team_contestants_flush'
+        ) as remove_entries,
+        patch.object(
+            tournament_participant_service, '_close_team_substitutions_flush'
+        ),
+    ):
+        result = (
+            tournament_participant_service.remove_participants_without_tickets(
+                TOURNAMENT_ID, PARTY_ID
+            )
+        )
 
     assert result.is_ok()
     assert result.unwrap() == 1
+    remove_entries.assert_called_once_with(team_id, [])
     mock_repo.delete_team_flush.assert_called_once_with(team_id)
     mock_repo.soft_delete_team_flush.assert_not_called()
     mock_repo.remove_team_from_participants_flush.assert_called_once_with(team_id)

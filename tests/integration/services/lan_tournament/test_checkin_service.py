@@ -682,7 +682,10 @@ def test_team_that_was_empty_before_is_kept(make_player, admin_user):
     user = make_player()
     empty = _team(tournament, admin_user, [user])
     removed = tournament_participant_service.admin_remove_participant(
-        tournament.id, _row(tournament, user).id, initiator=admin_user
+        tournament.id,
+        _row(tournament, user).id,
+        initiator=admin_user,
+        delete_emptied_team=False,
     )
     assert removed.is_ok(), removed.unwrap_err()
     gone = _team(tournament, admin_user, [make_player()])
@@ -905,3 +908,40 @@ def test_created_at_is_naive_utc_whatever_the_session_zone(make_player):
 
     assert write() == participant_id
     assert stored() == expected
+
+
+def test_orga_removal_deletes_the_emptied_team(make_player, admin_user):
+    tournament = _tournament(team=True)
+    user = make_player()
+    team = _team(tournament, admin_user, [user])
+
+    removed = tournament_participant_service.admin_remove_participant(
+        tournament.id, _row(tournament, user).id, initiator=admin_user
+    )
+
+    assert removed.is_ok(), removed.unwrap_err()
+    assert team.id not in _team_ids(tournament)
+
+
+def test_removed_no_show_team_gives_its_place_to_the_queue(
+    make_player, admin_user
+):
+    tournament = _tournament(team=True, max_teams=1)
+    team = _team(tournament, admin_user, [make_player()])
+    captain = make_player(on_site=True)
+    _join(tournament, captain)
+    created = tournament_team_service.create_team(
+        tournament.id,
+        f'Team {uuid4().hex[:8]}',
+        captain.id,
+        by_player=True,
+    )
+    assert created.is_ok(), created.unwrap_err()
+    waiting = created.unwrap()[0]
+    assert waiting.id not in _team_ids(tournament)
+
+    assert service.remove_no_shows(tournament.id, _due()) == 1
+
+    assert _team_ids(tournament) == {waiting.id}
+    assert tournament_repository.find_team(team.id) is None
+    assert _row(tournament, captain).team_id == waiting.id

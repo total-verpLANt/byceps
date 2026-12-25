@@ -96,6 +96,7 @@ FALLBACK_VALUES = {
 _PARAGRAPH = re.compile(
     r'<p class="block" data-dashboard-return>(.*?)</p>', re.DOTALL
 )
+_CARRIED_RETURN = re.compile(r"\?return=[^'\"]*")
 _WITH_LINE_BREAK = re.compile(
     r'\n<p class="block" data-dashboard-return>.*?</p>', re.DOTALL
 )
@@ -320,12 +321,14 @@ def test_admin_back_link_rebuilds_validated_list_url(
         assert text == '← Zurück zum Orga-Dashboard', name
         assert context == '(Alle Begegnungen · Turnier · Seite 3)', name
 
-        # Nothing else on the page depends on the parameter.
+        # Apart from the match page's POST targets, which carry it on,
+        # nothing else on the page depends on the parameter.
         plain = _get(administrator_client, url)
         assert _back_link(plain) is None, name
-        assert _WITH_LINE_BREAK.sub('', response.get_data(as_text=True)) == (
-            plain.get_data(as_text=True)
-        ), name
+        stripped = _CARRIED_RETURN.sub(
+            '', _WITH_LINE_BREAK.sub('', response.get_data(as_text=True))
+        )
+        assert stripped == plain.get_data(as_text=True), name
 
     # The party comes from the tournament, not from the request.
     for name, url, match_id in other.pages:

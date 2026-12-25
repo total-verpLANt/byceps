@@ -13,6 +13,7 @@ from sqlalchemy import (
     ColumnElement,
     CursorResult,
     delete,
+    exists,
     extract,
     func,
     literal,
@@ -45,6 +46,7 @@ from .dbmodels.score_submission import DbScoreSubmission
 from .dbmodels.team import DbTournamentTeam
 from .dbmodels.tournament import DbTournament
 from .dbmodels.tournament_log_entry import DbTournamentLogEntry
+from .dbmodels.waitlist_entry import DbTournamentWaitlistEntry
 from .models.bracket import Bracket
 from .models.contestant_type import ContestantType
 from .tournament_details_domain_service import (
@@ -856,15 +858,26 @@ def get_team_for_update(team_id: TournamentTeamID) -> TournamentTeam:
     return _db_team_to_team(db_team)
 
 
+def _team_is_not_waiting() -> ColumnElement[bool]:
+    """Match the teams that have no open waitlist entry."""
+    return ~exists().where(
+        DbTournamentWaitlistEntry.team_id == DbTournamentTeam.id,
+        DbTournamentWaitlistEntry.closed_at.is_(None),
+    )
+
+
 def get_teams_for_tournament(
     tournament_id: TournamentID,
     *,
     include_removed: bool = False,
+    include_waiting: bool = False,
 ) -> list[TournamentTeam]:
-    """Return all teams for that tournament."""
+    """Return the teams of that tournament, by default without waiting ones."""
     stmt = select(DbTournamentTeam).filter_by(tournament_id=tournament_id)
     if not include_removed:
         stmt = stmt.where(DbTournamentTeam.removed_at.is_(None))
+    if not include_waiting:
+        stmt = stmt.where(_team_is_not_waiting())
     stmt = stmt.order_by(DbTournamentTeam.created_at, DbTournamentTeam.id)
     db_teams = db.session.execute(stmt).scalars().all()
     return [_db_team_to_team(t) for t in db_teams]
@@ -1271,6 +1284,25 @@ def set_checked_in_flush(
     db.session.flush()
 
 
+def set_participants_coin_cost_bound_flush(
+    participant_ids: Collection[TournamentParticipantID], coin_cost_bound: int
+) -> None:
+    """Snapshot the coin cost on the live participations (flush only,
+    caller commits).
+    """
+    if not participant_ids:
+        return
+    db.session.execute(
+        update(DbTournamentParticipant)
+        .where(
+            DbTournamentParticipant.id.in_(participant_ids),
+            DbTournamentParticipant.removed_at.is_(None),
+        )
+        .values(coin_cost_bound=coin_cost_bound)
+    )
+    db.session.flush()
+
+
 def set_participant_coin_overbooked_flush(
     participant_id: TournamentParticipantID,
     *,
@@ -1448,7 +1480,9 @@ def get_participant_counts_for_tournaments(
 def get_team_counts_for_tournaments(
     tournament_ids: list[TournamentID],
 ) -> dict[TournamentID, int]:
-    """Return active team counts per tournament in a single query."""
+    """Return active team counts per tournament in a single query,
+    without waiting teams.
+    """
     if not tournament_ids:
         return {}
     rows = (
@@ -1460,6 +1494,7 @@ def get_team_counts_for_tournaments(
             .where(
                 DbTournamentTeam.tournament_id.in_(tournament_ids),
                 DbTournamentTeam.removed_at.is_(None),
+                _team_is_not_waiting(),
             )
             .group_by(DbTournamentTeam.tournament_id)
         )
@@ -1543,6 +1578,11 @@ def count_active_participants_by_party(
             .where(
                 DbTournament.party_id.in_(party_ids),
                 DbTournamentParticipant.removed_at.is_(None),
+                ~exists().where(
+                    DbTournamentWaitlistEntry.team_id
+                    == DbTournamentParticipant.team_id,
+                    DbTournamentWaitlistEntry.closed_at.is_(None),
+                ),
             )
             .group_by(DbTournament.party_id)
         )
@@ -1571,6 +1611,7 @@ def count_active_teams_by_party(
             .where(
                 DbTournament.party_id.in_(party_ids),
                 DbTournamentTeam.removed_at.is_(None),
+                _team_is_not_waiting(),
             )
             .group_by(DbTournament.party_id)
         )

@@ -77,6 +77,7 @@ from byceps.services.lan_tournament import (
     tournament_config_document,
     tournament_config_domain_service,
     tournament_config_service,
+    tournament_dashboard_repository,
     tournament_details_domain_service,
     tournament_domain_service,
     tournament_draft_service,
@@ -172,6 +173,7 @@ from byceps.services.lan_tournament.models.tournament_match import (
     TournamentMatchID,
 )
 from byceps.services.lan_tournament.models.tournament_match_comment import (
+    MatchCommentContext,
     TournamentMatchCommentID,
 )
 from byceps.services.lan_tournament.models.match_readiness import (
@@ -256,6 +258,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     generation_flash,
     seeding_audit_context,
     start_gate,
+    COMPLETE_ACK_FIELD,
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
     tournament_form_data,
@@ -300,6 +303,7 @@ from byceps.services.lan_tournament.dashboard_view_helpers import (
     TRANSPORT_ERRORS,
     build_dashboard_context,
     build_dashboard_list_url,
+    build_dashboard_return,
     dashboard_labels,
     describe_dashboard_return,
     format_comment_counter,
@@ -430,6 +434,9 @@ def overview(party_id):
     stats = tournament_stats_service.get_stats_for_party(
         tournaments, participant_counts
     )
+    team_counts = tournament_team_service.get_team_counts_for_tournaments(
+        [t.id for t in tournaments]
+    )
 
     brand = brand_service.get_brand(party.brand_id)
     email_templates_configured = tournament_notification_service.email_templates_exist(brand)
@@ -440,6 +447,7 @@ def overview(party_id):
         'tournament_groups': group_tournaments_by_category(tournaments),
         'stats': stats,
         'participant_counts': participant_counts,
+        'team_counts': team_counts,
         'email_templates_configured': email_templates_configured,
         'categories': available_categories(tournaments),
         'category_filter': category_filter,
@@ -690,6 +698,16 @@ def _participation_context(tournament: Tournament) -> dict[str, Any]:
         else []
     )
     waitlist = tournament_waitlist_repository.get_open_entries(tournament.id)
+    waiting_team_names = (
+        {
+            t.id: t.name
+            for t in tournament_team_service.get_teams_for_tournament(
+                tournament.id, include_waiting=True
+            )
+        }
+        if is_team
+        else {}
+    )
     users = user_service.get_users_indexed_by_id(
         {p.user_id for p in participants} | {e.user_id for e in waitlist}
     )
@@ -731,7 +749,7 @@ def _participation_context(tournament: Tournament) -> dict[str, Any]:
                 for n in sorted({bound.get(p.user_id, 0) for p in members})
             ),
             'out': out_states.get(str(entry_id), OutReason.NOT_OUT)
-            is not OutReason.NOT_OUT,
+            not in (OutReason.NOT_OUT, OutReason.WAITING),
             'participant_ids': [str(p.id) for p in members],
             'checked_in': has_checkin
             and is_entry_checked_in(
@@ -763,12 +781,24 @@ def _participation_context(tournament: Tournament) -> dict[str, Any]:
         ]
 
     may_write = g.user.has_permission('lan_tournament.administrate')
+    places_free = (
+        tournament_domain_service.free_team_slots(tournament, len(teams))
+        if tournament.contestant_type == ContestantType.TEAM
+        else tournament_domain_service.free_slots(tournament, len(participants))
+    )
     return {
         'tournament': tournament,
         'is_team': is_team,
         'entries': entries,
         'loose': loose,
-        'waitlist': [name(e.user_id) for e in waitlist],
+        'waitlist': [
+            {
+                'id': e.id,
+                'name': waiting_team_names.get(e.team_id) or name(e.user_id),
+            }
+            for e in waitlist
+        ],
+        'may_promote': may_write and _may_promote(tournament, places_free),
         'coins_enabled': coins_enabled,
         'may_write': may_write,
         'has_checkin': has_checkin,
@@ -783,6 +813,13 @@ def _participation_context(tournament: Tournament) -> dict[str, Any]:
             TournamentStatus.REGISTRATION_CLOSED,
         ),
     }
+
+
+def _may_promote(tournament: Tournament, places_free: int | None) -> bool:
+    """Tell if a waitlist entry can move up; `None` means no limit."""
+    return places_free != 0 and tournament.tournament_status in (
+        tournament_domain_service.WAITLIST_PROMOTION_STATES
+    )
 
 
 _PARTICIPATION_RETURN = 'participation'
@@ -1071,6 +1108,13 @@ def view(tournament_id):
         'participants_by_id': participants_by_id,
         'requires_bracket': tournament.game_format.requires_bracket_generation if tournament.game_format else False,
         'start_gate': gate,
+        'unfinished_play': (
+            tournament_service.find_unfinished_play(
+                tournament, [entry['match'] for entry in match_data]
+            )
+            if tournament.tournament_status is TournamentStatus.ONGOING
+            else None
+        ),
         'layout_changed': layout_changed,
         'scheduled_actions': build_scheduled_action_rows(
             tournament, scheduled_actions, now
@@ -1860,7 +1904,8 @@ def _import_summary_rows(
         )
     for field in dataclasses.fields(config.details):
         value = getattr(config.details, field.name)
-        if value is None or value is False or value == '':
+        # A default-on switch is worth a row only if it is off.
+        if value == field.default or value == '':
             continue
         rows.append((labels[field.name], _import_detail_value(value)))
 
@@ -1871,6 +1916,8 @@ def _import_detail_value(value: Any) -> str:
     """Return the text of one information field."""
     if value is True:
         return gettext('Yes')
+    if value is False:
+        return gettext('No')
     if isinstance(value, Enum):
         choices = tournament_details_domain_service.PUBLIC_DETAIL_CHOICE_LABELS
         return gettext(choices[value])
@@ -1898,11 +1945,41 @@ def _get_create_formdata():
     return formdata
 
 
+def _fill_signup_switches(formdata, stored: TournamentDetails):
+    """Return the form data with the default-on switches it cannot carry.
+
+    A missing checkbox means "off" only if the switch was on the page.
+    """
+    if not formdata.get('has_signup_switches'):
+        values = {
+            name: getattr(stored, name)
+            for name in (
+                'individual_signup',
+                'waitlist_enabled',
+                'waitlist_auto_promote',
+            )
+        }
+    elif formdata.get('contestant_type') != ContestantType.TEAM.name:
+        # This switch is one of the team fields, which were disabled.
+        values = {'individual_signup': True}
+    else:
+        return formdata
+
+    formdata = formdata.copy()
+    for name, value in values.items():
+        if value:
+            formdata[name] = 'y'
+        else:
+            formdata.pop(name, None)
+    return formdata
+
+
 def _build_create_form(formdata) -> TournamentCreateForm:
     # Without the marker, the switch was not on the page: keep its default.
     if not formdata.get('has_bracket_reset'):
         formdata = formdata.copy()
         formdata['use_bracket_reset'] = 'y'
+    formdata = _fill_signup_switches(formdata, TournamentDetails())
 
     form = TournamentCreateForm(formdata)
     form.set_contestant_type_choices()
@@ -3164,6 +3241,26 @@ def _build_list_mode_labels() -> tuple[dict, dict]:
     return full, short
 
 
+@blueprint.app_template_global('lan_tournament_tab_counts')
+def _tab_counts_for_nav(tournament_id) -> dict[str, int]:
+    """Return the numbers on the tabs of a tournament."""
+    cache = request.environ.setdefault('byceps.lan_tournament_tab_counts', {})
+    if tournament_id not in cache:
+        participant_counts = (
+            tournament_service.get_participant_counts_for_tournaments(
+                [tournament_id]
+            )
+        )
+        teams = tournament_team_service.get_teams_for_tournament(
+            tournament_id, include_waiting=True
+        )
+        cache[tournament_id] = {
+            'participants': participant_counts.get(tournament_id, 0),
+            'teams': len(teams),
+        }
+    return cache[tournament_id]
+
+
 @blueprint.app_template_global('lan_tournament_has_orga_assignments')
 def _has_orga_assignments_for_nav(party_id) -> bool:
     if not g.user.has_permission('lan_tournament.view'):
@@ -4046,6 +4143,7 @@ def _build_update_form(
     elif not formdata.get('has_bracket_reset'):
         formdata = formdata.copy()
         _inject_stored_fields(formdata, tournament, ('use_bracket_reset',))
+    formdata = _fill_signup_switches(formdata, tournament.details)
 
     form = TournamentUpdateForm(formdata)
     form.set_contestant_type_choices()
@@ -4613,6 +4711,7 @@ def _change_status(
         ack_coin_overbook=coin_ack.acknowledged,
         coin_overbook_reason=coin_ack.reason,
         ack_coin_conflicts=coin_ack.conflicts,
+        ack_open_matches=bool(request.form.get(COMPLETE_ACK_FIELD)),
     ):
         case Ok((_, _event)):
             flash_success(
@@ -5128,7 +5227,26 @@ def teams_for_tournament(tournament_id, coin_team_id=None):
 
     party = party_service.get_party(tournament.party_id)
 
-    teams = tournament_team_service.get_teams_for_tournament(tournament.id)
+    positions = {
+        team_id: position
+        for position, team_id in enumerate(
+            (
+                entry.team_id
+                for entry in tournament_waitlist_repository.get_open_entries(
+                    tournament.id
+                )
+                if entry.team_id is not None
+            ),
+            start=1,
+        )
+    }
+    # Waiting teams come last, in queue order.
+    teams = sorted(
+        tournament_team_service.get_teams_for_tournament(
+            tournament.id, include_waiting=True
+        ),
+        key=lambda team: positions.get(team.id, 0),
+    )
     member_counts = tournament_team_service.get_team_member_counts(
         tournament.id
     )
@@ -5139,11 +5257,19 @@ def teams_for_tournament(tournament_id, coin_team_id=None):
             tournament, lambda: _delete_team_boxes(tournament, teams)
         )
 
+    captains = user_service.get_users_indexed_by_id(
+        {team.captain_user_id for team in teams}
+    )
+
     return {
         'party': party,
         'tournament': tournament,
         'teams': teams,
         'member_counts': member_counts,
+        'waitlist_positions': positions,
+        'captain_names': {
+            user_id: user.screen_name for user_id, user in captains.items()
+        },
         **_coin_context(coin_stake),
         'coin_team_id': coin_team_id,
     }
@@ -5884,8 +6010,46 @@ def participants_for_tournament(
     # Resolve team names
     teams_by_id = {}
     if is_team_tournament:
-        teams = tournament_team_service.get_teams_for_tournament(tournament.id)
+        teams = tournament_team_service.get_teams_for_tournament(
+            tournament.id, include_waiting=True
+        )
         teams_by_id = {t.id: t for t in teams}
+
+    # Places taken and free: a waiting team holds none.
+    waiting_team_ids = {
+        entry.team_id
+        for entry in waitlist_entries
+        if entry.team_id is not None
+    }
+    if is_team_tournament:
+        places_taken = len(teams_by_id.keys() - waiting_team_ids)
+        places_max = tournament.max_teams
+        places_free = tournament_domain_service.free_team_slots(
+            tournament, places_taken
+        )
+    else:
+        places_taken = len(participants)
+        places_max = tournament.max_players
+        places_free = tournament_domain_service.free_slots(
+            tournament, places_taken
+        )
+    may_promote = _may_promote(tournament, places_free)
+
+    waiting_teams = {}
+    for entry in waitlist_entries:
+        team = teams_by_id.get(entry.team_id)
+        if team is None:
+            continue
+        players = sum(p.team_id == team.id for p in participants)
+        if tournament.max_players_in_team:
+            players = min(players, tournament.max_players_in_team)
+        captain = users_by_id.get(team.captain_user_id)
+        waiting_teams[entry.id] = {
+            'team': team,
+            'players': players,
+            'captain_name': (captain.screen_name if captain else None)
+            or str(team.captain_user_id),
+        }
 
     # Build seat lookup
     all_user_ids = set(users_by_id.keys())
@@ -5926,6 +6090,18 @@ def participants_for_tournament(
         'participants': participants,
         'waitlist_entries': waitlist_entries,
         'waitlist_form': WaitlistActionForm(),
+        'waiting_teams': waiting_teams,
+        'waiting_team_ids': waiting_team_ids,
+        'places_taken': places_taken,
+        'places_max': places_max,
+        'may_promote': may_promote,
+        'reserved_places': (
+            places_free
+            if may_promote
+            and places_free
+            and not tournament.details.waitlist_auto_promote
+            else 0
+        ),
         'waitlist_skips': {
             entry.id: waitlist_skip_text(entry) for entry in waitlist_entries
         },
@@ -6124,6 +6300,55 @@ def remove_participants_without_tickets(tournament_id):
                     tournament.id, coin_purge=True
                 )
 
+    return redirect_to(
+        '.participants_for_tournament', tournament_id=tournament.id
+    )
+
+
+@blueprint.post('/tournaments/<tournament_id>/waitlist/<entry_id>/promote')
+@permission_required('lan_tournament.administrate')
+def admin_promote_waitlist_entry(tournament_id, entry_id):
+    """Move a waitlist entry up into a free place."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    try:
+        entry_uuid = WaitlistEntryID(UUID(entry_id))
+    except ValueError:
+        abort(404)
+
+    if (
+        tournament_waitlist_repository.find_open_entry(
+            tournament.id, entry_uuid
+        )
+        is None
+    ):
+        abort(404)
+
+    # The reason is optional here, unlike for the other waitlist actions.
+    form = SubstitutionActionForm(request.form)
+    if not form.validate():
+        flash_error(str(form.reason.errors[0]))
+    else:
+        match tournament_waitlist_service.admin_promote_entry(
+            tournament.id,
+            entry_uuid,
+            reason=form.reason.data,
+            initiator=g.user,
+        ):
+            case Ok(_):
+                flash_success(
+                    gettext('The entry has moved up from the waitlist.')
+                )
+            case Err(error_message):
+                flash_error(
+                    gettext(
+                        'Could not move the entry up: %(error)s',
+                        error=gettext(error_message),
+                    )
+                )
+
+    if _from_participation_dialog():
+        return _redirect_to_participation(tournament)
     return redirect_to(
         '.participants_for_tournament', tournament_id=tournament.id
     )
@@ -7758,6 +7983,8 @@ def _coin_history_action(kind: CoinMovementKind | None) -> str:
             return gettext('Returned: tournament ended')
         case CoinMovementKind.TOURNAMENT_DELETED:
             return gettext('Returned: tournament deleted')
+        case CoinMovementKind.WAITLISTED:
+            return gettext('Returned: on the waitlist')
 
 
 # -------------------------------------------------------------------- #
@@ -7996,6 +8223,90 @@ def view_match(match_id):
         'readiness_contestants_by_side': readiness_contestants_by_side,
         **_coin_context(coin_stake),
         'dashboard_back': _dashboard_back_link(tournament, match),
+        'return_args': _match_return_args(),
+        'confirm_draft': _take_confirm_draft(match.id),
+        'outdated_comment_ids': _outdated_confirmation_comment_ids(
+            match, comments
+        ),
+    }
+
+
+def _match_return_args() -> dict[str, str]:
+    """Return the `return` parameter the match page's requests carry on.
+
+    It is rebuilt from the parsed query, never echoed.
+    """
+    query = _requested_dashboard_query()
+    if query is None:
+        return {}
+
+    return {'return': build_dashboard_return(query, surface='admin')}
+
+
+def _redirect_to_match(match_id):
+    return redirect_to(
+        '.view_match', match_id=match_id, **_match_return_args()
+    )
+
+
+_CONFIRM_DRAFT_KEY = 'lan_tournament_admin_confirm_draft'
+
+
+def _keep_confirm_draft(match_id, contestants) -> None:
+    """Remember a refused confirmation's input for the next page view."""
+    scores = {}
+    for contestant in contestants:
+        key = contestant.team_id or contestant.participant_id
+        if key is not None:
+            scores[str(key)] = request.form.get(f'score_{key}', '')[:20]
+
+    session[_CONFIRM_DRAFT_KEY] = {
+        'match_id': str(match_id),
+        'scores': scores,
+        'comment': request.form.get('comment', '')[:1000],
+    }
+
+
+def _take_confirm_draft(match_id) -> dict[str, Any] | None:
+    draft = session.get(_CONFIRM_DRAFT_KEY)
+    if draft is None or draft['match_id'] != str(match_id):
+        return None
+
+    session.pop(_CONFIRM_DRAFT_KEY)
+    return draft
+
+
+def _outdated_confirmation_comment_ids(match, comments) -> set:
+    """Return the orga confirmation comments that no longer hold.
+
+    A later confirmation comment, or a retraction after the comment,
+    supersedes it.
+    """
+    confirmations = [
+        comment
+        for comment in comments
+        if comment.context == MatchCommentContext.ORGA_CONFIRMATION
+    ]
+    if not confirmations:
+        return set()
+
+    if match.confirmed_by is None:
+        return {comment.id for comment in confirmations}
+
+    latest = max(confirmations, key=lambda comment: comment.created_at)
+    retracted_at = tournament_dashboard_repository.find_latest_result_retraction(
+        match.tournament_id, match.id
+    )
+
+    return {
+        comment.id
+        for comment in confirmations
+        if comment.id != latest.id
+        or (
+            retracted_at is not None
+            and retracted_at.replace(tzinfo=None)
+            > comment.created_at.replace(tzinfo=None)
+        )
     }
 
 
@@ -8028,13 +8339,13 @@ def correct_match_result(match_id):
                 'them and re-entering the placements.'
             )
         )
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     form = MatchCorrectionForm(request.form)
 
     if not form.validate():
         flash_error(gettext('Invalid input.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     reason = form.reason.data.strip()
     ack_critical = bool(form.ack_critical.data)
@@ -8055,7 +8366,7 @@ def correct_match_result(match_id):
     )
     if parse_result.is_err():
         flash_error(parse_result.unwrap_err())
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     corrected_scores = parse_result.unwrap() or None
 
@@ -8090,7 +8401,7 @@ def correct_match_result(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match.id)
+    return _redirect_to_match(match.id)
 
 
 @blueprint.post('/matches/<match_id>/confirm_with_scores')
@@ -8114,7 +8425,8 @@ def confirm_match_with_scores(match_id):
     )
     if parse_result.is_err():
         flash_error(parse_result.unwrap_err())
-        return redirect_to('.view_match', match_id=match_id)
+        _keep_confirm_draft(match_obj.id, contestants)
+        return _redirect_to_match(match_id)
 
     scores = parse_result.unwrap()
     comment = request.form.get('comment', '')
@@ -8125,6 +8437,7 @@ def confirm_match_with_scores(match_id):
         case Ok(_):
             flash_success(gettext('Match has been confirmed.'))
         case Err(error_message):
+            _keep_confirm_draft(match_id_obj, contestants)
             flash_error(
                 gettext(
                     'Error confirming match: %(error)s',
@@ -8132,7 +8445,7 @@ def confirm_match_with_scores(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/matches/<match_id>/unconfirm')
@@ -8153,17 +8466,17 @@ def unconfirm_match(match_id):
                 'impact on downstream matches.'
             )
         )
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     form = MatchUnconfirmForm(request.form)
     if not form.validate():
         flash_error(gettext('Reason cannot be empty.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     reason = form.reason.data.strip()
     if not reason:
         flash_error(gettext('Reason cannot be empty.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     coin_ack = _coin_ack(tournament.party_id)
     match tournament_match_service.unconfirm_match(
@@ -8183,7 +8496,7 @@ def unconfirm_match(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/matches/<match_id>/add_comment')
@@ -8196,7 +8509,7 @@ def add_match_comment(match_id):
 
     if not comment:
         flash_error(gettext('Comment cannot be empty.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     match tournament_match_service.add_comment(
         match_id_obj, g.user.id, comment
@@ -8211,7 +8524,7 @@ def add_match_comment(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 def _ffa_cut_tie_context(tournament):
@@ -8411,7 +8724,7 @@ def delete_match_comment(match_id, comment_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 # -------------------------------------------------------------------- #
@@ -8497,6 +8810,7 @@ def highscore(tournament_id):
         'party': party,
         'tournament': tournament,
         'leaderboard': leaderboard,
+        'scores_final': tournament_score_service.scores_final(tournament),
         'form': form,
         'participants_by_id': participants_by_id,
         'teams_by_id': teams_by_id,
@@ -8780,7 +9094,7 @@ def set_ffa_placements_action(match_id):
     parse_result = parse_submitted_ffa_placements(request.form)
     if parse_result.is_err():
         flash_error(parse_result.unwrap_err())
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     result = tournament_match_service.set_ffa_placements(
         match_id_obj,
@@ -8798,7 +9112,7 @@ def set_ffa_placements_action(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/matches/<match_id>/confirm_ffa')
@@ -8819,6 +9133,7 @@ def confirm_ffa_match_action(match_id):
         case Ok(_):
             flash_success(gettext('FFA match has been confirmed.'))
         case Err(error_message):
+            _keep_confirm_draft(match_id_obj, [])
             flash_error(
                 gettext(
                     'Error confirming FFA match: %(error)s',
@@ -8826,7 +9141,7 @@ def confirm_ffa_match_action(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/tournaments/<tournament_id>/generate_ffa_grand_final')
@@ -9430,12 +9745,11 @@ def _dashboard_return_query(
     return query
 
 
-def _dashboard_back_link(tournament, match=None) -> dict[str, str] | None:
-    """Return the link back to the list a page was opened from, if any.
+def _requested_dashboard_query() -> DashboardQuery | None:
+    """Return the validated list query of the request's `return` value.
 
-    Only a viewer who may open the dashboard gets it. The `return` value is
-    read, never followed: the URL is rebuilt from the tournament's party and
-    the validated query, and a broken configuration leaves the page as it was.
+    Only a viewer who may open the dashboard gets it. A broken
+    configuration leaves the page as it was.
     """
     raw = request.args.get('return')
     if not raw or not g.user.has_permission(_DASHBOARD_PERMISSION):
@@ -9445,11 +9759,20 @@ def _dashboard_back_link(tournament, match=None) -> dict[str, str] | None:
     if settings_result.is_err():
         return None
 
-    query = parse_dashboard_return(
+    return parse_dashboard_return(
         raw,
         surface='admin',
         per_page=settings_result.unwrap().page_size,
     )
+
+
+def _dashboard_back_link(tournament, match=None) -> dict[str, str] | None:
+    """Return the link back to the list a page was opened from, if any.
+
+    The `return` value is read, never followed: the URL is rebuilt from the
+    tournament's party and the validated query.
+    """
+    query = _requested_dashboard_query()
     if query is None:
         return None
 

@@ -19,6 +19,12 @@ from byceps.services.lan_tournament import (
     tournament_dashboard_settings_service as settings_service,
     tournament_repository as repo,
 )
+from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
+    DbTournamentLogEntry,
+)
+from byceps.services.lan_tournament.tournament_log_service import (
+    create_log_entry,
+)
 from byceps.services.lan_tournament.dbmodels.dashboard import (
     DbMatchDashboardAnnotation,
     DbMatchDueEpisode,
@@ -1873,7 +1879,29 @@ def test_episode_and_acknowledgement_facts_of_a_row(
 
     row = rows[reopened]
     assert row.has_prior_episode
-    assert row.status_note.code == service.STATUS_NOTE_CORRECTED_REOPENED
+    # No result was ever taken back: nothing was corrected.
+    assert row.status_note.code == service.STATUS_NOTE_DUE_AGAIN
+    create_log_entry(
+        'match-result-retracted',
+        tournament_id,
+        admin.id,
+        data={'match_id': str(first), 'cascaded_retracted_scores': {}},
+    )
+    note = _rows_by_id(_admin(admin), party_id)[reopened].status_note
+    assert note.code == service.STATUS_NOTE_DUE_AGAIN
+    for data in (
+        {'match_id': str(reopened)},
+        {
+            'match_id': str(first),
+            'cascaded_retracted_scores': {str(reopened): {}},
+        },
+    ):
+        db.session.execute(delete(DbTournamentLogEntry))
+        create_log_entry(
+            'match-result-retracted', tournament_id, admin.id, data=data
+        )
+        note = _rows_by_id(_admin(admin), party_id)[reopened].status_note
+        assert note.code == service.STATUS_NOTE_CORRECTED_REOPENED
     assert row.episode_id == open_id
     assert row.episode_opened_at == NOW - timedelta(minutes=40)
     assert row.ack_revision == 4

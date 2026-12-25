@@ -24,7 +24,9 @@
   {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, profile_url_endpoint='user_admin.view') }}
 
   {# Submit score form (admin-only) #}
-  {%- if g.user.has_permission('lan_tournament.administrate') %}
+  {%- if scores_final %}
+  <div class='notification color-info block'>{{ _('The tournament has ended. Scores can only be changed after it is reopened.') }}</div>
+  {%- elif g.user.has_permission('lan_tournament.administrate') %}
   <h2>{{ _('Submit Score') }}</h2>
   <form action='{{ url_for('.highscore_submit', tournament_id=tournament.id) }}' method='post'>
     <div class='form-control-block'>

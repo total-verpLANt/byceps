@@ -743,3 +743,211 @@ body.gv-bp-lan_tournament .gv-band .gv-band-title {
 :where(.gv-bp-lan_tournament) .gv-copy .request-danger-zone {
   border-color: var(--gv-err);
 }
+
+
+/* waitlist of teams */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note {
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-left: 4px solid var(--gv-info);
+  border-radius: var(--gv-radius);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-note p {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--gv-lead);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-titlerow h2 .gv-stamp {
+  margin-left: 10px;
+  font-family: var(--gv-body);
+  vertical-align: middle;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel p.gv-me-wait {
+  margin-bottom: 8px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel h3.gv-panel-title--next {
+  margin-top: 24px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-sect {
+  margin-top: 44px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-sect > h2 {
+  margin: 0 0 6px;
+  font-family: var(--gv-heading);
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.16;
+  text-transform: uppercase;
+}
+
+/* as large as the "Teams" heading above */
+@media (max-width: 770px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-sect > h2 {
+    font-size: 24px;
+  }
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-sect > p {
+  margin: 0 0 16px;
+  color: var(--gv-sub);
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-sect .gv-panel {
+  padding-block: 6px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-queue {
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-queue li:last-child {
+  border-bottom: 0;
+}
+
+
+/* orga waitlist */
+
+.gv-copy #orga-waitlist textarea {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.gv-copy #orga-waitlist form + form {
+  margin-top: 24px;
+}
+
+
+/* team cards: count and button share a line */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-teams .gv-team-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px 12px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-teams .gv-team-head {
+  grid-column: 1 / -1;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-teams .gv-team-card .gv-btn {
+  justify-self: end;
+}
+
+
+/* captain transfer: the button stands beside the selection */
+
+:where(.gv-bp-lan_tournament) .gv-copy .team-management-ui .gv-team-join {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .team-management-ui .gv-team-join label {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .team-management-ui .gv-team-join :is(select, button) {
+  height: 44px;
+  margin: 0;
+}
+
+
+/* buttons stand on the right edge, the orange one last in the markup */
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel .gv-panel-actions,
+:where(.gv-bp-lan_tournament) .gv-copy #orga-waitlist .button-row,
+:where(.gv-bp-lan_tournament) .gv-copy .lt-checkin__actions,
+:where(.gv-bp-lan_tournament) .gv-copy .lt-waitlist form,
+:where(.gv-bp-lan_tournament) .gv-copy form[action*='/teams/'] > .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel > .gv-team-join {
+  align-items: flex-end;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel > .gv-team-join > :is(label, input) {
+  align-self: stretch;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel .gv-panel-actions + p.gv-muted {
+  margin-top: 12px;
+}
+
+/* "my participation" holds one form per button: put them on one line */
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel.gv-panel-me {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-end;
+  column-gap: 8px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-panel-me > :not(.gv-panel-actions) {
+  flex: 0 0 100%;
+}
+
+@media (max-width: 770px) {
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-panel-me > .gv-panel-actions {
+    flex: 0 0 100%;
+    order: 2;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-panel-me > .gv-panel-actions:has(> .gv-primary) {
+    order: 1;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-panel-me > .gv-panel-actions ~ :not(.gv-panel-actions) {
+    order: 3;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-panel .gv-panel-actions > *,
+  :where(.gv-bp-lan_tournament) .gv-copy #orga-waitlist .button-row > *,
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-checkin__actions > *,
+  :where(.gv-bp-lan_tournament) .gv-copy .lt-waitlist form > *,
+  :where(.gv-bp-lan_tournament) .gv-copy form[action*='/teams/'] > .button-row > * {
+    flex: 1 1 130px;
+    justify-content: center;
+    margin: 0;
+    text-align: center;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy :is(.gv-panel-actions, form[action*='/teams/'] > .button-row) > form > button {
+    width: 100%;
+  }
+
+  /* the orange button comes first on a narrow screen */
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-panel .gv-panel-actions > .gv-primary,
+  :where(.gv-bp-lan_tournament) .gv-copy form[action*='/teams/'] > .button-row > .color-primary,
+  :where(.gv-bp-lan_tournament) .gv-copy #orga-waitlist .button-row > .color-primary {
+    order: -1;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy #orga-waitlist .button-row > .color-primary,
+  :where(.gv-bp-lan_tournament) .gv-copy form[action*='/teams/'] > .button-row > * {
+    flex-basis: 100%;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .gv-panel > .gv-team-join > button {
+    width: 100%;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .team-management-ui .gv-team-join button {
+    width: auto;
+  }
+}

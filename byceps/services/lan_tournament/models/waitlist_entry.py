@@ -12,6 +12,7 @@ from uuid import UUID
 from byceps.services.user.models import UserID
 
 from .tournament import TournamentID
+from .tournament_team import TournamentTeamID
 
 
 WaitlistEntryID = NewType('WaitlistEntryID', UUID)
@@ -38,3 +39,4 @@ class WaitlistEntry:
     last_skipped_at: datetime | None = None
     prioritized_at: datetime | None = None
     prioritized_by: UserID | None = None
+    team_id: TournamentTeamID | None = None

@@ -36,6 +36,15 @@ MOCK_PREFIX = 'byceps.services.lan_tournament.tournament_team_service'
 # -------------------------------------------------------------------- #
 
 
+@pytest.fixture(autouse=True)
+def team_search():
+    with patch(
+        'byceps.services.lan_tournament.tournament_participant_service'
+        '.tournament_team_search_repository'
+    ):
+        yield
+
+
 @pytest.mark.parametrize(
     ('input_tag', 'expected_tag'),
     [

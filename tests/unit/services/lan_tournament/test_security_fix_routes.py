@@ -196,6 +196,7 @@ def test_scoped_orga_reopen_form_flag_is_ignored(
         confirm_generated_layout=bool(confirmation),
         allow_completed_reopen=False,
         ack_coin_conflicts=False,
+        ack_open_matches=False,
     )
     if global_admin:
         env.is_orga.assert_not_called()
@@ -293,6 +294,7 @@ def test_admin_reopen_alone_passes_explicit_opt_in(
         ack_coin_overbook=False,
         coin_overbook_reason=None,
         ack_coin_conflicts=False,
+        ack_open_matches=False,
     )
     status_title = {
         TournamentStatus.DRAFT: 'Draft',

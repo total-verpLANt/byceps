@@ -14,8 +14,10 @@ from byceps.database import db
 from byceps.services.user.models import UserID
 from byceps.util.uuid import generate_uuid7
 
+from .dbmodels.participant import DbTournamentParticipant
 from .dbmodels.waitlist_entry import DbTournamentWaitlistEntry
 from .models.tournament import TournamentID
+from .models.tournament_team import TournamentTeamID
 from .models.waitlist_entry import (
     WaitlistCloseReason,
     WaitlistEntry,
@@ -24,14 +26,21 @@ from .models.waitlist_entry import (
 
 
 def create_entry_flush(
-    tournament_id: TournamentID, user_id: UserID, created_at: datetime
+    tournament_id: TournamentID,
+    user_id: UserID,
+    created_at: datetime,
+    *,
+    team_id: TournamentTeamID | None = None,
 ) -> WaitlistEntry:
-    """Queue the user for the tournament (flush only, caller commits)."""
+    """Queue the user, or the team, for the tournament (flush only,
+    caller commits).
+    """
     db_entry = DbTournamentWaitlistEntry(
         WaitlistEntryID(generate_uuid7()),
         tournament_id,
         user_id,
         created_at,
+        team_id=team_id,
     )
     db.session.add(db_entry)
     db.session.flush()
@@ -41,16 +50,47 @@ def create_entry_flush(
 def find_open_entry_by_user(
     tournament_id: TournamentID, user_id: UserID
 ) -> WaitlistEntry | None:
-    """Return the user's open entry, or `None` if there is none."""
+    """Return the user's own open entry, or `None` if there is none."""
     db_entry = db.session.scalars(
         select(DbTournamentWaitlistEntry)
         .filter_by(tournament_id=tournament_id, user_id=user_id)
+        .where(
+            DbTournamentWaitlistEntry.team_id.is_(None),
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if db_entry is None:
+        return None
+    return _db_entity_to_entry(db_entry)
+
+
+def find_open_entry_by_team(
+    team_id: TournamentTeamID,
+) -> WaitlistEntry | None:
+    """Return the team's open entry, or `None` if the team does not wait."""
+    db_entry = db.session.scalars(
+        select(DbTournamentWaitlistEntry)
+        .filter_by(team_id=team_id)
         .where(DbTournamentWaitlistEntry.closed_at.is_(None))
         .execution_options(populate_existing=True)
     ).one_or_none()
     if db_entry is None:
         return None
     return _db_entity_to_entry(db_entry)
+
+
+def get_waiting_team_ids(tournament_id: TournamentID) -> set[TournamentTeamID]:
+    """Return the IDs of the tournament's waiting teams."""
+    team_ids = db.session.scalars(
+        select(DbTournamentWaitlistEntry.team_id)
+        .filter_by(tournament_id=tournament_id)
+        .where(
+            DbTournamentWaitlistEntry.team_id.is_not(None),
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+    ).all()
+    return {team_id for team_id in team_ids if team_id is not None}
 
 
 def find_open_entry(
@@ -73,11 +113,14 @@ def find_open_entry(
 def find_latest_closed_entry_by_user(
     tournament_id: TournamentID, user_id: UserID
 ) -> WaitlistEntry | None:
-    """Return the user's most recently closed entry, or `None`."""
+    """Return the user's own most recently closed entry, or `None`."""
     db_entry = db.session.scalars(
         select(DbTournamentWaitlistEntry)
         .filter_by(tournament_id=tournament_id, user_id=user_id)
-        .where(DbTournamentWaitlistEntry.closed_at.is_not(None))
+        .where(
+            DbTournamentWaitlistEntry.team_id.is_(None),
+            DbTournamentWaitlistEntry.closed_at.is_not(None),
+        )
         .order_by(
             DbTournamentWaitlistEntry.closed_at.desc(),
             DbTournamentWaitlistEntry.id.desc(),
@@ -120,13 +163,42 @@ def get_open_entries(
 def get_open_entries_for_user(
     user_id: UserID, tournament_ids: Collection[TournamentID]
 ) -> list[WaitlistEntry]:
-    """Return the user's open entries in those tournaments."""
+    """Return the user's own open entries in those tournaments."""
     if not tournament_ids:
         return []
     db_entries = db.session.scalars(
         select(DbTournamentWaitlistEntry)
         .filter_by(user_id=user_id)
         .where(
+            DbTournamentWaitlistEntry.tournament_id.in_(tournament_ids),
+            DbTournamentWaitlistEntry.team_id.is_(None),
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+        .order_by(
+            DbTournamentWaitlistEntry.created_at,
+            DbTournamentWaitlistEntry.id,
+        )
+        .execution_options(populate_existing=True)
+    ).all()
+    return [_db_entity_to_entry(db_entry) for db_entry in db_entries]
+
+
+def get_open_team_entries_for_user(
+    user_id: UserID, tournament_ids: Collection[TournamentID]
+) -> list[WaitlistEntry]:
+    """Return the open entries of the teams the user is a member of."""
+    if not tournament_ids:
+        return []
+    db_entries = db.session.scalars(
+        select(DbTournamentWaitlistEntry)
+        .join(
+            DbTournamentParticipant,
+            DbTournamentParticipant.team_id
+            == DbTournamentWaitlistEntry.team_id,
+        )
+        .where(
+            DbTournamentParticipant.user_id == user_id,
+            DbTournamentParticipant.removed_at.is_(None),
             DbTournamentWaitlistEntry.tournament_id.in_(tournament_ids),
             DbTournamentWaitlistEntry.closed_at.is_(None),
         )
@@ -290,4 +362,5 @@ def _db_entity_to_entry(db_entry: DbTournamentWaitlistEntry) -> WaitlistEntry:
         last_skipped_at=db_entry.last_skipped_at,
         prioritized_at=db_entry.prioritized_at,
         prioritized_by=db_entry.prioritized_by,
+        team_id=db_entry.team_id,
     )

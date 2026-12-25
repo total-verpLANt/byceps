@@ -27,7 +27,7 @@
   {%- set form_id = 'readiness-' ~ match.id ~ '-' ~ side %}
       <form method="post" class="{{ 'readiness-revoke-form' if side_ready_at else 'readiness-claim-form' }}"
             aria-label="{{ _('Side A') if side == 'a' else _('Side B') }}"
-            action="{{ url_for('.revoke_ready' if side_ready_at else '.claim_ready', match_id=match.id) }}">
+            action="{{ url_for('.revoke_ready' if side_ready_at else '.claim_ready', match_id=match.id, **(return_args|default({}))) }}">
         {{ form.side(value=side, id=form_id ~ '-side') }}
         {{ form.csrf_token(id=form_id ~ '-csrf') }}
         {{ form.expected_pairing_generation(id=form_id ~ '-generation') }}

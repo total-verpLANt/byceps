@@ -1,9 +1,64 @@
 {% from 'macros/icons.html' import render_icon %}
 {% from 'macros/misc.html' import render_tag %}
 {% from 'macros/lan_tournament.html' import render_hover_name %}
+{%- macro member_table(members) %}
+      <div class="table-scroll-wrap">
+        <table class="itemlist is-vcentered is-wide">
+          <thead>
+            <tr>
+              <th>{{ _('User') }}</th>
+              <th>{{ _('Seat') }}</th>
+              <th>{{ _('Joined') }}</th>
+              <th>{{ _('Role') }}</th>
+              {%- if can_manage_team %}
+              <th></th>
+              {%- endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {%- for member in members %}
+            {%- set _user = users_by_id.get(member.user_id) %}
+            <tr>
+              <td>
+                {%- if _user -%}
+                  {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id) }}
+                {%- else -%}
+                  {{ member.user_id|string }}
+                {%- endif -%}
+              </td>
+              <td>
+                {%- set seat_label = seats_by_user_id.get(member.user_id) -%}
+                {%- if seat_label %}{{ seat_label }}{% else %}<span class="dimmed">-</span>{% endif -%}
+              </td>
+              <td>{{ member.created_at|dateformat }}</td>
+              <td>
+                {%- if member.user_id == team.captain_user_id -%}
+                  {{ render_tag(_('Captain'), class='color-info') }}
+                {%- else -%}
+                  <span class="dimmed">{{ _('Member') }}</span>
+                {%- endif -%}
+              </td>
+              {%- if can_manage_team %}
+              <td class="bared">
+                {%- if member.user_id != team.captain_user_id %}
+                <form action="{{ url_for('.site_remove_member', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="inline">
+                  <input type="hidden" name="user_id" value="{{ member.user_id }}">
+                  <button type="submit" class="button is-compact secondary">{{ _('Remove') }}</button>
+                </form>
+                {%- endif %}
+              </td>
+              {%- endif %}
+            </tr>
+            {%- endfor %}
+          </tbody>
+        </table>
+      </div>
+{%- endmacro %}
+
   <div class="row row--space-between row--v-centered row--wrap block">
     <div>
-      <h1 class="title">{{ team.name }}{% if team.tag %} <span class="dimmed">[{{ team.tag }}]</span>{% endif %}</h1>
+      <h1 class="title">{{ team.name }}{% if team.tag %} <span class="dimmed">[{{ team.tag }}]</span>{% endif %}
+        {%- if team_waitlist_position|default(none) %} <span class="ov-stamp ov-stamp--info">{{ _('Waitlist') }} #{{ team_waitlist_position }}</span>{% endif %}</h1>
     </div>
     {%- if can_manage_team %}
     <div>
@@ -11,6 +66,31 @@
     </div>
     {%- endif %}
   </div>
+
+  {%- if ticket_required|default(false) %}
+  <div class="block lt-ticket-required">
+    <p>{{ _('Ticket required') }}: {{ _('You need a ticket for this party to take part.') }}</p>
+    <a class="button secondary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
+  </div>
+  {%- endif %}
+
+  {%- if is_team_member and team_waitlist_position|default(none) %}
+  <div class="block lt-waitlist">
+    <p class="dimmed">
+      {%- if waitlist_auto_promote|default(true) -%}
+        {{ _('Your team is %(strong)snumber %(place)s%(end_strong)s on the waitlist and moves up automatically.', place=team_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+      {%- else -%}
+        {{ _('Your team is %(strong)snumber %(place)s%(end_strong)s on the waitlist. An orga decides when it moves up.', place=team_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+      {%- endif %}
+      {%- if coins_enabled|default(false) and tournament.coin_cost %} {{ _('Coins are only taken then.') }}
+        {%- if waitlist_auto_promote|default(true) %} {{ _('If a member has too few free coins, you keep your place and the next team takes its turn.') }}{% endif %}
+      {%- endif -%}
+    </p>
+  </div>
+  {%- if team_members|length < (tournament.min_players_in_team or 0) %}
+  <p class="notification color-warning" data-team-incomplete>{{ _('Your team is incomplete: %(count)s of at least %(minimum)s players. It cannot move up until it is complete. If a place becomes free before that, the next team takes its turn.', count=team_members|length, minimum=tournament.min_players_in_team) }}</p>
+  {%- endif %}
+  {%- endif %}
 
   {# --- Metadata grid --- #}
   <div class="grid block">
@@ -33,10 +113,13 @@
     </div>
     <div class="column">
       <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Members') }}</div>
+        <div class="data-label">{{ _('Players') }}</div>
         <div class="data-value">
-          {{ team_members|length }}
-          {%- if tournament.max_players_in_team %} / {{ tournament.max_players_in_team }}{% endif -%}
+          {%- if tournament.max_players_in_team -%}
+            {{ _('%(count)s / %(total)s players', count=shown_member_count, total=tournament.max_players_in_team) }}
+          {%- else -%}
+            {{ ngettext('%(num)s player', '%(num)s players', shown_member_count) }}
+          {%- endif -%}
         </div>
       </div>
     </div>
@@ -80,7 +163,7 @@
             </div>
             {%- endif %}
             <div class="column-auto">
-              <button type="submit" class="button color-info">{{ _('Join team') }}</button>
+              <button type="submit" class="button color-info">{{ _('Join as substitute') if join_as_substitute|default(false) else _('Join team') }}</button>
             </div>
           </div>
         </form>
@@ -91,6 +174,9 @@
           </form>
           <span class="dimmed">{{ _('You are a member of this team.') }}</span>
         </div>
+        {%- if team_waitlist_position|default(none) %}
+        <p class="dimmed">{{ _('Whoever leaves a team on the waitlist is signed off from the tournament.') }}</p>
+        {%- endif %}
         {%- elif is_team_member %}
         <div class="button-row is-compact row--wrap">
           <span class="dimmed">{{ _('You are a member of this team.') }}</span>
@@ -98,7 +184,7 @@
         {%- endif %}
       </div>
 
-      {%- if can_manage_team %}
+      {%- if can_manage_team and team_members|rejectattr('user_id', 'equalto', team.captain_user_id)|list %}
       <div class="team-management-ui column">
         {# --- Transfer captain --- #}
         <div class="box">
@@ -129,59 +215,14 @@
     <div class="main-body-box">
       <h2 class="title">{{ _('Members') }}</h2>
       {%- if team_members %}
-      <div class="table-scroll-wrap">
-        <table class="itemlist is-vcentered is-wide">
-          <thead>
-            <tr>
-              <th>{{ _('User') }}</th>
-              <th>{{ _('Seat') }}</th>
-              <th>{{ _('Joined') }}</th>
-              <th>{{ _('Role') }}</th>
-              {%- if can_manage_team %}
-              <th></th>
-              {%- endif %}
-            </tr>
-          </thead>
-          <tbody>
-            {%- for member in team_members %}
-            {%- set _user = users_by_id.get(member.user_id) %}
-            <tr>
-              <td>
-                {%- if _user -%}
-                  {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id) }}
-                {%- else -%}
-                  {{ member.user_id|string }}
-                {%- endif -%}
-              </td>
-              <td>
-                {%- set seat_label = seats_by_user_id.get(member.user_id) -%}
-                {%- if seat_label %}{{ seat_label }}{% else %}<span class="dimmed">-</span>{% endif -%}
-              </td>
-              <td>{{ member.created_at|dateformat }}</td>
-              <td>
-                {%- if member.user_id == team.captain_user_id -%}
-                  {{ render_tag(_('Captain'), class='color-info') }}
-                {%- else -%}
-                  <span class="dimmed">{{ _('Member') }}</span>
-                {%- endif -%}
-              </td>
-              {%- if can_manage_team %}
-              <td class="bared">
-                {%- if member.user_id != team.captain_user_id %}
-                <form action="{{ url_for('.site_remove_member', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="inline">
-                  <input type="hidden" name="user_id" value="{{ member.user_id }}">
-                  <button type="submit" class="button is-compact secondary">{{ _('Remove') }}</button>
-                </form>
-                {%- endif %}
-              </td>
-              {%- endif %}
-            </tr>
-            {%- endfor %}
-          </tbody>
-        </table>
-      </div>
+      {{- member_table(active_members) }}
+      {%- if substitute_members %}
+      <h2 class="title">{{ _('Substitutes') }}</h2>
+      {{- member_table(substitute_members) }}
+      {%- endif %}
       {%- else %}
       <p class="dimmed">{{ _('No members in this team yet.') }}</p>
       {%- endif %}
+      {% include 'site/lan_tournament/_team_sent_invitations.html' %}
     </div>
   </div>

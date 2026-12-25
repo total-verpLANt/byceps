@@ -256,7 +256,9 @@ def sent_mails(monkeypatch):
 
 
 def _set_status(tournament, status):
-    changed = tournament_service.change_status(tournament.id, status)
+    changed = tournament_service.change_status(
+        tournament.id, status, ack_open_matches=True
+    )
     assert changed.is_ok(), changed.unwrap_err()
 
 

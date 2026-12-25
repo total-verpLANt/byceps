@@ -55,6 +55,15 @@ PARTY_ID = PartyID('lan-2025')
 
 
 @pytest.fixture(autouse=True)
+def no_substitutes():
+    with patch(
+        'byceps.services.lan_tournament.tournament_team_service.settle_substitutes_flush',
+        return_value=None,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def waitlist():
     with (
         patch(
@@ -77,6 +86,15 @@ def substitutions():
     ) as mock_substitute_repo:
         mock_substitute_repo.get_active_outgoing_participant_ids.return_value = set()
         yield mock_substitute_repo
+
+
+@pytest.fixture(autouse=True)
+def team_search():
+    with patch(
+        'byceps.services.lan_tournament.tournament_participant_service'
+        '.tournament_team_search_repository'
+    ):
+        yield
 
 
 @pytest.fixture(autouse=True)

@@ -854,6 +854,10 @@ DESIGN_COPY = [
      'Die Lobby wird erst nach Runde %(round)d vollständig erzeugt.'),
     ('Result %(score)s confirmed at %(time)s.',
      'Ergebnis %(score)s bestätigt um %(time)s.'),
+    (('The match is due again since %(time)s. Earlier checks belong to the'
+      ' previous episode and do not apply here.'),
+     ('Die Partie ist seit %(time)s erneut fällig. Frühere Prüfungen gehören'
+      ' zur vorherigen Episode und gelten hier nicht.')),
     (('The result was corrected and reopened at %(time)s. Earlier checks'
       ' belong to the previous episode and do not apply here.'),
      ('Ergebnis wurde um %(time)s korrigiert und wieder geöffnet. Frühere'
@@ -943,6 +947,8 @@ OWN_WORDING = frozenset({
     'Round %(round)d is still open. Future match, so no conflict.',
     ('The result was corrected and reopened. Earlier checks belong to the'
      ' previous episode and do not apply here.'),
+    ('The match is due again. Earlier checks belong to the previous episode'
+     ' and do not apply here.'),
     ('Tournament “%(value)s” is not available. The list is shown without'
      ' this value.'),
 })

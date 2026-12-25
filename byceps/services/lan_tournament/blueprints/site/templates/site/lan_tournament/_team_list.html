@@ -1,4 +1,18 @@
 {% from 'macros/icons.html' import render_icon %}
+{%- macro player_count(team) %}
+  {%- set num = member_counts.get(team.id, 0) %}
+  {%- if tournament.max_players_in_team -%}
+    {{ _('%(count)s / %(total)s players', count=num, total=tournament.max_players_in_team) }}
+  {%- else -%}
+    {{ ngettext('%(num)s player', '%(num)s players', num) }}
+  {%- endif %}
+{%- endmacro %}
+{%- if ticket_required|default(false) %}
+<div class="block lt-ticket-required">
+  <p>{{ _('Ticket required') }}: {{ _('You need a ticket for this party to take part.') }}</p>
+  <a class="button secondary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
+</div>
+{%- endif %}
 <div class="main-body-box">
 {%- if teams %}
   <div class="table-scroll-wrap table-scroll-wrap--teams">
@@ -7,7 +21,7 @@
       <tr>
         <th>{{ _('Name') }}</th>
         <th>{{ _('Tag') }}</th>
-        <th>{{ _('Members') }}</th>
+        <th>{{ _('Players') }}</th>
         <th></th>
       </tr>
     </thead>
@@ -22,7 +36,7 @@
             <span class="dimmed">[{{ team.tag }}]</span>
           {%- endif %}
         </td>
-        <td>{{ member_counts.get(team.id, 0) }}</td>
+        <td>{{ player_count(team) }}</td>
         <td class="bared">
           <a href="{{ url_for('.view_team', team_id=team.id) }}" class="button is-compact secondary">{{ render_icon('view') }} {{ _('View') }}</a>
         </td>
@@ -35,3 +49,36 @@
   <p class="dimmed">{{ _('No teams have been created yet.') }}</p>
 {%- endif %}
 </div>
+
+{%- if waiting_teams|default([]) %}
+<div class="main-body-box lt-waiting-teams">
+  <h2 class="title">{{ _('Waitlist') }}</h2>
+  <p class="dimmed">
+    {%- if waitlist_auto_promote|default(true) -%}
+      {{ _('When a place becomes free, the first team moves up.') }}
+    {%- else -%}
+      {{ _('An orga decides which team moves up.') }}
+    {%- endif -%}
+  </p>
+  <div class="table-scroll-wrap table-scroll-wrap--teams">
+  <table class="itemlist is-vcentered is-wide">
+    <thead>
+      <tr>
+        <th>{{ _('Name') }}</th>
+        <th>{{ _('Place') }}</th>
+        <th>{{ _('Players') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for row in waiting_teams %}
+      <tr>
+        <td><a href="{{ url_for('.view_team', team_id=row.team.id) }}">{{ row.team.name }}</a></td>
+        <td><span class="ov-stamp ov-stamp--info">{{ _('Waitlist') }} #{{ row.position }}</span></td>
+        <td>{{ player_count(row.team) }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{%- endif %}

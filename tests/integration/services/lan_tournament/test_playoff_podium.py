@@ -233,7 +233,10 @@ def test_completed_before_phase_two_has_an_empty_podium(tournament, users):
     assert not _matches(tournament, 2)
 
     completed = tournament_service.change_status(
-        tournament.id, TournamentStatus.COMPLETED, admin.id
+        tournament.id,
+        TournamentStatus.COMPLETED,
+        admin.id,
+        ack_open_matches=True,
     )
 
     assert completed.is_ok(), completed.unwrap_err()

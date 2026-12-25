@@ -2,3 +2,18 @@
   <h2>{{ _('Create team') }}</h2>
   <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> {{ _('Teams') }}</a>
 </div>
+{%- if team_will_wait|default(false) %}
+<div class="gv-note">
+  <p>
+    {%- if places_taken|default(none) %}
+      {{ _('The one place is taken.') if places_taken == 1 else _('All %(count)s places are taken.', count=places_taken) }}{{ ' ' }}
+    {%- endif %}
+    {%- if waitlist_auto_promote|default(true) -%}
+      {{ _('Your team gets %(strong)splace %(place)s%(end_strong)s on the waitlist and moves up automatically.', place=next_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+    {%- else -%}
+      {{ _('Your team gets %(strong)splace %(place)s%(end_strong)s on the waitlist. An orga decides when it moves up.', place=next_waitlist_position, strong='<b>'|safe, end_strong='</b>'|safe) }}
+    {%- endif %}
+    {%- if coins_enabled|default(false) and tournament.coin_cost %} {{ _('Coins are only taken then.') }}{% endif -%}
+  </p>
+</div>
+{%- endif %}

@@ -4,7 +4,6 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
 from byceps.database import db
 from byceps.services.lan_tournament import (
@@ -502,7 +501,7 @@ def test_commit_failure_leaves_recompletion_rollback_owned_without_dispatch(
 
 
 @pytest.mark.parametrize('kind', ['plain', 'highscore'])
-def test_public_zero_removal_fk_begins_only_after_terminal_transition(
+def test_every_player_can_be_removed_and_the_winner_stays(
     correction_party, correction_users, kind
 ):
     tournament, admin, first = completed_b2(
@@ -516,27 +515,19 @@ def test_public_zero_removal_fk_begins_only_after_terminal_transition(
     trace = []
     for cid in members(source):
         before = persisted(tournament)
-        try:
-            participants.admin_remove_participant(
-                tournament.id, TournamentParticipantID(cid), initiator=admin
-            ).unwrap()
-        except IntegrityError as error:
-            assert before[0] == 'COMPLETED'
-            assert error.orig.diag.constraint_name == (
-                'lan_tournament_match_contestants_participant_id_fkey'
-            )
-            repo.rollback_session()
-            assert persisted(tournament) == before
-            trace.append((before[0], 'terminal_fk'))
-            break
-        trace.append((before[0], persisted(tournament)[0]))
+        participants.admin_remove_participant(
+            tournament.id, TournamentParticipantID(cid), initiator=admin
+        ).unwrap()
+        after = persisted(tournament)
+        if before[0] == 'COMPLETED':
+            assert after == before
+        trace.append((before[0], after[0]))
     assert trace == [
         ('ONGOING', 'ONGOING'),
         ('ONGOING', 'ONGOING'),
         ('ONGOING', 'COMPLETED'),
-        ('COMPLETED', 'terminal_fk'),
+        ('COMPLETED', 'COMPLETED'),
     ]
-    print('Public zero-removal classification:', kind, trace)
 
 
 @pytest.mark.parametrize(

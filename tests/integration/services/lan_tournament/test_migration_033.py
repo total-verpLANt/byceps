@@ -77,8 +77,12 @@ def test_033_matches_the_dbmodel_and_can_be_repeated(connection):
     _apply(connection, 'rollback_033.sql')
 
     _apply(connection, '033_add_coin_movements.sql')
-    assert _schema(connection) == expected
+    created = _schema(connection)
     _apply(connection, '033_add_coin_movements.sql')
+    assert _schema(connection) == created
+
+    # The dbmodel also has the kind that 034 adds.
+    _apply(connection, '034_add_team_waitlist_and_search.sql')
     assert _schema(connection) == expected
 
 

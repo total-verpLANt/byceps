@@ -1217,6 +1217,7 @@ def test_user_sees_only_own_balance(world, any_site_app):
     assert 'data-coin-standing' not in _get(app, f'{SITE}/supervised', orga)
 
 
+@pytest.mark.usefixtures('with_ticket')
 @pytest.mark.parametrize('how', ['no_settings', 'switched_off'])
 def test_party_without_coins_renders_no_coin_markup_on_the_site(
     world, any_site_app, how

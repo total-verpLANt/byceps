@@ -2,8 +2,8 @@
 {%- from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
 {%- set gv_open = registration_open|default(false) %}
 {%- macro gv_checkin_count() %}
-{%- if checkin_enabled|default(false) and participants %}
-<p class="gv-muted lt-checked-count">{{ _('%(count)s of %(total)s checked in', count=checked_in_count, total=participant_count) }}</p>
+{%- if checkin_enabled|default(false) and checkin_total|default(participant_count) %}
+<p class="gv-muted lt-checked-count">{{ _('%(count)s of %(total)s checked in', count=checked_in_count, total=checkin_total|default(participant_count)) }}</p>
 {%- endif %}
 {%- endmacro %}
 {%- macro gv_player_rows(rows) %}
@@ -25,22 +25,73 @@
   {%- endfor %}
 </ol>
 {%- endmacro %}
+{%- macro player_count(team) %}
+  {%- set num = member_counts.get(team.id, 0) %}
+  {%- if tournament.max_players_in_team -%}
+    {{ _('%(count)s / %(total)s players', count=num, total=tournament.max_players_in_team) }}
+  {%- else -%}
+    {{ ngettext('%(num)s player', '%(num)s players', num) }}
+  {%- endif %}
+{%- endmacro %}
 <div class="gv-side">
 <section class="gv-panel gv-panel-me">
   <h2>Meine Teilnahme</h2>
+  {%- set gv_place = own_team_waitlist_position|default(none) %}
+  {%- set gv_ticket = ticket_required|default(false) %}
+  {%- set gv_team_only = signup_needs_team|default(false) and gv_open and not gv_ticket %}
   {%- if current_user_participant %}
-    {%- set gv_team = teams|selectattr('id', 'equalto', current_user_participant.team_id)|first|default(none) %}
+    {%- set gv_team = own_team|default(none) %}
     {%- set gv_seat = seats_by_user_id.get(g.user.id) %}
     {%- if gv_team %}
   <p class="gv-me-name"><a href="{{ url_for('.view_team', team_id=gv_team.id) }}">{{ gv_team.name }}</a></p>
-  <p class="gv-me-seat">{{ g.user.screen_name }}{% if gv_seat %} · {{ gv_seat }}{% endif %}</p>
+      {%- if gv_place %}
+  <p class="gv-me-wait"><span class="gv-stamp gv-stamp--info">{{ _('Waitlist') }} #{{ gv_place }}</span></p>
+      {%- endif %}
+  <p class="gv-me-seat">{{ g.user.screen_name }}{% if gv_seat %} · {{ gv_seat }}{% endif %}{% if gv_team.captain_user_id == g.user.id %} · {{ _('Captain') }}{% endif %}</p>
+      {%- if gv_place %}
+  <p>
+    {%- if waitlist_auto_promote|default(true) -%}
+      {{ _('Your team moves up automatically when a place becomes free.') }}
+    {%- else -%}
+      {{ _('An orga decides when your team moves up from the waitlist.') }}
+    {%- endif %}
+    {%- if coins_enabled|default(false) and tournament.coin_cost %} {{ _('Until then your coins are free.') }}{% endif -%}
+  </p>
+        {%- if own_team_size|default(0) < (tournament.min_players_in_team or 0) %}
+  <p class="gv-note" data-team-incomplete>{{ _('Your team is incomplete: %(count)s of at least %(minimum)s players. It cannot move up until it is complete. If a place becomes free before that, the next team takes its turn.', count=own_team_size|default(0), minimum=tournament.min_players_in_team) }}</p>
+        {%- endif %}
+      {%- endif %}
   <div class="gv-panel-actions"><a class="gv-btn" href="{{ url_for('.view_team', team_id=gv_team.id) }}">Team öffnen</a></div>
     {%- else %}
   <p class="gv-me-seat">Angemeldet als {{ g.user.screen_name }}{% if gv_seat %} · {{ gv_seat }}{% endif %}</p>
       {%- if is_team_tournament and gv_open %}
-  <div class="gv-panel-actions"><a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a></div>
+        {%- if team_will_wait|default(false) %}
+  <p>{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
+        {%- endif %}
+  <div class="gv-panel-actions">
+        {%- if team_will_wait|default(false) %}
+    <a class="gv-btn" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+        {%- endif %}
+    <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a>
+  </div>
       {%- endif %}
     {%- endif %}
+  {%- elif gv_ticket %}
+  <p class="gv-me-seat">{{ _('Ticket required') }}</p>
+  <p>{{ _('You need a ticket for this party to take part.') }}</p>
+  <div class="gv-panel-actions"><a class="gv-btn gv-primary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a></div>
+  {%- elif gv_team_only %}
+  <p class="gv-me-seat">Nicht angemeldet</p>
+  <p>{{ _('In this tournament you sign up with a team: join a team or create one. This signs you up at the same time.') }}</p>
+  {%- if team_will_wait|default(false) %}
+  <p>{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
+  {%- endif %}
+  <div class="gv-panel-actions">
+    {%- if can_create_team|default(false) %}
+    <a class="gv-btn" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    {%- endif %}
+    <a class="gv-btn gv-primary" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
+  </div>
   {%- elif is_team_tournament and gv_open %}
   <p class="gv-me-seat">Finde einen freien Platz oder gründe dein eigenes Team.</p>
   <div class="gv-panel-actions"><a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a></div>
@@ -65,7 +116,10 @@
   {%- set checkin_primary_class = 'gv-btn gv-primary' %}
   {%- set checkin_secondary_class = 'gv-btn' %}
   {%- include 'site/lan_tournament/_checkin.html' %}
+  {#- the place of the own team already stands above the buttons #}
+  {%- if not gv_place %}
   {%- include 'site/lan_tournament/_waitlist.html' %}
+  {%- endif %}
 </section>
 
 {%- if is_team_tournament %}
@@ -77,12 +131,24 @@
     <li>
       <em>{{ '%02d'|format(loop.index) }}</em>
       <span class="gv-rows-name"><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></span>
-      <span class="gv-rows-end">{% set gv_members = member_counts.get(team.id, 0) %}{{ gv_members }} {{ 'Mitglied' if gv_members == 1 else 'Mitglieder' }}</span>
+      <span class="gv-rows-end">{{ player_count(team) }}</span>
     </li>
     {%- endfor %}
   </ol>
   {%- else %}
   <p>{{ _('No teams have registered yet.') }}</p>
+  {%- endif %}
+  {%- if waiting_teams|default([]) %}
+  <h3 class="gv-panel-title gv-panel-title--next">{{ _('Waitlist') }}</h3>
+  <ol class="gv-rows">
+    {%- for row in waiting_teams %}
+    <li>
+      <em>{{ '%02d'|format(row.position) }}</em>
+      <span class="gv-rows-name"><a href="{{ url_for('.view_team', team_id=row.team.id) }}">{{ row.team.name }}</a></span>
+      <span class="gv-rows-end">{{ player_count(row.team) }}</span>
+    </li>
+    {%- endfor %}
+  </ol>
   {%- endif %}
   {%- if participants %}
   <details class="gv-more">

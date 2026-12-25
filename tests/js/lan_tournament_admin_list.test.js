@@ -335,6 +335,11 @@ function fakeParticipationPage(
   {status = 200, answer = 'T1', postStatus = 200} = {}
 ) {
   const listeners = {};
+  const documentListeners = {};
+  const timers = [];
+  const server = {html: 'one of three'};
+  const typed = {value: '', defaultValue: ''};
+  const newer = {hidden: true};
   const calls = {
     fetched: [], shown: 0, assigned: [], focused: [], slot: null,
     notes: [], posted: [],
@@ -371,15 +376,17 @@ function fakeParticipationPage(
   const close = element({focus: () => calls.focused.push('close')});
   const dialog = element({
     open: false,
-    showModal() { calls.shown++; },
+    showModal() { this.open = true; calls.shown++; },
     querySelector: (selector) => ({
+      '[data-list-participation-newer]': newer,
       '[data-list-participation-slot]': slot,
       '[data-list-participation-messages]': messages,
       '[data-list-check-in-count] b': counted,
       '#box-1': input,
       '.lt-admin-list__close': close,
     })[selector] || null,
-    querySelectorAll: () => [input],
+    querySelectorAll: (selector) =>
+      selector === 'input[type="text"]' ? [typed] : [input],
   });
   const page = element({
     addEventListener(type, listener) {
@@ -395,7 +402,13 @@ function fakeParticipationPage(
   const body = element({getAttribute: () => answer});
   const context = {
     module: {exports: {}},
-    document: {querySelector: () => page, importNode: (node) => node},
+    document: {
+      querySelector: () => page,
+      importNode: (node) => node,
+      addEventListener: (type, listener) => {
+        documentListeners[type] = listener;
+      },
+    },
     window: {location: {assign: (href) => calls.assigned.push(href)}},
     fetch: (url, options) => {
       calls.fetched.push(url);
@@ -404,7 +417,8 @@ function fakeParticipationPage(
         calls.posted.push(options.body);
       }
       return Promise.resolve({
-        ok: code === 200, status: code, text: () => Promise.resolve(''),
+        ok: code === 200, status: code,
+        text: () => Promise.resolve(server.html),
       });
     },
     FormData: class {},
@@ -418,15 +432,41 @@ function fakeParticipationPage(
       }
     },
     requestAnimationFrame: (callback) => frames.push(callback),
-    setTimeout,
+    setTimeout: (callback, delay) => timers.push({callback, delay}),
+    clearTimeout: (id) => {
+      if (id) {
+        timers[id - 1] = null;
+      }
+    },
   };
   vm.runInNewContext(
     readFileSync('byceps/static/behavior/lan_tournament_admin_list.js', 'utf8'),
     context);
   context.module.exports.init();
 
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  };
+
   return {
     calls,
+    server,
+    typed,
+    newer,
+    dialog,
+    pending: () => timers.filter(Boolean),
+    async expire() {
+      const due = timers.splice(0).filter(Boolean);
+      due.forEach((timer) => timer.callback());
+      await settle();
+    },
+    async comeBack() {
+      documentListeners.visibilitychange();
+      await settle();
+    },
+    hide(hidden) { context.document.hidden = hidden; },
     body,
     input,
     line,
@@ -533,4 +573,219 @@ test('other modes start at two', () => {
 
   assert.deepStrictEqual(
     List.sliderRange(Schedule, single, 3), {min: 2, tooFew: false});
+});
+
+test('an open dialog is loaded anew on return and after a while', async () => {
+  for (const trigger of ['comeBack', 'expire']) {
+    const page = fakeParticipationPage();
+    await page.click();
+    assert.ok(page.pending()[0].delay >= 30000, 'no tight polling');
+
+    page.server.html = 'two of three';
+    page.calls.slot = null;
+    page.line.textContent = '0 of 2';
+    await page[trigger]();
+
+    assert.strictEqual(page.calls.slot, page.body, trigger);
+    assert.strictEqual(page.line.textContent, '1 of 2', trigger);
+    assert.strictEqual(page.newer.hidden, true, trigger);
+    assert.strictEqual(page.pending().length, 1, trigger);
+  }
+});
+
+test('typed input is kept and a newer state is only offered', async () => {
+  const page = fakeParticipationPage();
+  await page.click();
+  page.typed.value = 'Test_User_6';
+  page.calls.slot = null;
+
+  await page.comeBack();
+  assert.strictEqual(page.newer.hidden, true, 'nothing changed');
+
+  page.server.html = 'two of three';
+  await page.comeBack();
+
+  assert.strictEqual(page.calls.slot, null);
+  assert.strictEqual(page.newer.hidden, false);
+});
+
+test('a hidden tab or a closed dialog fetches nothing', async () => {
+  const page = fakeParticipationPage();
+  await page.click();
+
+  page.hide(true);
+  await page.comeBack();
+  assert.strictEqual(page.calls.fetched.length, 1);
+
+  page.hide(false);
+  page.dialog.open = false;
+  await page.expire();
+  assert.strictEqual(page.calls.fetched.length, 1);
+  assert.strictEqual(page.pending().length, 0);
+});
+
+// Two tournaments with their rows and one pane, as far as `init()`. Every
+// pane request stays open until the test answers it.
+function fakePanePage() {
+  const listeners = {};
+  const requests = [];
+  const history = [];
+  let selected = 'Alpha';
+  const node = (attributes = {}) => ({
+    attributes,
+    hidden: false,
+    getAttribute(name) {
+      return name in this.attributes ? this.attributes[name] : null;
+    },
+    hasAttribute(name) { return name in this.attributes; },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    removeAttribute(name) { delete this.attributes[name]; },
+    toggleAttribute(name, on) {
+      if (on) {
+        this.attributes[name] = '';
+      } else {
+        delete this.attributes[name];
+      }
+    },
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    classList: {toggle() {}},
+    closest: () => null,
+  });
+
+  const body = node();
+  body.rows = ['Alpha', 'Bravo'].map((name, index) => {
+    const element = node({
+      'data-tournament-id': name, 'data-name': name, 'data-position': index,
+    });
+    const link = node({'data-pane-url': `/pane/${name}`});
+    link.href = `/list/${name}`;
+    element.parentNode = body;
+    element.querySelector = () => link;
+    element.classList = {
+      toggle(className, on) {
+        if (on) {
+          selected = name;
+        }
+      },
+    };
+    return element;
+  });
+  body.appendChild = (element) => {
+    body.rows.splice(body.rows.indexOf(element), 1);
+    body.rows.push(element);
+  };
+  body.querySelectorAll = () => body.rows.slice();
+
+  const control = (value, key) => Object.assign(node(), {
+    value,
+    addEventListener(type, listener) { listeners[key] = listener; },
+  });
+  const search = control('', 'search');
+  const pane = node();
+  pane.shown = 'Alpha';
+  pane.replaceChildren = (detail) => { pane.shown = detail.id; };
+  const errorLink = {href: ''};
+  const error = Object.assign(node(), {querySelector: () => errorLink});
+  error.hidden = true;
+  const parts = {
+    '[data-list-pane]': pane,
+    '[data-list-pane-error]': error,
+    '[data-list-controls]': node(),
+    '[data-list-search]': search,
+    '[data-list-status]': control('', 'status'),
+    '[data-list-sort]': control('standard', 'sort'),
+    '[data-list-foot]': node({'data-template': '{shown}/{total}'}),
+  };
+  const root = node({'data-list-category': ''});
+  root.querySelector = (selector) =>
+    selector === '.lt-admin-list__row--selected'
+      ? body.rows.find((r) => r.attributes['data-name'] === selected)
+      : parts[selector] || null;
+  root.querySelectorAll = (selector) =>
+    selector === 'tbody[data-tournament-group]' ? [body] : body.rows.slice();
+  const page = node();
+  page.querySelector = (selector) =>
+    selector === '[data-list-root]' ? root : null;
+
+  const context = {
+    module: {exports: {}},
+    document: {querySelector: () => page, importNode: (given) => given},
+    window: {addEventListener() {}},
+    history: {replaceState: (state, title, href) => history.push(href)},
+    DOMParser: class {
+      parseFromString(id) {
+        return {querySelector: () => ({id, getAttribute: () => id})};
+      }
+    },
+    fetch: (url) => new Promise((resolve, reject) => requests.push({
+      url,
+      answer: () => resolve({
+        ok: true, text: () => Promise.resolve(url.split('/').pop()),
+      }),
+      fail: () => reject(new Error('offline')),
+    })),
+  };
+  vm.runInNewContext(
+    readFileSync('byceps/static/behavior/lan_tournament_admin_list.js', 'utf8'),
+    context);
+  context.module.exports.init();
+
+  return {
+    pane,
+    error,
+    errorLink,
+    history,
+    requests,
+    search(text) {
+      search.value = text;
+      listeners.search();
+    },
+    async tick() {
+      for (let i = 0; i < 3; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    },
+  };
+}
+
+test('the old pane is inert while the next one loads', async () => {
+  const page = fakePanePage();
+
+  page.search('Bravo');
+
+  assert.strictEqual(page.pane.shown, 'Alpha');
+  assert.strictEqual(page.pane.hasAttribute('inert'), true);
+
+  page.requests[0].answer();
+  await page.tick();
+
+  assert.strictEqual(page.pane.shown, 'Bravo');
+  assert.strictEqual(page.pane.hasAttribute('inert'), false);
+});
+
+test('a late reply for a filtered-away row changes nothing', async () => {
+  const page = fakePanePage();
+
+  page.search('Bravo');
+  page.search('Alpha');
+  page.requests[0].answer();
+  await page.tick();
+
+  assert.strictEqual(page.pane.shown, 'Alpha');
+  assert.strictEqual(page.pane.hasAttribute('inert'), false);
+  assert.deepStrictEqual(page.history, []);
+});
+
+test('a failed load hides the pane and links to the row', async () => {
+  const page = fakePanePage();
+
+  page.search('Bravo');
+  page.requests[0].fail();
+  await page.tick();
+
+  assert.strictEqual(page.pane.hidden, true);
+  assert.strictEqual(page.error.hidden, false);
+  assert.strictEqual(page.errorLink.href, '/list/Bravo');
 });

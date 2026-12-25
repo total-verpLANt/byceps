@@ -72,6 +72,7 @@ STATUS_NOTE_BYE_ADVANCE = 'bye_advance'
 STATUS_NOTE_LOBBY_WAITING = 'lobby_waiting'  # filled, [size], [after_round]
 STATUS_NOTE_RESULT_CONFIRMED = 'result_confirmed'  # score_a, score_b
 STATUS_NOTE_CORRECTED_REOPENED = 'corrected_reopened'
+STATUS_NOTE_DUE_AGAIN = 'due_again'
 
 _DEMAND_STATES = (
     DashboardRowState.DUE,
@@ -523,6 +524,10 @@ def _status_note(
         return None
 
     if state in _DEMAND_STATES and record.reopened_same_pairing:
-        return DashboardStatusNote(code=STATUS_NOTE_CORRECTED_REOPENED)
+        return DashboardStatusNote(
+            code=STATUS_NOTE_CORRECTED_REOPENED
+            if record.result_retracted
+            else STATUS_NOTE_DUE_AGAIN
+        )
 
     return None

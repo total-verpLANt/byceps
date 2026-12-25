@@ -583,7 +583,8 @@ def test_orga_sets_a_whole_team_entry(site_apps, make_player, admin_user, site):
 
     panel = _panel(_get(app, orga, path))
 
-    assert '1 of 3 checked in' in panel
+    assert '1 of 3 persons checked in' in panel
+    assert '1 of 1 teams have a complete line-up' in panel
     entry = _entry(panel, team.name)
     assert '1 of 2' in entry
     assert 'value="1"' in entry

@@ -10,6 +10,8 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
+    url_for,
 )
 from flask_babel import (
     format_date,
@@ -31,6 +33,7 @@ from byceps.services.lan_tournament import (
     tournament_dashboard_settings_service,
     tournament_details_domain_service,
     tournament_domain_service,
+    tournament_log_service,
     tournament_match_service,
     tournament_orga_service,
     tournament_participant_service,
@@ -49,6 +52,8 @@ from byceps.services.lan_tournament import (
     tournament_service,
     tournament_substitute_repository,
     tournament_substitute_service,
+    tournament_team_search_repository,
+    tournament_team_search_service,
     tournament_team_service,
     tournament_waitlist_repository,
     tournament_waitlist_service,
@@ -74,6 +79,9 @@ from byceps.services.lan_tournament.models.match_readiness import (
     side_for_contestant,
 )
 from byceps.services.lan_tournament.models.bracket import Bracket
+from byceps.services.lan_tournament.models.team_search import (
+    TeamInvitationID,
+)
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
     TournamentID,
@@ -106,6 +114,9 @@ from byceps.services.lan_tournament.models.substitution import (
 from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipantID,
 )
+from byceps.services.lan_tournament.models.tournament_match_comment import (
+    MatchCommentContext,
+)
 from byceps.services.lan_tournament.models.tournament_status import (
     TournamentStatus,
 )
@@ -125,6 +136,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_contestant_name_lookups,
     build_ffa_standings,
     build_hover_lookups,
+    find_outdated_confirmation_ids,
     build_match_readiness_projections,
     build_match_label,
     build_round_robin_standings,
@@ -161,6 +173,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     generation_flash,
     seeding_audit_context,
     start_gate,
+    COMPLETE_ACK_FIELD,
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
     substitution_approval_refusal,
@@ -234,6 +247,8 @@ from .forms import (
     SubstituteOptionalReasonForm,
     SubstituteReasonForm,
     SubstituteRequestForm,
+    TeamInviteForm,
+    TeamSearchPostForm,
     TournamentProposeForm,
     elimination_mode_label,
     game_format_label,
@@ -331,6 +346,8 @@ def index():
     # get_tournaments_for_party, but re-sort the visible subset).
     visible_tournaments.sort(key=lambda t: t.position)
     categories = available_categories(visible_tournaments)
+    # The category filter does not hide invitations.
+    visible_tournaments_of_party = visible_tournaments
     total_count = len(visible_tournaments)
     visible_tournaments = [
         t
@@ -357,6 +374,7 @@ def index():
     )
 
     return {
+        **_list_invitations(party.id, visible_tournaments_of_party),
         'overview_mode': 'all',
         'category_filter': category,
         'categories': categories,
@@ -390,8 +408,17 @@ def my_tournaments():
         context['teams_by_id'],
         g.user.screen_name,
     )
-    tournament_ids = [e.tournament.id for e in context['entries']]
     waitlist_entries = _get_personal_waitlist_entries(party.id, g.user.id)
+    # A waiting team does not take part yet: show it on the waitlist only.
+    waiting = {w.tournament.id for w in waitlist_entries if w.is_team}
+    context['entries'] = [
+        e for e in context['entries'] if e.tournament.id not in waiting
+    ]
+    context['personal_groups'] = {
+        group: [e for e in entries if e.tournament.id not in waiting]
+        for group, entries in context['personal_groups'].items()
+    }
+    tournament_ids = [e.tournament.id for e in context['entries']]
     coin_balance = (
         tournament_coin_service.get_balance(party.id, g.user.id)
         if tournament_coin_service.is_enabled(party.id)
@@ -412,6 +439,14 @@ def my_tournaments():
     }
     return {
         **context,
+        **_list_invitations(
+            party.id,
+            [
+                t
+                for t in tournament_service.get_tournaments_for_party(party.id)
+                if t.tournament_status not in (None, TournamentStatus.DRAFT)
+            ],
+        ),
         'overview_mode': 'personal',
         'category_filter': category,
         'categories': categories,
@@ -492,29 +527,38 @@ def _overview_category():
 class _PersonalWaitlistEntry:
     tournament: Tournament
     position: int
+    is_team: bool = False
 
 
 def _get_personal_waitlist_entries(party_id, user_id):
-    """Return the user's open waitlist entries at the party, with places."""
+    """Return the open waitlist entries of the user and of the user's
+    teams at the party, with places.
+    """
     visible = {
         t.id: t
         for t in tournament_service.get_tournaments_for_party(party_id)
         if t.tournament_status not in (None, TournamentStatus.DRAFT)
     }
-    entries = tournament_waitlist_repository.get_open_entries_for_user(
-        user_id, list(visible)
-    )
+    repository = tournament_waitlist_repository
+    entries = repository.get_open_entries_for_user(user_id, list(visible))
+    entries += repository.get_open_team_entries_for_user(user_id, list(visible))
     waitlist_entries = []
     for entry in entries:
         queue = tournament_waitlist_repository.get_open_entries(
             entry.tournament_id
         )
-        position = _waitlist_position(queue, user_id)
+        is_team = entry.team_id is not None
+        position = (
+            _team_waitlist_position(queue, entry.team_id)
+            if is_team
+            else _waitlist_position(queue, user_id)
+        )
         if position is not None:
             waitlist_entries.append(
                 _PersonalWaitlistEntry(
                     tournament=visible[entry.tournament_id],
                     position=position,
+                    is_team=is_team,
                 )
             )
     waitlist_entries.sort(
@@ -529,31 +573,92 @@ class _OrgaWaitlistRow:
     name: str
     joined: str
     skipped: str | None
+    players: int | None = None
+    captain: str | None = None
 
 
-def _get_orga_waitlist_panel(queue) -> list[_OrgaWaitlistRow] | None:
-    """Return the open entries with the users' names, or `None`."""
+@dataclass(frozen=True)
+class _OrgaWaitlistPanel:
+    rows: list[_OrgaWaitlistRow]
+    is_team: bool
+    may_promote: bool
+    reserved_places: int
+
+
+def _get_orga_waitlist_panel(
+    tournament, queue, teams, participants
+) -> _OrgaWaitlistPanel | None:
+    """Return the open entries with names and free places, or `None`.
+
+    `teams` includes the waiting teams.
+    """
     if not queue:
         return None
+
+    teams_by_id = {team.id: team for team in teams}
     users_by_id = user_service.get_users_indexed_by_id(
         {entry.user_id for entry in queue}
+        | {
+            teams_by_id[e.team_id].captain_user_id
+            for e in queue
+            if e.team_id in teams_by_id
+        }
     )
+
+    def user_name(user_id):
+        user = users_by_id.get(user_id)
+        name = user.screen_name if user is not None else None
+        return name or str(user_id)
+
     rows = []
     for entry in queue:
-        user = users_by_id.get(entry.user_id)
-        name = user.screen_name if user is not None else None
+        team = teams_by_id.get(entry.team_id)
+        players = captain = None
+        if team is not None:
+            players = _active_size(
+                tournament, sum(p.team_id == team.id for p in participants)
+            )
+            captain = user_name(team.captain_user_id)
         rows.append(
             _OrgaWaitlistRow(
                 entry=entry,
-                name=name or str(entry.user_id),
+                name=team.name if team else user_name(entry.user_id),
                 joined=(
                     f'{format_date(entry.created_at)}, '
                     f'{format_time(entry.created_at, "short")}'
                 ),
                 skipped=waitlist_skip_text(entry),
+                players=players,
+                captain=captain,
             )
         )
-    return rows
+
+    is_team = tournament.contestant_type == ContestantType.TEAM
+    if is_team:
+        waiting = {entry.team_id for entry in queue}
+        free = tournament_domain_service.free_team_slots(
+            tournament, len(teams_by_id.keys() - waiting)
+        )
+    else:
+        free = tournament_domain_service.free_slots(
+            tournament, len(participants)
+        )
+    may_promote = free != 0 and tournament.tournament_status in (
+        tournament_domain_service.WAITLIST_PROMOTION_STATES
+    )
+
+    return _OrgaWaitlistPanel(
+        rows=rows,
+        is_team=is_team,
+        may_promote=may_promote,
+        reserved_places=(
+            free
+            if may_promote
+            and free
+            and not tournament.details.waitlist_auto_promote
+            else 0
+        ),
+    )
 
 
 def _waitlist_position(queue, user_id) -> int | None:
@@ -562,6 +667,72 @@ def _waitlist_position(queue, user_id) -> int | None:
         if entry.user_id == user_id:
             return place
     return None
+
+
+def _team_waitlist_position(queue, team_id) -> int | None:
+    """Return the 1-based place of the team among the waiting teams."""
+    team_ids = [entry.team_id for entry in queue if entry.team_id is not None]
+    return team_ids.index(team_id) + 1 if team_id in team_ids else None
+
+
+@dataclass(frozen=True)
+class _WaitingTeam:
+    team: TournamentTeam
+    position: int
+
+
+def _split_teams(tournament_id, queue):
+    """Return all teams, those taking part, and the waiting ones in queue
+    order.
+    """
+    all_teams = tournament_team_service.get_teams_for_tournament(
+        tournament_id, include_waiting=True
+    )
+    teams_by_id = {team.id: team for team in all_teams}
+    waiting_ids = [e.team_id for e in queue if e.team_id is not None]
+    waiting = [
+        _WaitingTeam(team=teams_by_id[team_id], position=position)
+        for position, team_id in enumerate(waiting_ids, start=1)
+        if team_id in teams_by_id
+    ]
+    teams = [team for team in all_teams if team.id not in waiting_ids]
+    return all_teams, teams, waiting
+
+
+def _active_size(tournament, member_count: int) -> int:
+    """Cap a member count at the active places; substitutes do not count."""
+    size = tournament.max_players_in_team
+    return min(member_count, size) if size else member_count
+
+
+def _shown_member_counts(tournament) -> dict:
+    counts = tournament_team_service.get_team_member_counts(tournament.id)
+    return {
+        team_id: _active_size(tournament, count)
+        for team_id, count in counts.items()
+    }
+
+
+def _team_creation_offer(tournament) -> tuple[bool, bool]:
+    """Tell if the user can create a team, and if that team would wait."""
+    if not (g.user.authenticated and _registration_open(tournament)):
+        return False, False
+
+    check = tournament_team_service.check_team_creation(tournament, g.user.id)
+    if check.is_err():
+        return False, False
+
+    return True, check.unwrap()
+
+
+def _lacks_ticket(tournament) -> bool:
+    """Tell if the logged-in user has no ticket to sign up with."""
+    return (
+        g.user.authenticated
+        and not ticket_service.uses_any_ticket_for_party(
+            g.user.id, tournament.party_id
+        )
+    )
 
 
 _CHECKIN_PANEL_STATUSES = (
@@ -825,7 +996,14 @@ def _get_orga_substitution_panel(
         blocked = _blocked_substitution_participant_ids(substitutions)
         for team in teams:
             members = [
-                (participant.id, names[participant.user_id])
+                (
+                    participant.id,
+                    gettext(
+                        '%(name)s (substitute)', name=names[participant.user_id]
+                    )
+                    if participant.substitute_player
+                    else names[participant.user_id],
+                )
                 for participant in participants
                 if participant.team_id == team.id
                 and participant.id not in blocked
@@ -1048,6 +1226,7 @@ class _OrgaCheckinRow:
     checked: int
     is_team: bool
     counts: bool
+    complete: bool = False
 
 
 def _get_orga_checkin_panel(
@@ -1065,11 +1244,18 @@ def _get_orga_checkin_panel(
     for p in participants:
         members_by_team_id.get(p.team_id, solo).append(p)
 
+    captain_mode = tournament.details.checkin_mode == CheckinMode.CAPTAIN
+    min_size = tournament.min_players_in_team or 1
+
     def make_row(name, members, is_team):
+        checked = sum(p.checked_in_at is not None for p in members)
+        # A captain checks in for the whole team.
+        present = len(members) if captain_mode and checked else checked
         return _OrgaCheckinRow(
+            complete=is_team and present >= min_size,
             name=name,
             participant_ids=[p.id for p in members],
-            checked=sum(p.checked_in_at is not None for p in members),
+            checked=checked,
             is_team=is_team,
             counts=tournament_schedule_domain_service.is_team_checked_in(
                 tournament, members
@@ -1147,15 +1333,29 @@ def view(tournament_id):
                 break
 
     registration_open = _registration_open(tournament)
+    signup_needs_team = tournament_participant_service.needs_team_to_sign_up(
+        tournament
+    )
+
+    waitlist_queue = tournament_waitlist_repository.get_open_entries(
+        tournament.id
+    )
+    waitlist_count = len(waitlist_queue)
+    player_queue = [e for e in waitlist_queue if e.team_id is None]
+    closed_for_newcomers = tournament_domain_service.is_closed_for_newcomers(
+        tournament,
+        free=tournament_domain_service.free_slots(
+            tournament, participant_count
+        ),
+        open_entries=len(player_queue),
+    )
 
     can_join = (
         g.user.authenticated
         and current_user_participant is None
         and registration_open
-        and (
-            tournament.max_players is None
-            or participant_count < tournament.max_players
-        )
+        and not signup_needs_team
+        and not closed_for_newcomers
     )
 
     can_leave = (
@@ -1164,12 +1364,8 @@ def view(tournament_id):
         and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
     )
 
-    waitlist_queue = tournament_waitlist_repository.get_open_entries(
-        tournament.id
-    )
-    waitlist_count = len(waitlist_queue)
     current_user_waitlist_position = (
-        _waitlist_position(waitlist_queue, g.user.id)
+        _waitlist_position(player_queue, g.user.id)
         if g.user.authenticated
         else None
     )
@@ -1179,9 +1375,8 @@ def view(tournament_id):
         and current_user_participant is None
         and current_user_waitlist_position is None
         and registration_open
-        and tournament_domain_service.is_tournament_full(
-            tournament, participant_count
-        )
+        and tournament.details.waitlist_enabled
+        and closed_for_newcomers
     )
 
     current_user_waitlist_expired = False
@@ -1217,17 +1412,39 @@ def view(tournament_id):
     is_team_tournament = (
         tournament.contestant_type == ContestantType.TEAM
     )
+    all_teams = []
     teams = []
+    waiting_teams = []
     team_count = 0
     member_counts = {}
+    own_team = None
+    can_create_team = team_will_wait = False
     if is_team_tournament:
-        teams = tournament_team_service.get_teams_for_tournament(
-            tournament.id
+        all_teams, teams, waiting_teams = _split_teams(
+            tournament.id, waitlist_queue
         )
         team_count = len(teams)
-        member_counts = tournament_team_service.get_team_member_counts(
-            tournament.id
-        )
+        member_counts = _shown_member_counts(tournament)
+        if current_user_participant is not None:
+            own_team = next(
+                (
+                    t
+                    for t in all_teams
+                    if t.id == current_user_participant.team_id
+                ),
+                None,
+            )
+        can_create_team, team_will_wait = _team_creation_offer(tournament)
+
+    ticket_required = (
+        current_user_participant is None
+        and registration_open
+        and (can_join or can_join_waitlist or is_team_tournament)
+        and _lacks_ticket(tournament)
+    )
+    if ticket_required:
+        can_join = can_join_waitlist = can_create_team = False
+        coin_join_blocked = False
 
     # Resolve user names
     user_ids = {p.user_id for p in participants}
@@ -1249,8 +1466,14 @@ def view(tournament_id):
     may_administrate = may_administrate_tournament(g.user, tournament.id)
     gate = start_gate(tournament) if may_administrate else None
 
+    # A waiting team does not check in: leave out it and its members.
+    waiting_team_ids = {e.team_id for e in waitlist_queue if e.team_id}
+    checkin_participants = [
+        p for p in participants if p.team_id not in waiting_team_ids
+    ]
+
     substitution_offers = (
-        _get_substitution_offers(tournament, teams)
+        _get_substitution_offers(tournament, all_teams)
         if is_team_tournament
         and g.user.authenticated
         and tournament.tournament_status in _SUBSTITUTION_RUNNING
@@ -1276,19 +1499,40 @@ def view(tournament_id):
         'teams': teams,
         'team_count': team_count,
         'member_counts': member_counts,
+        'waiting_teams': waiting_teams,
+        'own_team': own_team,
+        'own_team_size': (
+            member_counts.get(own_team.id, 0) if own_team is not None else 0
+        ),
+        'own_team_waitlist_position': (
+            _team_waitlist_position(waitlist_queue, own_team.id)
+            if own_team is not None
+            else None
+        ),
+        'can_create_team': can_create_team,
+        'team_will_wait': team_will_wait,
+        'ticket_required': ticket_required,
+        'signup_needs_team': signup_needs_team,
+        'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
         'current_user_participant': current_user_participant,
         'can_join': can_join,
         'can_leave': can_leave,
         'registration_open': registration_open,
-        'checkin_box': _checkin_box(
-            tournament, participants, teams, current_user_participant
+        'checkin_box': (
+            _checkin_box(
+                tournament, participants, all_teams, current_user_participant
+            )
+            if current_user_participant is None
+            or current_user_participant.team_id not in waiting_team_ids
+            else None
         ),
         'checkin_enabled': tournament_schedule_domain_service.has_checkin(
             tournament
         ),
         'checked_in_count': sum(
-            p.checked_in_at is not None for p in participants
+            p.checked_in_at is not None for p in checkin_participants
         ),
+        'checkin_total': len(checkin_participants),
         'waitlist_count': waitlist_count,
         'current_user_waitlist_position': current_user_waitlist_position,
         'can_join_waitlist': can_join_waitlist,
@@ -1307,26 +1551,34 @@ def view(tournament_id):
         'may_administrate': may_administrate,
         'checkin_panel': (
             _get_orga_checkin_panel(
-                tournament, teams, participants, users_by_id
+                tournament, teams, checkin_participants, users_by_id
             )
             if may_administrate
             else None
         ),
         'checkin_open': request.args.get('checkin') == 'open',
         'waitlist_panel': (
-            _get_orga_waitlist_panel(waitlist_queue)
+            _get_orga_waitlist_panel(
+                tournament, waitlist_queue, all_teams, participants
+            )
             if may_administrate
             else None
         ),
         'substitution_offers': substitution_offers,
         'substitution_panel': (
             _get_orga_substitution_panel(
-                tournament, teams, participants, users_by_id
+                tournament, all_teams, participants, users_by_id
             )
             if may_administrate and is_team_tournament
             else None
         ),
         'start_gate': gate,
+        'unfinished_play': (
+            tournament_service.find_unfinished_play(tournament)
+            if may_administrate
+            and tournament.tournament_status is TournamentStatus.ONGOING
+            else None
+        ),
         'start_layout_changed': _start_layout_changed(tournament, gate),
         'coin_conflicts': (
             _get_orga_coin_conflicts(tournament, participants, users_by_id)
@@ -1354,6 +1606,7 @@ def view(tournament_id):
             else None
         ),
         'dashboard_back_link': _dashboard_back_link(tournament),
+        'own_invitations': _own_invitations(tournament),
         'active_tab': 'overview',
     }
 
@@ -1421,6 +1674,47 @@ def _dashboard_back_link(tournament, match=None):
         'label': dashboard_view_helpers.dashboard_labels()['link_back'],
         'context': dashboard_view_helpers.describe_dashboard_return(query),
     }
+
+
+def _return_args() -> dict[str, str]:
+    """Return the `return` parameter to keep, rebuilt from the parsed value."""
+    query = dashboard_view_helpers.parse_dashboard_return(
+        request.args.get('return'),
+        surface='site',
+        per_page=DEFAULT_PAGE_SIZE,
+    )
+    if query is None:
+        return {}
+
+    value = dashboard_view_helpers.build_dashboard_return(query, surface='site')
+    return {'return': value}
+
+
+def _redirect_to_match(match_id):
+    return redirect_to('.view_match', match_id=match_id, **_return_args())
+
+
+_ORGA_DRAFT_KEY = 'lan_tournament_orga_draft'
+
+
+def _keep_orga_input(match_id) -> None:
+    """Keep what the orga typed, so a refusal does not lose it."""
+    session[_ORGA_DRAFT_KEY] = {
+        'match_id': str(match_id),
+        'fields': {
+            name: value[:1000]
+            for name, value in request.form.items()
+            if name == 'comment' or name.startswith(('score_', 'placement_'))
+        },
+    }
+
+
+def _take_orga_input(match_id) -> dict[str, str]:
+    draft = session.pop(_ORGA_DRAFT_KEY, None)
+    if not draft or draft['match_id'] != str(match_id):
+        return {}
+
+    return draft['fields']
 
 
 @blueprint.post('/<tournament_id>/join')
@@ -1654,10 +1948,9 @@ def teams(tournament_id):
 
     _require_team_tournament(tournament)
 
-    teams = tournament_team_service.get_teams_for_tournament(tournament.id)
-    member_counts = tournament_team_service.get_team_member_counts(
-        tournament.id
-    )
+    queue = tournament_waitlist_repository.get_open_entries(tournament.id)
+    _, teams, waiting_teams = _split_teams(tournament.id, queue)
+    member_counts = _shown_member_counts(tournament)
 
     own_team_id = None
     if g.user.authenticated:
@@ -1672,16 +1965,25 @@ def teams(tournament_id):
             None,
         )
 
+    can_create_team, team_will_wait = _team_creation_offer(tournament)
+    ticket_required = (
+        own_team_id is None
+        and _registration_open(tournament)
+        and _lacks_ticket(tournament)
+    )
+
     return {
         'tournament': tournament,
+        'ticket_required': ticket_required,
         'teams': teams,
+        'waiting_teams': waiting_teams,
         'member_counts': member_counts,
         'own_team_id': own_team_id,
-        'can_create_team': g.user.authenticated
-        and _registration_open(tournament)
-        and tournament_team_service.check_team_creation(
-            tournament, g.user.id
-        ).is_ok(),
+        'can_create_team': can_create_team,
+        'team_will_wait': team_will_wait,
+        'next_waitlist_position': len(waiting_teams) + 1,
+        'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
+        'own_invitations': _own_invitations(tournament),
         'active_tab': 'teams',
     }
 
@@ -1705,10 +2007,24 @@ def create_team_form(tournament_id, erroneous_form=None):
         return redirect_to('.view', tournament_id=tournament.id)
 
     form = erroneous_form if erroneous_form else SiteTeamCreateForm()
+    queue = tournament_waitlist_repository.get_open_entries(tournament.id)
+
+    places_taken = None
+    if tournament.max_teams:
+        _, teams, _ = _split_teams(tournament.id, queue)
+        if len(teams) >= tournament.max_teams:
+            places_taken = tournament.max_teams
 
     return {
         'tournament': tournament,
         'form': form,
+        'places_taken': places_taken,
+        'team_will_wait': check.unwrap(),
+        'coins_enabled': tournament_coin_service.is_enabled(
+            tournament.party_id
+        ),
+        'next_waitlist_position': sum(e.team_id is not None for e in queue) + 1,
+        'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
     }
 
 
@@ -1803,12 +2119,30 @@ def view_team(team_id):
         and current_user_participant.team_id == team.id
     )
 
+    roster = tournament.max_team_roster
+    team_is_full = roster is not None and len(team_members) >= roster
+    size = tournament.max_players_in_team
+    join_as_substitute = bool(size) and len(team_members) >= size
+
     can_join_team = (
         g.user.authenticated
-        and current_user_participant is not None
-        and current_user_participant.team_id is None
+        and (
+            current_user_participant.team_id is None
+            if current_user_participant is not None
+            else tournament_participant_service.needs_team_to_sign_up(
+                tournament
+            )
+        )
         and _registration_open(tournament)
+        and not team_is_full
     )
+    ticket_required = (
+        can_join_team
+        and current_user_participant is None
+        and _lacks_ticket(tournament)
+    )
+    if ticket_required:
+        can_join_team = False
 
     can_leave_team = (
         g.user.authenticated
@@ -1852,10 +2186,37 @@ def view_team(team_id):
         )
     )
 
+    queue = tournament_waitlist_repository.get_open_entries(tournament.id)
+
+    search_enabled = _team_search_enabled(tournament)
+    sent_invitations = (
+        tournament_team_search_repository.get_open_invitations_for_team(team.id)
+        if search_enabled
+        and is_captain
+        and is_team_member
+        and _registration_open(tournament)
+        else []
+    )
+    invitee_names = _screen_names({i.user_id for i in sent_invitations})
+
     return {
         'tournament': tournament,
         'team': team,
+        'team_search_enabled': search_enabled,
+        'coins_enabled': tournament_coin_service.is_enabled(
+            tournament.party_id
+        ),
+        'sent_invitations': [
+            (invitation, invitee_names[invitation.user_id])
+            for invitation in sent_invitations
+        ],
         'team_members': team_members,
+        'active_members': [m for m in team_members if not m.substitute_player],
+        'substitute_members': [m for m in team_members if m.substitute_player],
+        'shown_member_count': _active_size(tournament, len(team_members)),
+        'join_as_substitute': join_as_substitute,
+        'team_waitlist_position': _team_waitlist_position(queue, team.id),
+        'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
         'substitution_rows': substitution_rows,
         'substitution_outgoing_options': substitution_outgoing_options,
         'current_user_participant': current_user_participant,
@@ -1864,6 +2225,7 @@ def view_team(team_id):
         'is_captain': is_captain,
         'can_manage_team': can_manage_team,
         'can_join_team': can_join_team,
+        'ticket_required': ticket_required,
         'can_leave_team': can_leave_team,
         'users_by_id': users_by_id,
         'seats_by_user_id': seats_by_user_id,
@@ -1899,21 +2261,19 @@ def join_team(team_id):
             break
 
     if current_user_participant is None:
-        flash_error(gettext('You must join the tournament first.'))
-        return redirect_to('.view', tournament_id=tournament.id)
-
-    if current_user_participant.team_id is not None:
+        # Without individual sign-up, joining a team signs the user up.
+        if not tournament_participant_service.needs_team_to_sign_up(tournament):
+            flash_error(gettext('You must join the tournament first.'))
+            return redirect_to('.view', tournament_id=tournament.id)
+    elif current_user_participant.team_id is not None:
         flash_error(gettext('You are already in a team.'))
         return redirect_to('.view_team', team_id=team_id)
 
     # Get join code from form if team requires one.
     join_code = request.form.get('join_code', '').strip() or None
 
-    match tournament_team_service.join_team(
-        current_user_participant.id,
-        team.id,
-        join_code=join_code,
-        by_player=True,
+    match tournament_team_service.join_team_by_user(
+        team.id, g.user.id, join_code
     ):
         case Ok(_event):
             flash_success(
@@ -2483,6 +2843,325 @@ def _get_team_or_404(team_id) -> TournamentTeam:
 
 
 # -------------------------------------------------------------------- #
+# team search
+
+
+@blueprint.get('/<tournament_id>/team-search')
+@templated
+def team_search(tournament_id):
+    """Show players and teams that look for each other."""
+    tournament = _run_due_actions(_get_tournament_or_404(tournament_id))
+
+    if tournament.tournament_status == TournamentStatus.DRAFT:
+        abort(404)
+    if not _team_search_enabled(tournament):
+        abort(404)
+
+    board = None
+    if g.user.authenticated and tournament_team_search_service.may_see_search(
+        tournament, g.user.id
+    ):
+        board = tournament_team_search_service.get_board(tournament, g.user.id)
+
+    registration_open = _registration_open(tournament)
+    context = {
+        'tournament': tournament,
+        'board': board,
+        'registration_open': registration_open,
+        'ticket_holders_may_see': (
+            tournament_participant_service.needs_team_to_sign_up(tournament)
+        ),
+        'own_invitations': _own_invitations(tournament),
+        'active_tab': 'team_search',
+    }
+    if board is None:
+        return context
+
+    captain_team = board.captain_team
+    queue = tournament_waitlist_repository.get_open_entries(tournament.id)
+    can_invite = False
+    if captain_team is not None and registration_open:
+        roster = tournament.max_team_roster
+        members = tournament_team_service.get_team_members(captain_team.id)
+        can_invite = roster is None or len(members) < roster
+
+    own_participant = tournament_repository.find_participant_by_user(
+        tournament.id, g.user.id
+    )
+
+    return context | {
+        'player_names': _screen_names({p.user_id for p in board.players}),
+        'team_positions': {
+            listed.team.id: _team_waitlist_position(queue, listed.team.id)
+            for listed in board.teams
+        },
+        'can_invite': can_invite,
+        'has_team': (
+            own_participant is not None and own_participant.team_id is not None
+        ),
+    }
+
+
+@blueprint.post('/<tournament_id>/team-search')
+@login_required
+def set_team_search_post(tournament_id):
+    """List the current user as looking for a team."""
+    tournament = _run_due_actions(_get_tournament_or_404(tournament_id))
+    _require_team_tournament(tournament)
+
+    form = TeamSearchPostForm(request.form)
+    if not form.validate():
+        _flash_first_form_error(form)
+    else:
+        match tournament_team_search_service.set_player_post(
+            tournament.id, g.user.id, form.note.data or ''
+        ):
+            case Ok(_):
+                flash_success(gettext('Your team search entry has been saved.'))
+            case Err(error_message):
+                flash_error(gettext(error_message))
+
+    return redirect_to('.team_search', tournament_id=tournament.id)
+
+
+@blueprint.post('/<tournament_id>/team-search/withdraw')
+@login_required
+def clear_team_search_post(tournament_id):
+    """Take the current user's post off the list."""
+    tournament = _run_due_actions(_get_tournament_or_404(tournament_id))
+    _require_team_tournament(tournament)
+
+    match tournament_team_search_service.clear_player_post(
+        tournament.id, g.user.id
+    ):
+        case Ok(_):
+            flash_success(gettext('Your team search entry has been removed.'))
+        case Err(error_message):
+            flash_error(gettext(error_message))
+
+    return redirect_to('.team_search', tournament_id=tournament.id)
+
+
+@blueprint.post('/teams/<team_id>/recruiting')
+@login_required
+def set_team_recruiting(team_id):
+    """List the captain's team as looking for players, or take it off."""
+    team, tournament = _get_team_of_party_or_404(team_id)
+
+    form = TeamSearchPostForm(request.form)
+    if 'stop' in request.form:
+        match tournament_team_search_service.clear_team_post(
+            team.id, g.user.id
+        ):
+            case Ok(_):
+                flash_success(
+                    gettext('The team search entry has been removed.')
+                )
+            case Err(error_message):
+                flash_error(gettext(error_message))
+    elif not form.validate():
+        _flash_first_form_error(form)
+    else:
+        match tournament_team_search_service.set_team_post(
+            team.id, g.user.id, form.note.data or ''
+        ):
+            case Ok(_):
+                flash_success(gettext('The team search entry has been saved.'))
+            case Err(error_message):
+                flash_error(gettext(error_message))
+
+    return redirect_to('.team_search', tournament_id=tournament.id)
+
+
+@blueprint.post('/teams/<team_id>/invitations')
+@login_required
+def invite_player(team_id):
+    """Invite a listed player into the captain's team."""
+    team, tournament = _get_team_of_party_or_404(team_id)
+
+    form = TeamInviteForm(request.form)
+    if not form.validate():
+        _flash_first_form_error(form)
+    else:
+        match tournament_team_search_service.invite(
+            team.id, g.user.id, UserID(uuid.UUID(form.user_id.data))
+        ):
+            case Ok(_):
+                flash_success(gettext('The invitation has been sent.'))
+            case Err(error_message):
+                flash_error(gettext(error_message))
+
+    return redirect_to('.team_search', tournament_id=tournament.id)
+
+
+@blueprint.post('/team-invitations/<invitation_id>/accept')
+@login_required
+def accept_invitation(invitation_id):
+    """Join the inviting team."""
+    invitation_id = _parse_invitation_id_or_404(invitation_id)
+    party = _get_current_party_or_404()
+    target = _invitation_return_url()
+
+    match tournament_team_search_service.accept(
+        invitation_id, g.user.id, party_id=party.id
+    ):
+        case Ok(event):
+            team = tournament_team_service.get_team(event.team_id)
+            flash_success(
+                gettext('You have joined the team "%(name)s".', name=team.name)
+            )
+        case Err(error_message):
+            flash_error(gettext(error_message))
+
+    return redirect(target)
+
+
+@blueprint.post('/team-invitations/<invitation_id>/decline')
+@login_required
+def decline_invitation(invitation_id):
+    """Turn an invitation down."""
+    invitation_id = _parse_invitation_id_or_404(invitation_id)
+    party = _get_current_party_or_404()
+    target = _invitation_return_url()
+
+    match tournament_team_search_service.decline(
+        invitation_id, g.user.id, party_id=party.id
+    ):
+        case Ok(_):
+            flash_success(gettext('You have declined the invitation.'))
+        case Err(error_message):
+            flash_error(gettext(error_message))
+
+    return redirect(target)
+
+
+@blueprint.post('/team-invitations/<invitation_id>/withdraw')
+@login_required
+def withdraw_invitation(invitation_id):
+    """Take back an invitation of the captain's team."""
+    invitation_id = _parse_invitation_id_or_404(invitation_id)
+    party = _get_current_party_or_404()
+    target = _invitation_return_url()
+
+    match tournament_team_search_service.withdraw(
+        invitation_id, g.user.id, party_id=party.id
+    ):
+        case Ok(_):
+            flash_success(gettext('The invitation has been withdrawn.'))
+        case Err(error_message):
+            flash_error(gettext(error_message))
+
+    return redirect(target)
+
+
+def _team_search_enabled(tournament) -> bool:
+    return bool(tournament.details.team_search) and (
+        tournament_domain_service.derive_contestant_type(
+            tournament.contestant_type,
+            tournament.max_players_in_team,
+            tournament.min_players_in_team,
+        )
+        == ContestantType.TEAM
+    )
+
+
+def _own_invitations(tournament) -> list[tuple]:
+    """Return the current user's open invitations of this tournament as
+    (invitation, team name).
+    """
+    if not g.user.authenticated or not _team_search_enabled(tournament):
+        return []
+
+    return _named_invitations(tournament.party_id, {tournament.id})
+
+
+def _list_invitations(party_id, tournaments) -> dict:
+    """Return the context for the current user's invitations on a list
+    of tournaments.
+    """
+    if not g.user.authenticated:
+        return {}
+
+    by_id = {t.id: t for t in tournaments}
+    invitations = _named_invitations(party_id, by_id.keys())
+    inviting_teams: dict = {}
+    for invitation, team_name in invitations:
+        inviting_teams.setdefault(invitation.tournament_id, []).append(
+            team_name
+        )
+    return {
+        'own_invitations': invitations,
+        'invitation_tournaments': by_id,
+        'inviting_teams_by_tournament_id': inviting_teams,
+    }
+
+
+def _named_invitations(party_id, tournament_ids) -> list[tuple]:
+    invitations = [
+        invitation
+        for invitation in (
+            tournament_team_search_service.get_open_invitations_for_user(
+                party_id, g.user.id
+            )
+        )
+        if invitation.tournament_id in tournament_ids
+    ]
+    names = {
+        team.id: team.name
+        for team in tournament_repository.get_teams_by_ids(
+            {i.team_id for i in invitations}
+        )
+    }
+    return [(i, names[i.team_id]) for i in invitations]
+
+
+def _get_team_of_party_or_404(team_id) -> tuple[TournamentTeam, Tournament]:
+    team = _get_team_or_404(team_id)
+    tournament = _run_due_actions(_get_tournament_or_404(team.tournament_id))
+    _require_team_tournament(tournament)
+    return team, tournament
+
+
+def _parse_invitation_id_or_404(invitation_id) -> TeamInvitationID:
+    try:
+        return TeamInvitationID(uuid.UUID(invitation_id))
+    except ValueError:
+        abort(404)
+
+
+def _invitation_return_url() -> str:
+    """Return the page to go back to, from a fixed set of names."""
+    endpoint, key = {
+        'overview': ('.view', 'tournament_id'),
+        'teams': ('.teams', 'tournament_id'),
+        'search': ('.team_search', 'tournament_id'),
+        'team': ('.view_team', 'team_id'),
+        'mine': ('.my_tournaments', None),
+    }.get(request.form.get('next', ''), ('.index', None))
+    if key is None:
+        # The lists keep their category filter.
+        try:
+            category = parse_category(request.form.get('category', 'ALL'))
+        except ValueError:
+            category = None
+        if category is None:
+            return url_for(endpoint)
+        return url_for(endpoint, category=category.value)
+
+    try:
+        value = uuid.UUID(request.form.get(key, ''))
+    except ValueError:
+        return url_for('.index')
+    if key == 'team_id':
+        return url_for(endpoint, team_id=value)
+    return url_for(endpoint, tournament_id=value)
+
+
+def _flash_first_form_error(form) -> None:
+    flash_error(next(iter(form.errors.values()))[0])
+
+
+# -------------------------------------------------------------------- #
 # matches
 
 
@@ -2619,20 +3298,22 @@ def _match_position_context(
     participants_by_id,
     seats_by_user_id,
     team_members_by_team_id,
+    teams_by_id,
 ) -> dict:
     """Return where the match sits, who plays it and what follows."""
     open_slot_labels, is_unplayed = _open_match_context(
         tournament, match, contestants
     )
     has_bracket = _is_bracket_match(tournament, match)
-    own_entrant_id = (
-        _own_entrant_id(
-            tournament_participant_service.get_participants_for_tournament(
-                tournament.id
-            )
+    participants = (
+        tournament_participant_service.get_participants_for_tournament(
+            tournament.id
         )
-        if g.user.authenticated
-        else None
+        if g.user.authenticated or teams_by_id
+        else []
+    )
+    own_entrant_id = (
+        _own_entrant_id(participants) if g.user.authenticated else None
     )
     return {
         'own_entrant_id': own_entrant_id,
@@ -2650,6 +3331,13 @@ def _match_position_context(
             participants_by_id,
             seats_by_user_id,
             team_members_by_team_id,
+        ),
+        'lineup_rosters': _lineup_rosters(
+            tournament,
+            contestants,
+            teams_by_id,
+            participants,
+            seats_by_user_id,
         ),
     }
 
@@ -2748,6 +3436,73 @@ def _lineups(
     return lineups
 
 
+def _lineup_rosters(
+    tournament, contestants, teams_by_id, participants, seats_by_user_id
+) -> dict:
+    """Return the active players and substitutes of each team side."""
+    if not teams_by_id:
+        return {}
+
+    users_by_id = user_service.get_users_indexed_by_id(
+        {p.user_id for p in participants if p.team_id in teams_by_id}
+    )
+
+    rosters = {}
+    for contestant in contestants:
+        team = teams_by_id.get(contestant.team_id)
+        if team is None:
+            continue
+
+        active, substitutes = [], []
+        for p in participants:
+            user = users_by_id.get(p.user_id)
+            if p.team_id != team.id or user is None:
+                continue
+
+            (substitutes if p.substitute_player else active).append(
+                (
+                    user.screen_name or gettext('Unknown'),
+                    seats_by_user_id.get(p.user_id),
+                    p.user_id == team.captain_user_id,
+                )
+            )
+
+        rosters[contestant.id] = {
+            'active': active,
+            'substitutes': substitutes,
+            'size': tournament.max_players_in_team,
+        }
+
+    return rosters
+
+
+def _outdated_comment_ids(match, comments) -> set:
+    """Return the orga confirmations that no longer match the result."""
+    confirmations = [
+        c
+        for c in comments
+        if c.context == MatchCommentContext.ORGA_CONFIRMATION
+    ]
+    if not confirmations:
+        return set()
+
+    retracted_at = [
+        entry.occurred_at
+        for entry in tournament_log_service.get_entries_for_tournament(
+            match.tournament_id
+        )
+        if entry.event_type
+        in ('match-result-retracted', 'match-result-corrected')
+        and entry.data.get('match_id') == str(match.id)
+    ]
+
+    return find_outdated_confirmation_ids(
+        confirmations,
+        match_confirmed=match.confirmed_by is not None,
+        retracted_at=retracted_at,
+    )
+
+
 @blueprint.get('/matches/<match_id>')
 @templated
 def view_match(match_id):
@@ -2824,6 +3579,9 @@ def view_match(match_id):
     )
     current_user_can_comment = may_administrate or is_contestant
     comment_form = MatchCommentForm() if current_user_can_comment else None
+    orga_draft = _take_orga_input(match.id) if may_administrate else {}
+    if comment_form is not None and 'comment' in orga_draft:
+        comment_form.comment.data = orga_draft['comment']
 
     results_editable = _orga_results_editable(tournament)
     orga_confirm_available = (
@@ -2935,6 +3693,8 @@ def view_match(match_id):
         'expected_readiness_revision': readiness.readiness_revision,
     }
 
+    dashboard_back_link = _dashboard_back_link(tournament, match)
+
     return {
         'tournament': tournament,
         'match': match,
@@ -2954,6 +3714,10 @@ def view_match(match_id):
         'current_user_can_submit': current_user_can_submit,
         'current_user_can_comment': current_user_can_comment,
         'comment_form': comment_form,
+        'orga_draft': orga_draft,
+        'outdated_comment_ids': _outdated_comment_ids(match, comments),
+        # Without dashboard authority the page does not depend on `return`.
+        'return_args': _return_args() if dashboard_back_link else {},
         'may_administrate': may_administrate,
         'results_editable': results_editable,
         'orga_confirm_available': orga_confirm_available,
@@ -2974,7 +3738,7 @@ def view_match(match_id):
         'readiness_csrf_token': csrf_token,
         'claim_form': MatchReadyClaimForm(data=form_data),
         'revoke_form': MatchReadyRevokeForm(data=form_data),
-        'dashboard_back_link': _dashboard_back_link(tournament, match),
+        'dashboard_back_link': dashboard_back_link,
         'active_tab': 'matches',
         **_match_position_context(
             tournament,
@@ -2983,6 +3747,7 @@ def view_match(match_id):
             participants_by_id,
             seats_by_user_id,
             team_members_by_team_id,
+            teams_by_id,
         ),
     }
 
@@ -3005,13 +3770,13 @@ def set_score(match_id):
     tournament = _get_tournament_or_404(match.tournament_id)
     if tournament.tournament_status != TournamentStatus.ONGOING:
         flash_error(gettext('Tournament is not in progress.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     contestant_ids = request.form.getlist('contestant_id')
     scores_raw = request.form.getlist('score')
     if not contestant_ids or len(contestant_ids) != len(scores_raw):
         flash_error(gettext('Invalid form data.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     try:
         scores = {
@@ -3020,13 +3785,13 @@ def set_score(match_id):
         }
     except (ValueError, AttributeError):
         flash_error(gettext('Invalid score or contestant ID.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     # Defense-in-depth: reject obviously invalid scores before hitting the service.
     for s in scores.values():
         if s < 0 or s > 999_999_999:
             flash_error(gettext('Score must be between 0 and 999,999,999.'))
-            return redirect_to('.view_match', match_id=match_id)
+            return _redirect_to_match(match_id)
 
     result = tournament_match_service.set_match_scores(
         match_id_obj, g.user.id, scores
@@ -3039,7 +3804,7 @@ def set_score(match_id):
         flash_error(gettext(result.unwrap_err()))
     else:
         flash_success(gettext('Match result submitted.'))
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/matches/<match_id>/ready/claim')
@@ -3066,7 +3831,7 @@ def _mutate_readiness(match_id, *, revoke):
     form = (MatchReadyRevokeForm if revoke else MatchReadyClaimForm)(request.form)
     if not form.validate() or len(request.form.getlist('side')) != 1:
         flash_error(gettext('Invalid form data.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     try:
         match_id_obj = TournamentMatchID(uuid.UUID(match_id))
@@ -3080,7 +3845,7 @@ def _mutate_readiness(match_id, *, revoke):
     if tournament.tournament_status != TournamentStatus.ONGOING:
         tournament_repository.rollback_session()
         flash_error(gettext('Tournament is not in progress.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     revisions = {
         'expected_pairing_generation': form.expected_pairing_generation.data,
@@ -3104,7 +3869,7 @@ def _mutate_readiness(match_id, *, revoke):
         if result.unwrap_err() == 'readiness_forbidden':
             abort(403)
         flash_error(gettext(result.unwrap_err()))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
     change = result.unwrap()
     try:
         tournament_repository.commit_session()
@@ -3119,7 +3884,7 @@ def _mutate_readiness(match_id, *, revoke):
         flash_success(gettext('Readiness revoked.'))
     else:
         flash_success(gettext('Readiness claimed.'))
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/matches/<match_id>/add_comment')
@@ -3153,12 +3918,12 @@ def add_comment(match_id):
 
         if tournament.tournament_status != TournamentStatus.ONGOING:
             flash_error(gettext('Tournament is not in progress.'))
-            return redirect_to('.view_match', match_id=match_id)
+            return _redirect_to_match(match_id)
 
     form = MatchCommentForm(request.form)
     if not form.validate():
         flash_error(gettext('Invalid comment.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     result = tournament_match_service.add_comment(
         match_id_obj, g.user.id, form.comment.data.strip()
@@ -3167,7 +3932,7 @@ def add_comment(match_id):
         flash_error(gettext(result.unwrap_err()))
     else:
         flash_success(gettext('Comment added.'))
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 # -------------------------------------------------------------------- #
@@ -3217,7 +3982,7 @@ def orga_confirm_match_with_scores(match_id):
 
     if not _orga_results_editable(tournament):
         flash_error(gettext('Tournament is not in progress.'))
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     contestants = tournament_match_service.get_contestants_for_match(match.id)
 
@@ -3229,8 +3994,9 @@ def orga_confirm_match_with_scores(match_id):
         allow_all_blank=False,
     )
     if parse_result.is_err():
+        _keep_orga_input(match_id)
         flash_error(parse_result.unwrap_err())
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     scores = parse_result.unwrap()
     comment = request.form.get('comment', '')
@@ -3241,6 +4007,7 @@ def orga_confirm_match_with_scores(match_id):
         case Ok(_):
             flash_success(gettext('Match has been confirmed.'))
         case Err(error_message):
+            _keep_orga_input(match_id)
             flash_error(
                 gettext(
                     'Error confirming match: %(error)s',
@@ -3248,7 +4015,7 @@ def orga_confirm_match_with_scores(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/orga/matches/<match_id>/unconfirm')
@@ -3260,7 +4027,7 @@ def orga_unconfirm_match(match_id):
 
     if not _orga_results_editable(tournament):
         flash_error(gettext('Tournament is not in progress.'))
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     if not match_uses_placements(tournament, match):
         flash_error(
@@ -3270,17 +4037,17 @@ def orga_unconfirm_match(match_id):
                 'impact on downstream matches.'
             )
         )
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     form = OrgaMatchUnconfirmForm(request.form)
     if not form.validate():
         flash_error(gettext('Reason cannot be empty.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     reason = form.reason.data.strip()
     if not reason:
         flash_error(gettext('Reason cannot be empty.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     match tournament_match_service.unconfirm_match(
         match.id, g.user.id, reason=reason
@@ -3295,7 +4062,7 @@ def orga_unconfirm_match(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match_id)
+    return _redirect_to_match(match_id)
 
 
 @blueprint.post('/orga/matches/<match_id>/correct_result')
@@ -3307,7 +4074,7 @@ def orga_correct_match_result(match_id):
 
     if not _orga_results_editable(tournament):
         flash_error(gettext('Tournament is not in progress.'))
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     if match_uses_placements(tournament, match):
         flash_error(
@@ -3316,12 +4083,12 @@ def orga_correct_match_result(match_id):
                 'them and re-entering the placements.'
             )
         )
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     form = OrgaMatchCorrectionForm(request.form)
     if not form.validate():
         flash_error(gettext('Invalid input.'))
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     reason = form.reason.data.strip()
     ack_critical = bool(form.ack_critical.data)
@@ -3340,7 +4107,7 @@ def orga_correct_match_result(match_id):
     )
     if parse_result.is_err():
         flash_error(parse_result.unwrap_err())
-        return redirect_to('.view_match', match_id=match_id)
+        return _redirect_to_match(match_id)
 
     corrected_scores = parse_result.unwrap() or None
 
@@ -3372,7 +4139,7 @@ def orga_correct_match_result(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match.id)
+    return _redirect_to_match(match.id)
 
 
 @blueprint.post('/orga/matches/<match_id>/submit_ffa_result')
@@ -3388,16 +4155,17 @@ def orga_submit_ffa_result(match_id):
 
     if not _orga_results_editable(tournament):
         flash_error(gettext('Tournament is not in progress.'))
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     if not match_uses_placements(tournament, match):
         flash_error(gettext('Placements apply only to free-for-all matches.'))
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     parse_result = parse_submitted_ffa_placements(request.form)
     if parse_result.is_err():
+        _keep_orga_input(match_id)
         flash_error(parse_result.unwrap_err())
-        return redirect_to('.view_match', match_id=match.id)
+        return _redirect_to_match(match.id)
 
     comment = request.form.get('comment', '')
 
@@ -3410,6 +4178,7 @@ def orga_submit_ffa_result(match_id):
         case Ok(_):
             flash_success(gettext('FFA match has been confirmed.'))
         case Err(error_message):
+            _keep_orga_input(match_id)
             flash_error(
                 gettext(
                     'Error confirming FFA match: %(error)s',
@@ -3417,7 +4186,7 @@ def orga_submit_ffa_result(match_id):
                 )
             )
 
-    return redirect_to('.view_match', match_id=match.id)
+    return _redirect_to_match(match.id)
 
 
 # Other transitions, such as cancelling, are reserved for global admins.
@@ -3462,6 +4231,7 @@ def orga_change_tournament_status(tournament_id, action):
         confirm_generated_layout=bool(request.form.get(START_CONFIRM_FIELD)),
         allow_completed_reopen=False,
         ack_coin_conflicts=bool(request.form.get(START_COIN_ACK_FIELD)),
+        ack_open_matches=bool(request.form.get(COMPLETE_ACK_FIELD)),
     ):
         case Ok((_, _event)):
             flash_success(
@@ -3967,6 +4737,47 @@ def orga_generate_ffa_grand_final(tournament_id):
             flash_error(
                 gettext(
                     'Grand Final generation failed: %(error)s',
+                    error=gettext(error_message),
+                )
+            )
+
+    return redirect_to('.view', tournament_id=tournament.id)
+
+
+@blueprint.post('/orga/tournaments/<tournament_id>/waitlist/<entry_id>/promote')
+@login_required
+@scoped_orga_required
+def orga_promote_waitlist_entry(tournament_id, entry_id):
+    """Move a waitlist entry up into a free place."""
+    tournament = _get_tournament_or_404(tournament_id)
+    entry_uuid = _parse_waitlist_entry_id_or_404(entry_id)
+
+    if (
+        tournament_waitlist_repository.find_open_entry(
+            tournament.id, entry_uuid
+        )
+        is None
+    ):
+        abort(404)
+
+    # The reason is optional here, unlike for the other waitlist actions.
+    form = SubstituteOptionalReasonForm(request.form)
+    if not form.validate():
+        _flash_substitution_form_error(form)
+        return redirect_to('.view', tournament_id=tournament.id)
+
+    match tournament_waitlist_service.admin_promote_entry(
+        tournament.id,
+        entry_uuid,
+        reason=(form.reason.data or '').strip() or None,
+        initiator=g.user,
+    ):
+        case Ok(_):
+            flash_success(gettext('The entry has moved up from the waitlist.'))
+        case Err(error_message):
+            flash_error(
+                gettext(
+                    'Could not move the entry up: %(error)s',
                     error=gettext(error_message),
                 )
             )

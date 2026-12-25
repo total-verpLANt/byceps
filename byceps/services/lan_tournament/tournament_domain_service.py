@@ -916,6 +916,23 @@ def is_tournament_full(tournament: Tournament, active_count: int) -> bool:
     return free_slots(tournament, active_count) == 0
 
 
+def free_team_slots(tournament: Tournament, team_count: int) -> int | None:
+    """Return the free team slots, or `None` if unlimited."""
+    if tournament.max_teams is None:
+        return None
+
+    return max(tournament.max_teams - team_count, 0)
+
+
+def is_closed_for_newcomers(
+    tournament: Tournament, *, free: int | None, open_entries: int
+) -> bool:
+    """Tell if a newcomer may not take a place directly."""
+    return free == 0 or (
+        not tournament.details.waitlist_auto_promote and open_entries > 0
+    )
+
+
 def validate_team_count(
     tournament: Tournament,
     current_count: int,

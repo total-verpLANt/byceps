@@ -432,7 +432,7 @@ def test_reopen_resumes_the_clock_and_opens_new_episodes(
     _change(tournament, ONGOING, admin)
     start = _clock_of(tournament).activated_at
     clock.now = start + 5 * MINUTE
-    _change(tournament, COMPLETED, admin)
+    _change(tournament, COMPLETED, admin, ack_open_matches=True)
     frozen = _clock_of(tournament)
     assert frozen.running_since is None
     closed = _episodes(tournament)

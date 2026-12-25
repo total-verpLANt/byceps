@@ -338,9 +338,6 @@ class _BaseForm(LocalizedForm):
                 max=MAX_COUNT, message=lazy_gettext('At most %(max)s.')
             ),
         ],
-        description=lazy_gettext(
-            'Only solo tournaments have a waitlist.'
-        ),
     )
     min_teams = _CountField(
         lazy_gettext('Min. teams'),
@@ -551,15 +548,23 @@ class _DetailsFieldsMixin:
 
     # Set if the detail fields are on the page.
     has_details = BooleanField()
+    # Set if the sign-up and waitlist switches are on the page.
+    has_signup_switches = BooleanField()
 
     seeding_method = _detail_select('seeding_method', SeedingMethod)
     participation_prizes = BooleanField(_detail_label('participation_prizes'))
 
     max_substitutes = _detail_number(lazy_gettext('Substitutes'))
     individual_signup = BooleanField(
-        lazy_gettext('Allow individual sign-up')
+        lazy_gettext('Allow individual sign-up'), default=True
     )
     team_search = BooleanField(lazy_gettext('Offer team search'))
+    waitlist_enabled = BooleanField(
+        lazy_gettext('Enable waitlist'), default=True
+    )
+    waitlist_auto_promote = BooleanField(
+        lazy_gettext('Move up automatically'), default=True
+    )
 
     best_of = _best_of_select('best_of')
     best_of_semifinal = _best_of_select('best_of_semifinal')

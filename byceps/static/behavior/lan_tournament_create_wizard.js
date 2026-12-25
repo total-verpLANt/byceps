@@ -201,6 +201,37 @@
       );
   }
 
+  function positiveOrZero(raw) {
+    return /^\s*\d+\s*$/.test(String(raw)) ? parseInt(raw, 10) : null;
+  }
+
+  // What the waitlist does: 'off', 'automatic' or 'orga'. Without a limit the
+  // tournament never fills up, so there is nothing to wait for.
+  function waitlistMode(values) {
+    var limit = positiveOrZero(values.contestant_type === 'TEAM'
+      ? values.max_teams : values.max_players);
+    if (!isOn(values.waitlist_enabled) || !limit) {
+      return 'off';
+    }
+    return isOn(values.waitlist_auto_promote) ? 'automatic' : 'orga';
+  }
+
+  // The numbers of "at most 5 + 2 = 7", or null if one is missing or invalid.
+  function rosterSum(values, countMax, substituteRange) {
+    var active = positiveOrZero(values.max_players_in_team);
+    var substitutes = positiveOrZero(values.max_substitutes);
+    if (
+      active === null || active < 1 || active > countMax ||
+      substitutes === null || substitutes < substituteRange[0] ||
+      substitutes > substituteRange[1]
+    ) {
+      return null;
+    }
+    return {
+      active: active, substitutes: substitutes, total: active + substitutes
+    };
+  }
+
   function setShown(node, shown) {
     node.hidden = !shown;
     node.style.display = shown ? '' : 'none';
@@ -292,6 +323,10 @@
         ? strings[msgid]
         : msgid;
       return Rules.format(text, params);
+    }
+
+    function coinText(n) {
+      return t(n === 1 ? '%(n)s Coin' : '%(n)s Coins', {n: n});
     }
 
     function stepTitle(i) {
@@ -1413,6 +1448,24 @@
         ? text : t('%(capacity)s · incl. substitutes', {capacity: text});
     }
 
+    // The template carries the sentence; without the script the line is hidden.
+    function paintRosterSum(values) {
+      var node = qs(form, '[data-wiz-roster-sum]');
+      if (!node) {
+        return;
+      }
+      var sum = rosterSum(
+        values, limits.countMax, Rules.DETAIL_NUMBERS.max_substitutes
+      );
+      // `{name}` slots: the served page must hold no `%(name)s`.
+      node.textContent = sum
+        ? node.getAttribute('data-wiz-roster-sum').replace(
+          /\{(\w+)\}/g, function (slot, key) { return sum[key]; }
+        )
+        : '';
+      setShown(node, !!sum);
+    }
+
     function paintCapacity(values) {
       var seats = config.capacity;
       if (seats === null || seats === undefined) {
@@ -1716,6 +1769,14 @@
       var scopes = Rules.applicableScopes(values);
       var kind = Rules.playoffKind(values);
 
+      // The mode select of step 2 always sets the game format.
+      var noMode = !values.game_format;
+      var hint = qs(form, '[data-wiz-no-mode]');
+      if (hint) {
+        setShown(hint, noMode);
+        setShown(qs(form, '[data-wiz-playoff-note]'), !noMode);
+      }
+
       var skip = qs(form, '[data-wiz-playoff-skip]');
       if (skip) {
         var text = skippedText(values);
@@ -1798,6 +1859,7 @@
       paintSourceTags(values);
       paintCounters(values);
       paintCapacity(values);
+      paintRosterSum(values);
       paintOverMaximum(values);
       paintGroupUnit(values);
       paintPreview(values);
@@ -2353,7 +2415,7 @@
       if (config.coinsEnabled) {
         var cost = intOf(values.coin_cost);
         head.appendChild(line(t('Per person'), cost
-          ? t('%(n)s Coins', {n: cost}) : t('Free of charge')));
+          ? coinText(cost) : t('Free of charge')));
       }
       var max = String(values.contestant_type === 'TEAM'
         ? values.max_teams || '' : values.max_players || '').trim();
@@ -2420,10 +2482,16 @@
           ? t('Attempts incl. playoffs') : t('Encounters'),
         plan.matches + (plan.extraMatch ? '–' + (plan.matches + 1) : '')
       ));
-      result.appendChild(line(t('Matches per entrant'), t(
-        '%(min)s to approx. %(max)s',
-        {min: plan.minPerEntrant, max: plan.maxPerEntrant}
-      )));
+      var averaged = summaryEl.getAttribute('data-wiz-average');
+      result.appendChild(line(
+        t('Matches per entrant'),
+        plan.avgPerEntrant && averaged
+          ? averaged.replace('{min}', plan.minPerEntrant)
+            .replace('{max}', plan.maxPerEntrant)
+            .replace('{avg}', plan.avgPerEntrant)
+          : t('%(min)s to approx. %(max)s',
+            {min: plan.minPerEntrant, max: plan.maxPerEntrant})
+      ));
       result.appendChild(line(t('Byes'), String(plan.byes)));
       result.appendChild(line(t('Time slots'), String(plan.slots)));
       result.appendChild(line(t('Duration approx.'), t(
@@ -2700,7 +2768,7 @@
       if (config.coinsEnabled) {
         var price = intOf(values.coin_cost);
         body.appendChild(line(t('Per person'), price
-          ? t('%(n)s Coins', {n: price}) : t('Free of charge')));
+          ? coinText(price) : t('Free of charge')));
       }
       var window = ['checkin_opens_at', 'checkin_closes_at'].map(
         function (name) {
@@ -3200,10 +3268,31 @@
         return String(values[field] || '').trim();
       }
 
+      function waitlistText() {
+        var mode = waitlistMode(values);
+        if (mode === 'orga') {
+          return qs(form, '[data-wiz-waitlist-orga]')
+            .getAttribute('data-wiz-waitlist-orga');
+        }
+        return mode === 'automatic' ? t('automatic') : t('Off');
+      }
+
       function ruleNodes() {
         var box = el('details');
         box.appendChild(el('summary', null, t('Show')));
         box.appendChild(el('p', 'lt-wiz-public__text', text('ruleset')));
+        return box;
+      }
+
+      // Nothing orders the field by rating: the card states a rule only.
+      function seedingValue() {
+        var label = choiceLabel('seeding_method', values.seeding_method);
+        var note = reviewEl.getAttribute('data-wiz-rating-note');
+        if (values.seeding_method !== 'RATING' || !note) {
+          return label;
+        }
+        var box = el('span', null, label);
+        box.appendChild(el('span', 'form-caption', note));
         return box;
       }
 
@@ -3221,8 +3310,7 @@
 
       sections.push({step: 1, title: t(STEP_TITLES[1]), rows: detailRows(1, [
         row('game_format', t('Format'), formatText(values)),
-        row('seeding_method', null,
-          choiceLabel('seeding_method', values.seeding_method))
+        row('seeding_method', null, seedingValue())
       ], ['contestant_type', 'elimination_mode'])});
 
       var origin = requestOrigin();
@@ -3241,7 +3329,7 @@
         var coinCost = intOf(values.coin_cost);
         people.push(row(
           'coin_cost', t('Per person'),
-          coinCost ? t('%(n)s Coins', {n: coinCost}) : t('Free of charge')
+          coinCost ? coinText(coinCost) : t('Free of charge')
         ));
       }
       if (origin && values.contestant_type) {
@@ -3255,17 +3343,16 @@
         ));
       }
       if (people.length) {
-        if (scopes.solo) {
-          people.push(row(
-            null, t('Waitlist'), hasLimit(values) ? t('automatic') : t('Off')
-          ));
+        if (scopes.solo || scopes.team) {
+          people.push(row(null, t('Waitlist'), waitlistText()));
         }
         sections.push({
           step: 2,
           title: t(STEP_TITLES[2]),
-          rows: detailRows(
-            2, people, SOLO_COUNTS.concat(TEAM_COUNTS, ['coin_cost'])
-          )
+          rows: detailRows(2, people, SOLO_COUNTS.concat(
+            TEAM_COUNTS,
+            ['coin_cost', 'waitlist_enabled', 'waitlist_auto_promote']
+          ))
         });
       }
 

@@ -27,10 +27,13 @@ from .events import (
     ParticipantJoinedEvent,
     ParticipantPromotedEvent,
     ParticipantWaitlistedEvent,
+    TeamPromotedEvent,
+    TeamPromotionSkippedEvent,
     WaitlistPromotionSkippedEvent,
 )
 from .models.tournament import Tournament, TournamentID
 from .models.tournament_participant import TournamentParticipant
+from .models.tournament_team import TournamentTeam
 from .models.waitlist_entry import (
     WaitlistCloseReason,
     WaitlistEntry,
@@ -56,6 +59,14 @@ SKIP_NO_TICKET = 'No valid ticket for this party.'
 SKIP_NO_COINS = tournament_coin_service.COIN_INSUFFICIENT_ERROR
 SKIP_ACCOUNT_INACTIVE = 'account_inactive'
 SKIP_HELD_ORIGINAL = 'held_original'
+# A team reason never says which member it is about.
+TEAM_SKIP_NO_TICKET = 'A member of the team has no valid ticket for this party.'
+TEAM_SKIP_NO_COINS = 'A member of the team has too few free coins.'
+TEAM_SKIP_INCOMPLETE = 'The team has too few players.'
+
+WAITLIST_DISABLED_ERROR = 'The tournament has no waitlist.'
+WAITLIST_NO_PLACE_ERROR = 'No place is free.'
+WAITLIST_CANNOT_PROMOTE_ERROR = 'This entry cannot move up at the moment.'
 
 # Skip reasons that are audited but never shown or mailed to the user.
 _INTERNAL_SKIP_REASONS = frozenset(
@@ -67,6 +78,10 @@ _INTERNAL_SKIP_REASONS = frozenset(
 class PromotionOutcome:
     promoted: tuple[tuple[WaitlistEntry, TournamentParticipant], ...] = ()
     skipped: tuple[tuple[WaitlistEntry, str], ...] = ()
+    promoted_teams: tuple[
+        tuple[WaitlistEntry, tuple[TournamentParticipant, ...]], ...
+    ] = ()
+    skipped_teams: tuple[tuple[WaitlistEntry, str], ...] = ()
 
 
 @tournament_participant_service._rollback_roster_on_failure
@@ -80,6 +95,9 @@ def join_waitlist(
 
     if not tournament_participant_service.is_registration_open(tournament):
         return Err(WAITLIST_NOT_OPEN_ERROR)
+
+    if not tournament.details.waitlist_enabled:
+        return Err(WAITLIST_DISABLED_ERROR)
 
     if not ticket_service.uses_any_ticket_for_party(
         user_id, tournament.party_id
@@ -111,8 +129,16 @@ def join_waitlist(
         return Err(WAITLIST_ALREADY_ERROR)
 
     active_count = tournament_repository.get_participant_count(tournament_id)
-    if not tournament_domain_service.is_tournament_full(
-        tournament, active_count
+    open_players = sum(
+        entry.team_id is None
+        for entry in tournament_waitlist_repository.get_open_entries(
+            tournament_id
+        )
+    )
+    if not tournament_domain_service.is_closed_for_newcomers(
+        tournament,
+        free=tournament_domain_service.free_slots(tournament, active_count),
+        open_entries=open_players,
     ):
         return Err(WAITLIST_NOT_FULL_ERROR)
 
@@ -133,6 +159,27 @@ def join_waitlist(
     signals.participant_waitlisted.send(None, event=event)
 
     return Ok((entry, event))
+
+
+def queue_team_flush(
+    tournament: Tournament,
+    team: TournamentTeam,
+    now: datetime,
+    initiator_id: UserID | None,
+) -> WaitlistEntry:
+    """Put a team on the waitlist.
+
+    Flush only: the caller holds the tournament lock, commits and then
+    sends `team_waitlisted`.
+    """
+    entry = tournament_waitlist_repository.create_entry_flush(
+        tournament.id, team.captain_user_id, now, team_id=team.id
+    )
+    _stage_team_log_entry(
+        'team-waitlisted', tournament.id, initiator_id, entry, team
+    )
+
+    return entry
 
 
 @tournament_participant_service._rollback_roster_on_failure
@@ -174,7 +221,7 @@ def admin_prioritize_entry(
     """Move an open entry to the head of the queue.
 
     The entry still passes the engine, so no check is skipped and the
-    capacity is never exceeded.
+    capacity is never exceeded. With the automatic off nothing moves up.
     """
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
 
@@ -200,13 +247,23 @@ def admin_prioritize_entry(
     if not prioritized:
         return Err(WAITLIST_NO_ENTRY_ERROR)
 
-    _stage_log_entry(
-        'participant-waitlist-prioritized',
-        tournament_id,
-        initiator.id,
-        entry,
-        reason=reason,
-    )
+    if entry.team_id is None:
+        _stage_log_entry(
+            'participant-waitlist-prioritized',
+            tournament_id,
+            initiator.id,
+            entry,
+            reason=reason,
+        )
+    else:
+        _stage_team_log_entry(
+            'team-waitlist-prioritized',
+            tournament_id,
+            initiator.id,
+            entry,
+            tournament_repository.get_team(entry.team_id),
+            reason=reason,
+        )
     outcome = promote_after_free_slot_flush(
         tournament, now=now, initiator_id=initiator.id
     )
@@ -217,7 +274,7 @@ def admin_prioritize_entry(
     updated = dataclasses.replace(
         entry, prioritized_at=now, prioritized_by=initiator.id
     )
-    if any(promoted.id == entry.id for promoted, _ in outcome.promoted):
+    if _is_promoted(outcome, entry):
         updated = dataclasses.replace(
             updated,
             closed_at=now,
@@ -235,8 +292,11 @@ def admin_remove_entry(
     reason: str,
     initiator: User,
 ) -> Result[None, str]:
-    """Take a user off the waitlist (admin action)."""
-    tournament_repository.lock_tournament_for_update(tournament_id)
+    """Take an entry off the waitlist (admin action).
+
+    A waiting team is dissolved and its players are signed off.
+    """
+    tournament = tournament_repository.get_tournament_for_update(tournament_id)
 
     reason = reason.strip()
     if not reason:
@@ -247,6 +307,20 @@ def admin_remove_entry(
     )
     if entry is None:
         return Err(WAITLIST_NO_ENTRY_ERROR)
+
+    if entry.team_id is not None:
+        team = tournament_repository.get_team_for_update(entry.team_id)
+        _stage_dissolved_log_entry(
+            'team-waitlist-removed',
+            tournament,
+            initiator.id,
+            entry,
+            team,
+            dissolve_waiting_team_flush(tournament, team),
+            reason=reason,
+        )
+        tournament_repository.commit_session()
+        return Ok(None)
 
     closed = tournament_waitlist_repository.close_entry_flush(
         entry.id,
@@ -267,6 +341,67 @@ def admin_remove_entry(
     tournament_repository.commit_session()
 
     return Ok(None)
+
+
+@tournament_participant_service._rollback_roster_on_failure
+def admin_promote_entry(
+    tournament_id: TournamentID,
+    entry_id: WaitlistEntryID,
+    *,
+    reason: str | None,
+    initiator: User,
+) -> Result[WaitlistEntry, str]:
+    """Move exactly this entry up into a free place, also with the
+    automatic off.
+    """
+    tournament = tournament_repository.get_tournament_for_update(tournament_id)
+
+    if tournament.tournament_status not in (
+        tournament_domain_service.WAITLIST_PROMOTION_STATES
+    ):
+        return Err(WAITLIST_NOT_OPEN_ERROR)
+
+    entry = tournament_waitlist_repository.find_open_entry(
+        tournament_id, entry_id
+    )
+    if entry is None:
+        return Err(WAITLIST_NO_ENTRY_ERROR)
+
+    free = (
+        _free_player_places(tournament)
+        if entry.team_id is None
+        else _free_team_places(tournament)
+    )
+    if free == 0:
+        return Err(WAITLIST_NO_PLACE_ERROR)
+
+    now = datetime.now(UTC)
+    outcome = promote_after_free_slot_flush(
+        tournament,
+        now=now,
+        initiator_id=initiator.id,
+        automatic=False,
+        only=entry.id,
+        log_details={'reason': (reason or '').strip() or None},
+    )
+
+    for _, refusal in outcome.skipped + outcome.skipped_teams:
+        if refusal in _INTERNAL_SKIP_REASONS:
+            return Err(WAITLIST_CANNOT_PROMOTE_ERROR)
+        return Err(refusal)
+
+    if not _is_promoted(outcome, entry):
+        return Err(WAITLIST_NO_ENTRY_ERROR)
+
+    tournament_repository.commit_session()
+
+    dispatch_promotion_signals(tournament_id, outcome, initiator=initiator)
+
+    return Ok(
+        dataclasses.replace(
+            entry, closed_at=now, close_reason=WaitlistCloseReason.PROMOTED
+        )
+    )
 
 
 def promote_pending(
@@ -291,11 +426,20 @@ def promote_pending(
 
 
 def promote_after_free_slot_flush(
-    tournament: Tournament, *, now: datetime, initiator_id: UserID | None
+    tournament: Tournament,
+    *,
+    now: datetime,
+    initiator_id: UserID | None,
+    automatic: bool = True,
+    only: WaitlistEntryID | None = None,
+    log_details: Mapping[str, Any] | None = None,
 ) -> PromotionOutcome:
-    """Fill the free slots from the queue, skipping ineligible entries.
+    """Fill the free places from the queue, skipping ineligible entries.
 
-    Without a `max_players` cap every eligible entry is promoted.
+    Without a cap (`max_players`, `max_teams`) every eligible entry is
+    promoted. An `automatic` pass does nothing if the tournament has the
+    automatic off. `only` restricts the pass to one entry, and then its
+    refusal is returned even if it was announced before.
 
     Flush only: the caller holds the tournament lock and commits.
     """
@@ -305,28 +449,50 @@ def promote_after_free_slot_flush(
     ):
         return PromotionOutcome()
 
-    active_count = tournament_repository.get_participant_count(tournament.id)
-    slots = tournament_domain_service.free_slots(tournament, active_count)
-    if slots == 0:
+    if automatic and not tournament.details.waitlist_auto_promote:
         return PromotionOutcome()
-
-    promoted: list[tuple[WaitlistEntry, TournamentParticipant]] = []
-    skipped: list[tuple[WaitlistEntry, str]] = []
 
     open_entries = tournament_waitlist_repository.get_open_entries(
         tournament.id, for_update=True
     )
+    if only is not None:
+        open_entries = [entry for entry in open_entries if entry.id == only]
+
+    player_entries = [e for e in open_entries if e.team_id is None]
+    slots = _free_player_places(tournament) if player_entries else 0
+    if slots == 0:
+        player_entries = []
+
+    team_entries = [e for e in open_entries if e.team_id is not None]
+    team_slots = _free_team_places(tournament) if team_entries else 0
+    if team_slots == 0:
+        team_entries = []
+
+    if not player_entries and not team_entries:
+        return PromotionOutcome()
+
+    rosters = _lock_waiting_rosters(team_entries)
+
     # Lock every waiting user's account once, in ascending order, before the
-    # loop: a lock per entry would follow the queue order instead.
+    # loops: a lock per entry would follow the queue order instead.
     free: dict[UserID, int] | None = None
     if tournament.coin_cost > 0 and tournament_coin_service.is_enabled(
         tournament.party_id
     ):
+        user_ids = {entry.user_id for entry in player_entries}
+        user_ids.update(
+            member.user_id
+            for _, members in rosters.values()
+            for member in members
+        )
         free = tournament_coin_service.snapshot_free_flush(
-            tournament.party_id, {entry.user_id for entry in open_entries}
+            tournament.party_id, user_ids
         )
 
-    for entry in open_entries:
+    promoted: list[tuple[WaitlistEntry, TournamentParticipant]] = []
+    skipped: list[tuple[WaitlistEntry, str]] = []
+
+    for entry in player_entries:
         if slots == 0:
             break
 
@@ -344,7 +510,8 @@ def promote_after_free_slot_flush(
 
         refusal = _promotion_refusal(tournament, entry.user_id, free)
         if refusal is not None:
-            if entry.last_skip_reason != refusal:
+            changed = entry.last_skip_reason != refusal
+            if changed:
                 _stage_log_entry(
                     'participant-promotion-skipped',
                     tournament.id,
@@ -355,6 +522,7 @@ def promote_after_free_slot_flush(
                 tournament_waitlist_repository.set_entry_skip_flush(
                     entry.id, reason=refusal, at=now
                 )
+            if changed or only is not None:
                 skipped.append((entry, refusal))
             continue
 
@@ -385,12 +553,144 @@ def promote_after_free_slot_flush(
             initiator_id,
             entry,
             participant_id=str(participant.id),
+            **(log_details or {}),
         )
         promoted.append((entry, participant))
         if slots is not None:
             slots -= 1
 
-    return PromotionOutcome(promoted=tuple(promoted), skipped=tuple(skipped))
+    promoted_teams, skipped_teams = _promote_teams_flush(
+        tournament,
+        now,
+        initiator_id,
+        entries=team_entries,
+        rosters=rosters,
+        slots=team_slots,
+        free=free,
+        only=only,
+        log_details=log_details,
+    )
+
+    return PromotionOutcome(
+        promoted=tuple(promoted),
+        skipped=tuple(skipped),
+        promoted_teams=promoted_teams,
+        skipped_teams=skipped_teams,
+    )
+
+
+def _promote_teams_flush(
+    tournament: Tournament,
+    now: datetime,
+    initiator_id: UserID | None,
+    *,
+    entries: list[WaitlistEntry],
+    rosters: Mapping[
+        WaitlistEntryID, tuple[TournamentTeam, list[TournamentParticipant]]
+    ],
+    slots: int | None,
+    free: dict[UserID, int] | None,
+    only: WaitlistEntryID | None,
+    log_details: Mapping[str, Any] | None,
+) -> tuple[
+    tuple[tuple[WaitlistEntry, tuple[TournamentParticipant, ...]], ...],
+    tuple[tuple[WaitlistEntry, str], ...],
+]:
+    """Move waiting teams up, in queue order (flush only).
+
+    Return the promoted and the skipped teams.
+    """
+    promoted: list[tuple[WaitlistEntry, tuple[TournamentParticipant, ...]]]
+    promoted = []
+    skipped: list[tuple[WaitlistEntry, str]] = []
+
+    for entry in entries:
+        if slots == 0:
+            break
+
+        team, members = rosters[entry.id]
+        if not members:
+            dissolve_waiting_team_flush(tournament, team)
+            continue
+
+        refusal = _team_promotion_refusal(tournament, members, free)
+        if refusal is not None:
+            changed = entry.last_skip_reason != refusal
+            if changed:
+                _stage_team_log_entry(
+                    'team-promotion-skipped',
+                    tournament.id,
+                    initiator_id,
+                    entry,
+                    team,
+                    reason=refusal,
+                )
+                tournament_waitlist_repository.set_entry_skip_flush(
+                    entry.id, reason=refusal, at=now
+                )
+            if changed or only is not None:
+                skipped.append((entry, refusal))
+            continue
+
+        closed = tournament_waitlist_repository.close_entry_flush(
+            entry.id,
+            reason=WaitlistCloseReason.PROMOTED,
+            closed_at=now,
+            closed_by=None,
+        )
+        if not closed:
+            continue
+
+        tournament_repository.set_participants_coin_cost_bound_flush(
+            [member.id for member in members], tournament.coin_cost
+        )
+        if free is not None:
+            for member in members:
+                free[member.user_id] -= tournament.coin_cost
+        _stage_team_log_entry(
+            'team-promoted',
+            tournament.id,
+            initiator_id,
+            entry,
+            team,
+            **(log_details or {}),
+        )
+        promoted.append(
+            (
+                entry,
+                tuple(
+                    dataclasses.replace(
+                        member, coin_cost_bound=tournament.coin_cost
+                    )
+                    for member in members
+                ),
+            )
+        )
+        if slots is not None:
+            slots -= 1
+
+    return tuple(promoted), tuple(skipped)
+
+
+def dissolve_waiting_team_flush(
+    tournament: Tournament, team: TournamentTeam
+) -> tuple[TournamentParticipant, ...]:
+    """Sign the players of a waiting team off and delete the team.
+
+    Return the members it had. Its waitlist entry goes with the team.
+
+    Flush only: the caller holds the tournament lock and commits.
+    """
+    members = tuple(tournament_repository.get_participants_for_team(team.id))
+    tournament_repository.delete_participants_by_ids({m.id for m in members})
+    # Rows of former members still name the team.
+    tournament_repository.remove_team_from_participants_flush(team.id)
+    tournament_participant_service._close_team_substitutions_flush(
+        tournament.id, team.id, now=datetime.now(UTC), initiator_id=None
+    )
+    tournament_repository.delete_team_flush(team.id)
+
+    return members
 
 
 def dispatch_promotion_signals(
@@ -399,8 +699,9 @@ def dispatch_promotion_signals(
     *,
     initiator: User | None,
 ) -> None:
-    """Send `participant_promoted`, `participant_joined` and
-    `waitlist_promotion_skipped` after the commit.
+    """Send `participant_promoted`, `participant_joined`,
+    `waitlist_promotion_skipped`, `team_promoted` and
+    `team_promotion_skipped` after the commit.
     """
     for entry, participant in outcome.promoted:
         signals.participant_promoted.send(
@@ -440,15 +741,71 @@ def dispatch_promotion_signals(
             ),
         )
 
+    for entry, members in outcome.promoted_teams:
+        if entry.team_id is None:
+            continue
+
+        signals.team_promoted.send(
+            None,
+            event=TeamPromotedEvent(
+                occurred_at=datetime.now(UTC),
+                initiator=initiator,
+                tournament_id=tournament_id,
+                team_id=entry.team_id,
+                entry_id=entry.id,
+                participant_ids=tuple(member.id for member in members),
+            ),
+        )
+
+    for entry, reason in outcome.skipped_teams:
+        if reason in _INTERNAL_SKIP_REASONS or entry.team_id is None:
+            continue
+
+        signals.team_promotion_skipped.send(
+            None,
+            event=TeamPromotionSkippedEvent(
+                occurred_at=datetime.now(UTC),
+                initiator=initiator,
+                tournament_id=tournament_id,
+                team_id=entry.team_id,
+                entry_id=entry.id,
+                reason=reason,
+            ),
+        )
+
 
 def expire_open_entries_flush(
     tournament: Tournament, *, now: datetime, initiator_id: UserID | None
 ) -> int:
-    """Close every open entry `EXPIRED` and stage one audit entry.
+    """End the queue: dissolve the waiting teams, close the players'
+    entries `EXPIRED` and stage the audit entries.
+
+    Return the number of entries that were open.
 
     Flush only: the caller holds the tournament lock and commits. Nothing is
     staged when no entry was open.
     """
+    team_entries = [
+        entry
+        for entry in tournament_waitlist_repository.get_open_entries(
+            tournament.id, for_update=True
+        )
+        if entry.team_id is not None
+    ]
+    for entry, (team, _) in zip(
+        team_entries,
+        _lock_waiting_rosters(team_entries).values(),
+        strict=True,
+    ):
+        _stage_dissolved_log_entry(
+            'team-waitlist-expired',
+            tournament,
+            initiator_id,
+            entry,
+            team,
+            dissolve_waiting_team_flush(tournament, team),
+        )
+
     count = (
         tournament_waitlist_repository.close_open_entries_for_tournament_flush(
             tournament.id,
@@ -466,7 +823,53 @@ def expire_open_entries_flush(
             commit=False,
         )
 
-    return count
+    return count + len(team_entries)
+
+
+def _free_player_places(tournament: Tournament) -> int | None:
+    return tournament_domain_service.free_slots(
+        tournament, tournament_repository.get_participant_count(tournament.id)
+    )
+
+
+def _free_team_places(tournament: Tournament) -> int | None:
+    # Waiting and removed teams hold no place.
+    teams = tournament_repository.get_teams_for_tournament(tournament.id)
+    return tournament_domain_service.free_team_slots(tournament, len(teams))
+
+
+def _lock_waiting_rosters(
+    entries: list[WaitlistEntry],
+) -> dict[WaitlistEntryID, tuple[TournamentTeam, list[TournamentParticipant]]]:
+    """Lock the waiting teams and then their members, each in ID order.
+
+    The result keeps the order of `entries`.
+    """
+    team_ids = {e.team_id for e in entries if e.team_id is not None}
+    teams = {
+        team_id: tournament_repository.get_team_for_update(team_id)
+        for team_id in sorted(team_ids, key=str)
+    }
+    members = {
+        team_id: tournament_repository.get_participants_for_team(team_id)
+        for team_id in team_ids
+    }
+    tournament_repository.get_participants_for_update(
+        [member.id for roster in members.values() for member in roster]
+    )
+
+    return {
+        entry.id: (teams[entry.team_id], members[entry.team_id])
+        for entry in entries
+        if entry.team_id is not None
+    }
+
+
+def _is_promoted(outcome: PromotionOutcome, entry: WaitlistEntry) -> bool:
+    return any(
+        promoted.id == entry.id
+        for promoted, _ in (*outcome.promoted, *outcome.promoted_teams)
+    )
 
 
 def _promotion_refusal(
@@ -496,6 +899,95 @@ def _promotion_refusal(
         return SKIP_NO_COINS
 
     return None
+
+
+def _team_promotion_refusal(
+    tournament: Tournament,
+    members: list[TournamentParticipant],
+    free: Mapping[UserID, int] | None,
+) -> str | None:
+    """Return why the team cannot move up now, or `None`.
+
+    One reason counts for the whole team, whatever the order of members.
+    """
+    if len(members) < (tournament.min_players_in_team or 0):
+        return TEAM_SKIP_INCOMPLETE
+
+    user_ids = [member.user_id for member in members]
+
+    if any(user_service.find_active_user(u) is None for u in user_ids):
+        return SKIP_ACCOUNT_INACTIVE
+
+    if any(
+        tournament_participant_service._refuse_if_substituted_out(
+            tournament.id, u
+        ).is_err()
+        for u in user_ids
+    ):
+        return SKIP_HELD_ORIGINAL
+
+    if not all(
+        ticket_service.uses_any_ticket_for_party(u, tournament.party_id)
+        for u in user_ids
+    ):
+        return TEAM_SKIP_NO_TICKET
+
+    if free is not None and any(
+        free[u] < tournament.coin_cost for u in user_ids
+    ):
+        return TEAM_SKIP_NO_COINS
+
+    return None
+
+
+def _stage_team_log_entry(
+    event_type: str,
+    tournament_id: TournamentID,
+    initiator_id: UserID | None,
+    entry: WaitlistEntry,
+    team: TournamentTeam,
+    **details: Any,
+) -> None:
+    """Stage an audit entry for a waiting team (no commit)."""
+    tournament_log_service.create_log_entry(
+        event_type,
+        tournament_id,
+        initiator_id,
+        data={
+            'entry_id': str(entry.id),
+            'team_id': str(team.id),
+            'team_name': team.name,
+            **details,
+        },
+        commit=False,
+    )
+
+
+def _stage_dissolved_log_entry(
+    event_type: str,
+    tournament: Tournament,
+    initiator_id: UserID | None,
+    entry: WaitlistEntry,
+    team: TournamentTeam,
+    members: tuple[TournamentParticipant, ...],
+    **details: Any,
+) -> None:
+    """Stage an audit entry that keeps the names of a dissolved team."""
+    users = [user_service.find_user(member.user_id) for member in members]
+    _stage_team_log_entry(
+        event_type,
+        tournament.id,
+        initiator_id,
+        entry,
+        team,
+        member_ids=[str(member.user_id) for member in members],
+        member_names=sorted(
+            user.screen_name
+            for user in users
+            if user is not None and user.screen_name
+        ),
+        **details,
+    )
 
 
 def _stage_log_entry(

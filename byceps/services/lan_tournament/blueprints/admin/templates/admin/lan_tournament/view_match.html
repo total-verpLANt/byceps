@@ -27,8 +27,23 @@
 
 {% block body %}
 
-  <h1 class='title'>{{ _('Match') }} {{ render_match_ref(match) }}</h1>
-  <p class='lt-match__position'>{{ match_label }}</p>
+  {%- set draft = confirm_draft|default(none) %}
+
+  {%- macro contestant_name(contestant) -%}
+    {%- if contestant.team_id -%}
+      {%- set _team = teams_by_id.get(contestant.team_id) -%}
+      {{ _team.name if _team else contestant.team_id|string }}
+    {%- elif contestant.participant_id -%}
+      {%- set _user = participants_by_id.get(contestant.participant_id) -%}
+      {{ _user.screen_name if _user else contestant.participant_id|string }}
+    {%- else -%}
+      {{ _('defwin') }}
+    {%- endif -%}
+  {%- endmacro %}
+
+  <h1 class='title'>{{ tournament.name }} · {{ match_label }}
+    {%- if not is_ffa and contestants|length == 2 %} · {{ contestant_name(contestants[0]) }} {{ _('vs.') }} {{ contestant_name(contestants[1]) }}{% endif %}</h1>
+  <p class='lt-match__position'>{{ _('Match') }} {{ render_match_ref(match) }}</p>
 
   {{ render_admin_subnav(tournament, 'matches') }}
 
@@ -106,6 +121,46 @@
     {% endif %}
   </section>
 
+  {%- set may_confirm = not match.confirmed_by and g.user.has_permission('lan_tournament.administrate') %}
+  {%- set confirm_beside_scores = may_confirm and not is_ffa %}
+
+  {# Add comment form; the orga confirm button sits in it too #}
+  {%- macro comment_form() %}
+    {%- if g.user.has_permission('lan_tournament.update') or may_confirm %}
+    <div style='margin-top: 1rem;'>
+      <form id='lt-admin-match-comment-form'
+            action='{{ url_for('.add_match_comment', match_id=match.id, **(return_args|default({}))) }}'
+            method='post'>
+        <div class='form-group'>
+          <label for='comment'>{{ _('Public comment on the confirmation (required)') if may_confirm else _('Add Comment') }}</label>
+          <textarea name='comment' id='comment' rows='3'
+                    maxlength='1000' required
+                    style='width: 100%;'>{{ draft.comment if draft else '' }}</textarea>
+        </div>
+        {#- The confirm button comes first: Enter in a score input submits it. #}
+        {%- if may_confirm %}
+        {%- if is_ffa %}
+        <button type='submit' class='button color-success'
+                formaction='{{ url_for('.confirm_ffa_match_action', match_id=match.id, **(return_args|default({}))) }}'>
+          {{ render_icon('success') }} {{ _('Confirm FFA Match') }}
+        </button>
+        {%- else %}
+        <button type='submit' class='button color-success'
+                formaction='{{ url_for('.confirm_match_with_scores', match_id=match.id, **(return_args|default({}))) }}'>
+          {{ render_icon('success') }} {{ _('Confirm Match') }}
+        </button>
+        {%- endif %}
+        {%- endif %}
+        {%- if g.user.has_permission('lan_tournament.update') %}
+        <button type='submit' class='button' formnovalidate>
+          {{ _('Add Comment') }}
+        </button>
+        {%- endif %}
+      </form>
+    </div>
+    {%- endif %}
+  {%- endmacro %}
+
   {%- if is_ffa %}
   {# ── FFA Placement Entry ───────────────────────────────────── #}
   <div class='box block'>
@@ -113,7 +168,7 @@
 
     {%- if not match.confirmed_by and g.user.has_permission('lan_tournament.administrate') %}
     {# Drag-and-drop placement editor (JS-enhanced) #}
-    <form action='{{ url_for('.set_ffa_placements_action', match_id=match.id) }}'
+    <form action='{{ url_for('.set_ffa_placements_action', match_id=match.id, **(return_args|default({}))) }}'
           method='post'>
       <div id="ffa-ranking-list" class="ffa-ranking-list"
            data-point-table='{{ tournament.point_table|tojson }}'>
@@ -187,7 +242,7 @@
 
     <noscript>
     {# Fallback: original select-based placement table for non-JS browsers #}
-    <form action='{{ url_for('.set_ffa_placements_action', match_id=match.id) }}'
+    <form action='{{ url_for('.set_ffa_placements_action', match_id=match.id, **(return_args|default({}))) }}'
           method='post'>
       <table class='index' style='width: 100%;'>
         <thead>
@@ -301,7 +356,7 @@
       {{ _('A later round has already been built from this result, so it can no longer be unconfirmed.') }}
     </div>
     {%- else %}
-    <form action='{{ url_for('.unconfirm_match', match_id=match.id) }}'
+    <form action='{{ url_for('.unconfirm_match', match_id=match.id, **(return_args|default({}))) }}'
           method='post'
           onsubmit="return confirm('{{ _('This will unconfirm the match. Continue?') }}');">
       <div class='form-group'>
@@ -352,11 +407,12 @@
         </strong>
       </div>
       <div style='flex: 0 0 auto; min-width: 100px; text-align: right;'>
-        {%- if not match.confirmed_by and
-               g.user.has_permission('lan_tournament.administrate') %}
+        {%- if may_confirm %}
+        {%- set key = (contestant.team_id or contestant.participant_id)|string %}
         <input type='number' name='score_{{ contestant.team_id or contestant.participant_id }}'
                form='lt-admin-match-comment-form'
-               min='0' value='{{ contestant.score or 0 }}'
+               aria-label='{{ _('Score for %(name)s', name=contestant_name(contestant)) }}'
+               min='0' value='{{ draft.scores.get(key, contestant.score or 0) if draft else contestant.score or 0 }}'
                style='width: 80px;' required>
         {%- else %}
         <strong>{{ _('Score') }}:</strong>
@@ -365,6 +421,9 @@
       </div>
     </div>
     {%- endfor %}
+    {%- if confirm_beside_scores %}
+    {{ comment_form() }}
+    {%- endif %}
   </div>
 
   {#- After the release, a group result is locked: the correction forms give way to a notice. #}
@@ -475,7 +534,7 @@
     </div>
     {%- endif %}
 
-    <form action='{{ url_for('.correct_match_result', match_id=match.id) }}'
+    <form action='{{ url_for('.correct_match_result', match_id=match.id, **(return_args|default({}))) }}'
           method='post'
           onsubmit="return confirm('{{ _('This will retract this result. Any already-confirmed downstream matches will also be retracted and their scores cleared. Continue?') }}');">
       {%- set _needs_ack = correction_case and correction_case.value in
@@ -558,7 +617,8 @@
               {{ comment.created_by|string }}
             {%- endif -%}
           </strong>
-          {%- if comment.context == 'orga_confirmation' %} · {{ render_icon('success') }} {{ _('Match confirmation by the tournament orga') }}{%- endif %}</div>
+          {%- if comment.context == 'orga_confirmation' %} · {{ render_icon('success') }} {{ _('Match confirmation by the tournament orga') }}{%- endif %}
+          {%- if comment.id in outdated_comment_ids|default([]) %} {{ render_tag(_('Outdated'), class='color-disabled') }}{%- endif %}</div>
           <div style='margin-top: 0.25rem;'>{{ comment.comment }}</div>
           <div class='dimmed' style='margin-top: 0.25rem; font-size: 0.875rem;'>
             {{ comment.created_at|dateformat }},
@@ -569,7 +629,8 @@
           {%- if g.user.has_permission('lan_tournament.administrate') %}
           <form action='{{ url_for('.delete_match_comment',
                                    match_id=match.id,
-                                   comment_id=comment.id) }}'
+                                   comment_id=comment.id,
+                                   **(return_args|default({}))) }}'
                 method='post'>
             <button type='submit' class='button button--compact color-danger'>
               {{ render_icon('delete') }}
@@ -584,42 +645,8 @@
     <p class='dimmed'>{{ _('No comments yet.') }}</p>
     {%- endif %}
 
-    {# Add comment form; the orga confirm button sits in it too #}
-    {%- if g.user.has_permission('lan_tournament.update') or
-           (not match.confirmed_by and
-            g.user.has_permission('lan_tournament.administrate')) %}
-    <div style='margin-top: 1rem;'>
-      <form id='lt-admin-match-comment-form'
-            action='{{ url_for('.add_match_comment', match_id=match.id) }}'
-            method='post'>
-        <div class='form-group'>
-          <label for='comment'>{{ _('Add Comment') }}</label>
-          <textarea name='comment' id='comment' rows='3'
-                    maxlength='1000' required
-                    style='width: 100%;'></textarea>
-        </div>
-        {#- The confirm button comes first: Enter in a score input submits it. #}
-        {%- if not match.confirmed_by and
-               g.user.has_permission('lan_tournament.administrate') %}
-        {%- if is_ffa %}
-        <button type='submit' class='button color-success'
-                formaction='{{ url_for('.confirm_ffa_match_action', match_id=match.id) }}'>
-          {{ render_icon('success') }} {{ _('Confirm FFA Match') }}
-        </button>
-        {%- else %}
-        <button type='submit' class='button color-success'
-                formaction='{{ url_for('.confirm_match_with_scores', match_id=match.id) }}'>
-          {{ render_icon('success') }} {{ _('Confirm Match') }}
-        </button>
-        {%- endif %}
-        {%- endif %}
-        {%- if g.user.has_permission('lan_tournament.update') %}
-        <button type='submit' class='button' formnovalidate>
-          {{ _('Add Comment') }}
-        </button>
-        {%- endif %}
-      </form>
-    </div>
+    {%- if not confirm_beside_scores %}
+    {{ comment_form() }}
     {%- endif %}
   </div>
 

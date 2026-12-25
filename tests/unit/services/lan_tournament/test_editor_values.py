@@ -130,5 +130,9 @@ def test_values_of_tournament():
         'best_of': '3',
         'seeding_method': 'MANUAL',
         'map_veto': 'y',
+        'individual_signup': 'y',
+        'waitlist_enabled': 'y',
+        'waitlist_auto_promote': 'y',
         'has_bracket_reset': 'y',
+        'has_signup_switches': 'y',
     }

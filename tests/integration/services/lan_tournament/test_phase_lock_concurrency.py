@@ -557,7 +557,7 @@ def test_close_waits_for_a_submission_and_counts_it(
     )
 
 
-def test_score_writes_take_no_tournament_lock_without_playoffs(
+def test_score_writes_lock_the_tournament_without_playoffs_too(
     users, created, monkeypatch
 ):
     result = tournament_service.create_tournament(
@@ -591,4 +591,5 @@ def test_score_writes_take_no_tournament_lock_without_playoffs(
 
     assert submitted.is_ok(), submitted.unwrap_err()
     assert deleted.is_ok(), deleted.unwrap_err()
-    assert locks == []
+    # A completion could commit between the status check and the write.
+    assert locks == [tournament.id, tournament.id]

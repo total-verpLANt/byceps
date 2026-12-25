@@ -6,8 +6,11 @@ The Details cell of the qualification and release audit rows, and that
 the audit tables show the orga's reason text escaped.
 """
 
+import ast
 from datetime import datetime, UTC
 import json
+from pathlib import Path
+import re
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -496,12 +499,12 @@ def test_seeding_audit_context_flags_a_cut_log(monkeypatch, count):
     assert context['audit_limit'] == (200 if count > 200 else None)
     fetch.assert_called_once_with(
         'tournament',
-        (*helpers.SEEDING_LOG_PREFIXES, 'participant-'),
+        (*helpers.SEEDING_LOG_PREFIXES, *helpers._ROSTER_LOG_PREFIXES),
         limit=201,
         registration_statuses=tuple(helpers._REGISTRATION_STATUS_LABELS),
     )
     users.assert_called_once_with({'u1'} if count else set())
-    assert rows.call_args.args[2] is NAMES
+    assert rows.call_args.args[2] == NAMES
 
 
 OUTGOING_ID = '0190c2a0-7b1e-7a3c-8d2f-4e5a6b7c8d11'
@@ -865,3 +868,156 @@ def test_the_audit_context_looks_up_the_overbooked_user_in_the_one_call(
     assert context['audit_rows'][0]['details'] == (
         'Bob · Free coins 3 → -2 · Reason: Orga decision'
     )
+
+
+SERVICE_DIR = Path(helpers.__file__).parent
+LOG_CALL = re.compile(r'create_log_entry|_stage_\w*log_entry')
+TEAM_ID = '0190c2a0-7b1e-7a3c-8d2f-4e5a6b7c8d21'
+
+
+def _logged_event_types(module_name):
+    """Return the event names that the module passes to a log call."""
+    tree = ast.parse((SERVICE_DIR / f'{module_name}.py').read_text())
+    event_types = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not node.args:
+            continue
+        name = getattr(node.func, 'attr', getattr(node.func, 'id', ''))
+        if not LOG_CALL.fullmatch(name):
+            continue
+        event_types.update(
+            leaf.value
+            for leaf in ast.walk(node.args[0])
+            if isinstance(leaf, ast.Constant) and isinstance(leaf.value, str)
+        )
+    return event_types
+
+
+def _assert_labelled_and_listed(event_types):
+    for event_type in sorted(event_types):
+        label = helpers.seeding_event_label(event_type)
+        assert label != 'Other action', event_type
+        assert helpers.is_seeding_audit_entry(
+            SimpleNamespace(event_type=event_type, data={})
+        ), event_type
+
+
+def test_every_team_waitlist_event_has_a_label():
+    event_types = _logged_event_types('tournament_waitlist_service')
+
+    assert event_types >= {
+        'team-waitlisted',
+        'team-promoted',
+        'team-promotion-skipped',
+        'team-waitlist-expired',
+        'team-waitlist-removed',
+        'team-waitlist-prioritized',
+        'participant-promoted',
+    }
+    _assert_labelled_and_listed(event_types)
+
+
+def test_every_team_search_event_has_a_label():
+    event_types = _logged_event_types('tournament_team_search_service')
+
+    assert event_types >= {
+        'team-search-post-set',
+        'team-search-post-cleared',
+        'team-invitation-sent',
+        'team-invitation-withdrawn',
+        'team-invitation-declined',
+        'team-invitation-accepted',
+    }
+    _assert_labelled_and_listed(event_types)
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'event_type, extra, details',
+    [
+        ('team-waitlisted', {}, 'Owls'),
+        ('team-promoted', {}, 'Owls'),
+        ('team-promoted', {'reason': None}, 'Owls'),
+        ('team-promoted', {'reason': 'Late'}, 'Owls · Reason: Late'),
+        ('team-waitlist-removed', {'reason': 'x', 'member_ids': [WAITLISTED_ID], 'member_names': ['Bob']}, 'Owls · Reason: x'),
+        ('team-promotion-skipped', {'reason': 'account_inactive'}, 'Owls · Reason: A member of the team has an inactive account.'),
+        ('team-promotion-skipped', {'reason': 'held_original'}, 'Owls · Reason: A member of the team was substituted out.'),
+        ('team-promotion-skipped', {'reason': 'No ticket'}, 'Owls · Reason: No ticket'),
+    ],
+)
+# fmt: on
+def test_team_waitlist_events_name_the_team_and_no_member(
+    event_type, extra, details
+):
+    data = {'entry_id': 'e1', 'team_id': TEAM_ID, 'team_name': 'Owls', **extra}
+
+    assert _waitlist_row(event_type, data)['details'] == details
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'reason, details',
+    [
+        ('account_inactive', 'Bob · Reason: The account is not active.'),
+        ('held_original', 'Bob · Reason: Substituted out of this tournament.'),
+    ],
+)
+# fmt: on
+def test_an_internal_skip_code_of_a_player_is_readable(reason, details):
+    row = _waitlist_row(
+        'participant-promotion-skipped',
+        {'user_id': WAITLISTED_ID, 'reason': reason},
+    )
+
+    assert row['details'] == details
+
+
+def test_the_audit_context_names_search_teams_and_solo_players(monkeypatch):
+    entries = [
+        SimpleNamespace(
+            occurred_at=WHEN,
+            event_type=event_type,
+            initiator_id='u1',
+            data=data,
+        )
+        for event_type, data in [
+            (
+                'team-invitation-sent',
+                {'user_id': UNKNOWN_ID, 'team_id': TEAM_ID},
+            ),
+            ('team-search-post-set', {'user_id': WAITLISTED_ID}),
+        ]
+    ]
+    requested_prefixes = []
+    requested_users = []
+
+    def get_entries(tournament_id, prefixes, **kwargs):
+        requested_prefixes.extend(prefixes)
+        return entries
+
+    def get_teams(tournament_id, **kwargs):
+        assert kwargs == {'include_removed': True, 'include_waiting': True}
+        return [SimpleNamespace(id=TEAM_ID, name='Owls')]
+
+    def fetch_users(user_ids):
+        requested_users.append(set(user_ids))
+        return WAITLIST_USERS
+
+    monkeypatch.setattr(
+        helpers.tournament_log_service,
+        'get_recent_entries_for_tournament',
+        get_entries,
+    )
+    monkeypatch.setattr(
+        helpers.tournament_repository, 'get_teams_for_tournament', get_teams
+    )
+    monkeypatch.setattr(
+        helpers.user_service, 'get_users_indexed_by_id', fetch_users
+    )
+
+    context = helpers.seeding_audit_context('tournament', NAMES)
+
+    assert [row['details'] for row in context['audit_rows']] == ['Owls', 'Bob']
+    assert requested_users == [{'u1', UUID(WAITLISTED_ID)}]
+    for entry in entries:
+        assert entry.event_type.startswith(tuple(requested_prefixes))

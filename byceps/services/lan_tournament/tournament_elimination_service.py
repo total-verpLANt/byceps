@@ -11,6 +11,7 @@ from . import (
     tournament_elimination_domain_service as elimination_domain,
     tournament_match_service,
     tournament_repository,
+    tournament_waitlist_repository,
 )
 from .models.bracket import Bracket
 from .models.contestant_type import ContestantType
@@ -70,11 +71,14 @@ def _out_states(
     matches: Sequence[TournamentMatch],
     sides: Mapping[TournamentMatchID, Sequence[TournamentMatchToContestant]],
 ) -> dict[str, OutReason]:
-    """Judge every active contestant of the tournament."""
+    """Judge every active contestant of the tournament.
+
+    A team on the waitlist is no contestant: it is reported as `WAITING`.
+    """
     contestant_ids = _active_contestant_ids(tournament)
     lobbies = _ffa_lobbies(tournament, matches, sides, contestant_ids)
     qualified = _playoff_contestant_ids(tournament, matches, sides)
-    return {
+    states = {
         contestant_id: elimination_domain.contestant_out_reason(
             tournament,
             contestant_id,
@@ -85,11 +89,16 @@ def _out_states(
         )
         for contestant_id in contestant_ids
     }
+    if _is_team_tournament(tournament):
+        for team_id in tournament_waitlist_repository.get_waiting_team_ids(
+            tournament.id
+        ):
+            states[str(team_id)] = OutReason.WAITING
+    return states
 
 
-def _active_contestant_ids(tournament: Tournament) -> frozenset[str]:
-    """Return the teams of a team tournament, else the participants."""
-    team_tournament = (
+def _is_team_tournament(tournament: Tournament) -> bool:
+    return (
         domain_service.derive_contestant_type(
             tournament.contestant_type,
             tournament.max_players_in_team,
@@ -97,7 +106,11 @@ def _active_contestant_ids(tournament: Tournament) -> frozenset[str]:
         )
         == ContestantType.TEAM
     )
-    if team_tournament:
+
+
+def _active_contestant_ids(tournament: Tournament) -> frozenset[str]:
+    """Return the teams of a team tournament, else the participants."""
+    if _is_team_tournament(tournament):
         return frozenset(
             str(t.id)
             for t in tournament_repository.get_teams_for_tournament(

@@ -4,6 +4,8 @@
 {%- set tournament = pane.tournament %}
 {%- set row = pane.row %}
 {%- set details = tournament.details %}
+{#- A time ending in AM or PM takes no "o'clock". #}
+{%- macro clock(time) %}{{ _('%(time)s o’clock', time=time) if time[-1:].isdigit() else time }}{%- endmacro %}
 <div class="lt-admin-list__detail" data-list-detail="{{ tournament.id }}">
   <div class="lt-admin-list__hero">
     {%- if tournament.image_url %}
@@ -72,7 +74,7 @@
       <dt>{{ lt_icon('calendar') }} {{ _('Starts') }}</dt>
       <dd>
         {%- if tournament.start_time -%}
-        {{ tournament.start_time|dateformat('EEEE') }}, {% if lan_tournament_is_outside_party(tournament.start_time, tournament.party_id) %}{{ tournament.start_time|dateformat('medium') }}, {% endif %}{{ _('%(time)s o’clock', time=tournament.start_time|timeformat('short')) }}
+        {{ tournament.start_time|dateformat('EEEE') }}, {% if lan_tournament_is_outside_party(tournament.start_time, tournament.party_id) %}{{ tournament.start_time|dateformat('medium') }}, {% endif %}{{ clock(tournament.start_time|timeformat('short')) }}
         {%- else -%}
         {{ _('Not set') }}
         {%- endif -%}
@@ -85,7 +87,7 @@
         {%- if lan_tournament_is_outside_party(details.planned_end, tournament.party_id) %}
         {{ details.planned_end|dateformat('EEEE') }}, {{ details.planned_end|dateformat('medium') }},
         {%- endif %}
-        {{ _('%(time)s o’clock', time=details.planned_end|timeformat('short')) }}
+        {{ clock(details.planned_end|timeformat('short')) }}
         {%- else -%}
         {{ _('Not set') }}
         {%- endif -%}
@@ -98,7 +100,7 @@
     {%- if pane.coins_enabled %}
     <div>
       <dt>{{ lt_icon('coins') }} {{ _('Per person') }}</dt>
-      <dd>{{ _('%(n)s Coins', n=tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</dd>
+      <dd>{{ ngettext('%(num)s Coin', '%(num)s Coins', tournament.coin_cost) if tournament.coin_cost else _('Free of charge') }}</dd>
     </div>
     {%- endif %}
     <div>
@@ -129,6 +131,7 @@
     <form method="dialog"><button type="submit" class="button lt-admin-list__close" aria-label="{{ _('Close') }}">{{ lt_icon('close') }}</button></form>
     <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-participation-title">{{ _('Manage participation') }}</h2>
     <div data-list-participation-messages></div>
+    <p class="lt-admin-list__hint" role="status" data-list-participation-newer hidden>{{ _('A newer state is available.') }} <button type="button" class="button" data-list-participation-reload>{{ _('Reload') }}</button></p>
     <div data-list-participation-slot></div>
   </dialog>
 
@@ -143,7 +146,7 @@
       <b data-list-simulation-value>{{ pane.simulation.count }} {{ pane.simulation.unit }}</b>
     </div>
     <input type="range" id="lt-admin-list-count" aria-label="{{ _('Simulate participation') }}" min="2" max="{{ pane.simulation.max }}" value="{{ pane.simulation.count }}" data-list-simulation-count>
-    <div data-list-simulation-result></div>
+    <div data-list-simulation-result data-list-average="{{ _('%(min)s to %(max)s, %(avg)s on average', min='{min}', max='{max}', avg='{avg}') }}"></div>
     <template data-list-clock>{{ lt_icon('clock') }}</template>
   </dialog>
   <script type="application/json" data-list-simulation-config>{{ pane.simulation|tojson }}</script>

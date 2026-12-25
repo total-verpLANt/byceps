@@ -58,6 +58,21 @@ def no_substitutions():
 
 
 @pytest.fixture(autouse=True)
+def no_waiting_teams():
+    """Every team here holds a place; none is on the waitlist."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_waitlist_repository'
+        '.find_open_entry_by_team',
+        return_value=None,
+    ), patch(
+        'byceps.services.lan_tournament.tournament_waitlist_repository'
+        '.get_open_entries',
+        return_value=[],
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def invitation_dispatch():
     pending_ids: tuple[MatchInvitationID, ...] = ()
     with patch(
@@ -710,11 +725,11 @@ def test_admin_remove_participant_clears_winner_before_hard_delete(
     mock_repository.get_matches_for_tournament.return_value = []
     mock_repository.find_contestant_entries_for_participant_in_tournament.return_value = []
 
-    # COMPLETED status → bracket_is_active=False → hard-delete path
+    # Not started → hard-delete path
     mock_tournament = Tournament(
         id=tournament_id,
         party_id=party_id,
-        name='Completed Tournament',
+        name='Closed Tournament',
         game=None,
         description=None,
         image_url=None,
@@ -728,7 +743,7 @@ def test_admin_remove_participant_clears_winner_before_hard_delete(
         min_players_in_team=None,
         max_players_in_team=None,
         contestant_type=ContestantType.SOLO,
-        tournament_status=TournamentStatus.COMPLETED,
+        tournament_status=TournamentStatus.REGISTRATION_CLOSED,
         game_format=None,
         elimination_mode=None,
     )

@@ -10,6 +10,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from byceps.database import db
 from byceps.services.lan_tournament.models.tournament import TournamentID
+from byceps.services.lan_tournament.models.tournament_team import (
+    TournamentTeamID,
+)
 from byceps.services.lan_tournament.models.waitlist_entry import (
     WaitlistEntryID,
 )
@@ -18,10 +21,10 @@ from byceps.util.instances import ReprBuilder
 
 
 class DbTournamentWaitlistEntry(db.Model):
-    """A user queued for a free slot in a LAN tournament."""
+    """A user or a team queued for a free slot in a LAN tournament."""
 
     __tablename__ = 'lan_tournament_waitlist_entries'
-    # Named as in migration 028, because code dispatches on the names.
+    # Named as in migrations 028 and 034, because code dispatches on the names.
     __table_args__ = (
         db.CheckConstraint(
             "close_reason IN ('promoted', 'left', 'removed', 'joined',"
@@ -45,7 +48,13 @@ class DbTournamentWaitlistEntry(db.Model):
             'tournament_id',
             'user_id',
             unique=True,
-            postgresql_where=text('closed_at IS NULL'),
+            postgresql_where=text('closed_at IS NULL AND team_id IS NULL'),
+        ),
+        db.Index(
+            'uq_lan_tournament_waitlist_entries_open_team',
+            'team_id',
+            unique=True,
+            postgresql_where=text('closed_at IS NULL AND team_id IS NOT NULL'),
         ),
         db.Index(
             'ix_lan_tournament_waitlist_entries_open',
@@ -101,6 +110,15 @@ class DbTournamentWaitlistEntry(db.Model):
     last_skipped_at: Mapped[datetime | None] = mapped_column(
         db.DateTime(timezone=True), default=None
     )
+    team_id: Mapped[TournamentTeamID | None] = mapped_column(
+        db.Uuid,
+        db.ForeignKey(
+            'lan_tournament_teams.id',
+            name='fk_lan_tournament_waitlist_entries_team_id',
+            ondelete='CASCADE',
+        ),
+        default=None,
+    )
 
     def __init__(
         self,
@@ -108,11 +126,14 @@ class DbTournamentWaitlistEntry(db.Model):
         tournament_id: TournamentID,
         user_id: UserID,
         created_at: datetime,
+        *,
+        team_id: TournamentTeamID | None = None,
     ) -> None:
         self.id = entry_id
         self.tournament_id = tournament_id
         self.user_id = user_id
         self.created_at = created_at
+        self.team_id = team_id
 
     def __repr__(self) -> str:
         return (

@@ -23,10 +23,14 @@ from byceps.services.lan_tournament import (
     tournament_participant_service,
     tournament_repository,
     tournament_service,
+    tournament_team_service,
     tournament_waitlist_repository,
     tournament_waitlist_service,
 )
-from byceps.services.lan_tournament.models import TournamentStatus
+from byceps.services.lan_tournament.models import (
+    ContestantType,
+    TournamentStatus,
+)
 from byceps.services.lan_tournament.models.tournament_details import (
     CheckinMode,
     TournamentDetails,
@@ -832,6 +836,99 @@ def test_delete_tournament_with_waitlist_succeeds(ticketed_user, admin_user):
     types = _audit(tournament)
     assert 'participant-waitlisted' in types
     assert 'tournament-deleted' in types
+
+
+# -- entries of waiting teams ----------------------------------------
+
+
+def _waiting_team(ticketed_user):
+    """Return a team tournament, a team of it and the team's open entry."""
+    result = tournament_service.create_tournament(
+        PARTY_ID,
+        f'Waitlist Service {uuid4().hex[:8]}',
+        contestant_type=ContestantType.TEAM,
+        max_teams=4,
+        min_players_in_team=1,
+        max_players_in_team=2,
+    )
+    assert result.is_ok(), result.unwrap_err()
+    tournament, _ = result.unwrap()
+    _set_status(tournament, S.REGISTRATION_OPEN)
+    captain = ticketed_user()
+    _join(tournament, captain)
+    result = tournament_team_service.create_team(
+        tournament.id, f'Team {uuid4().hex[:8]}', captain.id
+    )
+    assert result.is_ok(), result.unwrap_err()
+    team, _ = result.unwrap()
+    entry = tournament_waitlist_repository.create_entry_flush(
+        tournament.id, captain.id, datetime.now(UTC), team_id=team.id
+    )
+    tournament_repository.commit_session()
+    return tournament, team, entry
+
+
+def test_team_entry_is_read_by_team_not_by_player(make_user, ticketed_user):
+    tournament, team, entry = _waiting_team(ticketed_user)
+    repository = tournament_waitlist_repository
+    captain_id = entry.user_id
+
+    assert entry.team_id == team.id
+    assert repository.find_open_entry_by_team(team.id) == entry
+    assert repository.get_waiting_team_ids(tournament.id) == {team.id}
+    assert repository.get_open_team_entries_for_user(
+        captain_id, [tournament.id]
+    ) == [entry]
+    assert (
+        repository.get_open_team_entries_for_user(
+            make_user().id, [tournament.id]
+        )
+        == []
+    )
+    assert repository.find_open_entry_by_user(tournament.id, captain_id) is None
+    assert (
+        repository.get_open_entries_for_user(captain_id, [tournament.id]) == []
+    )
+
+    # The player's own entry stands beside the team's one.
+    own = _queue_entry(tournament, make_user())
+    assert own.team_id is None
+    assert repository.get_waiting_team_ids(tournament.id) == {team.id}
+
+    assert repository.close_entry_flush(
+        entry.id,
+        reason=WaitlistCloseReason.LEFT,
+        closed_at=datetime.now(UTC),
+        closed_by=captain_id,
+    )
+    tournament_repository.commit_session()
+
+    assert repository.find_open_entry_by_team(team.id) is None
+    assert repository.get_waiting_team_ids(tournament.id) == set()
+    assert (
+        repository.get_open_team_entries_for_user(captain_id, [tournament.id])
+        == []
+    )
+    assert (
+        repository.find_latest_closed_entry_by_user(tournament.id, captain_id)
+        is None
+    )
+
+
+def test_deleting_team_deletes_entry(ticketed_user):
+    tournament, team, _ = _waiting_team(ticketed_user)
+
+    result = tournament_team_service.delete_team(team.id)
+
+    assert result.is_ok(), result.unwrap_err()
+    assert (
+        _committed(
+            'SELECT count(*) FROM lan_tournament_waitlist_entries'
+            ' WHERE tournament_id = CAST(:tournament_id AS uuid)',
+            tournament_id=str(tournament.id),
+        )
+        == 0
+    )
 
 
 # -- engine order and skip dedupe ------------------------------------

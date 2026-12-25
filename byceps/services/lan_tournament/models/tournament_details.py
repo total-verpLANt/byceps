@@ -65,8 +65,10 @@ class TournamentDetails:
 
     # Participation
     max_substitutes: int | None = None
-    individual_signup: bool = False
+    individual_signup: bool = True
     team_search: bool = False
+    waitlist_enabled: bool = True
+    waitlist_auto_promote: bool = True
 
     # Rules, 1v1
     best_of: int | None = None
@@ -109,7 +111,7 @@ class TournamentDetails:
     internal_notes: str | None = None
 
 
-# The fields that the schedule, check-in and sign-up services act on.
+# The fields that the schedule, check-in, sign-up and team services act on.
 ENFORCED_DETAIL_FIELDS = (
     'registration_opens_at',
     'registration_closes_at',
@@ -120,6 +122,11 @@ ENFORCED_DETAIL_FIELDS = (
     'no_show_rule',
     'onsite_only',
     'reminders',
+    'max_substitutes',
+    'individual_signup',
+    'team_search',
+    'waitlist_enabled',
+    'waitlist_auto_promote',
 )
 
 
@@ -130,6 +137,7 @@ PUBLIC_DETAIL_FIELDS = (
     'max_substitutes',
     'individual_signup',
     'team_search',
+    'waitlist_enabled',
     'best_of',
     'best_of_semifinal',
     'best_of_final',

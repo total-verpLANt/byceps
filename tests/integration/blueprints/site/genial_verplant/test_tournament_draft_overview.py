@@ -186,7 +186,7 @@ def test_long_player_panel_is_reachable_by_keyboard(lan, crowded):
     assert 'Ohne K.-o.' not in html
 
 
-def test_single_member_is_singular(lan):
+def test_team_list_shows_players_of_team_size(lan):
     html = _page(lan, 'anonymous', f'/{lan.teams.id}')
 
-    assert '1 Mitglied<' in html
+    assert '1 / 3 Spieler<' in html

@@ -136,7 +136,10 @@ def env():
     )
     e.globals['g'] = _user_with_permissions({'user.view'})
     e.globals['_'] = lambda s, **kw: (Markup(s) % kw) if kw else Markup(s)  # noqa: S704
-    e.globals['ngettext'] = lambda s, p, num, **kw: (s if num == 1 else p) % kw
+    e.globals['ngettext'] = lambda s, p, num, **kw: (s if num == 1 else p) % {
+        'num': num,
+        **kw,
+    }
     e.globals['url_for'] = _url_for
     e.filters['dateformat'] = lambda dt, *a, **k: dt.strftime('%Y-%m-%d')
     e.filters['numberformat'] = format_number
@@ -306,6 +309,8 @@ def test_create_form_renders_seven_steps_and_scope_legends(env, ctx):
         'team',
         'solo',
         'team',
+        'team-players',
+        'solo',
         'one-v-one',
         'bracket-reset',
         'highscore',
@@ -479,24 +484,20 @@ def test_ffa_cut_field_has_no_optional_marker(env, ctx):
     assert '(optional)' not in label('advancement_count')
 
 
-def test_create_form_capacity_lines_sit_inside_their_fieldsets(env, ctx):
+def test_create_form_capacity_lines_follow_the_waitlist(env, ctx):
     out = _render(env, _make_form(), party=_party())
 
-    solo = re.search(
-        r'<fieldset class="lt-wiz-scope" data-wiz-scope="solo">.*?</fieldset>',
-        out,
-        re.S,
-    ).group(0)
-    players = re.search(
-        r'<fieldset class="lt-wiz-scope" data-wiz-scope="team-players">'
-        r'.*?</fieldset>',
-        out,
-        re.S,
-    ).group(0)
-    assert 'data-wiz-capacity' in solo
-    assert 'No limit: up to 120 party seats.' in solo
-    assert 'data-wiz-capacity' in players
-    assert 'there is no limit (party: 120 seats)' in players
+    waitlist = out.index('name="has_signup_switches"')
+    players = out.index('there is no limit (party: 120 seats)')
+    solo = out.index('No limit: up to 120 party seats.')
+    step_end = out.index('data-wiz-step="3"')
+
+    assert waitlist < players < solo < step_end
+    for scope in ('team-players', 'solo'):
+        assert re.search(
+            rf'<div data-wiz-scope="{scope}">\s*<div class="lt-wiz-capline',
+            out,
+        )
     assert out.count('data-wiz-capacity') == 2
 
 
@@ -746,6 +747,7 @@ def test_create_form_is_multipart_with_hidden_fields(env, ctx):
         'submission_token',
         'image_id',
         'has_details',
+        'has_signup_switches',
         'has_bracket_reset',
     ]
     assert 'value="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"' in hidden[0]
@@ -1240,6 +1242,7 @@ def test_step_fields_cover_every_form_field(ctx):
         'draft_version',
         'has_bracket_reset',
         'has_details',
+        'has_signup_switches',
     }
     detail_names = {f.name for f in dataclasses.fields(TournamentDetails)}
     assert detail_names <= set(flat)
@@ -2072,3 +2075,22 @@ def test_create_form_review_placeholder_is_the_short_draft_notice(env, ctx):
     assert out.index('name="save_as_template"') < out.index(
         'data-wiz-review-note'
     )
+
+
+def test_create_form_asks_for_the_mode_before_the_playoff_note(env, ctx):
+    out = _render(env, _make_form())
+
+    note = out[out.index('data-wiz-scope="playoff-none"') :]
+    hint = re.search(r'<p [^>]*data-wiz-no-mode hidden>([^<]*)</p>', note)
+    assert hint.group(1) == 'Choose a tournament mode in step 2 first.'
+    # Without the script the note stays visible.
+    assert 'data-wiz-fixed data-wiz-playoff-note>' in note
+
+
+def test_create_form_says_that_the_rating_order_is_a_rule_text(env, ctx):
+    out = _render(env, _make_form())
+
+    note = 'Rule text only. You set the order by hand in the seeding.'
+    assert note in _card(out, 'seeding_method', 'RATING')
+    assert f'data-wiz-rating-note="{note}"' in out
+    assert 'data-wiz-average="{min} to {max}, {avg} on average"' in out

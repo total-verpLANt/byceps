@@ -1946,8 +1946,94 @@ test('controller: the review and the preview box use the lobby words', () => {
   assert.ok(source.includes("t('Sample lobby with %(n)s %(unit)s'"));
 });
 
-test('controller: the waitlist row is for solo tournaments only', () => {
-  const source = controller();
-  const row = source.slice(0, source.indexOf("null, t('Waitlist')"));
-  assert.ok(row.slice(-80).includes('if (scopes.solo) {'));
+// The controller needs a DOM, so its pure helpers are lifted out of the source.
+function controllerHelpers() {
+  const source = fs.readFileSync(
+    path.join(__dirname, '../../byceps/static/behavior/lan_tournament_create_wizard.js'),
+    'utf8'
+  );
+  const names = ['isOn', 'positiveOrZero', 'waitlistMode', 'rosterSum'];
+  const bodies = names.map((name) => {
+    const found = source.match(
+      new RegExp(`^  function ${name}\\(.*?^  }$`, 'ms')
+    );
+    assert.ok(found, name);
+    return found[0];
+  });
+  return new Function(`${bodies.join('\n')}\nreturn {${names.join(', ')}};`)();
+}
+
+test('step 3 holds both waitlist switches and the substitutes', () => {
+  for (const field of ['waitlist_enabled', 'waitlist_auto_promote', 'max_substitutes']) {
+    assert.ok(rules.STEP_FIELDS[2].includes(field), field);
+  }
+});
+
+test('test_summary_waitlist_row', async (t) => {
+  const {waitlistMode} = controllerHelpers();
+  const on = {waitlist_enabled: true, waitlist_auto_promote: true};
+  const limits = {SOLO: 'max_players', TEAM: 'max_teams'};
+
+  for (const [type, limit] of Object.entries(limits)) {
+    const other = limit === 'max_teams' ? 'max_players' : 'max_teams';
+    const values = Object.assign(
+      {contestant_type: type, [limit]: '8', [other]: ''}, on
+    );
+
+    await t.test(`${type}: no limit`, () => {
+      for (const raw of ['', '0', 'x', undefined]) {
+        assert.strictEqual(
+          waitlistMode(Object.assign({}, values, {[limit]: raw, [other]: '8'})),
+          'off'
+        );
+      }
+    });
+    await t.test(`${type}: automatic`, () => {
+      assert.strictEqual(waitlistMode(values), 'automatic');
+    });
+    await t.test(`${type}: by an orga`, () => {
+      assert.strictEqual(
+        waitlistMode(Object.assign({}, values, {waitlist_auto_promote: false})),
+        'orga'
+      );
+    });
+    await t.test(`${type}: off`, () => {
+      for (const auto of [true, false]) {
+        assert.strictEqual(
+          waitlistMode(Object.assign({}, values, {
+            waitlist_enabled: false, waitlist_auto_promote: auto
+          })),
+          'off'
+        );
+      }
+    });
+  }
+
+  await t.test('the review row is built for solo and team', () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../../byceps/static/behavior/lan_tournament_create_wizard.js'),
+      'utf8'
+    );
+    assert.match(
+      source,
+      /if \(scopes\.solo \|\| scopes\.team\) \{\s+people\.push\(row\(null, t\('Waitlist'\), waitlistText\(\)\)\);/
+    );
+  });
+});
+
+test('the roster sum needs two valid numbers', () => {
+  const {rosterSum} = controllerHelpers();
+  const range = rules.DETAIL_NUMBERS.max_substitutes;
+  const sum = (active, substitutes) => rosterSum(
+    {max_players_in_team: active, max_substitutes: substitutes}, 1024, range
+  );
+
+  assert.deepStrictEqual(sum('5', '2'), {active: 5, substitutes: 2, total: 7});
+  assert.deepStrictEqual(sum('5', '0'), {active: 5, substitutes: 0, total: 5});
+  for (const [active, substitutes] of [
+    ['', '2'], ['5', ''], [undefined, '2'], ['0', '2'], ['1025', '2'],
+    ['5', '33'], ['5', '-1'], ['5,5', '2'], ['5', 'x']
+  ]) {
+    assert.strictEqual(sum(active, substitutes), null, `${active}+${substitutes}`);
+  }
 });

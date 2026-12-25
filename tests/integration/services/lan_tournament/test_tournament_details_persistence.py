@@ -82,7 +82,9 @@ TEAM_DETAILS = TournamentDetails(
     **COMMON_DETAILS,
     checkin_mode=CheckinMode.CAPTAIN,
     max_substitutes=2,
-    individual_signup=True,
+    individual_signup=False,
+    waitlist_enabled=False,
+    waitlist_auto_promote=False,
     team_search=True,
     best_of=1,
     best_of_semifinal=3,
@@ -97,6 +99,8 @@ TEAM_DETAILS = TournamentDetails(
 
 HIGHSCORE_DETAILS = TournamentDetails(
     **COMMON_DETAILS,
+    waitlist_enabled=False,
+    waitlist_auto_promote=False,
     checkin_mode=CheckinMode.EVERYONE,
     result_kind=ResultKind.TIME,
     attempts=3,

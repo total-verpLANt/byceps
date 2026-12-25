@@ -368,6 +368,21 @@ def no_substitutions():
 
 
 @pytest.fixture(autouse=True)
+def no_waiting_teams():
+    """Every team here holds a place; none is on the waitlist."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_waitlist_repository'
+        '.find_open_entry_by_team',
+        return_value=None,
+    ), patch(
+        'byceps.services.lan_tournament.tournament_waitlist_repository'
+        '.get_open_entries',
+        return_value=[],
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def coins_disabled():
     """Keep the coin gates of the engine away from the database."""
     with patch(
@@ -391,6 +406,15 @@ def waitlist():
         mock_waitlist_repo.count_open_entries.return_value = 0
         mock_waitlist_repo.find_open_entry_by_user.return_value = None
         yield mock_waitlist_repo
+
+
+@pytest.fixture(autouse=True)
+def team_search():
+    with patch(
+        'byceps.services.lan_tournament.tournament_participant_service'
+        '.tournament_team_search_repository'
+    ):
+        yield
 
 
 @pytest.fixture
@@ -1140,7 +1164,7 @@ REMOVERS = {
     'handle_defwin_for_removed_participant',
     'handle_defwin_for_removed_team',
     '_remove_team_contestants_flush',
-    '_delete_unplayed_entries',
+    '_delete_participant_entries',
     '_remove_single_participant_bracket_aware',
 }
 # The self-service owners refuse every started tournament (tested above), so

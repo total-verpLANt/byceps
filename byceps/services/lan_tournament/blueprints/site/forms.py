@@ -17,6 +17,7 @@ from wtforms.validators import (
     Length,
     Optional,
     StopValidation,
+    UUID,
     ValidationError,
 )
 
@@ -52,6 +53,14 @@ class SiteTeamCreateForm(LocalizedForm):
         lazy_gettext('Join code'),
         [Optional(), Length(max=80), storable_text],
     )
+
+
+class TeamSearchPostForm(LocalizedForm):
+    note = StringField(lazy_gettext('Short text'), [storable_text])
+
+
+class TeamInviteForm(LocalizedForm):
+    user_id = StringField(lazy_gettext('Player'), [InputRequired(), UUID()])
 
 
 class SiteTeamUpdateForm(LocalizedForm):

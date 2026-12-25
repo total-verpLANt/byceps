@@ -82,6 +82,11 @@ def test_check_in_notice_counts_players_who_matter(
         lambda tournament_id: participants,
     )
     monkeypatch.setattr(
+        helpers.tournament_waitlist_repository,
+        'get_waiting_team_ids',
+        lambda tournament_id: set(),
+    )
+    monkeypatch.setattr(
         helpers, 'ngettext', lambda one, many, num, **kwargs: str(num)
     )
     tournament = SimpleNamespace(
@@ -96,3 +101,30 @@ def test_check_in_notice_counts_players_who_matter(
     expected = () if missing is None else (str(missing),)
 
     assert helpers._check_in_notices(tournament) == expected
+
+
+def test_check_in_notice_leaves_out_waiting_teams(monkeypatch):
+    participants = _players('a', False) + _players('waiting', False, False)
+    monkeypatch.setattr(
+        helpers.tournament_participant_service,
+        'get_participants_for_tournament',
+        lambda tournament_id: participants,
+    )
+    monkeypatch.setattr(
+        helpers.tournament_waitlist_repository,
+        'get_waiting_team_ids',
+        lambda tournament_id: {'waiting'},
+    )
+    monkeypatch.setattr(
+        helpers, 'ngettext', lambda one, many, num, **kwargs: str(num)
+    )
+    tournament = SimpleNamespace(
+        id='tournament',
+        tournament_status=TournamentStatus.REGISTRATION_CLOSED,
+        contestant_type=ContestantType.TEAM,
+        min_players_in_team=None,
+        max_players_in_team=None,
+        details=TournamentDetails(checkin_mode=EVERYONE),
+    )
+
+    assert helpers._check_in_notices(tournament) == ('1',)

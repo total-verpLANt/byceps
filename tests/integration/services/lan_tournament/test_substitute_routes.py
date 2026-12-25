@@ -59,6 +59,9 @@ from byceps.services.lan_tournament.models.substitution import (
     SubstitutionSource,
     SubstitutionStatus,
 )
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.tournament_status import (
     TournamentStatus,
 )
@@ -1473,6 +1476,8 @@ def test_create_team_is_offered_only_when_it_can_succeed(
         tournament_status=TournamentStatus.REGISTRATION_OPEN,
         max_teams=1,
         max_players_in_team=3,
+        # With a waitlist, a full tournament still offers a team that waits.
+        details=TournamentDetails(waitlist_enabled=False),
     )
     assert result.is_ok(), result.unwrap_err()
     tournament, _ = result.unwrap()

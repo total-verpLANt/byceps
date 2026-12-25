@@ -6,6 +6,8 @@ tests.unit.services.lan_tournament.test_tournament_score_service
 from datetime import datetime, UTC, timedelta
 from unittest.mock import patch
 
+import pytest
+
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
@@ -42,6 +44,15 @@ NOW = datetime(2025, 6, 15, 14, 0, 0, tzinfo=UTC)
 TOURNAMENT_ID = TournamentID(generate_uuid())
 PARTY_ID = PartyID('lan-2025')
 INITIATOR_ID = UserID(generate_uuid())
+
+
+@pytest.fixture(autouse=True)
+def no_team_waits(monkeypatch):
+    monkeypatch.setattr(
+        tournament_score_service.tournament_waitlist_repository,
+        'find_open_entry_by_team',
+        lambda team_id: None,
+    )
 
 
 def _create_tournament(**kwargs) -> Tournament:

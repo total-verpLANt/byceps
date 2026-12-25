@@ -31,7 +31,8 @@
     ],
     [
       'req_map', 'min_players_in_team', 'max_players_in_team',
-      'max_substitutes', 'individual_signup', 'team_search', 'min_players',
+      'max_substitutes', 'individual_signup', 'team_search',
+      'waitlist_enabled', 'waitlist_auto_promote', 'min_players',
       'max_players', 'coin_cost', 'min_teams', 'max_teams'
     ],
     [
@@ -1116,7 +1117,9 @@
 
   // What a blank new form holds where that is not empty.
   var BLANK_DEFAULTS = {
-    category: 'MAIN', coin_cost: '0', use_bracket_reset: true
+    category: 'MAIN', coin_cost: '0', use_bracket_reset: true,
+    individual_signup: true, waitlist_enabled: true,
+    waitlist_auto_promote: true
   };
   var SCOPE_FIELDS = {
     oneVOne: [

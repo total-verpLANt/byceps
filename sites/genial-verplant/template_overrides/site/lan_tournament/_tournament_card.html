@@ -68,6 +68,9 @@
     {%- if gv_entry and gv_entry.state in ('open', 'waiting', 'notice') %}
     <p class="gv-event-own gv-event-own--{{ gv_entry.state }}">{{ gv_entry.status }}</p>
     {%- endif %}
+    {%- for team_name in (inviting_teams_by_tournament_id|default({})).get(tournament.id, []) %}
+    <p class="gv-event-own gv-event-own--invite">{{ _('Invitation from %(team)s', team=team_name) }}</p>
+    {%- endfor %}
     {%- if gv_count is not none %}
     <p>{{ gv_count }}{% if gv_limit %} / {{ gv_limit }}{% endif %} {{ gv_unit }}</p>
       {%- if gv_limit %}

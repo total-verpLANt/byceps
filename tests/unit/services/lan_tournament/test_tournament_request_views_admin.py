@@ -21,6 +21,9 @@ from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
 from byceps.services.lan_tournament.models.game_format import GameFormat
+from byceps.services.lan_tournament.models.tournament_details import (
+    TournamentDetails,
+)
 from byceps.services.lan_tournament.models.tournament_request import (
     TournamentRequest,
     TournamentRequestID,
@@ -1889,6 +1892,7 @@ def test_admin_update_blank_type_with_team_size_two_clears_solo_fields(app):
         point_table=None,
         start_time=None,
         use_bracket_reset=True,
+        details=TournamentDetails(),
     )
     updated_tournament = SimpleNamespace(
         id=tournament.id,
@@ -1954,6 +1958,7 @@ def test_admin_update_blank_type_with_team_size_one_clears_team_fields(app):
         point_table=None,
         start_time=None,
         use_bracket_reset=True,
+        details=TournamentDetails(),
     )
     updated_tournament = SimpleNamespace(
         id=tournament.id,

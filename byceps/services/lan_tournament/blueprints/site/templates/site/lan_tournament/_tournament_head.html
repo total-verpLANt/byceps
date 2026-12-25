@@ -39,7 +39,10 @@
         <p class="ov-cap__pct">{{ percentage|round|int }} %</p>
         {%- endif %}
         {%- set waiting_count = waitlist_count|default(0) %}
-        {%- if waiting_count %}
+        {%- set waiting_team_count = waiting_teams|default([])|length %}
+        {%- if waiting_team_count %}
+        <p class="ov-cap__wait">{{ ngettext('%(num)s team waiting', '%(num)s teams waiting', waiting_team_count) }}</p>
+        {%- elif waiting_count %}
         <p class="ov-cap__wait">{{ waiting_count }} {% if is_team_tournament %}{{ _('Players') }} {% endif %}{{ _('waiting') }}</p>
         {%- endif %}
       </div>

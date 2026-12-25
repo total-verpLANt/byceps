@@ -79,6 +79,7 @@ from .tournament_dashboard_service import (
     DASHBOARD_UNAUTHENTICATED_ERROR,
     STATUS_NOTE_BYE_ADVANCE,
     STATUS_NOTE_CORRECTED_REOPENED,
+    STATUS_NOTE_DUE_AGAIN,
     STATUS_NOTE_EARLIER_ROUND_OPEN,
     STATUS_NOTE_LOBBY_WAITING,
     STATUS_NOTE_RESULT_CONFIRMED,
@@ -2155,6 +2156,18 @@ def _note(row: DashboardRow, env: _Env) -> str | None:
             'Result %(score)s confirmed at %(time)s.',
             score=score,
             time=format_wall_time(row.last_changed_at, snapshot=env.snapshot),
+        )
+
+    if code == STATUS_NOTE_DUE_AGAIN:
+        if row.episode_opened_at is None:
+            return gettext(
+                'The match is due again. Earlier checks belong to the'
+                ' previous episode and do not apply here.'
+            )
+        return gettext(
+            'The match is due again since %(time)s. Earlier checks belong'
+            ' to the previous episode and do not apply here.',
+            time=format_wall_time(row.episode_opened_at, snapshot=env.snapshot),
         )
 
     if code == STATUS_NOTE_CORRECTED_REOPENED:
