@@ -1845,6 +1845,19 @@ def _resolve_bracket_podium(
             if winner_id is not None:
                 bronze_name = _resolve_contestant_name(tournament, winner_id)
 
+            # Three contestants: this game decides places 2 and 3.
+            if tournament_match_service.decides_second_place(p3_match):
+                if bronze_name is not None:
+                    loser_id = _get_match_loser_contestant_id(p3_match)
+                    runner_up_name = bronze_name
+                    bronze_name = _resolve_contestant_name(
+                        tournament, loser_id
+                    )
+                elif runner_up_name is None:
+                    runner_up_name = _resolve_sole_contestant_name(
+                        tournament, p3_match
+                    )
+
     return runner_up_name, bronze_name
 
 
@@ -2035,6 +2048,19 @@ def _get_match_loser_contestant_id(
     if loser.participant_id is None and loser.team_id is None:
         return None
     return str(loser.participant_id if loser.participant_id is not None else loser.team_id)
+
+
+def _resolve_sole_contestant_name(
+    tournament: Tournament, match: 'TournamentMatch'
+) -> str | None:
+    """Return the name of the only contestant of a walkover."""
+    contestants = tournament_match_service.get_contestants_for_match(match.id)
+    if len(contestants) != 1:
+        return None
+    sole = contestants[0]
+    return _resolve_contestant_name(
+        tournament, str(sole.participant_id or sole.team_id)
+    )
 
 
 def _get_match_winner_contestant_id(

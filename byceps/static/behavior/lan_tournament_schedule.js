@@ -89,8 +89,8 @@
     if (tooFew(settings, n)) {
       return {
         tooFew: true, rounds: [], matches: 0, extraMatch: false,
-        minPerEntrant: 0, maxPerEntrant: 0, byes: 0, slots: 0, minutes: 0,
-        extraMinutes: 0, overrunMinutes: 0,
+        minPerEntrant: 0, maxPerEntrant: 0, avgPerEntrant: null, byes: 0,
+        slots: 0, minutes: 0, extraMinutes: 0, overrunMinutes: 0,
         parallelMatches: whole(
           settings.parallel_matches, DEFAULTS.parallelMatches, 1, MAX_COUNT
         ),
@@ -122,6 +122,7 @@
     var extraMatch = false;
     var minPerEntrant = 1;
     var maxPerEntrant = 0;
+    var avgPerEntrant = null;
     var playoffs = false;
 
     function add(label, games, series, params) {
@@ -163,6 +164,15 @@
         return;
       }
       // The engine creates the third-place match in single elimination only.
+      if (size === 3) {
+        // The loser of the final plays the loser of the first game.
+        add('Match for places 2 and 3', 1, bestOfThird);
+        maxPerEntrant += 1;
+        // Three matches of two sides each, shared by three entrants.
+        if (primary) {
+          avgPerEntrant = 2;
+        }
+      }
       if (size >= 4) {
         add('Third place match', 1, bestOfThird);
         if (primary && flag(settings.consolation_round)) {
@@ -279,6 +289,7 @@
       extraMatch: extraMatch,
       minPerEntrant: minPerEntrant,
       maxPerEntrant: maxPerEntrant,
+      avgPerEntrant: avgPerEntrant,
       byes: byes,
       slots: slots,
       minutes: minutes,

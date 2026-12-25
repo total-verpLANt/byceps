@@ -71,6 +71,7 @@ def render(backend, request, monkeypatch):  # noqa: F811 -- imported fixture
         get_flashed_messages=get_flashed_messages,
         lan_tournament_pending_request_count=lambda _: 0,
         lan_tournament_has_orga_assignments=lambda _: False,
+        lan_tournament_decides_second_place=lambda _: False,
     )
     env.filters.update(
         dim=dim,

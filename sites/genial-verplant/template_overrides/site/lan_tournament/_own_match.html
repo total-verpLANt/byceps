@@ -13,7 +13,7 @@
 {%- if gv_bracket == 'GF' %}
   {%- set gv_label = _('Grand final, match %(match)d', match=gv_no) %}
 {%- elif gv_bracket == 'P3' %}
-  {%- set gv_label = _('Third-place match') %}
+  {%- set gv_label = _('Match for places 2 and 3') if lan_tournament_decides_second_place(gv_match) else _('Third-place match') %}
 {%- elif gv_bracket == 'WB' %}
   {%- set gv_label = _('Winners bracket, round %(round)d, match %(match)d', round=gv_round, match=gv_no) %}
 {%- elif gv_bracket == 'LB' %}

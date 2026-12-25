@@ -44,10 +44,26 @@ test('single elimination counts the third-place match', () => {
   assert.equal(eight.maxPerEntrant, 3);
 });
 
-test('no third-place match below four entrants', () => {
+test('no third-place match for two entrants', () => {
   assert.equal(plan(settings(), 2).matches, 1);
-  assert.equal(plan(settings(), 3).matches, 2);
   assert.equal(plan(settings(), 4).matches, 4);
+});
+
+test('three entrants play a last game for places 2 and 3', () => {
+  const result = plan(settings({best_of_third_place: '3'}), 3);
+  assert.equal(result.matches, 3);
+  assert.equal(result.slots, 1 + 1 + 3);
+  assert.equal(labels(result).at(-1), 'Match for places 2 and 3');
+  // The winner of the bye plays one match, or two if beaten in the final;
+  // whoever loses the first match and then the last one plays three.
+  assert.equal(result.minPerEntrant, 1);
+  assert.equal(result.maxPerEntrant, 3);
+  assert.equal(result.avgPerEntrant, 2);
+});
+
+test('only a field of three states an average per entrant', () => {
+  assert.equal(plan(settings(), 2).avgPerEntrant, null);
+  assert.equal(plan(settings(), 8).avgPerEntrant, null);
 });
 
 test('best-of lengthens the time blocks of its rounds only', () => {

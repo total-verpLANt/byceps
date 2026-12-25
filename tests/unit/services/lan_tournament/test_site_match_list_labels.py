@@ -60,6 +60,15 @@ def _make_match(
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_bracket_of_three(monkeypatch):
+    monkeypatch.setattr(
+        view_helpers.tournament_match_service,
+        'decides_second_place',
+        lambda match: False,
+    )
+
+
 @pytest.fixture
 def render_list(monkeypatch):
     env = Environment(

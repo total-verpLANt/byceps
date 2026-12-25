@@ -322,6 +322,9 @@ msgstr "Runde %(round)d, Partie %(match)d"
 msgid "Third-place match"
 msgstr "Spiel um Platz 3"
 
+msgid "Match for places 2 and 3"
+msgstr "Spiel um Platz 2 und 3"
+
 msgid "Will be deleted"
 msgstr "Wird gelöscht"
 
@@ -18639,8 +18642,8 @@ msgstr "Simulation"
 msgid "Single elimination"
 msgstr "Single Elimination"
 
-msgid "Single elimination with at least 4 participants has a match for third place."
-msgstr "Bei Single Elimination ab 4 Teilnehmern gibt es ein Spiel um Platz 3."
+msgid "Single elimination with at least 4 participants has a match for third place. With 3 participants, the loser of the final plays for places 2 and 3."
+msgstr "Bei Single Elimination ab 4 Teilnehmern gibt es ein Spiel um Platz 3. Bei 3 Teilnehmern spielt der Verlierer des Finales um Platz 2 und 3."
 
 msgid "Single results decide the leaderboard."
 msgstr "Einzelne Ergebnisse entscheiden über die Rangliste."
@@ -18704,6 +18707,9 @@ msgstr "GF"
 
 msgid "P3"
 msgstr "Pl. 3"
+
+msgid "P2/3"
+msgstr "Pl. 2/3"
 
 msgid "Cons."
 msgstr "Trost"

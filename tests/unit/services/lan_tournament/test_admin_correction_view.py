@@ -17,6 +17,7 @@ from flask import Flask
 from flask_babel import Babel
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from byceps.services.lan_tournament import tournament_match_service
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
@@ -856,8 +857,11 @@ def test_banner_not_shown_when_the_tournament_is_not_completed(
     assert context['correction_clears_winner'] is False
 
 
-def test_banner_not_shown_for_the_third_place_match(app):
+def test_banner_not_shown_for_the_third_place_match(app, monkeypatch):
     """The third-place match does not decide the tournament."""
+    monkeypatch.setattr(
+        tournament_match_service, 'decides_second_place', lambda match: False
+    )
     context = _call_view_match_for(
         app,
         bracket=Bracket.THIRD_PLACE,

@@ -24,6 +24,7 @@
     'Losers bracket': 'Lower',
     'Grand final': 'GF',
     'Third place match': 'P3',
+    'Match for places 2 and 3': 'P2/3',
     'Consolation round': 'Cons.'
   };
 

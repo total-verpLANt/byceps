@@ -113,6 +113,7 @@ _BRACKETS = tuple(bracket.value for bracket in Bracket)
 _WINNERS = Bracket.WINNERS.value
 _LOSERS = Bracket.LOSERS.value
 _GRAND_FINAL = Bracket.GRAND_FINAL.value
+_THIRD_PLACE = Bracket.THIRD_PLACE.value
 # The seeding target of a winners round is `ffa:WB:<round>`.
 _WINNERS_TARGET_PREFIX = 'ffa:WB:'
 
@@ -456,6 +457,7 @@ def _facts(party_id: PartyID) -> CTE:
     ep = DbMatchDueEpisode
     ack = DbMatchEscalationAck
     losers = aliased(DbTournamentMatch)
+    final = aliased(DbTournamentMatch)
     prior = aliased(DbMatchDueEpisode)
 
     party_tournament = aliased(DbTournament)
@@ -509,6 +511,9 @@ def _facts(party_id: PartyID) -> CTE:
         losers.seeding_target
         == literal(_WINNERS_TARGET_PREFIX, Text) + cast(m.round + 1, Text),
     )
+    loser_of_final_joins = exists().where(
+        final.loser_next_match_id == m.id, final.next_match_id.is_(None)
+    )
     closed_episodes = and_(prior.match_id == m.id, prior.closed_at.is_not(None))
 
     return (
@@ -526,6 +531,9 @@ def _facts(party_id: PartyID) -> CTE:
             m.round.label('round'),
             m.group_order.label('group_order'),
             m.match_order.label('match_order'),
+            and_(bracket == _THIRD_PLACE, loser_of_final_joins).label(
+                'decides_second_place'
+            ),
             m.confirmed_by.label('confirmed_by'),
             m.occupied_since.label('occupied_since'),
             m.created_at.label('created_at'),
@@ -1079,6 +1087,7 @@ _RECORD_COLUMNS = (
     'round',
     'group_order',
     'match_order',
+    'decides_second_place',
     'state',
     'confirmed_by',
     'n_real',
@@ -1163,6 +1172,7 @@ def _row_to_record(row: Mapping) -> DashboardMatchRecord:
             round=row['round'],
             group_order=row['group_order'],
             match_order=row['match_order'],
+            decides_second_place=bool(row['decides_second_place']),
         ),
         state=state,
         confirmed=row['confirmed_by'] is not None,
@@ -1244,6 +1254,7 @@ def _conflicts_statement(
             relation.c.round,
             relation.c.group_order,
             relation.c.match_order,
+            relation.c.decides_second_place,
             relation.c.format,
             case((relation.c.pairing_valid, relation.c.side_a)).label('side_a'),
             listed.c.position,
@@ -1271,6 +1282,7 @@ def _conflicts_statement(
             r.c.round.label('other_round'),
             r.c.group_order.label('other_group_order'),
             r.c.match_order.label('other_match_order'),
+            r.c.decides_second_place.label('other_decides_second_place'),
             r.c.format.label('other_format'),
             r.c.side_a.label('other_side_a'),
             other_team.name.label('other_via_team_name'),
@@ -1417,6 +1429,7 @@ def _fold_conflicts(
                     round=row.other_round,
                     group_order=row.other_group_order,
                     match_order=row.other_match_order,
+                    decides_second_place=bool(row.other_decides_second_place),
                 ),
                 side_a_identity=row.other_side_a,
                 via_team_name=row.other_via_team_name,

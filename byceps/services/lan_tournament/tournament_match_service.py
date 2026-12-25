@@ -997,10 +997,20 @@ def _generate_single_elimination_impl(
     is_team = tournament.contestant_type == ContestantType.TEAM
     now = datetime.now(UTC)
 
+    if layout is None:
+        # Seed round 0 using standard seed order, padded with None for DEFWINs.
+        padded: list[str | None] = list(contestant_ids) + [None] * (
+            bracket_size - num_contestants
+        )
+        layout = [padded[s] for s in _standard_seed_order(bracket_size)]
+
     # ---- Third-place match (P3) ----
-    # Only for brackets with semifinals (>=4 contestants = >=2 rounds).
+    # Only for brackets with semifinals (>=3 contestants = >=2 rounds).
     # Created before the main bracket so the FK target exists when
     # semifinal matches reference p3_id via loser_next_match_id.
+    # Three contestants have one semifinal loser only, so the loser of
+    # the final joins and P3 decides places 2 and 3.
+    is_three_way = num_contestants == 3
     p3_id: TournamentMatchID | None = None
     match_events: list[MatchCreatedEvent] = []
 
@@ -1050,7 +1060,12 @@ def _generate_single_elimination_impl(
                 next_match_id = None
 
             # Wire semifinal losers to the P3 match
-            loser_target = p3_id if (p3_id and r == semifinal_round) else None
+            if is_three_way:
+                # The bye has no loser; the final has one.
+                feeds_p3 = r > 0 or None not in layout[2 * m : 2 * m + 2]
+            else:
+                feeds_p3 = r == semifinal_round
+            loser_target = p3_id if feeds_p3 else None
 
             match = TournamentMatch(
                 id=match_id,
@@ -1076,13 +1091,6 @@ def _generate_single_elimination_impl(
                     match_id=match_id,
                 )
             )
-
-    if layout is None:
-        # Seed round 0 using standard seed order, padded with None for DEFWINs.
-        padded: list[str | None] = list(contestant_ids) + [None] * (
-            bracket_size - num_contestants
-        )
-        layout = [padded[s] for s in _standard_seed_order(bracket_size)]
 
     # Place contestants into round 0 matches
     for slot_idx, cid in enumerate(layout):
@@ -2220,9 +2228,18 @@ def _process_defwin_entries(
                 tournament = tournament_repository.get_tournament(
                     tournament_id
                 )
+                champion = _resolve_champion(match, sole)
                 result = _try_auto_complete_tournament(
-                    match, tournament, sole, **_changed(changed_at)
+                    match, tournament, champion, **_changed(changed_at)
                 )
+                if result.is_ok() and not result.unwrap():
+                    result = _complete_without_second_place_match(
+                        match,
+                        tournament,
+                        champion,
+                        initiator_id,
+                        **_changed(changed_at),
+                    )
                 if result.is_err():
                     logger.warning(
                         'Auto-complete failed for tournament %s '
@@ -2237,8 +2254,8 @@ def _process_defwin_entries(
                             occurred_at=now,
                             initiator=None,
                             tournament_id=tournament_id,
-                            winner_team_id=sole.team_id,
-                            winner_participant_id=sole.participant_id,
+                            winner_team_id=champion.team_id,
+                            winner_participant_id=champion.participant_id,
                         )
                     )
                 elif not completed_events:
@@ -3210,11 +3227,51 @@ def _create_bracket_reset(
     return gf_m2_id, events
 
 
+def _find_final_before_third_place(
+    match: TournamentMatch,
+) -> TournamentMatch | None:
+    """Return the final whose loser goes on to this third-place match."""
+    if match.bracket != Bracket.THIRD_PLACE:
+        return None
+
+    return next(
+        (
+            feeder
+            for feeder in tournament_repository.find_feeder_matches(match.id)
+            if feeder.next_match_id is None
+        ),
+        None,
+    )
+
+
+def decides_second_place(match: TournamentMatch) -> bool:
+    """Return `True` for the last game of a three-contestant bracket.
+
+    The loser of the final plays it for places 2 and 3.
+    """
+    return _find_final_before_third_place(match) is not None
+
+
 def is_deciding_match(
     match: TournamentMatch,
     tournament: Tournament,
 ) -> bool:
-    """Return `True` if the match's result decides the tournament."""
+    """Return `True` if the match's result completes the tournament."""
+    if match.bracket == Bracket.THIRD_PLACE:
+        return decides_second_place(match)
+
+    # The final of three contestants leaves places 2 and 3 open.
+    if match.next_match_id is None and match.loser_next_match_id is not None:
+        return False
+
+    return is_final_match(match, tournament)
+
+
+def is_final_match(
+    match: TournamentMatch,
+    tournament: Tournament,
+) -> bool:
+    """Return `True` if the match's winner is the champion."""
     if match.bracket == Bracket.THIRD_PLACE:
         return False
 
@@ -3257,6 +3314,7 @@ def retraction_reverts_completion(
     """Return `True` if retracting the match reopens the tournament."""
     return tournament.tournament_status == TournamentStatus.COMPLETED and (
         is_deciding_match(match, tournament)
+        or is_final_match(match, tournament)
         or is_plain_round_robin(tournament)
     )
 
@@ -3412,6 +3470,63 @@ def _try_auto_complete_tournament(
         return Err(status_set.unwrap_err())
 
     return Ok(True)
+
+
+def _resolve_champion(
+    match: TournamentMatch,
+    winner: TournamentMatchToContestant,
+) -> TournamentMatchToContestant:
+    """Return who wins the tournament if this match completes it.
+
+    That is the match winner, except in the game for places 2 and 3:
+    there it is the winner of the final.
+    """
+    final = _find_final_before_third_place(match)
+    if final is None:
+        return winner
+
+    contestants = tournament_repository.get_contestants_for_match(final.id)
+    if len(contestants) == 1:
+        return contestants[0]  # walkover
+
+    result = determine_match_winner(contestants)
+    champion = result.unwrap() if result.is_ok() else None
+    return champion if champion is not None else winner
+
+
+def _complete_without_second_place_match(
+    final: TournamentMatch,
+    tournament: Tournament,
+    champion: TournamentMatchToContestant,
+    initiator_id: UserID,
+    *,
+    changed_at: datetime | None = None,
+) -> Result[bool, str]:
+    """Complete a three-contestant bracket that has no last pairing.
+
+    After a removal, the game for places 2 and 3 can lack an opponent
+    once the final is confirmed. Confirm it as a walkover then. Flush
+    only; return `Ok(True)` when the tournament was completed.
+    """
+    if final.next_match_id is not None or final.loser_next_match_id is None:
+        return Ok(False)
+
+    last_match = tournament_repository.get_match(final.loser_next_match_id)
+    if (
+        last_match.confirmed_by is not None
+        or len(
+            tournament_repository.get_contestants_for_match(last_match.id)
+        )
+        >= 2
+    ):
+        return Ok(False)
+
+    tournament_repository.confirm_match(
+        last_match.id, initiator_id, **_changed(changed_at)
+    )
+    return _try_auto_complete_tournament(
+        last_match, tournament, champion, **_changed(changed_at)
+    )
 
 
 def is_plain_round_robin(tournament: Tournament) -> bool:
@@ -3786,9 +3901,14 @@ def _confirm_match_impl(
         bracket_reset_events = reset_events
         # Re-read match after wiring so _try_auto_complete sees next_match_id
         match = tournament_repository.get_match(match_id)
+    champion = _resolve_champion(match, winner)
     comp = _try_auto_complete_tournament(
-        match, tournament, winner, **_changed(changed_at),
+        match, tournament, champion, **_changed(changed_at),
     )
+    if comp.is_ok() and not comp.unwrap():
+        comp = _complete_without_second_place_match(
+            match, tournament, champion, initiator_id, **_changed(changed_at),
+        )
     if comp.is_err():
         return comp
     tournament_was_completed = comp.unwrap()
@@ -3813,8 +3933,8 @@ def _confirm_match_impl(
         completed_event = TournamentCompletedEvent(
             occurred_at=now, initiator=None,
             tournament_id=tid,
-            winner_team_id=winner.team_id,
-            winner_participant_id=winner.participant_id,
+            winner_team_id=champion.team_id,
+            winner_participant_id=champion.participant_id,
         )
     elif plain_completed is not None:
         completed_event = plain_completed
@@ -4053,6 +4173,34 @@ def _unconfirm_match_impl(
                     participant_id=loser.participant_id,
                     changed_at=changed_at,
                 )
+
+    # A walkover final has no loser, but the walkover of the game for
+    # places 2 and 3 can depend on it.
+    if (
+        winner is None
+        and match.next_match_id is None
+        and match.loser_next_match_id is not None
+    ):
+        last_match = tournament_repository.find_match(
+            match.loser_next_match_id
+        )
+        if last_match is not None and last_match.confirmed_by is not None:
+            cascade_result = _unconfirm_match_impl(
+                match.loser_next_match_id,
+                initiator_id,
+                _visited=_visited,
+                changed_at=changed_at,
+            )
+            if cascade_result.is_err():
+                return cascade_result
+            cascade_events, cascade_deleted, cascade_uncompleted = (
+                cascade_result.unwrap()
+            )
+            collected_events.extend(cascade_events)
+            deleted_events.extend(cascade_deleted)
+            tournament_was_uncompleted = (
+                tournament_was_uncompleted or cascade_uncompleted
+            )
 
     # ---- Bracket Reset cleanup (DE Grand Final) ----
     # If this is GF M1 and a dynamically-created GF M2 exists,

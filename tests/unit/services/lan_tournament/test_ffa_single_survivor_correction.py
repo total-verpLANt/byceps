@@ -36,6 +36,7 @@ def source(monkeypatch):
             confirmed_by=generate_uuid7(),
             group_order=i,
             next_match_id=None,
+            loser_next_match_id=None,
         )
         for i in range(2)
     ]

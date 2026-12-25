@@ -13,7 +13,7 @@
       <a href='{{ url_for("lan_tournament_admin.view_match", match_id=match.id) }}'><b>
         {{- _('Match %(number)s', number=render_match_ref(match)) }} ·
         {%- if phase_label %} {{ phase_label }}
-        {%- elif bracket == 'P3' %} {{ _('Third-place match') }}
+        {%- elif bracket == 'P3' %} {{ _('Match for places 2 and 3') if lan_tournament_decides_second_place(match) else _('Third-place match') }}
         {%- elif bracket == 'GF' %} {{ _('Grand Final') }}
         {%- else %} {{ _('Round %(num)s', num=(match.round or 0) + 1) }}
         {%- endif -%}

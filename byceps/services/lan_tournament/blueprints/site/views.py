@@ -295,6 +295,12 @@ def _find_own_match(tournament_id=None):
     )
 
 
+@blueprint.app_template_global('lan_tournament_decides_second_place')
+def _decides_second_place(match) -> bool:
+    """Tell if the match is played for places 2 and 3."""
+    return tournament_match_service.decides_second_place(match)
+
+
 @blueprint.app_template_global('find_own_lan_tasks')
 def _find_own_tasks():
     """Return the current tasks of the user, for pages outside this module."""
@@ -1377,7 +1383,7 @@ def _final_match_id(tournament):
         )
         if _is_bracket_match(tournament, match)
         and match.confirmed_by is not None
-        and tournament_match_service.is_deciding_match(match, tournament)
+        and tournament_match_service.is_final_match(match, tournament)
     ]
     if not finals:
         return None

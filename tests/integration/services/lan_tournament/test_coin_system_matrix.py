@@ -456,6 +456,53 @@ def test_coins_released_after_elimination(world):
     }
 
 
+def test_coins_of_three_players_stay_bound_until_the_last_game(world):
+    admin = world.admin
+    users = world.users[:3]
+    _enable(world, 10)
+    tournament = _tournament(
+        world,
+        'SE of three',
+        cost=6,
+        max_players=8,
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.SINGLE_ELIMINATION,
+    )
+    for user in users:
+        _join(tournament, user)
+    tournament_service.change_status(tournament.id, CLOSED, admin.id).unwrap()
+    tournament_match_service.generate_single_elimination_bracket(
+        tournament.id, initiator_id=admin.id
+    ).unwrap()
+    tournament_service.change_status(
+        tournament.id, TournamentStatus.ONGOING, admin.id
+    ).unwrap()
+
+    free = []
+    for _ in range(3):
+        match = next(
+            m
+            for m in tournament_repository.get_matches_for_tournament_ordered(
+                tournament.id
+            )
+            if m.confirmed_by is None
+            and len(tournament_match_service.get_contestants_for_match(m.id))
+            == 2
+        )
+        first, second = (
+            c.participant_id
+            for c in tournament_match_service.get_contestants_for_match(
+                match.id
+            )
+        )
+        tournament_match_service.admin_set_and_confirm_match(
+            match.id, admin.id, {first: 2, second: 1}
+        ).unwrap()
+        free.append({_free(world, u) for u in users})
+
+    assert free == [{4}, {4}, {10}]
+
+
 def test_substitute_binds_own_coins_original_gets_theirs_back(world):
     w = _team_world(world)
     captain, original, member, candidate = (

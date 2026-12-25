@@ -12,6 +12,7 @@ import pytest
 from flask import Flask
 from flask_babel import Babel
 
+from byceps.services.lan_tournament import tournament_match_service
 from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_downstream_impact,
     build_match_label,
@@ -111,10 +112,21 @@ def test_label_of_a_grand_final_omits_the_round():
     assert build_match_label(match) == 'Grand final, match 2'
 
 
-def test_label_of_a_third_place_match():
+@pytest.mark.parametrize(
+    ('decides_second_place', 'expected'),
+    [(False, 'Third-place match'), (True, 'Match for places 2 and 3')],
+)
+def test_label_of_a_third_place_match(
+    monkeypatch, decides_second_place, expected
+):
+    monkeypatch.setattr(
+        tournament_match_service,
+        'decides_second_place',
+        lambda match: decides_second_place,
+    )
     match = _match(bracket=Bracket.THIRD_PLACE, round_=0, match_order=0)
 
-    assert build_match_label(match) == 'Third-place match'
+    assert build_match_label(match) == expected
 
 
 def test_label_without_a_bracket_falls_back_to_round_and_match():

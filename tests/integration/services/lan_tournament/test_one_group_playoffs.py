@@ -301,6 +301,34 @@ def test_one_group_four_players_two_qualifiers_to_single_elimination(
     assert _log_types(tournament).count('playoffs-released') == 1
 
 
+@pytest.mark.parametrize('playoff_mode', [SINGLE, DOUBLE])
+def test_three_qualifiers_play_for_places_two_and_three(
+    make_tournament, users, playoff_mode
+):
+    admin = users[0]
+    tournament = make_tournament(4, qualifiers=3, playoff_mode=playoff_mode)
+    ids = _participant_ids(tournament, users[:4])
+    _start(tournament, admin)
+    _confirm_group(tournament, admin, _stronger_wins(ids))
+    _release(tournament, admin)
+
+    _play_phase_two(tournament, admin, _stronger_wins(ids))
+
+    played = [
+        m for m in _matches(tournament, 2) if len(_contestants(m)) == 2
+    ]
+    assert len(played) == 3
+    assert all(m.confirmed_by for m in played)
+    _assert_completed(tournament, ids[0])
+    podium = tournament_service.resolve_podium_display_names(
+        tournament_repository.get_tournament(tournament.id)
+    )
+    assert podium == {
+        'runner_up': users[1].screen_name,
+        'bronze': users[2].screen_name,
+    }
+
+
 def test_one_group_tie_at_the_cut_needs_a_decision(make_tournament, users):
     admin = users[0]
     tournament = make_tournament(4, qualifiers=2)

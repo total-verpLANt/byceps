@@ -266,6 +266,45 @@ def test_next_line_of_final_and_third_place_match(lan):
     )
 
 
+def test_bracket_of_three_ends_with_the_game_for_places_two_and_three(
+    lan, bracket
+):
+    tournament = bracket(
+        'Matrix Trio', 3, EliminationMode.SINGLE_ELIMINATION
+    )
+    third = next(m for m in _matches(tournament) if _is_third_place(m))
+    final = next(
+        m
+        for m in _matches(tournament)
+        if m.next_match_id is None and not _is_third_place(m)
+    )
+
+    assert _next_line(_page(lan, final)) == (
+        'Sieg nach Turniersieg · Niederlage nach Spiel um Platz 2 und 3'
+    )
+    html = _page(lan, third)
+    assert _next_line(html) == 'Sieg nach 2. Platz · Niederlage nach 3. Platz'
+    assert 'Spiel um Platz 2 und 3' in re.search(r'<h1>(.*?)</h1>', html)[1]
+    assert 'Spiel um Platz 3' not in html
+
+    for path in ('matches', 'bracket'):
+        listing = _get(lan, 'anonymous', f'/{tournament.id}/{path}')
+        assert 'Spiel um Platz 2 und 3' in listing
+        # The strings of the bracket script name both games.
+        assert 'Spiel um Platz 3' not in listing.replace(
+            '"Spiel um Platz 3"', ''
+        )
+
+    while open_matches := [
+        m for m in _playable(tournament) if m.confirmed_by is None
+    ]:
+        _confirm(open_matches[0], lan.captain)
+
+    assert _next_line(_page(lan, third)).endswith('wird 2.')
+    done = tournament_service.get_tournament(tournament.id)
+    assert done.tournament_status is TournamentStatus.COMPLETED
+
+
 def test_grand_final_with_reset_promises_nothing_early(lan, bracket):
     tournament = bracket(
         'Matrix Reset', 4, EliminationMode.DOUBLE_ELIMINATION

@@ -309,6 +309,7 @@ def _db_row(match_id, user_id, **fields) -> SimpleNamespace:
         other_round=None,
         other_group_order=None,
         other_match_order=None,
+        other_decides_second_place=None,
         other_format=None,
         other_side_a=None,
         other_via_team_name=None,

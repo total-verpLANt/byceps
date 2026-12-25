@@ -36,7 +36,7 @@
     <li data-lt-readiness-match='{{ match.id }}'>
       <a href='{{ url_for("lan_tournament.view_match", match_id=match.id) }}'>
         {{ _('Match %(num)s', num=loop.index) }}
-        {%- if match.bracket and match.bracket.value == 'P3' %} · {{ _('Third-place match') }}
+        {%- if match.bracket and match.bracket.value == 'P3' %} · {{ _('Match for places 2 and 3') if lan_tournament_decides_second_place(match) else _('Third-place match') }}
         {%- elif match.bracket and match.bracket.value == 'GF' %} · {{ _('Grand Final') }}
         {%- else %}
           {%- if match.bracket %} · {{ match.bracket.value }}{% endif %} · {{ _('Round %(num)s', num=(match.round or 0) + 1) }}

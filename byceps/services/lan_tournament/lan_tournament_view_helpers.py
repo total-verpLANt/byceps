@@ -293,6 +293,7 @@ _SIMULATION_MSGIDS = (
     'Losers bracket',
     'Grand final',
     'Third place match',
+    'Match for places 2 and 3',
     'Consolation round',
     'One group',
     '%(count)s groups',
@@ -303,6 +304,7 @@ _SIMULATION_MSGIDS = (
     'WB final',
     'GF',
     'P3',
+    'P2/3',
     'Cons.',
 )
 
@@ -686,6 +688,8 @@ def build_match_label(match: TournamentMatch) -> str:
         return gettext('Grand final, match %(match)d', match=match_number)
 
     if bracket == 'P3':
+        if tournament_match_service.decides_second_place(match):
+            return gettext('Match for places 2 and 3')
         return gettext('Third-place match')
 
     if bracket == 'WB':
@@ -1033,6 +1037,7 @@ def serialize_bracket_json(
             'losersBracket': gettext('Losers Bracket (LB)'),
             'additionalMatches': gettext('Additional Matches'),
             'thirdPlaceMatch': gettext('3rd Place Match'),
+            'secondPlaceMatch': gettext('Match for places 2 and 3'),
             # Section subtitles
             'wbWinnerVsLbWinner': gettext('WB Winner vs LB Winner'),
             'grandFinalDecisive': gettext('Grand Final \u2013 Decisive Game'),
@@ -2646,6 +2651,7 @@ def build_create_wizard_strings() -> dict[str, str]:
         'WB final': gettext('WB final'),
         'GF': gettext('GF'),
         'P3': gettext('P3'),
+        'P2/3': gettext('P2/3'),
         'Cons.': gettext('Cons.'),
         'Team %(number)s': gettext('Team %(number)s'),
         'Player %(number)s': gettext('Player %(number)s'),
@@ -2687,6 +2693,7 @@ def build_create_wizard_strings() -> dict[str, str]:
         'Losers bracket': gettext('Losers bracket'),
         'Grand final': gettext('Grand final'),
         'Third place match': gettext('Third place match'),
+        'Match for places 2 and 3': gettext('Match for places 2 and 3'),
         'Consolation round': gettext('Consolation round'),
         '%(count)s groups': gettext('%(count)s groups'),
         'Attempts': gettext('Attempts'),

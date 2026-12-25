@@ -2716,6 +2716,12 @@ def _editor_card(
     }
 
 
+@blueprint.app_template_global('lan_tournament_decides_second_place')
+def _decides_second_place(match) -> bool:
+    """Tell if the match is played for places 2 and 3."""
+    return tournament_match_service.decides_second_place(match)
+
+
 @blueprint.app_template_global('lan_tournament_is_outside_party')
 def _is_outside_party(moment: datetime, party_id: PartyID) -> bool:
     """Tell if the local date of `moment` is not one of the party days."""

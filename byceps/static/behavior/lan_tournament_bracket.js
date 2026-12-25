@@ -799,6 +799,8 @@ function _ltLabelOpenSlots(parsed) {
  *   - Last round of winnerRounds = final: winner → 1, loser → 2
  *   - Second-to-last round = semifinal: losers → 3
  *   - Third-place match (P3): winner → 3 (overrides SF losers)
+ *   - Three entrants: the final's loser goes on to P3, which then decides
+ *     ranks 2 and 3; the final gives rank 1 only
  *
  * DE logic:
  *   - GF match (last round of winnerRounds with bracket === 'GF') = final: winner → 1, loser → 2
@@ -815,6 +817,13 @@ function _ltComputePlacements(parsed) {
   var thirdPlaceMatches = parsed.thirdPlaceMatches;
   var isDE = loserRounds.length > 0;
   var i, match;
+
+  if (_ltDecidesSecondPlace(parsed)) {
+    var final = winnerRounds[winnerRounds.length - 1].matches[0];
+    _ltPlace(final, 1, null);
+    _ltPlace(thirdPlaceMatches[0], 2, 3);
+    return;
+  }
 
   // Find the final round (last round in winnerRounds)
   var finalRound = winnerRounds.length > 0 ? winnerRounds[winnerRounds.length - 1] : null;
@@ -910,6 +919,24 @@ function _ltComputePlacements(parsed) {
       match.bottomPlacement = 3;
     }
   }
+}
+
+/**
+ * Tell if the loser of the final goes on to the third-place match, as in a
+ * bracket of three.
+ */
+function _ltDecidesSecondPlace(parsed) {
+  var last = parsed.winnerRounds[parsed.winnerRounds.length - 1];
+  return parsed.loserRounds.length === 0 &&
+    parsed.thirdPlaceMatches.length > 0 && !!last &&
+    !!last.matches[0].loserNextMatchId;
+}
+
+function _ltPlace(match, winnerRank, loserRank) {
+  if (!match.isComplete || !match.winnerIndex) return;
+  match.trophyMatch = true;
+  match.topPlacement = match.winnerIndex === 1 ? winnerRank : loserRank;
+  match.bottomPlacement = match.winnerIndex === 1 ? loserRank : winnerRank;
 }
 
 /**
@@ -2049,17 +2076,20 @@ function renderBracketSection(options) {
   }
 
   // Render inline P3 matches
+  var p3Name = options.decidesSecondPlace
+    ? _t('secondPlaceMatch', 'Match for places 2 and 3')
+    : _t('thirdPlaceMatch', '3rd Place Match');
   for (i = 0; i < inlineP3Matches.length; i++) {
     match = inlineP3Matches[i];
     if (!inlineSources) {
       appendExternalSources(canvas, svg, match, dims, 'P3', options.matchMap, options.settings);
     }
-    var p3El = createMatchEl(match, dims, _ltCardOptions(options.settings, _t('thirdPlace', '3rd Place'), options.hoverData), options.matchUrls);
+    var p3El = createMatchEl(match, dims, _ltCardOptions(options.settings, options.decidesSecondPlace ? p3Name : _t('thirdPlace', '3rd Place'), options.hoverData), options.matchUrls);
     p3El.className += ' lt-p3-inline';
     if (options.settings.thirdPlaceTitle) {
       var p3Title = document.createElement('div');
       p3Title.className = 'lt-p3-title';
-      p3Title.textContent = _t('thirdPlaceMatch', '3rd Place Match');
+      p3Title.textContent = p3Name;
       p3Title.style.left = match.geom.boxLeft + 'px';
       p3Title.style.top = (match.geom.boxTop - 28) + 'px';
       p3Title.style.width = dims.matchWidth + 'px';
@@ -2802,6 +2832,7 @@ function createBracketInstance(config) {
         matchUrls: urls,
         hoverData: hoverData,
         bracketView: isDE ? 'winners' : null,
+        decidesSecondPlace: _ltDecidesSecondPlace(p),
         thirdPlaceMatches: (!isDE && settings.showThirdPlaceMatch) ? p.thirdPlaceMatches : [],
         isDE: isDE
       }));

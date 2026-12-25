@@ -147,6 +147,7 @@ class DashboardMatchLocation:
     round: int | None = None
     group_order: int | None = None
     match_order: int | None = None
+    decides_second_place: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

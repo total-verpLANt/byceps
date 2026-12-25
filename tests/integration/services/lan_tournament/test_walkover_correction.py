@@ -95,10 +95,11 @@ def _completed_three_player_bracket(ticketed, admin):
         len(tournament_match_service.get_contestants_for_match(m.id)): m
         for m in semis
     }
+    (last,) = (m for m in matches if m.bracket == Bracket.THIRD_PLACE)
     walkover, played_semi = by_size[1], by_size[2]
     assert walkover.confirmed_by is not None
 
-    for match in (played_semi, final):
+    for match in (played_semi, final, last):
         cs = tournament_match_service.get_contestants_for_match(match.id)
         confirmed = tournament_match_service.admin_set_and_confirm_match(
             match.id,

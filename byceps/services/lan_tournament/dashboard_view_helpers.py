@@ -1655,7 +1655,11 @@ def build_match_location_label(
     elif bracket is Bracket.GRAND_FINAL:
         parts.append(gettext('Grand final'))
     elif bracket is Bracket.THIRD_PLACE:
-        parts.append(gettext('Third place'))
+        parts.append(
+            gettext('Match for places 2 and 3')
+            if location.decides_second_place
+            else gettext('Third place')
+        )
     elif location.group_order is not None and not is_lobby:
         parts.append(
             gettext(

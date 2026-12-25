@@ -11,6 +11,7 @@ from flask_babel import Babel
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 import pytest
 
+from byceps.services.lan_tournament import tournament_match_service
 from byceps.services.lan_tournament.blueprints.site import views
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.elimination_mode import EliminationMode
@@ -50,6 +51,7 @@ def render(site, request, tmp_path):
         url_for=url_for, url_for_site_file=lambda filename: '/site/' + filename,
         g=g, request=flask_request, now=NOW,
         get_flashed_messages=get_flashed_messages, get_nav_menu_items=lambda _: [],
+        lan_tournament_decides_second_place=lambda _: False,
     )
     env.filters.update(
         dateformat=lambda value, *a: value.date().isoformat(),
@@ -365,7 +367,10 @@ def _labels(html):
     return [' '.join(label.split()) for label in re.findall(r"<li data-lt-readiness-match='[^']+'>\s*<a href='[^']+'>(.*?)</a>", _index(html), re.S)]
 
 
-def test_site_index_labels_use_one_based_rounds(site, render):
+def test_site_index_labels_use_one_based_rounds(site, render, monkeypatch):
+    monkeypatch.setattr(
+        tournament_match_service, 'decides_second_place', lambda match: False
+    )
     site.tournament = replace(site.tournament, elimination_mode=EliminationMode.DOUBLE_ELIMINATION)
     fields = (
         {'bracket': None, 'round': 0},

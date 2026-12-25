@@ -661,6 +661,7 @@ DESIGN_COPY = [
     ('Losers pool', 'Verlierer-Pool'),
     ('Grand final', 'Großes Finale'),
     ('Third place', 'Spiel um Platz 3'),
+    ('Match for places 2 and 3', 'Spiel um Platz 2 und 3'),
     ('Group %(letter)s', 'Gruppe %(letter)s'),
     ('Round %(num)s', 'Runde %(num)s'),
     ('Game %(num)d', 'Spiel %(num)d'),

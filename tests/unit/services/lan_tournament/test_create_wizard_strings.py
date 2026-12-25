@@ -293,7 +293,7 @@ def test_short_round_labels_are_served(ctx):
     table = table[: table.index('};')]
     short = set(re.findall(r": '([^']+)'", table))
 
-    assert len(short) == 9
+    assert len(short) == 10
     assert short <= served
 
 
