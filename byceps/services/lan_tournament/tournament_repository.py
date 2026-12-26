@@ -98,6 +98,7 @@ from .models.tournament_participant import (
 )
 from .models.tournament_status import TournamentStatus
 from .models.tournament_team import TournamentTeam, TournamentTeamID
+from .text_validation import name_key
 from .tournament_operational_domain_service import transition_clock
 
 if TYPE_CHECKING:
@@ -886,39 +887,35 @@ def get_teams_for_tournament(
 def find_active_team_by_name(
     tournament_id: TournamentID,
     name: str,
+    *,
+    exclude_team_id: TournamentTeamID | None = None,
 ) -> TournamentTeam | None:
-    """Return the active team with that name in the tournament,
-    or `None`.
-    """
-    db_team = db.session.execute(
-        select(DbTournamentTeam).where(
-            DbTournamentTeam.tournament_id == tournament_id,
-            db.func.lower(DbTournamentTeam.name) == name.lower(),
-            DbTournamentTeam.removed_at.is_(None),
-        )
-    ).scalar_one_or_none()
-    if db_team is None:
-        return None
-    return _db_team_to_team(db_team)
+    """Return an active team whose name looks like that one, or `None`."""
+    key = name_key(name)
+    teams = get_teams_for_tournament(tournament_id, include_waiting=True)
+    for team in teams:
+        if team.id != exclude_team_id and name_key(team.name) == key:
+            return team
+    return None
 
 
 def find_active_team_by_tag(
     tournament_id: TournamentID,
     tag: str,
+    *,
+    exclude_team_id: TournamentTeamID | None = None,
 ) -> TournamentTeam | None:
-    """Return the active team with that tag in the tournament,
-    or `None`.
-    """
-    db_team = db.session.execute(
-        select(DbTournamentTeam).where(
-            DbTournamentTeam.tournament_id == tournament_id,
-            db.func.upper(DbTournamentTeam.tag) == tag.upper(),
-            DbTournamentTeam.removed_at.is_(None),
-        )
-    ).scalar_one_or_none()
-    if db_team is None:
-        return None
-    return _db_team_to_team(db_team)
+    """Return an active team whose tag looks like that one, or `None`."""
+    key = name_key(tag)
+    teams = get_teams_for_tournament(tournament_id, include_waiting=True)
+    for team in teams:
+        if (
+            team.id != exclude_team_id
+            and team.tag
+            and name_key(team.tag) == key
+        ):
+            return team
+    return None
 
 
 def get_teams_by_ids(

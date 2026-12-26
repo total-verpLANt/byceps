@@ -41,7 +41,7 @@ from .models.tournament_participant import (
 )
 from .models.tournament_status import TournamentStatus
 from .models.tournament_team import TournamentTeam, TournamentTeamID
-from .text_validation import SINGLE_LINE_TEAM_NAME_ERROR
+from .text_validation import name_key, SINGLE_LINE_TEAM_NAME_ERROR
 from .tournament_participant_service import (
     _changed,
     _close_team_search_flush,
@@ -891,17 +891,25 @@ def update_team(
     # Normalize tag to uppercase
     tag = tag.upper() if tag else None
 
-    team = tournament_repository.get_team(team_id)
+    team = tournament_repository.find_team(team_id)
+    if team is None:
+        return Err('Team not found.')
 
     # Serialize concurrent team updates within the same tournament
     tournament_repository.lock_tournament_for_update(team.tournament_id)
 
+    # It may have changed or gone while this call waited for the lock.
+    try:
+        team = tournament_repository.get_team_for_update(team_id)
+    except ValueError:
+        return Err('Team not found.')
+
     # Business logic: Only team captain can update (unless admin bypass).
     # The captaincy may have moved while this call waited for the lock.
-    if current_user_id is not None:
-        team = tournament_repository.get_team_for_update(team_id)
-        if not _is_acting_captain(team, current_user_id):
-            return Err('Only the team captain can update this team.')
+    if current_user_id is not None and not _is_acting_captain(
+        team, current_user_id
+    ):
+        return Err('Only the team captain can update this team.')
 
     # An old name or tag that stays as it is does not block other fields.
     if _breaks_single_line(
@@ -911,21 +919,21 @@ def update_team(
         return Err(SINGLE_LINE_TEAM_NAME_ERROR)
 
     # Check for duplicate team name (skip if unchanged)
-    if name.lower() != team.name.lower():
+    if name_key(name) != name_key(team.name):
         existing = tournament_repository.find_active_team_by_name(
-            team.tournament_id, name
+            team.tournament_id, name, exclude_team_id=team.id
         )
-        if existing is not None and existing.id != team.id:
+        if existing is not None:
             return Err(
                 'A team with this name already exists in this tournament.'
             )
 
     # Check for duplicate team tag (skip if unchanged or empty)
-    if tag and tag != (team.tag.upper() if team.tag else ''):
+    if tag and name_key(tag) != name_key(team.tag or ''):
         existing = tournament_repository.find_active_team_by_tag(
-            team.tournament_id, tag
+            team.tournament_id, tag, exclude_team_id=team.id
         )
-        if existing is not None and existing.id != team.id:
+        if existing is not None:
             return Err(
                 'A team with this tag already exists in this tournament.'
             )

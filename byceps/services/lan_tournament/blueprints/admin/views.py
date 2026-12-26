@@ -5930,6 +5930,10 @@ def update_team(team_id):
     )
     if result.is_err():
         flash_error(gettext(result.unwrap_err()))
+        if tournament_team_service.find_team(team.id) is None:
+            return redirect_to(
+                '.teams_for_tournament', tournament_id=tournament.id
+            )
         return update_team_form(team.id, form)
 
     updated_team = result.unwrap()

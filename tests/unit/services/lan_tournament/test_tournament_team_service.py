@@ -153,6 +153,8 @@ def test_update_team_normalizes_tag(
     """Tag is uppercased; empty string and None both become None."""
     team = _create_team(tag='OLD')
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
     mock_repo.find_active_team_by_tag.return_value = None
@@ -183,6 +185,8 @@ def test_update_team_calls_lock_not_get(mock_repo):
     is not needed."""
     team = _create_team()
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
     mock_repo.find_active_team_by_tag.return_value = None
@@ -216,6 +220,8 @@ def test_update_team_unchanged_uppercase_tag_skips_duplicate_check(
     tag check is skipped."""
     team = _create_team(tag='ABC')
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
 
@@ -240,6 +246,8 @@ def test_update_team_changed_tag_triggers_duplicate_check(
     """When the tag changes, the duplicate tag check runs."""
     team = _create_team(tag='OLD')
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
     mock_repo.find_active_team_by_tag.return_value = None
@@ -262,6 +270,8 @@ def test_update_team_none_tag_skips_duplicate_check(mock_repo):
     """When tag is None, the duplicate tag check is skipped."""
     team = _create_team(tag='OLD')
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
 
@@ -469,6 +479,8 @@ def test_update_team_duplicate_name_returns_err(mock_repo):
     other_team = _create_team(name='Taken Name')
 
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = other_team
 
@@ -492,6 +504,8 @@ def test_update_team_duplicate_tag_returns_err(mock_repo):
     other_team = _create_team(tag='TAKEN')
 
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
     mock_repo.find_active_team_by_tag.return_value = other_team
@@ -516,6 +530,8 @@ def test_update_team_integrity_error_returns_err(mock_repo, mock_db):
     team = _create_team()
 
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
     mock_repo.find_active_team_by_tag.return_value = None
@@ -546,6 +562,8 @@ def test_update_team_integrity_error_name_returns_err(mock_repo, mock_db):
     team = _create_team()
 
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
     mock_repo.find_active_team_by_tag.return_value = None
@@ -578,6 +596,8 @@ def test_update_team_integrity_error_unknown_constraint_reraises(
     team = _create_team()
 
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_name.return_value = None
     mock_repo.find_active_team_by_tag.return_value = None
@@ -604,6 +624,8 @@ def test_update_team_unchanged_name_skips_name_duplicate_check(
     skipped."""
     team = _create_team(name='Same Name')
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.lock_tournament_for_update.return_value = None
     mock_repo.find_active_team_by_tag.return_value = None
 
@@ -729,6 +751,7 @@ def test_update_team_rereads_the_captain_under_the_lock(mock_repo):
     stale = _create_team(captain_user_id=old_captain)
     fresh = _create_team(id=stale.id, captain_user_id=UserID(generate_uuid()))
     mock_repo.get_team.return_value = stale
+    mock_repo.find_team.return_value = stale
     mock_repo.get_team_for_update.return_value = fresh
     mock_repo.get_participants_for_team.return_value = [
         _create_participant(user_id=old_captain, team_id=stale.id),
@@ -747,6 +770,7 @@ def test_update_team_rereads_the_captain_under_the_lock(mock_repo):
 def test_update_team_refuses_a_captain_without_a_roster_row(mock_repo):
     team = _create_team()
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
     mock_repo.get_team_for_update.return_value = team
     mock_repo.get_participants_for_team.return_value = [_create_participant()]
 
@@ -760,6 +784,7 @@ def test_update_team_refuses_a_captain_without_a_roster_row(mock_repo):
 def test_update_team_accepts_a_sitting_captain(mock_repo):
     team = _create_team()
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
     mock_repo.get_team_for_update.return_value = team
     mock_repo.get_participants_for_team.return_value = [
         _create_participant(user_id=team.captain_user_id, team_id=team.id)
@@ -776,12 +801,14 @@ def test_update_team_accepts_a_sitting_captain(mock_repo):
 def test_update_team_admin_bypass_skips_the_captain_check(mock_repo):
     team = _create_team()
     mock_repo.get_team.return_value = team
+    mock_repo.find_team.return_value = team
+    mock_repo.get_team_for_update.return_value = team
     mock_repo.find_active_team_by_name.return_value = None
 
     result = _update(team)
 
     assert result.is_ok()
-    mock_repo.get_team_for_update.assert_not_called()
+    mock_repo.get_participants_for_team.assert_not_called()
 
 
 # -------------------------------------------------------------------- #
