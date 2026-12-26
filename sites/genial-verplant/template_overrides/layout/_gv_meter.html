@@ -1,7 +1,7 @@
 {#- Seat meter: 240 lights show the share of the taken ones. Rendered in its final
     state, so it needs no script. `rest` words the free places: none, one, many.
     gv-home.js repeats the default words. -#}
-{%- macro meter(taken, total, label, separator='/', rest=('Alle verkauft', '%d noch nicht verkauft', '%d noch nicht verkauft')) -%}
+{%- macro meter(taken, total, label, separator='/', rest=('Alle verkauft', '%d noch verfügbar', '%d noch verfügbar'), show_percent=False) -%}
 {%- set cells = 240 -%}
 {%- set share = taken / total if total > 0 else 0 -%}
 {%- set lit = (share * cells)|round|int -%}
@@ -20,7 +20,9 @@
   </div>
   <p class="gv-key">
     <span class="gv-remaining">{% if free == 0 %}{{ rest[0] }}{% else %}{{ rest[1 if free == 1 else 2]|format(free) }}{% endif %}</span>
+    {%- if show_percent %}
     <span class="gv-percent">{{ percent }} %</span>
+    {%- endif %}
   </p>
 </div>
 {%- endmacro -%}

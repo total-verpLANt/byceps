@@ -353,11 +353,15 @@
     const lit = lights.filter((led) => led.classList.contains('gv-on')).length;
     if (motion.reduced || !taken || !window.IntersectionObserver) continue;
 
-    const texts = ['.gv-filled', '.gv-remaining', '.gv-percent'].map((selector) => {
-      const element = box.querySelector(selector);
-      return { element, final: element.textContent };
-    });
-    const [filled, remaining, percent] = texts.map((text) => text.element);
+    // Only the seating plan shows a percentage.
+    const [filled, remaining, percent] = [
+      '.gv-filled',
+      '.gv-remaining',
+      '.gv-percent',
+    ].map((selector) => box.querySelector(selector));
+    const texts = [filled, remaining, percent]
+      .filter(Boolean)
+      .map((element) => ({ element, final: element.textContent }));
     let frame = 0;
 
     const light = (count, value) => {
@@ -367,9 +371,11 @@
       });
       const free = Math.max(total - value, 0);
       filled.textContent = String(value);
-      remaining.textContent = free === 0 ? 'Alle verkauft' : `${free} noch nicht verkauft`;
-      percent.textContent =
-        `${((value * 100) / total).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+      remaining.textContent = free === 0 ? 'Alle verkauft' : `${free} noch verfügbar`;
+      if (percent) {
+        percent.textContent =
+          `${((value * 100) / total).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+      }
     };
 
     const finish = () => {

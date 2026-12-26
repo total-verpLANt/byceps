@@ -32,7 +32,7 @@
     <div class="gv-hall-grid">
 
       <div class="gv-hall-info">
-{{ meter(seat_utilization.occupied, seat_utilization.total, 'Plätze belegt', rest=('Kein Platz frei', '%d Platz frei', '%d Plätze frei')) }}
+{{ meter(seat_utilization.occupied, seat_utilization.total, 'Plätze belegt', rest=('Kein Platz frei', '%d Platz frei', '%d Plätze frei'), show_percent=True) }}
 
         {%- if g.user.authenticated and seat_management_enabled %}
         <p class="gv-hall-manage">

@@ -187,10 +187,10 @@ def test_homepage_hero_text_and_marquee(anonymous, party_on_sale):
     ('taken', 'total', 'lit', 'free'),
     # fmt: off
     [
-        (0, 240, 0, '240 noch nicht verkauft'),
-        (168, 240, 168, '72 noch nicht verkauft'),
-        (1, 1000, 1, '999 noch nicht verkauft'),
-        (999, 1000, 239, '1 noch nicht verkauft'),
+        (0, 240, 0, '240 noch verfügbar'),
+        (168, 240, 168, '72 noch verfügbar'),
+        (1, 1000, 1, '999 noch verfügbar'),
+        (999, 1000, 239, '1 noch verfügbar'),
         (90, 80, 240, 'Alle verkauft'),
     ],
     # fmt: on
@@ -209,6 +209,8 @@ def test_meter_lights(gv_app, taken, total, lit, free):
     assert '<span class="gv-of">von</span>' in html
     assert f'aria-valuetext="{taken} von {total} Tickets verkauft"' in html
     assert 'frei' not in html
+    assert 'gv-percent' not in html
+    assert '%' not in html
 
 
 @pytest.mark.parametrize(

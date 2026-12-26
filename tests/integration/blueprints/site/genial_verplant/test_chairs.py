@@ -4,6 +4,7 @@ tests.integration.blueprints.site.genial_verplant.test_chairs
 """
 
 from datetime import datetime
+import re
 
 from flask_babel import force_locale, gettext
 import pytest
@@ -102,7 +103,8 @@ def test_seating_plan_meter_counts_places(hall, anonymous):
     html = _get_html(anonymous, '/seating/areas/gv-chair-hall')
 
     assert '<span class="gv-remaining">1 Platz frei</span>' in html
-    assert 'noch nicht verkauft' not in html
+    assert 'noch verfügbar' not in html
+    assert re.search(r'<span class="gv-percent">[\d,]+ %</span>', html)
 
 
 @pytest.mark.parametrize('url', ['/dashboard', '/seating/areas/gv-chair-hall'])
