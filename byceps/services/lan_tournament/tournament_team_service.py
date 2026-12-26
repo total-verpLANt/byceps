@@ -18,6 +18,7 @@ from . import (
     tournament_domain_service,
     tournament_log_service,
     tournament_repository,
+    tournament_request_domain_service,
     tournament_waitlist_repository,
 )
 from .db_error_helpers import extract_constraint_name
@@ -40,6 +41,7 @@ from .models.tournament_participant import (
 )
 from .models.tournament_status import TournamentStatus
 from .models.tournament_team import TournamentTeam, TournamentTeamID
+from .text_validation import SINGLE_LINE_TEAM_NAME_ERROR
 from .tournament_participant_service import (
     _changed,
     _close_team_search_flush,
@@ -222,6 +224,16 @@ def _validate_image_url(image_url: str | None) -> Result[None, str]:
     return Ok(None)
 
 
+def _breaks_single_line(*values: str | None) -> bool:
+    return any(
+        value is not None
+        and tournament_request_domain_service.contains_unsafe_formatting_char(
+            value
+        )
+        for value in values
+    )
+
+
 def _check_team_place(tournament: Tournament) -> Result[bool, str]:
     """Check a player's new team against the places and the queue.
 
@@ -355,6 +367,9 @@ def _validate_new_team(
 
     # Normalize tag to uppercase
     tag = tag.upper() if tag else None
+
+    if _breaks_single_line(name, tag):
+        return Err(SINGLE_LINE_TEAM_NAME_ERROR)
 
     # Check for duplicate team name
     existing = tournament_repository.find_active_team_by_name(
@@ -887,6 +902,13 @@ def update_team(
         team = tournament_repository.get_team_for_update(team_id)
         if not _is_acting_captain(team, current_user_id):
             return Err('Only the team captain can update this team.')
+
+    # An old name or tag that stays as it is does not block other fields.
+    if _breaks_single_line(
+        name if name != team.name else None,
+        tag if tag != (team.tag.upper() if team.tag else None) else None,
+    ):
+        return Err(SINGLE_LINE_TEAM_NAME_ERROR)
 
     # Check for duplicate team name (skip if unchanged)
     if name.lower() != team.name.lower():

@@ -17928,14 +17928,14 @@ msgstr "Ersatzspieler-Angebot"
 msgid "Awaiting your answer"
 msgstr "Wartet auf deine Antwort"
 
-msgid "The orga team offers you the place of %(player)s in the team "%(team)s"."
-msgstr "Die Turnier-Orga bietet dir den Platz von %(player)s im Team "%(team)s" an."
+msgid "The orga team offers you the place of %(player)s in the team \"%(team)s\"."
+msgstr "Die Turnier-Orga bietet dir den Platz von %(player)s im Team \"%(team)s\" an."
 
 msgid "If you accept, you join the team right away."
 msgstr "Wenn du annimmst, trittst du dem Team sofort bei."
 
-msgid "The team "%(team)s" asks you to take the place of %(player)s."
-msgstr "Das Team "%(team)s" bittet dich, den Platz von %(player)s zu übernehmen."
+msgid "The team \"%(team)s\" asks you to take the place of %(player)s."
+msgstr "Das Team \"%(team)s\" bittet dich, den Platz von %(player)s zu übernehmen."
 
 msgid "If you accept, an orga reviews the request before you join the team."
 msgstr "Wenn du annimmst, prüft die Turnier-Orga die Anfrage, bevor du dem Team beitrittst."
@@ -19931,6 +19931,9 @@ msgstr "Du kannst dich nur vor dem Turnierstart abmelden. Wende dich an einen Ad
 
 msgid "This team has submitted scores and cannot be deleted."
 msgstr "Dieses Team hat Ergebnisse eingereicht und kann nicht gelöscht werden."
+
+msgid "Name and tag must not contain line breaks or control characters."
+msgstr "Name und Kürzel dürfen keine Zeilenumbrüche oder Steuerzeichen enthalten."
 
 msgid "The waitlist cannot be switched off while it has entries."
 msgstr "Die Warteliste kann nicht abgeschaltet werden, solange sie Einträge hat."

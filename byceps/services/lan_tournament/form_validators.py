@@ -8,7 +8,13 @@ import math
 from flask_babel import lazy_gettext
 from wtforms.validators import NumberRange, ValidationError
 
-from byceps.services.lan_tournament import tournament_config_domain_service
+from byceps.services.lan_tournament import (
+    tournament_config_domain_service,
+    tournament_request_domain_service,
+)
+from byceps.services.lan_tournament.text_validation import (
+    SINGLE_LINE_TEAM_NAME_ERROR,
+)
 
 
 def storable_text(form, field):
@@ -21,6 +27,17 @@ def storable_text(form, field):
                 tournament_config_domain_service.UNSTORABLE_CHARACTER_ERROR
             )
         )
+
+
+def single_line_team_text(form, field):
+    """Refuse line breaks and control characters in a team name or tag."""
+    # The views strip the value, so surrounding breaks are harmless.
+    if field.data and (
+        tournament_request_domain_service.contains_unsafe_formatting_char(
+            field.data.strip()
+        )
+    ):
+        raise ValidationError(lazy_gettext(SINGLE_LINE_TEAM_NAME_ERROR))
 
 
 def _is_nan(data: float) -> bool:

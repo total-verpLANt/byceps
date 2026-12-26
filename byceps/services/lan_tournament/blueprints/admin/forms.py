@@ -33,6 +33,7 @@ from byceps.services.lan_tournament import (
 )
 from byceps.services.lan_tournament.form_validators import (
     SafeNumberRange,
+    single_line_team_text,
     storable_text,
 )
 from byceps.services.lan_tournament.models.contestant_type import (
@@ -696,10 +697,22 @@ class TeamCreateForm(LocalizedForm):
         ],
     )
     name = StringField(
-        lazy_gettext('Name'), [InputRequired(), Length(max=80), storable_text]
+        lazy_gettext('Name'),
+        [
+            InputRequired(),
+            Length(max=80),
+            storable_text,
+            single_line_team_text,
+        ],
     )
     tag = StringField(
-        lazy_gettext('Tag'), [Optional(), Length(max=20), storable_text]
+        lazy_gettext('Tag'),
+        [
+            Optional(),
+            Length(max=20),
+            storable_text,
+            single_line_team_text,
+        ],
     )
     description = TextAreaField(
         lazy_gettext('Description'),

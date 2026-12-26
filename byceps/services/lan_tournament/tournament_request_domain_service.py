@@ -141,7 +141,7 @@ _BIDI_CONTROL_CHARS = frozenset(
 )
 
 
-def _contains_unsafe_formatting_char(value: str) -> bool:
+def contains_unsafe_formatting_char(value: str) -> bool:
     """Return whether `value` holds a char unsafe for a header line.
 
     Catches C0/C1 controls (`Cc`: CR/LF, tab, NUL, U+0085) and the
@@ -170,7 +170,7 @@ _ALLOWED_MULTILINE_CONTROL_CHARS = frozenset('\n\r\t')
 def contains_disallowed_control_char(value: str) -> bool:
     """Return whether `value` holds a char unsafe to persist.
 
-    Unlike `_contains_unsafe_formatting_char` (used for single-line
+    Unlike `contains_unsafe_formatting_char` (used for single-line
     fields such as name/game, which rejects every `Cc`/`Zl`/`Zp`
     char), multi-line free-text fields -- description, special_rules,
     notes, and a rejection reason -- legitimately contain '\\n', '\\r'
@@ -202,7 +202,7 @@ def _looks_blank(value: str) -> bool:
     (`Cf`: ZWSP U+200B, BOM U+FEFF, word joiner U+2060, ...), plain
     control characters, marks, or separators passes `.strip()`
     unchanged (none of those are ASCII/Unicode whitespace) and
-    `_contains_unsafe_formatting_char` (which only rejects `Cc`/`Zl`/
+    `contains_unsafe_formatting_char` (which only rejects `Cc`/`Zl`/
     `Zp`/bidi chars, not every invisible `Cf`), so it would otherwise
     be stored as a blank-looking name. `value` counts as non-blank
     here if it has at least one char in the Letter/Number/
@@ -320,7 +320,7 @@ def validate_request_fields(
     if not name.strip() or _looks_blank(name):
         return Err('Request name must not be empty.')
 
-    if _contains_unsafe_formatting_char(name):
+    if contains_unsafe_formatting_char(name):
         return Err(
             'Request name must not contain line breaks or control '
             'characters.'
@@ -332,7 +332,7 @@ def validate_request_fields(
     if not game.strip() or _looks_blank(game):
         return Err('Game must not be empty.')
 
-    if _contains_unsafe_formatting_char(game):
+    if contains_unsafe_formatting_char(game):
         return Err(
             'Game must not contain line breaks or control characters.'
         )
@@ -385,7 +385,7 @@ def validate_request_fields(
     if notes is not None and len(notes) > MAX_TEXT_LENGTH:
         return Err('Notes must not exceed 2000 characters.')
 
-    if desired_template is not None and _contains_unsafe_formatting_char(
+    if desired_template is not None and contains_unsafe_formatting_char(
         desired_template
     ):
         return Err('Desired template must not contain control characters.')
