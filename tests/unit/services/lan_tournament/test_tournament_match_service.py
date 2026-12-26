@@ -1771,6 +1771,7 @@ def test_confirm_match_advances_winner_to_next_match(mock_repo):
     ]
 
     mock_repo.get_match_for_update.return_value = match
+    mock_repo.find_match.return_value = None
     mock_repo.get_contestants_for_match.return_value = contestants
 
     result = tournament_match_service.confirm_match(MATCH_ID, USER_ID)
@@ -2167,6 +2168,7 @@ def test_confirm_match_advances_loser_in_de(mock_repo):
     ]
 
     mock_repo.get_match_for_update.return_value = match
+    mock_repo.find_match.return_value = None
     mock_repo.get_contestants_for_match.return_value = contestants
 
     result = tournament_match_service.confirm_match(MATCH_ID, USER_ID)
@@ -2218,6 +2220,7 @@ def test_confirm_match_no_loser_advance_without_loser_next_match(
     ]
 
     mock_repo.get_match_for_update.return_value = match
+    mock_repo.find_match.return_value = None
     mock_repo.get_contestants_for_match.return_value = contestants
 
     result = tournament_match_service.confirm_match(MATCH_ID, USER_ID)
@@ -2265,7 +2268,15 @@ def test_confirm_match_de_auto_advances_lb_defwin(mock_repo):
     )
 
     mock_repo.get_match_for_update.return_value = match
-    mock_repo.find_match.return_value = lb_match
+    # Read again after the auto-advance, the LB match is confirmed.
+    mock_repo.find_match.side_effect = lambda match_id: {
+        loser_next_match_id: replace(
+            lb_match,
+            confirmed_by=USER_ID
+            if mock_repo.confirm_match.call_count == 2
+            else None,
+        )
+    }.get(match_id)
 
     # After the loser is created in the LB match, it has
     # exactly 1 contestant (the newly routed loser).
@@ -2276,9 +2287,11 @@ def test_confirm_match_de_auto_advances_lb_defwin(mock_repo):
     # get_contestants_for_match calls:
     # 1) main match contestants (confirm_match validation)
     # 2) lb match contestants (DEFWIN auto-advance check)
-    # 3-5) ready-check sweep over destination matches
+    # 3) walkover check of the confirmed LB match
+    # 4-6) ready-check sweep over destination matches
     mock_repo.get_contestants_for_match.side_effect = [
         contestants,
+        [lb_sole_contestant],
         [lb_sole_contestant],
         [],  # ready-check: next_match_id
         [],  # ready-check: loser_next_match_id
@@ -2426,9 +2439,11 @@ def test_unconfirm_match_cascades_through_loser_bracket(
     # get_contestants_for_match calls:
     # 1) main match contestants
     # 2) LB match contestants (recursive unconfirm)
+    # 3) walkover check behind the unconfirmed next match
     mock_repo.get_contestants_for_match.side_effect = [
         contestants,
         lb_contestants,
+        [],
     ]
 
     # Terminal match reversion (LB match has next_match_id=None)
@@ -2840,6 +2855,7 @@ def test_confirm_non_terminal_match_does_not_complete(mock_repo):
     ]
 
     mock_repo.get_match_for_update.return_value = match
+    mock_repo.find_match.return_value = None
     mock_repo.get_tournament.return_value = tournament
     mock_repo.get_contestants_for_match.return_value = contestants
 

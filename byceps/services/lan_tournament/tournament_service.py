@@ -1568,6 +1568,24 @@ def change_status(
                 tournament.party_id, {p.user_id for p in participants}
             )
 
+        # A bracket ended by hand keeps the champion of its final.
+        if new_status == TournamentStatus.COMPLETED:
+            champion = tournament_match_service.find_final_winner(tournament)
+            if champion is not None:
+                stored = tournament_repository.set_tournament_winner(
+                    tournament_id,
+                    winner_team_id=champion.team_id,
+                    winner_participant_id=champion.participant_id,
+                )
+                if stored.is_err():
+                    tournament_repository.rollback_session()
+                    return Err(stored.unwrap_err())
+                updated = dataclasses.replace(
+                    updated,
+                    winner_team_id=champion.team_id,
+                    winner_participant_id=champion.participant_id,
+                )
+
         persisted = _persist_status_change_flush(
             tournament, updated, event, initiator_id
         )
@@ -1974,9 +1992,13 @@ def _resolve_bracket_podium(
                     bronze_name = _resolve_contestant_name(
                         tournament, loser_id
                     )
-                elif runner_up_name is None:
-                    runner_up_name = _resolve_sole_contestant_name(
-                        tournament, p3_match
+                elif (
+                    runner_up_name is None or p3_match.confirmed_by is not None
+                ):
+                    # A walkover winner outranks the loser of the final.
+                    runner_up_name = (
+                        _resolve_sole_contestant_name(tournament, p3_match)
+                        or runner_up_name
                     )
 
     return runner_up_name, bronze_name

@@ -2045,9 +2045,16 @@ def _lock_defwin_entry_matches(
     """Lock the tournament row, then the pass's match rows in id order."""
     tournament_repository.lock_tournament_for_update(tournament_id)
 
+    matches_by_id = {
+        m.id: m
+        for m in tournament_repository.get_matches_for_tournament_ordered_fresh(
+            tournament_id
+        )
+    }
+
     match_ids: set[TournamentMatchID] = set()
     for _contestant, match in entries:
-        match_ids.add(match.id)
+        match_ids.update(_collect_reachable_match_ids(match, matches_by_id))
         if match.next_match_id is not None:
             match_ids.add(match.next_match_id)
 
@@ -2282,7 +2289,173 @@ def _process_defwin_entries(
                         if plain_event is not None:
                             completed_events.append(plain_event)
 
-    return DefwinResult(advanced_events, confirmed_events, completed_events)
+    outcome = DefwinResult(advanced_events, confirmed_events, completed_events)
+    if initiator_id is not None:
+        for _contestant, match in entries:
+            for target_id in (match.next_match_id, match.loser_next_match_id):
+                settled = _settle_walkovers_flush(
+                    target_id,
+                    initiator_id,
+                    outcome,
+                    **_changed(changed_at),
+                )
+                if settled.is_err():
+                    logger.warning(
+                        'Auto-complete failed for tournament %s '
+                        'after walkover behind match %s: %s',
+                        tournament_id,
+                        match.id,
+                        settled.unwrap_err(),
+                    )
+
+    return outcome
+
+
+def _can_still_deliver(match: TournamentMatch, needed: int) -> bool:
+    """Return `True` if the feeders can still send `needed` contestants."""
+    for feeder in tournament_repository.find_feeder_matches(match.id):
+        if (
+            feeder.confirmed_by is not None
+            or feeder.group_order is not None
+            or feeder.phase != match.phase
+        ):
+            continue
+
+        present = len(
+            tournament_repository.get_contestants_for_match(feeder.id)
+        )
+        # A match has a loser to send only if two contestants meet.
+        for target_id, required in (
+            (feeder.next_match_id, 1),
+            (feeder.loser_next_match_id, 2),
+        ):
+            if target_id == match.id and (
+                present >= required
+                or _can_still_deliver(feeder, required - present)
+            ):
+                needed -= 1
+
+        if needed <= 0:
+            return True
+
+    return False
+
+
+def _settle_walkovers_flush(
+    match_id: TournamentMatchID | None,
+    initiator_id: UserID,
+    outcome: DefwinResult,
+    *,
+    changed_at: datetime | None = None,
+    _visited: set[TournamentMatchID] | None = None,
+) -> Result[None, str]:
+    """Confirm the match as a walkover if no opponent can arrive any more.
+
+    Go on to the matches fed by a walkover or by a match that stays
+    empty, and add the events to `outcome`. Flush only.
+    """
+    visited = set() if _visited is None else _visited
+    if match_id is None or match_id in visited:
+        return Ok(None)
+    visited.add(match_id)
+
+    match = tournament_repository.find_match(match_id)
+    if match is None or match.group_order is not None:
+        return Ok(None)
+
+    contestants = tournament_repository.get_contestants_for_match(match_id)
+    if match.confirmed_by is not None:
+        if len(contestants) != 1:
+            return Ok(None)
+    elif len(contestants) > 1 or _can_still_deliver(match, 1):
+        return Ok(None)
+    elif contestants:
+        confirmed = _confirm_walkover_flush(
+            match,
+            contestants[0],
+            initiator_id,
+            outcome,
+            **_changed(changed_at),
+        )
+        if confirmed.is_err():
+            return confirmed
+
+    for target_id in (match.next_match_id, match.loser_next_match_id):
+        settled = _settle_walkovers_flush(
+            target_id,
+            initiator_id,
+            outcome,
+            _visited=visited,
+            **_changed(changed_at),
+        )
+        if settled.is_err():
+            return settled
+
+    return Ok(None)
+
+
+def _confirm_walkover_flush(
+    match: TournamentMatch,
+    sole: TournamentMatchToContestant,
+    initiator_id: UserID,
+    outcome: DefwinResult,
+    *,
+    changed_at: datetime | None = None,
+) -> Result[None, str]:
+    """Advance the sole contestant, confirm, and complete if decisive."""
+    now = datetime.now(UTC)
+    advanced = _advance_winner(match, sole, now, changed_at=changed_at)
+    if advanced.is_err():
+        return Err(advanced.unwrap_err())
+    outcome.advanced.extend(advanced.unwrap())
+    tournament_repository.confirm_match(
+        match.id, initiator_id, **_changed(changed_at)
+    )
+    outcome.confirmed.append(
+        MatchConfirmedEvent(
+            occurred_at=now,
+            initiator=None,
+            tournament_id=match.tournament_id,
+            match_id=match.id,
+            winner_team_id=sole.team_id,
+            winner_participant_id=sole.participant_id,
+        )
+    )
+
+    tournament = tournament_repository.get_tournament(match.tournament_id)
+    if tournament.tournament_status in (
+        TournamentStatus.COMPLETED,
+        TournamentStatus.CANCELLED,
+    ):
+        return Ok(None)
+
+    champion = _resolve_champion(match, sole)
+    completed = _try_auto_complete_tournament(
+        match, tournament, champion, **_changed(changed_at)
+    )
+    if completed.is_ok() and not completed.unwrap():
+        completed = _complete_without_second_place_match(
+            match,
+            tournament,
+            champion,
+            initiator_id,
+            **_changed(changed_at),
+        )
+    if completed.is_err():
+        return Err(completed.unwrap_err())
+
+    if completed.unwrap():
+        outcome.completed.append(
+            TournamentCompletedEvent(
+                occurred_at=now,
+                initiator=None,
+                tournament_id=match.tournament_id,
+                winner_team_id=champion.team_id,
+                winner_participant_id=champion.participant_id,
+            )
+        )
+
+    return Ok(None)
 
 
 def _determine_loser(
@@ -2957,19 +3130,33 @@ def _collect_ready_match_events(
     return events
 
 
+def _refuse_confirmed_target(
+    target_id: TournamentMatchID,
+) -> Result[None, str]:
+    """Refuse to add a contestant to a match that has a result."""
+    target = tournament_repository.find_match(target_id)
+    if target is not None and target.confirmed_by is not None:
+        return Err('Match is already confirmed.')
+    return Ok(None)
+
+
 def _advance_winner(
     match: TournamentMatch,
     winner: TournamentMatchToContestant,
     now: datetime,
     *,
     changed_at: datetime | None = None,
-) -> list[ContestantAdvancedEvent]:
+) -> Result[list[ContestantAdvancedEvent], str]:
     """Create winner entry in next match (flush only).
 
     Caller owns commit and event dispatch.
     """
     if match.next_match_id is None:
-        return []
+        return Ok([])
+
+    open_target = _refuse_confirmed_target(match.next_match_id)
+    if open_target.is_err():
+        return Err(open_target.unwrap_err())
 
     contestant_id = TournamentMatchToContestantID(
         generate_uuid7()
@@ -2984,17 +3171,19 @@ def _advance_winner(
     )
     _create_match_contestant_flush(new_contestant, changed_at=changed_at)
 
-    return [
-        ContestantAdvancedEvent(
-            occurred_at=now,
-            initiator=None,
-            tournament_id=match.tournament_id,
-            match_id=match.next_match_id,
-            from_match_id=match.id,
-            advanced_team_id=winner.team_id,
-            advanced_participant_id=winner.participant_id,
-        )
-    ]
+    return Ok(
+        [
+            ContestantAdvancedEvent(
+                occurred_at=now,
+                initiator=None,
+                tournament_id=match.tournament_id,
+                match_id=match.next_match_id,
+                from_match_id=match.id,
+                advanced_team_id=winner.team_id,
+                advanced_participant_id=winner.participant_id,
+            )
+        ]
+    )
 
 
 def _advance_loser_to_lb(
@@ -3017,6 +3206,10 @@ def _advance_loser_to_lb(
     if loser_result.is_err():
         return Err(loser_result.unwrap_err())
     loser = loser_result.unwrap()
+
+    open_target = _refuse_confirmed_target(match.loser_next_match_id)
+    if open_target.is_err():
+        return Err(open_target.unwrap_err())
 
     loser_contestant_id = TournamentMatchToContestantID(
         generate_uuid7()
@@ -3139,10 +3332,13 @@ def _is_lb_champion_winner(
     lb_contestants = tournament_repository.get_contestants_for_match(
         lb_feeder.id
     )
-    lb_winner_result = determine_match_winner(lb_contestants)
-    if lb_winner_result.is_err():
-        return False
-    lb_winner = lb_winner_result.unwrap()
+    if len(lb_contestants) == 1:
+        lb_winner = lb_contestants[0]  # walkover
+    else:
+        lb_winner_result = determine_match_winner(lb_contestants)
+        if lb_winner_result.is_err():
+            return False
+        lb_winner = lb_winner_result.unwrap()
     if lb_winner is None:
         return False
 
@@ -3312,6 +3508,30 @@ def is_final_match(
         )
 
     return match.next_match_id is None
+
+
+def find_final_winner(
+    tournament: Tournament,
+) -> TournamentMatchToContestant | None:
+    """Return the winner of the confirmed final of a 1v1 bracket, or `None`."""
+    phase = 2 if _has_playoffs(tournament) else 1
+    if game_format_for_phase(tournament, phase) != GameFormat.ONE_V_ONE:
+        return None
+
+    for match in tournament_repository.get_matches_for_tournament(
+        tournament.id
+    ):
+        if match.confirmed_by is None or not is_final_match(match, tournament):
+            continue
+
+        contestants = tournament_repository.get_contestants_for_match(match.id)
+        if len(contestants) == 1:
+            return contestants[0]  # walkover
+
+        result = determine_match_winner(contestants)
+        return result.unwrap() if result.is_ok() else None
+
+    return None
 
 
 def retraction_reverts_completion(
@@ -3879,7 +4099,10 @@ def _confirm_match_impl(
         match_id, initiator_id, **_changed(changed_at),
     )
     now = datetime.now(UTC)
-    adv_events = _advance_winner(match, winner, now, changed_at=changed_at)
+    advanced = _advance_winner(match, winner, now, changed_at=changed_at)
+    if advanced.is_err():
+        return Err(advanced.unwrap_err())
+    adv_events = advanced.unwrap()
     if match.loser_next_match_id is not None:
         lb = _advance_loser_to_lb(
             match, contestants, winner, now,
@@ -3927,6 +4150,16 @@ def _confirm_match_impl(
         if plain.is_err():
             return Err(plain.unwrap_err())
         plain_completed = plain.unwrap()
+
+    walkovers = DefwinResult([], [], [])
+    for target_id in (match.next_match_id, match.loser_next_match_id):
+        settled = _settle_walkovers_flush(
+            target_id, initiator_id, walkovers, **_changed(changed_at)
+        )
+        if settled.is_err():
+            return Err(settled.unwrap_err())
+    adv_events += walkovers.advanced
+
     tid = match.tournament_id
 
     confirmed_event = MatchConfirmedEvent(
@@ -3943,6 +4176,8 @@ def _confirm_match_impl(
             winner_team_id=champion.team_id,
             winner_participant_id=champion.participant_id,
         )
+    elif walkovers.completed:
+        completed_event = walkovers.completed[0]
     elif plain_completed is not None:
         completed_event = plain_completed
 
@@ -4019,6 +4254,43 @@ def confirm_match(
     return Ok(None)
 
 
+def _find_walkovers_behind(
+    match_id: TournamentMatchID | None,
+    find_match: Callable[[TournamentMatchID], TournamentMatch | None],
+    _seen: set[TournamentMatchID] | None = None,
+) -> list[TournamentMatch]:
+    """Return the walkovers that only hold while nobody arrives here.
+
+    Look at the match itself and go on past unconfirmed ones: an empty
+    match may get a winner and a loser again, a lone contestant may get
+    an opponent and so a loser.
+    """
+    seen = set() if _seen is None else _seen
+    if match_id is None or match_id in seen:
+        return []
+    seen.add(match_id)
+
+    match = find_match(match_id)
+    if match is None:
+        return []
+
+    count = len(tournament_repository.get_contestants_for_match(match_id))
+    if match.confirmed_by is not None:
+        return [match] if count < 2 else []
+    if count >= 2:
+        return []
+
+    targets = [match.loser_next_match_id]
+    if not count:
+        targets.append(match.next_match_id)
+
+    return [
+        found
+        for target_id in targets
+        for found in _find_walkovers_behind(target_id, find_match, seen)
+    ]
+
+
 def _unconfirm_match_impl(
     match_id: TournamentMatchID,
     initiator_id: UserID,
@@ -4051,6 +4323,7 @@ def _unconfirm_match_impl(
         _visited = set()
     if match_id in _visited:
         return Err('Circular match reference detected.')
+    cascaded = bool(_visited)
     _visited.add(match_id)
 
     # Use provided match or acquire row lock.
@@ -4078,16 +4351,21 @@ def _unconfirm_match_impl(
     winner = (
         winner_result.unwrap() if winner_result.is_ok() else None
     )
+    # A walkover reached by the cascade takes its sole contestant back.
+    # Retracted on its own it keeps them, as it cannot be confirmed again.
+    if len(contestants) == 1 and cascaded:
+        winner = contestants[0]
+    # Targets without a result, behind which walkovers can now be stale.
+    reopened: list[TournamentMatchID | None] = []
 
     if match.next_match_id is not None and winner is not None:
         # A dangling routing entry counts as absent, as in the classification.
         next_match = tournament_repository.find_match(
             match.next_match_id
         )
-        if (
-            next_match is not None
-            and next_match.confirmed_by is not None
-        ):
+        if next_match is None or next_match.confirmed_by is None:
+            reopened.append(match.next_match_id)
+        else:
             # Recursively unconfirm downstream match.
             cascade_result = _unconfirm_match_impl(
                 match.next_match_id,
@@ -4129,10 +4407,9 @@ def _unconfirm_match_impl(
         loser_next_match = tournament_repository.find_match(
             match.loser_next_match_id
         )
-        if (
-            loser_next_match is not None
-            and loser_next_match.confirmed_by is not None
-        ):
+        if loser_next_match is None or loser_next_match.confirmed_by is None:
+            reopened.append(match.loser_next_match_id)
+        else:
             # Recursively unconfirm downstream LB match.
             cascade_result = _unconfirm_match_impl(
                 match.loser_next_match_id,
@@ -4181,19 +4458,22 @@ def _unconfirm_match_impl(
                     changed_at=changed_at,
                 )
 
-    # A walkover final has no loser, but the walkover of the game for
-    # places 2 and 3 can depend on it.
-    if (
-        winner is None
-        and match.next_match_id is None
-        and match.loser_next_match_id is not None
-    ):
-        last_match = tournament_repository.find_match(
-            match.loser_next_match_id
-        )
-        if last_match is not None and last_match.confirmed_by is not None:
+    # A walkover sends no loser on, so matches behind that edge may be
+    # walkovers because of it. A final with a loser edge (three
+    # contestants) has no next match.
+    if len(contestants) < 2 and (cascaded or match.next_match_id is None):
+        reopened.append(match.loser_next_match_id)
+
+    for target_id in reopened:
+        for behind in _find_walkovers_behind(
+            target_id, tournament_repository.find_match
+        ):
+            # An earlier cascade of this loop may have reached it.
+            current = tournament_repository.find_match(behind.id)
+            if current is None or current.confirmed_by is None:
+                continue
             cascade_result = _unconfirm_match_impl(
-                match.loser_next_match_id,
+                behind.id,
                 initiator_id,
                 _visited=_visited,
                 changed_at=changed_at,
@@ -4690,10 +4970,31 @@ def classify_result_correction(
     while frontier:
         next_frontier = []
         for current in frontier:
-            for downstream_id in (
-                current.next_match_id,
-                current.loser_next_match_id,
+            targets = [current.loser_next_match_id]
+            reopened = []
+            # As in the cascade: a walkover sends no loser on.
+            if (
+                current.loser_next_match_id is not None
+                and (current is not match or current.next_match_id is None)
+                and len(
+                    tournament_repository.get_contestants_for_match(current.id)
+                )
+                < 2
             ):
+                reopened.append(targets.pop())
+            for target_id in (current.next_match_id, *targets):
+                target = matches_by_id.get(target_id)
+                if target is not None and target.confirmed_by is None:
+                    reopened.append(target_id)
+            downstream_ids = [
+                walkover.id
+                for target_id in reopened
+                for walkover in _find_walkovers_behind(
+                    target_id, matches_by_id.get
+                )
+            ]
+            downstream_ids += [current.next_match_id, *targets]
+            for downstream_id in downstream_ids:
                 if downstream_id is None or downstream_id in visited:
                     # Absent, or already seen; a cycle ends the walk.
                     continue

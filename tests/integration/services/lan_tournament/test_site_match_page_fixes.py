@@ -100,6 +100,19 @@ def world(party, make_user):
         )
     )
     db.session.flush()
+    other_id = TournamentMatchID(uuid7())
+    db.session.add(
+        DbTournamentMatch(
+            other_id,
+            running,
+            now,
+            match_order=1,
+            round=0,
+            phase=1,
+            next_match_id=final_id,
+        )
+    )
+    db.session.flush()
     keys = []
     for user in (one, two):
         participant_id = TournamentParticipantID(uuid7())
@@ -107,14 +120,15 @@ def world(party, make_user):
             DbTournamentParticipant(participant_id, user.id, running, now)
         )
         db.session.flush()
-        db.session.add(
-            DbTournamentMatchToContestant(
-                TournamentMatchToContestantID(uuid7()),
-                match_id,
-                now,
-                participant_id=participant_id,
+        for semi_id in (match_id, other_id):
+            db.session.add(
+                DbTournamentMatchToContestant(
+                    TournamentMatchToContestantID(uuid7()),
+                    semi_id,
+                    now,
+                    participant_id=participant_id,
+                )
             )
-        )
         keys.append(str(participant_id))
     db.session.commit()
 

@@ -71,6 +71,10 @@ def repository():
         patch(f'{_S}.tournament_coin_service.has_conflicts', return_value=()),
         patch(f'{_S}.signals'),
         patch(f'{_S}.create_log_entry'),
+        patch(
+            f'{_S}.tournament_match_service.find_final_winner',
+            return_value=None,
+        ),
     ):
         # workspace-pv3b.24: `change_status` now writes the status
         # through this targeted, `Result`-returning setter instead of
