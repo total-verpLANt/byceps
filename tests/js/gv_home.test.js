@@ -102,21 +102,33 @@ test('without any photo the hero tries each one once and rests', async () => {
   assert.deepEqual(hero.decoded, [2, 3, 4]);
 });
 
-// A seat meter of 4 places, 3 taken, rendered in its final state.
-function loadMeter({ percentage }) {
+const TICKET_WORDS = {
+  gvFreeNone: 'Alle verkauft',
+  gvFreeOne: '%d noch verfügbar',
+  gvFreeMany: '%d noch verfügbar'
+};
+const SEAT_WORDS = {
+  gvFreeNone: 'Kein Platz frei',
+  gvFreeOne: '%d Platz frei',
+  gvFreeMany: '%d Plätze frei'
+};
+
+// A seat meter of 4 places, rendered in its final state.
+function loadMeter({
+  percentage, taken = 3, words = TICKET_WORDS,
+  rest = '1 noch verfügbar'
+}) {
   const frames = [];
   let observe;
   const parts = {
-    '.gv-filled': Object.assign(element(), { textContent: '3' }),
-    '.gv-remaining': Object.assign(element(), {
-      textContent: '1 noch verfügbar'
-    }),
+    '.gv-filled': Object.assign(element(), { textContent: String(taken) }),
+    '.gv-remaining': Object.assign(element(), { textContent: rest }),
     '.gv-matrix': element()
   };
   if (percentage) {
     parts['.gv-percent'] = Object.assign(element(), { textContent: '75 %' });
   }
-  const lights = [true, true, true, false].map((on) => {
+  const lights = [0, 1, 2, 3].map((n) => n < taken).map((on) => {
     const classes = new Set(on ? ['gv-on'] : []);
     return {
       classList: {
@@ -127,7 +139,7 @@ function loadMeter({ percentage }) {
     };
   });
   const box = Object.assign(element(), {
-    dataset: { gvTaken: '3', gvTotal: '4' },
+    dataset: { gvTaken: String(taken), gvTotal: '4', ...words },
     querySelector: (selector) => parts[selector] || null,
     querySelectorAll: () => lights
   });
@@ -202,4 +214,45 @@ test('the seat meter counts the percentage up where there is one', () => {
   meter.frame(1550);
 
   assert.equal(meter.texts().percent, '75 %');
+});
+
+// The free places as worded at the start, at 3 of 4, at 4 of 4 and at the end.
+function countUp(options) {
+  const meter = loadMeter({ percentage: true, taken: 4, ...options });
+  const seen = [];
+  const read = () => seen.push(meter.texts().remaining);
+
+  meter.enter();
+  read();
+  meter.frame(0);
+  meter.frame(775);
+  read();
+  meter.frame(1549);
+  read();
+  meter.frame(1550);
+  read();
+  assert.equal(meter.texts().filled, '4');
+  return seen;
+}
+
+test('the seat meter counts with the words of the seating plan', () => {
+  const seen = countUp({ words: SEAT_WORDS, rest: 'Kein Platz frei' });
+
+  assert.deepEqual(seen, [
+    '4 Plätze frei', '1 Platz frei', 'Kein Platz frei', 'Kein Platz frei'
+  ]);
+});
+
+test('the seat meter counts with the words of the ticket sale', () => {
+  const seen = countUp({ words: TICKET_WORDS, rest: 'Alle verkauft' });
+
+  assert.deepEqual(seen, [
+    '4 noch verfügbar', '1 noch verfügbar', 'Alle verkauft', 'Alle verkauft'
+  ]);
+});
+
+test('a seat meter without words keeps the rendered text', () => {
+  const seen = countUp({ words: {}, rest: 'Kein Platz frei' });
+
+  assert.deepEqual(seen, Array(4).fill('Kein Platz frei'));
 });

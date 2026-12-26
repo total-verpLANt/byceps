@@ -104,6 +104,11 @@ def test_seating_plan_meter_counts_places(hall, anonymous):
 
     assert '<span class="gv-remaining">1 Platz frei</span>' in html
     assert 'noch verfügbar' not in html
+    assert (
+        'data-gv-free-none="Kein Platz frei" '
+        'data-gv-free-one="%d Platz frei" '
+        'data-gv-free-many="%d Plätze frei"'
+    ) in html
     assert re.search(r'<span class="gv-percent">[\d,]+ %</span>', html)
 
 

@@ -1,6 +1,5 @@
 {#- Seat meter: 240 lights show the share of the taken ones. Rendered in its final
-    state, so it needs no script. `rest` words the free places: none, one, many.
-    gv-home.js repeats the default words. -#}
+    state, so it needs no script. `rest` words the free places: none, one, many. -#}
 {%- macro meter(taken, total, label, separator='/', rest=('Alle verkauft', '%d noch verfügbar', '%d noch verfügbar'), show_percent=False) -%}
 {%- set cells = 240 -%}
 {%- set share = taken / total if total > 0 else 0 -%}
@@ -9,7 +8,7 @@
 {%- if taken < total and lit == cells -%}{%- set lit = cells - 1 -%}{%- endif -%}
 {%- set free = [total - taken, 0]|max -%}
 {%- set percent = ('%.1f'|format(taken * 100 / total if total > 0 else 0)).replace('.0', '').replace('.', ',') -%}
-<div class="gv-availability" data-gv-meter data-gv-taken="{{ taken }}" data-gv-total="{{ total }}">
+<div class="gv-availability" data-gv-meter data-gv-taken="{{ taken }}" data-gv-total="{{ total }}" data-gv-free-none="{{ rest[0] }}" data-gv-free-one="{{ rest[1] }}" data-gv-free-many="{{ rest[2] }}">
   <p class="gv-stat-head">
     <span class="gv-occupied"><strong class="gv-filled">{{ taken }}</strong><span class="gv-of">{{ separator }}</span><strong>{{ total }}</strong><span class="gv-word">{{ label }}</span></span>
   </p>

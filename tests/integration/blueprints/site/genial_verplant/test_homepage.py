@@ -210,7 +210,8 @@ def test_meter_lights(gv_app, taken, total, lit, free):
     assert f'aria-valuetext="{taken} von {total} Tickets verkauft"' in html
     assert 'frei' not in html
     assert 'gv-percent' not in html
-    assert '%' not in html
+    # The count-up words hold a '%d' placeholder.
+    assert '%' not in re.sub(r' data-gv-free-\w+="[^"]*"', '', html)
 
 
 @pytest.mark.parametrize(
@@ -227,6 +228,11 @@ def test_meter_takes_the_words_of_the_seating_plan(gv_app, taken, free):
         html = template.render(taken=taken)
 
     assert f'<span class="gv-remaining">{free}</span>' in html
+    assert (
+        'data-gv-free-none="Kein Platz frei" '
+        'data-gv-free-one="%d Platz frei" '
+        'data-gv-free-many="%d Plätze frei"'
+    ) in html
 
 
 def _section(html: str, start: str, end: str) -> str:
@@ -490,3 +496,17 @@ def test_homepage_meter_only_before_party(
     html = _get_homepage(anonymous)
 
     assert ('data-gv-meter' in html) == (phase == PartyPhase.before)
+
+
+def test_homepage_meter_hands_its_words_to_the_script(
+    anonymous, party_on_sale, fake_sale
+):
+    fake_sale(SaleState.open)
+
+    html = _get_homepage(anonymous)
+
+    assert (
+        'data-gv-free-none="Alle verkauft" '
+        'data-gv-free-one="%d noch verfügbar" '
+        'data-gv-free-many="%d noch verfügbar"'
+    ) in html

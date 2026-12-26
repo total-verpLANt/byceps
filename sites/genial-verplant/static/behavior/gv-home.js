@@ -348,6 +348,7 @@
   for (const box of all('[data-gv-meter]')) {
     const taken = Number(box.dataset.gvTaken);
     const total = Number(box.dataset.gvTotal);
+    const { gvFreeNone, gvFreeOne, gvFreeMany } = box.dataset;
     const meter = box.querySelector('.gv-matrix');
     const lights = all('.gv-bank > i', box);
     const lit = lights.filter((led) => led.classList.contains('gv-on')).length;
@@ -371,7 +372,9 @@
       });
       const free = Math.max(total - value, 0);
       filled.textContent = String(value);
-      remaining.textContent = free === 0 ? 'Alle verkauft' : `${free} noch verfügbar`;
+      // Cached pages may lack the words.
+      const words = free === 0 ? gvFreeNone : free === 1 ? gvFreeOne : gvFreeMany;
+      if (words !== undefined) remaining.textContent = words.replace('%d', free);
       if (percent) {
         percent.textContent =
           `${((value * 100) / total).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
