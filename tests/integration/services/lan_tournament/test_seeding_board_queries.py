@@ -35,6 +35,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 PARTY_ID = PartyID('lan-party-seeding-board-queries')
@@ -126,7 +127,7 @@ def ffa_round_draft(created, users, admin):
         ).unwrap()
         created.append(tournament)
         _join(tournament, users)
-        tournament_match_service.generate_ffa_round(
+        build_ffa_round(
             tournament.id, bracket=pool, initiator_id=admin.id
         ).unwrap()
         tournament_service.change_status(

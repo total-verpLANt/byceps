@@ -44,6 +44,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 # Far from the real time of the Ready claim, so a stamp that took the wall
@@ -190,7 +191,7 @@ def worlds(party, players, admin, clock):
         for user in players[:count]:
             _register(tournament, user)
         db.session.commit()
-        generated = matches.generate_ffa_round(
+        generated = build_ffa_round(
             tournament.id, bracket=None, initiator_id=admin.id
         )
         assert generated.is_ok(), generated.unwrap_err()

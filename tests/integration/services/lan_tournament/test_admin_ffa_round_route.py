@@ -31,6 +31,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import http_client, log_in_user
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 ADMIN_URL = 'http://admin.acmecon.test/lan-tournaments'
@@ -79,7 +80,7 @@ def ffa_with_round_zero(party, players, admin):
             )
         )
     db.session.commit()
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, initiator_id=admin.id
     )
     assert generated.is_ok(), generated.unwrap_err()

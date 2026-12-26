@@ -259,11 +259,11 @@ def test_all_contestant_and_reset_writers_are_adapted():
             '_unconfirm_match_impl',
         },
         '_delete_contestants_for_match_flush': {
-            'clear_bracket', '_unconfirm_match_impl', 'delete_match', '_delete_matches_flush',
+            'clear_bracket', '_unconfirm_match_impl', '_delete_matches_flush',
         },
         '_reset_match_readiness_flush': {'_unconfirm_match_impl'},
         'tournament_repository.delete_match_flush': {
-            'clear_bracket', '_unconfirm_match_impl', 'delete_match', '_delete_matches_flush',
+            'clear_bracket', '_unconfirm_match_impl', '_delete_matches_flush',
         },
     }
     for adapter, expected in manifest.items():
@@ -459,7 +459,7 @@ WRITER_CALLERS = {
     'remove_team_from_contestants_flush': {(TEAM, '_remove_team_contestants_flush')},
     'delete_match_flush': {
         (MATCH, 'clear_bracket'), (MATCH, '_unconfirm_match_impl'),
-        (MATCH, 'delete_match'), (MATCH, '_delete_matches_flush')},
+        (MATCH, '_delete_matches_flush')},
     # Public commit wrappers and unused legacy writers have no caller at all.
     'delete_contestants_for_match': set(),
     'delete_contestants_for_tournament_flush': set(),

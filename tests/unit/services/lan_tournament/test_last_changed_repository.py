@@ -201,18 +201,6 @@ def _ready_revoke(side):
     return build
 
 
-def _single_score(session, rows):
-    contestant_id = _contestant_id()
-    rows[contestant_id] = _contestant(MATCH_ID, score=1)
-    return (
-        lambda: repo.update_contestant_score(
-            contestant_id, 2, changed_at=LATER
-        ),
-        [MATCH_ID],
-        None,
-    )
-
-
 def _bulk_scores(session, rows):
     changed, same = _contestant_id(), _contestant_id()
     rows[changed] = _contestant(MATCH_ID, score=1)
@@ -332,7 +320,6 @@ ACTUAL_WRITES = {
     'create_match_contestant': _create_contestant,
     'confirm_match': _confirm,
     'unconfirm_match': _unconfirm,
-    'update_contestant_score': _single_score,
     'update_contestant_scores': _bulk_scores,
     'clear_contestant_scores': _clear_scores,
     'update_contestant_placement_and_points': _placements,
@@ -365,12 +352,6 @@ def test_actual_domain_writes_touch_last_changed(session, rows, name):
 # -------------------------------------------------------------------- #
 # no-op writes
 # -------------------------------------------------------------------- #
-
-
-def _same_single_score(session, rows):
-    contestant_id = _contestant_id()
-    rows[contestant_id] = _contestant(MATCH_ID, score=5)
-    return lambda: repo.update_contestant_score(contestant_id, 5)
 
 
 def _same_bulk_scores(session, rows):
@@ -460,7 +441,6 @@ def _team_in_no_match(session, rows):
 
 # fmt: off
 NOOP_WRITES = {
-    'update_contestant_score': _same_single_score,
     'update_contestant_scores': _same_bulk_scores,
     'update_contestant_placement_and_points': _same_placements,
     'clear_contestant_scores': _already_clear_scores,
@@ -595,7 +575,7 @@ def _repository_functions() -> dict[str, ast.FunctionDef]:
 # fmt: off
 STAMPING_WRITERS = {
     'create_match_contestant', 'confirm_match', 'unconfirm_match',
-    'update_contestant_score', 'update_contestant_scores',
+    'update_contestant_scores',
     'clear_contestant_scores', 'update_contestant_placement_and_points',
     'delete_match_contestant_flush', 'delete_contestant_from_match',
     'delete_contestants_for_match_flush', 'remove_team_from_contestants_flush',
@@ -680,7 +660,7 @@ def test_timestamp_is_common_monotonic_and_rollback_owned(session, rows):
 
 # fmt: off
 @pytest.mark.parametrize(
-    'name', [name for name in ACTUAL_WRITES if name != 'update_contestant_score']
+    'name', list(ACTUAL_WRITES)
 )
 # fmt: on
 def test_every_stamping_writer_leaves_commit_and_rollback_to_the_owner(
@@ -692,17 +672,6 @@ def test_every_stamping_writer_leaves_commit_and_rollback_to_the_owner(
 
     session.commit.assert_not_called()
     session.rollback.assert_not_called()
-
-
-def test_the_legacy_score_writer_stamps_before_its_own_commit(session, rows):
-    act, _, _ = _single_score(session, rows)
-
-    act()
-
-    names = [call[0] for call in session.method_calls]
-    assert names.count('commit') == 1
-    assert names.index('execute') < names.index('commit')
-    assert len(_stamps(session)) == 1
 
 
 def test_a_missing_operation_time_is_sampled_once_per_call(session, rows):

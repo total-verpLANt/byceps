@@ -3,8 +3,8 @@ tests.unit.services.lan_tournament.test_ffa_round_generation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Unit tests for FFA match service functions:
-generate_ffa_round, set_ffa_placements, confirm_ffa_match,
-advance_ffa_round.
+round generation, set_ffa_placements, confirm_ffa_match,
+the following round.
 """
 
 from dataclasses import replace
@@ -53,6 +53,10 @@ from byceps.services.user.models import UserID
 from byceps.util.result import Ok
 
 from tests.helpers import generate_uuid
+from tests.unit.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 NOW = datetime(2025, 6, 15, 14, 0, 0, tzinfo=UTC)
@@ -104,7 +108,7 @@ def _no_stored_decisions():
 
 
 # -------------------------------------------------------------------- #
-# generate_ffa_round
+# round generation
 # -------------------------------------------------------------------- #
 
 
@@ -120,7 +124,7 @@ def test_generate_ffa_round_creates_correct_match_count(mock_repo):
 
     contestant_ids = [str(generate_uuid()) for _ in range(8)]
 
-    result = tournament_match_service.generate_ffa_round(
+    result = build_ffa_round(
         TOURNAMENT_ID, 0, contestant_ids,
     )
 
@@ -142,7 +146,7 @@ def test_generate_ffa_round_assigns_contestants_to_groups(mock_repo):
 
     contestant_ids = [str(generate_uuid()) for _ in range(6)]
 
-    result = tournament_match_service.generate_ffa_round(
+    result = build_ffa_round(
         TOURNAMENT_ID, 0, contestant_ids,
     )
 
@@ -169,7 +173,7 @@ def test_generate_ffa_round_rejects_team_insufficient_max_teams(mock_repo):
     )
     mock_repo.get_tournament.return_value = tournament
 
-    result = tournament_match_service.generate_ffa_round(
+    result = build_ffa_round(
         TOURNAMENT_ID, 0, ['a', 'b', 'c'],
     )
 
@@ -374,7 +378,7 @@ def test_confirm_ffa_match_rejects_already_confirmed(mock_repo):
 
 
 # -------------------------------------------------------------------- #
-# advance_ffa_round
+# the following round
 # -------------------------------------------------------------------- #
 
 
@@ -423,7 +427,7 @@ def test_advance_ffa_round_selects_top_n(mock_repo):
 
     mock_repo.get_contestants_for_match.side_effect = get_contestants_for_match
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, initiator_id=USER_ID,
     )
 
@@ -473,12 +477,12 @@ def test_advance_ffa_round_generates_next_round(mock_repo):
 
     mock_repo.get_contestants_for_match.side_effect = get_contestants_for_match
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, initiator_id=USER_ID,
     )
 
     assert result.is_ok()
-    # 9 survivors > group_size_max=4, so generate_ffa_round was called
+    # 9 survivors > group_size_max=4, so a round was generated
     assert mock_repo.create_match.call_count > 0
 
 
@@ -505,7 +509,7 @@ def test_advance_ffa_round_detects_tie(mock_repo):
         _make_contestant(pid_b, match_id, placement=2, points=10),
     ]
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, initiator_id=USER_ID,
     )
 
@@ -527,7 +531,7 @@ def test_advance_ffa_round_rejects_unconfirmed(mock_repo):
     mock_repo.get_matches_for_tournament_ordered.return_value = [match]
     mock_repo.get_matches_for_round.return_value = [match]
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, initiator_id=USER_ID,
     )
 
@@ -636,7 +640,7 @@ def test_advance_ffa_round_honours_stored_decision(
         for i, (pid, points) in enumerate(zip(pids, [10, 7, 7, 1], strict=True))
     ]
 
-    blocked = tournament_match_service.advance_ffa_round(
+    blocked = play_ffa_advance(
         TOURNAMENT_ID, initiator_id=USER_ID
     )
     assert blocked.unwrap_err() == QUALIFICATION_TIE_ERROR
@@ -647,7 +651,7 @@ def test_advance_ffa_round_honours_stored_decision(
     }
     mock_repo.create_match_contestant.reset_mock()
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         TOURNAMENT_ID, initiator_id=USER_ID
     )
 

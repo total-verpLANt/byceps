@@ -3420,32 +3420,6 @@ def _phase_game_format_name(match_id: TournamentMatchID) -> str | None:
     return None
 
 
-def update_contestant_score(
-    contestant_id: TournamentMatchToContestantID,
-    score: int,
-    *,
-    changed_at: datetime | None = None,
-    commit: bool = True,
-) -> None:
-    """Update a contestant's score.
-
-    Commit unless `commit` is false: the caller then owns the transaction.
-    """
-    db_contestant = db.session.get(DbTournamentMatchToContestant, contestant_id)
-    if db_contestant is None:
-        raise ValueError(f'Unknown contestant ID "{contestant_id}"')
-
-    changed = db_contestant.score != score
-    db_contestant.score = score
-    if changed:
-        db.session.flush()
-        _touch_changed_matches_flush(
-            [db_contestant.tournament_match_id], changed_at
-        )
-    if commit:
-        db.session.commit()
-
-
 def update_contestant_scores(
     scores: dict[TournamentMatchToContestantID, int],
     *,

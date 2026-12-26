@@ -22,6 +22,10 @@ from byceps.services.lan_tournament.models import (
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
+from tests.integration.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 PARTY_ID = PartyID('lan-party-2026-ffa-unconfirm')
@@ -83,7 +87,7 @@ def _started_ffa(name, ticketed, admin):
         tournament.id, TournamentStatus.REGISTRATION_CLOSED
     ).is_ok()
 
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, initiator_id=admin.id
     )
     assert generated.is_ok(), generated.unwrap_err()
@@ -142,7 +146,7 @@ def _completed_ffa(name, ticketed, admin):
     for match in round_0:
         _place_and_confirm(match, admin)
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, initiator_id=admin.id
     )
     assert advanced.is_ok(), advanced.unwrap_err()
@@ -223,7 +227,7 @@ def _started_ffa_de(name, ticketed, admin):
         tournament.id, TournamentStatus.REGISTRATION_CLOSED
     ).is_ok()
 
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, bracket=Bracket.WINNERS, initiator_id=admin.id
     )
     assert generated.is_ok(), generated.unwrap_err()
@@ -241,7 +245,7 @@ def _started_ffa_de(name, ticketed, admin):
 
 
 def _advance_winners(tournament, admin):
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
     )
     assert advanced.is_ok(), advanced.unwrap_err()
@@ -292,7 +296,7 @@ def test_unconfirming_group_seeding_the_grand_final_is_refused(
     )
     # Reach a legal four-player GF instead of forcing all eight entrants in.
     for _ in range(2):
-        advanced = tournament_match_service.advance_ffa_round(
+        advanced = play_ffa_advance(
             tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
         )
         assert advanced.is_ok(), advanced.unwrap_err()

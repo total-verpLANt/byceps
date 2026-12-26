@@ -26,6 +26,7 @@ from .test_ffa_waiting_winner import (
     members,
     play,
 )
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 @pytest.mark.parametrize('entrypoint', ['direct', 'draft'])
@@ -43,7 +44,7 @@ def test_single_survivor_cut_tie_is_not_decided_by_completion(
             tournament.id, TournamentParticipantID(cid), initiator=engine_admin
         ).unwrap()
     result = (
-        matches.advance_ffa_round(tournament.id)
+        play_ffa_advance(tournament.id)
         if entrypoint == 'direct'
         else seeding.prepare_ffa_round_draft(
             tournament.id, initiator_id=engine_admin.id
@@ -142,7 +143,7 @@ def test_single_survivor_completes_without_a_lobby(
     monkeypatch.setattr(repo, 'commit_session', committed)
     signals.tournament_completed.connect(completed)
     if entrypoint == 'direct':
-        result = matches.advance_ffa_round(
+        result = play_ffa_advance(
             tournament.id, initiator_id=engine_admin.id
         )
     elif entrypoint == 'draft':
@@ -166,7 +167,7 @@ def test_single_survivor_completes_without_a_lobby(
     assert str(received[0].winner_participant_id) == winner
     (audit,) = entries(tournament, 'bracket-single-survivor')
     assert audit.data == {'pool': 'SE', 'round': 1, 'contestant': winner}
-    repeat = matches.advance_ffa_round(
+    repeat = play_ffa_advance(
         tournament.id, initiator_id=engine_admin.id
     )
     assert repeat.is_err()
@@ -193,7 +194,7 @@ def test_single_survivor_requires_confirmed_source(
         ).unwrap()
     matches.unconfirm_match(first[0].id, engine_admin.id).unwrap()
     if entrypoint == 'direct':
-        result = matches.advance_ffa_round(
+        result = play_ffa_advance(
             tournament.id, initiator_id=engine_admin.id
         )
     elif entrypoint == 'draft':

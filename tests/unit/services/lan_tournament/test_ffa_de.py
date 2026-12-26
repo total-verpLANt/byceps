@@ -3,7 +3,7 @@ tests.unit.services.lan_tournament.test_ffa_de
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Unit tests for FFA double elimination pool logic:
-advance_ffa_round (WB/LB), generate_ffa_grand_final,
+the following round (WB/LB), generate_ffa_grand_final,
 confirm_ffa_match (GF completion), point carry.
 """
 
@@ -55,6 +55,10 @@ from byceps.services.user.models import UserID
 from byceps.util.result import Ok
 
 from tests.helpers import generate_uuid
+from tests.unit.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 NOW = datetime(2025, 6, 15, 14, 0, 0, tzinfo=UTC)
@@ -113,7 +117,7 @@ def _no_stored_decisions():
 
 
 # -------------------------------------------------------------------- #
-# advance_ffa_round — WB advancement: bottom moved to LB
+# following round — WB advancement: bottom moved to LB
 # -------------------------------------------------------------------- #
 
 
@@ -171,7 +175,7 @@ def test_wb_advancement_routes_bottom_to_lb(mock_repo):
 
     mock_repo.get_contestants_for_match.side_effect = get_contestants
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.WINNERS, initiator_id=USER_ID,
     )
 
@@ -183,7 +187,7 @@ def test_wb_advancement_routes_bottom_to_lb(mock_repo):
 
 
 # -------------------------------------------------------------------- #
-# advance_ffa_round — LB advancement: bottom eliminated
+# following round — LB advancement: bottom eliminated
 # -------------------------------------------------------------------- #
 
 
@@ -248,7 +252,7 @@ def test_lb_advancement_eliminates_bottom(mock_repo):
 
     mock_repo.get_contestants_for_match.side_effect = get_contestants
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.LOSERS, initiator_id=USER_ID,
     )
 
@@ -336,7 +340,7 @@ def test_lb_advancement_generates_next_lb_round(mock_repo):
 
     mock_repo.get_contestants_for_match.side_effect = get_contestants
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.LOSERS, initiator_id=USER_ID,
     )
 
@@ -422,7 +426,7 @@ def test_wb_advancement_merges_dropped_with_lb_survivors(mock_repo):
 
     mock_repo.get_contestants_for_match.side_effect = get_contestants
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.WINNERS, initiator_id=USER_ID,
     )
 
@@ -511,7 +515,7 @@ def test_gf_trigger_wb_pool(mock_repo):
         _make_contestant(pid_b, wb_mid, placement=2, points=5),
     ]
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.WINNERS, initiator_id=USER_ID,
     )
 
@@ -581,7 +585,7 @@ def test_gf_trigger_lb_pool(mock_repo):
 
     mock_repo.get_contestants_for_match.side_effect = get_contestants
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.LOSERS, initiator_id=USER_ID,
     )
 
@@ -800,7 +804,7 @@ def test_generate_ffa_round_rejects_team_de_insufficient_max_teams(mock_repo):
     )
     mock_repo.get_tournament.return_value = tournament
 
-    result = tournament_match_service.generate_ffa_round(
+    result = build_ffa_round(
         TOURNAMENT_ID, 0, ['a', 'b', 'c'],
     )
 
@@ -819,7 +823,7 @@ def test_advance_requires_pool_for_de(mock_repo):
     tournament = _create_de_tournament()
     mock_repo.get_tournament.return_value = tournament
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, initiator_id=USER_ID,
     )
 
@@ -835,7 +839,7 @@ def test_single_track_rejects_pool_param(mock_repo):
     )
     mock_repo.get_tournament.return_value = tournament
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.WINNERS, initiator_id=USER_ID,
     )
 
@@ -863,7 +867,7 @@ def test_wb_advancement_rejects_unconfirmed(mock_repo):
     mock_repo.get_matches_for_tournament_ordered.return_value = [wb_m]
     mock_repo.get_matches_for_round.return_value = [wb_m]
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.WINNERS, initiator_id=USER_ID,
     )
 
@@ -899,7 +903,7 @@ def test_lb_advancement_rejects_unconfirmed(mock_repo):
 
     mock_repo.get_matches_for_round.side_effect = get_round_matches
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.LOSERS, initiator_id=USER_ID,
     )
 
@@ -937,7 +941,7 @@ def test_wb_advancement_detects_tie(mock_repo):
         _make_contestant(pid_b, wb_mid, placement=2, points=10),
     ]
 
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.WINNERS, initiator_id=USER_ID,
     )
 
@@ -1252,7 +1256,7 @@ def test_generate_ffa_grand_final_includes_dropped_wb_players(mock_repo, mock_lo
         for i, (pid, points) in enumerate(zip(pids, [10, 8, 5, 3], strict=True))
     ]
 
-    trigger = tournament_match_service.advance_ffa_round(
+    trigger = play_ffa_advance(
         TOURNAMENT_ID, pool=Bracket.WINNERS, initiator_id=USER_ID,
     )
     assert trigger.unwrap() == 'grand_final_eligible'

@@ -90,7 +90,6 @@ STAMPING = {
     'delete_contestants_for_match_flush',
     'remove_team_from_contestants_flush',
     'touch_matches_last_changed_flush',
-    'update_contestant_score',
     'update_contestant_scores',
 }
 

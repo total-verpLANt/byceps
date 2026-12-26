@@ -1409,7 +1409,7 @@ def test_generate_round_robin_with_force_regenerate(
     mock_repo.get_matches_for_tournament.side_effect = [
         [_create_match()],  # has_matches -> True
         [_create_match()],  # has_matches in clear_bracket
-        [],  # delete_match -> get_match
+        [],  # after clearing
     ]
 
     result = tournament_match_service.generate_round_robin_bracket(
@@ -1494,113 +1494,6 @@ def test_generate_round_robin_no_contestant_type_derives_team(
     assert result.is_ok()
     assert result.unwrap() == 28  # 8*7/2 = 28
     mock_repo.get_participants_for_tournament.assert_not_called()
-
-
-# -------------------------------------------------------------------- #
-# set_score
-# -------------------------------------------------------------------- #
-
-
-@patch(
-    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
-)
-def test_set_score_with_valid_score(mock_repo):
-    """Test setting a valid score."""
-    contestant_id = TournamentParticipantID(generate_uuid())
-    contestant = _create_match_contestant(
-        participant_id=contestant_id, score=None
-    )
-
-    mock_repo.get_tournament.return_value = _create_tournament()
-    mock_repo.find_contestant_for_match.return_value = contestant
-    match = _create_match(confirmed_by=None)
-    mock_repo.find_match.return_value = match
-    mock_repo.find_match_fresh.return_value = match
-
-    result = tournament_match_service.set_score(MATCH_ID, contestant_id, 10)
-
-    assert result.is_ok()
-    mock_repo.update_contestant_score.assert_called_once_with(
-        contestant.id, 10, commit=False
-    )
-
-
-@patch(
-    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
-)
-def test_set_score_with_zero(mock_repo):
-    """Test setting score to zero is valid."""
-    contestant_id = TournamentParticipantID(generate_uuid())
-    contestant = _create_match_contestant(
-        participant_id=contestant_id, score=None
-    )
-
-    mock_repo.get_tournament.return_value = _create_tournament()
-    mock_repo.find_contestant_for_match.return_value = contestant
-    match = _create_match(confirmed_by=None)
-    mock_repo.find_match.return_value = match
-    mock_repo.find_match_fresh.return_value = match
-
-    result = tournament_match_service.set_score(MATCH_ID, contestant_id, 0)
-
-    assert result.is_ok()
-    mock_repo.update_contestant_score.assert_called_once_with(
-        contestant.id, 0, commit=False
-    )
-
-
-def test_set_score_with_negative_score():
-    """Test that negative scores are rejected."""
-    contestant_id = TournamentParticipantID(generate_uuid())
-
-    result = tournament_match_service.set_score(MATCH_ID, contestant_id, -1)
-
-    assert result.is_err()
-    assert 'negative' in result.unwrap_err().lower()
-
-
-@patch(
-    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
-)
-def test_set_score_for_team(mock_repo):
-    """Test setting score for a team contestant."""
-    team_id = TournamentTeamID(generate_uuid())
-    contestant = _create_match_contestant(team_id=team_id, score=None)
-
-    # First lookup (as participant) returns None, second (as team)
-    # succeeds
-    mock_repo.get_tournament.return_value = _create_tournament()
-    mock_repo.find_contestant_for_match.side_effect = [
-        None,
-        contestant,
-    ]
-    match = _create_match(confirmed_by=None)
-    mock_repo.find_match.return_value = match
-    mock_repo.find_match_fresh.return_value = match
-
-    result = tournament_match_service.set_score(MATCH_ID, team_id, 5)
-
-    assert result.is_ok()
-    mock_repo.update_contestant_score.assert_called_once_with(
-        contestant.id, 5, commit=False
-    )
-
-
-@patch(
-    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
-)
-def test_set_score_for_nonexistent_contestant(mock_repo):
-    """Test that setting score for nonexistent contestant fails."""
-    contestant_id = TournamentParticipantID(generate_uuid())
-
-    # Both lookups return None
-    mock_repo.get_tournament.return_value = _create_tournament()
-    mock_repo.find_contestant_for_match.side_effect = [None, None]
-
-    result = tournament_match_service.set_score(MATCH_ID, contestant_id, 10)
-
-    assert result.is_err()
-    assert 'not found' in result.unwrap_err().lower()
 
 
 # -------------------------------------------------------------------- #
@@ -3918,92 +3811,6 @@ def test_resolve_initiator_contestant_not_found(mock_repo):
     )
 
     assert result is None
-
-
-# -------------------------------------------------------------------- #
-# set_score_by_participant
-# -------------------------------------------------------------------- #
-
-
-@patch(
-    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
-)
-def test_set_score_by_participant_succeeds_when_caller_is_in_match(
-    mock_repo,
-):
-    """Caller is participant, match unconfirmed -> Ok(None)."""
-    match = _create_match(confirmed_by=None)
-    participant_id = TournamentParticipantID(generate_uuid())
-    participant = Mock()
-    participant.id = participant_id
-    participant.team_id = None
-
-    contestant = _create_match_contestant(
-        participant_id=participant_id, score=None
-    )
-    target_contestant = _create_match_contestant(
-        participant_id=TournamentParticipantID(generate_uuid()),
-        score=None,
-    )
-
-    # get_match called twice: once in set_score_by_participant,
-    # once in find_contestant_for_user
-    mock_repo.get_tournament.return_value = _create_tournament()
-    mock_repo.get_match.return_value = match
-    mock_repo.find_match.return_value = match
-    mock_repo.find_match_fresh.return_value = match
-    mock_repo.find_participant_by_user.return_value = participant
-    mock_repo.get_contestants_for_match.return_value = [contestant]
-    mock_repo.find_contestant_for_match.return_value = target_contestant
-
-    result = tournament_match_service.set_score_by_participant(
-        MATCH_ID, USER_ID, target_contestant.participant_id, 10
-    )
-
-    assert result.is_ok()
-
-
-@patch(
-    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
-)
-def test_set_score_by_participant_fails_when_caller_not_in_match(
-    mock_repo,
-):
-    """find returns None -> Err("not a participant")."""
-    match = _create_match(confirmed_by=None)
-
-    mock_repo.get_match.return_value = match
-    mock_repo.get_contestants_for_match.return_value = []
-    mock_repo.find_participant_by_user.return_value = None
-
-    contestant_id = TournamentParticipantID(generate_uuid())
-    result = tournament_match_service.set_score_by_participant(
-        MATCH_ID, USER_ID, contestant_id, 10
-    )
-
-    assert result.is_err()
-    assert 'not a participant' in result.unwrap_err().lower()
-
-
-@patch(
-    'byceps.services.lan_tournament.tournament_match_service.tournament_repository'
-)
-def test_set_score_by_participant_fails_when_match_confirmed(
-    mock_repo,
-):
-    """confirmed_by is set -> Err("Cannot modify scores")."""
-    confirmed_by = UserID(generate_uuid())
-    match = _create_match(confirmed_by=confirmed_by)
-
-    mock_repo.get_match.return_value = match
-
-    contestant_id = TournamentParticipantID(generate_uuid())
-    result = tournament_match_service.set_score_by_participant(
-        MATCH_ID, USER_ID, contestant_id, 10
-    )
-
-    assert result.is_err()
-    assert 'cannot modify scores' in result.unwrap_err().lower()
 
 
 # -------------------------------------------------------------------- #

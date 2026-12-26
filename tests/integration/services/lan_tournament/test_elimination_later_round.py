@@ -22,6 +22,7 @@ from byceps.services.lan_tournament.models.tournament_participant import (
 from byceps.services.lan_tournament.tournament_elimination_domain_service import (
     OutReason,
 )
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 def test_removing_an_advanced_contestant_keeps_the_cut_one_out(
@@ -31,7 +32,7 @@ def test_removing_an_advanced_contestant_keeps_the_cut_one_out(
     victim_cid = w.tied[0][1]
     assert rb._out(w.tournament)[victim_cid] == OutReason.FFA_CUT
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         w.tournament.id, initiator_id=world.admin.id
     )
     assert advanced.is_ok(), advanced.unwrap_err()

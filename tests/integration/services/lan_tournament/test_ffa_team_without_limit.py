@@ -39,6 +39,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 PARTY_ID = PartyID('lan-party-ffa-team-no-limit')
@@ -155,7 +156,7 @@ def test_plain_team_ffa_without_a_team_limit_generates(party, users, cleanup):
     _add_teams(tournament, users)
     _close_registration(tournament, users[0])
 
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, initiator_id=users[0].id
     )
 
@@ -175,7 +176,7 @@ def test_a_team_limit_below_the_lobby_minimum_is_refused_with_a_static_msgid(
     )
     db.session.commit()
 
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, initiator_id=users[0].id
     )
 

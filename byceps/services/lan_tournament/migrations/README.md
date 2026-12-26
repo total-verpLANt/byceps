@@ -47,7 +47,6 @@ Deletion operations are handled in service layer:
 
 - `tournament_service.py::delete_tournament()` - Deletes the tournament and its dependencies; log entries are kept, and a `tournament-deleted` entry is written
 - `tournament_team_service.py::delete_team()` - Removes team references, then deletes team
-- `tournament_match_service.py::delete_match()` - Deletes match with comments and contestants
 
 See `/workspace/tests/unit/services/lan_tournament/test_tournament_deletion.py` for comprehensive tests of CASCADE behavior.
 

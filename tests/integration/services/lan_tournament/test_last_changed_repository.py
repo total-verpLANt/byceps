@@ -223,16 +223,6 @@ def _case_unconfirm_without_readiness_reset(world):
     )
 
 
-def _case_single_score(world):
-    match_id = _match(world)
-    contestant_id = _seat(
-        match_id, participant_id=world.participant_ids[0], score=1
-    )
-    return match_id, lambda: repo.update_contestant_score(
-        contestant_id, 7, changed_at=LATER
-    )
-
-
 def _case_bulk_scores(world):
     match_id = _match(world)
     first = _seat(match_id, participant_id=world.participant_ids[0], score=1)
@@ -344,7 +334,6 @@ ACTUAL_WRITES = {
     'confirm_match_by_another_user': _case_confirm_by_another_user,
     'unconfirm_match': _case_unconfirm,
     'unconfirm_match_without_readiness_reset': _case_unconfirm_without_readiness_reset,
-    'update_contestant_score': _case_single_score,
     'update_contestant_scores': _case_bulk_scores,
     'update_contestant_scores_first_score': _case_first_score,
     'clear_contestant_scores': _case_clear_scores,
@@ -361,8 +350,6 @@ ACTUAL_WRITES = {
     'clear_side_ready_flush_a': lambda w: _case_ready_revoke(w, MatchSide.A),
     'clear_side_ready_flush_b': lambda w: _case_ready_revoke(w, MatchSide.B),
 }
-# The legacy single-score writer still commits on its own (Issue 9).
-COMMITS_ITSELF = {'update_contestant_score'}
 # fmt: on
 
 
@@ -373,9 +360,8 @@ def test_actual_domain_writes_touch_last_changed(world, name):
 
     act()
 
-    if name not in COMMITS_ITSELF:
-        assert _last_changed(target) == BASE
-        assert _fingerprint(target) == before
+    assert _last_changed(target) == BASE
+    assert _fingerprint(target) == before
     repo.commit_session()
 
     assert _last_changed(target) == LATER
@@ -386,16 +372,6 @@ def test_actual_domain_writes_touch_last_changed(world, name):
 # -------------------------------------------------------------------- #
 # no-op writes
 # -------------------------------------------------------------------- #
-
-
-def _noop_single_score(world):
-    match_id = _match(world)
-    contestant_id = _seat(
-        match_id, participant_id=world.participant_ids[0], score=5
-    )
-    return match_id, lambda: repo.update_contestant_score(
-        contestant_id, 5, changed_at=LATER
-    )
 
 
 def _noop_bulk_scores(world):
@@ -488,7 +464,6 @@ def _noop_remove_team_without_entries(world):
 
 # fmt: off
 NOOP_WRITES = {
-    'update_contestant_score': _noop_single_score,
     'update_contestant_scores': _noop_bulk_scores,
     'update_contestant_placement_and_points': _noop_placements,
     'clear_contestant_scores': _noop_clear_scores,
@@ -835,7 +810,7 @@ def test_timestamp_is_common_monotonic_and_rollback_owned(world):
 
 
 @pytest.mark.parametrize(
-    'name', [name for name in ACTUAL_WRITES if name not in COMMITS_ITSELF]
+    'name', list(ACTUAL_WRITES)
 )
 def test_every_stamping_writer_rolls_back_with_its_owner(world, name):
     target, control, act = _arrange(world, ACTUAL_WRITES[name])
@@ -847,16 +822,6 @@ def test_every_stamping_writer_rolls_back_with_its_owner(world, name):
     assert _last_changed(target) == BASE
     assert _fingerprint(target) == before
     assert _last_changed(control) == BASE
-
-
-def test_the_stamp_and_the_legacy_score_share_one_commit(world):
-    target, control, act = _arrange(world, _case_single_score)
-    before = _fingerprint(target)
-
-    act()
-
-    assert _last_changed(target) == LATER
-    assert _fingerprint(target) != before
 
 
 def test_a_missing_operation_time_is_sampled_once_by_the_server(world):

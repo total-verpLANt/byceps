@@ -46,6 +46,7 @@ from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import http_client, log_in_user
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 DENIED = 'A completed tournament can only be reopened by an administrator.'
@@ -284,7 +285,7 @@ def make_tournament(party, actors):
                 dict(zip(ids, (1, 2), strict=True)),
                 orga.id,
             ).unwrap()
-            tournament_match_service.advance_ffa_round(
+            play_ffa_advance(
                 tournament.id, pool=Bracket.WINNERS
             ).unwrap()
             db.session.rollback()  # eligibility answer keeps its tournament lock

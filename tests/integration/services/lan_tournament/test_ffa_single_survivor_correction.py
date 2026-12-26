@@ -38,6 +38,7 @@ from tests.integration.services.lan_tournament.test_ffa_waiting_winner import (
     members,
     play,
 )
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 @pytest.fixture(scope='module')
@@ -172,7 +173,7 @@ def test_corrected_source_retracts_and_automatically_recompletes(
         is TournamentStatus.ONGOING
     )
     if entrypoint == 'direct':
-        completion = matches.advance_ffa_round(
+        completion = play_ffa_advance(
             tournament.id, initiator_id=admin.id
         )
     elif entrypoint == 'preparation':
@@ -305,7 +306,7 @@ def completed_b2(party, users, *, size=8, kind='plain'):
                 tournament.id, TournamentParticipantID(cid), initiator=admin
             ).unwrap()
     assert (
-        matches.advance_ffa_round(tournament.id, initiator_id=admin.id).unwrap()
+        play_ffa_advance(tournament.id, initiator_id=admin.id).unwrap()
         == 'completed'
     )
     return tournament, admin, first
@@ -573,7 +574,7 @@ def test_a_sole_survivor_completion_locks_its_source_decisions(
         tournament.id, scope, tied, reason='x', initiator_id=admin.id
     ).unwrap()
     assert (
-        matches.advance_ffa_round(tournament.id, initiator_id=admin.id).unwrap()
+        play_ffa_advance(tournament.id, initiator_id=admin.id).unwrap()
         == 'completed'
     )
     before = persisted(tournament)

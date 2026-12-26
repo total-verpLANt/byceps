@@ -514,6 +514,38 @@ def test_generation_blocked_when_invalid(make_tournament, users):
     assert _generated_code(tournament) is None
 
 
+@pytest.mark.parametrize(
+    'step',
+    [
+        'delete_comments_for_match_flush',
+        'delete_contestants_for_match_flush',
+        'delete_match_flush',
+    ],
+)
+def test_regeneration_rolls_back_a_failed_deletion(
+    make_tournament, users, captured_signals, monkeypatch, step
+):
+    admin = users[0]
+    tournament, _ = make_tournament()
+    assert _generate(tournament, _board(tournament), admin).is_ok()
+    previous = _placement(tournament)
+    board = _action(tournament, _board(tournament), svc.Redraw(), admin)
+    captured_signals['deleted'].clear()
+    real_step = getattr(tournament_repository, step)
+
+    def failing_step(*args, **kwargs):
+        real_step(*args, **kwargs)
+        raise RuntimeError('storage unavailable')
+
+    monkeypatch.setattr(tournament_repository, step, failing_step)
+
+    with pytest.raises(RuntimeError, match='storage unavailable'):
+        _generate(tournament, board, admin)
+
+    assert _placement(tournament) == previous
+    assert captured_signals['deleted'] == []
+
+
 @pytest.mark.parametrize('regenerate', [False, True], ids=['first', 'again'])
 def test_generate_err_rolls_back_and_sends_no_signal(
     make_tournament, users, captured_signals, monkeypatch, regenerate

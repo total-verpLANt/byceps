@@ -54,6 +54,7 @@ from byceps.services.lan_tournament.tournament_elimination_domain_service import
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 NOT_OUT = OutReason.NOT_OUT
@@ -818,7 +819,7 @@ def _ffa_world(world, *, coins_on=True, teams=False, held=False):
             contestant_owner[str(team.id)] = user
         else:
             contestant_owner[str(row.id)] = user
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, initiator_id=admin.id
     )
     assert generated.is_ok(), generated.unwrap_err()

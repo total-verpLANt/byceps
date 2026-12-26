@@ -44,6 +44,7 @@ from byceps.services.lan_tournament.tournament_operational_domain_service import
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 PARTY_ID = PartyID('f03-operational-lifecycle')
@@ -543,7 +544,7 @@ def test_ffa_single_survivor_completion_and_retraction_update_clock(
     assert _tournament(tournament).tournament_status is ONGOING
     clock.now = start + 30 * MINUTE
 
-    result = matches.advance_ffa_round(tournament.id, initiator_id=admin.id)
+    result = play_ffa_advance(tournament.id, initiator_id=admin.id)
 
     assert result.unwrap() == 'completed'
     assert _tournament(tournament).tournament_status is COMPLETED

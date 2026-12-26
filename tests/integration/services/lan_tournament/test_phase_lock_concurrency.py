@@ -212,6 +212,21 @@ def _scores(match):
     }
 
 
+def _submit(tournament, match, scores):
+    """Submit all scores as the first contestant, who must be the loser."""
+    loser = next(iter(scores))
+    (user_id,) = [
+        p.user_id
+        for p in tournament_repository.get_participants_for_tournament(
+            tournament.id
+        )
+        if p.id == loser
+    ]
+    return lambda: tournament_match_service.set_match_scores(
+        match.id, user_id, scores
+    )
+
+
 def _flag_released(tournament, admin):
     """Stage a release in the current transaction: lock the row, flag it."""
     tournament_repository.lock_tournament_for_update(tournament.id)
@@ -330,18 +345,18 @@ def test_release_waits_for_a_correction_then_uses_the_corrected_result(
         assert state.released_at is None
 
 
-def test_set_score_waits_for_a_release_then_is_refused(
+def test_participant_scores_wait_for_a_release_then_are_refused(
     make_group_tournament, users
 ):
     tournament = make_group_tournament()
     match, ids = _matches(tournament, 1)[0]
     before = _scores(match)
 
+    submit = _submit(tournament, match, {ids[0]: 1, ids[1]: 7})
+
     _flag_released(tournament, users[0])
 
-    worker = _Worker(
-        lambda: tournament_match_service.set_score(match.id, ids[0], 7)
-    )
+    worker = _Worker(submit)
     _wait_until_blocked(worker)
     tournament_repository.commit_session()
 
@@ -387,19 +402,19 @@ def _match_row_is_free(match):
     return True
 
 
-def test_set_score_without_playoffs_waits_on_the_tournament_row_first(
+def test_participant_scores_without_playoffs_wait_on_the_tournament_row(
     make_group_tournament, users
 ):
     tournament = make_group_tournament(playoffs=False)
     match, ids = _matches(tournament, 1)[0]
     before = _scores(match)
 
-    # Another writer holds the tournament row; the score queues behind it.
+    submit = _submit(tournament, match, {ids[0]: 1, ids[1]: 7})
+
+    # Another writer holds the tournament row; the scores queue behind it.
     tournament_repository.lock_tournament_for_update(tournament.id)
 
-    worker = _Worker(
-        lambda: tournament_match_service.set_score(match.id, ids[0], 7)
-    )
+    worker = _Worker(submit)
     _wait_until_blocked(worker)
 
     # The wait is on the tournament row, taken before any match row.
@@ -415,23 +430,23 @@ def test_set_score_without_playoffs_waits_on_the_tournament_row_first(
 
     result = worker.finish()
     assert result.is_ok(), result.unwrap_err()
-    assert _scores(match)[ids[0]] == 7
+    assert _scores(match) == {ids[0]: 1, ids[1]: 7}
 
 
-def test_set_score_waits_for_a_confirmation_then_is_refused(
+def test_participant_scores_wait_for_a_confirmation_then_are_refused(
     make_group_tournament, users
 ):
     tournament = make_group_tournament(playoffs=False)
     match, ids = _matches(tournament, 1)[0]
     before = _scores(match)
 
+    submit = _submit(tournament, match, {ids[0]: 1, ids[1]: 7})
+
     # The confirmation holds the tournament row and has not committed yet.
     tournament_repository.lock_tournament_for_update(tournament.id)
     tournament_repository.confirm_match(match.id, users[0].id)
 
-    worker = _Worker(
-        lambda: tournament_match_service.set_score(match.id, ids[0], 7)
-    )
+    worker = _Worker(submit)
     _wait_until_blocked(worker)
     tournament_repository.commit_session()  # the confirmation commits
 

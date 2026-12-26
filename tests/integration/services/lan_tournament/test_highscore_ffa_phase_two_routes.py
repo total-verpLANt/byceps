@@ -46,6 +46,10 @@ from tests.integration.services.lan_tournament.test_ffa_waiting_winner import ( 
     make_engine,
     play,
 )
+from tests.integration.services.lan_tournament.match_ops import (
+    play_ffa_advance,
+    write_score,
+)
 
 
 ADMIN_URL = 'http://admin.acmecon.test/lan-tournaments'
@@ -333,7 +337,7 @@ def test_admin_grand_final_route_reaches_the_service_for_highscore_de(
     tournament = make_engine('highscore', size=4, cut=1)
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    tournament_match_service.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS
     ).unwrap()
     service = Mock(wraps=tournament_match_service.generate_ffa_grand_final)
@@ -412,10 +416,10 @@ def test_group_match_of_a_round_robin_still_goes_through_the_correction(
     first, second = tournament_match_service.get_contestants_for_match(
         group_match.id
     )
-    tournament_match_service.set_score(
+    write_score(
         group_match.id, first.participant_id, 3
     ).unwrap()
-    tournament_match_service.set_score(
+    write_score(
         group_match.id, second.participant_id, 1
     ).unwrap()
     tournament_match_service.confirm_match(group_match.id, admin.id).unwrap()

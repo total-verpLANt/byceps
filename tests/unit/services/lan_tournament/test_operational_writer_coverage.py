@@ -151,7 +151,7 @@ WRITER_KINDS = {
     # An actual change stamps `last_changed_at`.
     'stamps': {
         'create_match_contestant', 'confirm_match', 'unconfirm_match',
-        'update_contestant_score', 'update_contestant_scores',
+        'update_contestant_scores',
         'clear_contestant_scores', 'update_contestant_placement_and_points',
         'delete_match_contestant_flush', 'delete_contestant_from_match',
         'delete_contestants_for_match_flush',
@@ -354,11 +354,9 @@ OWNERS = {
     (MATCH, 'unconfirm_match'): Owner(('time', 'reconcile'), (RESULT, RESULT_ATOMIC)),
     (MATCH, '_correct_result_in_place'): Owner(('reconcile',), (RESULT_ATOMIC,)),
     (MATCH, 'correct_match_result'): Owner(('time', 'invalidate', 'reconcile'), (CORRECTION, RESULT)),
-    (MATCH, 'generate_ffa_round'): Owner(('time', 'reconcile'), (FFA_ROUNDS,), reaches=('occupancy',)),
     (MATCH, 'set_ffa_placements'): Owner(('time', 'reconcile'), (FFA_RESULT,)),
     (MATCH, 'confirm_ffa_match'): Owner(('time', 'reconcile'), (FFA_RESULT,)),
     (MATCH, 'set_and_confirm_ffa_match'): Owner(('time', 'reconcile'), (FFA_RESULT,)),
-    (MATCH, 'advance_ffa_round'): Owner(('time', 'reconcile'), (FFA_ROUNDS,), reaches=('occupancy',)),
     (MATCH, 'generate_ffa_grand_final'): Owner(('time', 'occupancy', 'reconcile'), (FFA_ROUNDS,)),
     (LIFECYCLE, 'change_status'): Owner(('status', 'reconcile'), (LIFECYCLE_TEST,), site=(LIFECYCLE, '_persist_status_change_flush')),
     (SEEDING, 'generate_from_seeding'): Owner(('time', 'reconcile'), (PHASE,), site=(SEEDING, '_generate_locked')),
@@ -379,8 +377,6 @@ NO_TIMING = {
     (MATCH, 'generate_single_elimination_bracket'): 'no production caller; generation goes through seeding, which reconciles',
     (MATCH, 'generate_double_elimination_bracket'): 'no production caller; generation goes through seeding, which reconciles',
     (MATCH, 'generate_round_robin_bracket'): 'no production caller; generation goes through seeding, which reconciles',
-    (MATCH, 'set_score'): 'an unconfirmed score changes no demand; the writer stamps',
-    (MATCH, 'delete_match'): 'deletion; the repository retires the dashboard state',
     (LIFECYCLE, 'create_tournament'): 'a new tournament has no matches and no history',
     (LIFECYCLE, 'delete_tournament'): 'deletion; the repository retires the dashboard state',
     (QUALIFICATION, '_finish_release'): 'commit helper of `release_playoffs`, which holds the hook',
@@ -834,7 +830,6 @@ def test_destructive_paths_have_episode_invalidation():
     assert _callers(_trees(), {'delete_match_flush'}) == {
         (MATCH, 'clear_bracket'),
         (MATCH, '_unconfirm_match_impl'),
-        (MATCH, 'delete_match'),
         (MATCH, '_delete_matches_flush'),
     } | {(REPOSITORY, 'delete_match')}
     assert _callers(_trees(), {'delete_matches_for_tournament'}) == {

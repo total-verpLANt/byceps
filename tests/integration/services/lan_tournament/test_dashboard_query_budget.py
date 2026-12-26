@@ -57,6 +57,7 @@ from byceps.services.user.models import User
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import log_in_user
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 ROUND_ROBIN_TOURNAMENTS = 30
@@ -308,7 +309,7 @@ def fleet(make_party, brand, make_user, make_admin, admin_app) -> Fleet:
         advancement_count=2,
     )
     _register(free_for_all_id, roster(11, FREE_FOR_ALL_PLAYERS))
-    matches.generate_ffa_round(
+    build_ffa_round(
         free_for_all_id, bracket=None, initiator_id=admin.id
     ).unwrap()
     _start(free_for_all_id, admin)

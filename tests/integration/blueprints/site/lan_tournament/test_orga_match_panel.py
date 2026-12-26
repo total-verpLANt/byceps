@@ -27,6 +27,7 @@ from byceps.services.lan_tournament.models.tournament_match_comment import (
 from byceps.services.ticketing import ticket_creation_service
 
 from tests.helpers import generate_token, http_client, log_in_user
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 BASE_URL = 'http://www.acmecon.test/lan-tournaments'
@@ -476,7 +477,7 @@ def ffa(party, players, orga):
     tournament_service.change_status(
         tournament.id, TournamentStatus.REGISTRATION_CLOSED
     ).unwrap()
-    tournament_match_service.generate_ffa_round(
+    build_ffa_round(
         tournament.id, initiator_id=orga.id
     ).unwrap()
     tournament_service.change_status(

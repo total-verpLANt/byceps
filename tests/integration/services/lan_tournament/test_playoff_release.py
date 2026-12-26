@@ -46,6 +46,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import write_score
 
 
 PARTY_ID = PartyID('lan-party-2024-playoff-release')
@@ -1106,7 +1107,7 @@ def test_auto_release_hook_in_confirm_match(make_tournament, users):
     assert not _phase_two(tournament)
 
     for contestant_id, score in zip(ids, scores, strict=True):
-        result = tournament_match_service.set_score(
+        result = write_score(
             match.id, contestant_id, score
         )
         assert result.is_ok(), result.unwrap_err()

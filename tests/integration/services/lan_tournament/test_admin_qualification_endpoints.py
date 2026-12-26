@@ -58,6 +58,7 @@ from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import log_in_user
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
@@ -227,7 +228,7 @@ def make_tournament(party, users):
             point_table=[10, 6, 3, 1],
         )
         _join(tournament, participants)
-        generated = tournament_match_service.generate_ffa_round(
+        generated = build_ffa_round(
             tournament.id, initiator_id=users[0].id
         )
         assert generated.is_ok(), generated.unwrap_err()

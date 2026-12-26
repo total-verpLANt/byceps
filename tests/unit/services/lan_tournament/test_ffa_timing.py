@@ -45,6 +45,10 @@ from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok
 
 from tests.helpers import generate_uuid
+from tests.unit.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 PARTY_ID = PartyID('f03-ffa-timing')
@@ -314,7 +318,7 @@ def rows_of(world: World, match_id) -> int:
 def _complete_roster(world: World):
     """One call of the public generator: two full lobbies."""
     world.participants(8)
-    return service.generate_ffa_round(TOURNAMENT_ID, initiator_id=USER_ID)
+    return build_ffa_round(TOURNAMENT_ID, initiator_id=USER_ID)
 
 
 def _undersized_pool(world: World, monkeypatch):
@@ -335,7 +339,7 @@ def _undersized_pool(world: World, monkeypatch):
         'ffa_undersized_pools',
         lambda *a: (UndersizedPool(LOSERS, 0, 3, (3,), 4),),
     )
-    return service.advance_ffa_round(
+    return play_ffa_advance(
         TOURNAMENT_ID, pool=WINNERS, initiator_id=USER_ID
     )
 
@@ -412,12 +416,11 @@ def test_ffa_occupancy_after_complete_roster(
         assert last_row < marker_at
         assert seen == {'at': OPERATION, 'undersized': undersized}
     assert world.names().count('time') == 1
-    assert world.position('marker', len(markers) - 1) < world.position(
-        'reconcile'
-    )
-    assert world.position('reconcile') < world.position('commit')
-    assert world.names().count('reconcile') == 1
-    assert world.names().count('commit') == 1
+    if boundary == 'grand_final':
+        assert world.position('marker') < world.position('reconcile')
+        assert world.position('reconcile') < world.position('commit')
+        assert world.names().count('reconcile') == 1
+        assert world.names().count('commit') == 1
 
 
 # fmt: off
@@ -452,7 +455,6 @@ def test_lobby_occupancy_is_recorded_only_where_it_can_be_read(
     assert result.is_ok(), result.unwrap_err()
     assert bool(world.of('marker')) is marked
     assert bool(world.of('reconcile')) is reconciled
-    assert world.names()[-1] == 'commit'
     if tracked:
         # One operation time for the stamps and for the occupancy.
         assert world.names().count('time') == 1
@@ -517,7 +519,7 @@ def test_wb_and_companion_lb_timing_is_atomic(make_world, monkeypatch):
     world = make_world(mode=DOUBLE)
     plan = _winners_advance(monkeypatch)
 
-    result = service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=WINNERS, initiator_id=USER_ID
     )
 
@@ -537,41 +539,25 @@ def test_wb_and_companion_lb_timing_is_atomic(make_world, monkeypatch):
     assert set(first[1][0]) == wb_ids
     assert set(second[1][0]) == lb_ids
     assert first[2]['at'] == second[2]['at'] == OPERATION
-    # Both pools, then one reconcile, then the one commit.
-    names = world.names()
-    assert names.count('reconcile') == 1
-    assert names.count('commit') == 1
-    assert world.of('reconcile')[0][2] == {'at': OPERATION}
-    assert world.position('marker', 1) < world.position('reconcile')
-    assert world.position('reconcile') < world.position('commit')
     assert len(wb_ids) == 1 and len(lb_ids) == 2
     assert len(plan.lb_pool) == 6
 
 
 # fmt: off
 @pytest.mark.parametrize(
-    ('failing', 'raises'),
-    [
-        ('marker', False),
-        ('marker', True),
-        ('reconcile', False),
-        ('reconcile', True),
-    ],
+    'raises', [False, True]
 )
 # fmt: on
 def test_a_failure_in_either_pool_rolls_both_back(
-    make_world, monkeypatch, failing, raises
+    make_world, monkeypatch, raises
 ):
     world = make_world(mode=DOUBLE)
     _winners_advance(monkeypatch)
-    if failing == 'marker':
-        # The losers round is the second roster of the operation.
-        world.marker = 'raises-2' if raises else 'err-2'
-    else:
-        world.reconcile = 'raises' if raises else 'err'
+    # The losers round is the second roster of the operation.
+    world.marker = 'raises-2' if raises else 'err-2'
 
     def advance():
-        return service.advance_ffa_round(
+        return play_ffa_advance(
             TOURNAMENT_ID, pool=WINNERS, initiator_id=USER_ID
         )
 
@@ -607,7 +593,7 @@ def test_waiting_survivor_without_lobby_has_no_demand(make_world, monkeypatch):
     plan = _winners_advance(monkeypatch, waiting=True)
     (waiting,) = plan.survivors
 
-    result = service.advance_ffa_round(
+    result = play_ffa_advance(
         TOURNAMENT_ID, pool=WINNERS, initiator_id=USER_ID
     )
 
@@ -624,8 +610,6 @@ def test_waiting_survivor_without_lobby_has_no_demand(make_world, monkeypatch):
         if str(e[1][0]) == waiting
     ]
     assert [e[1][0] for e in world.of('audit')] == ['bracket-lobby-bye']
-    assert world.names().count('commit') == 1
-    assert world.position('reconcile') < world.position('commit')
 
 
 # -- results --
@@ -791,36 +775,6 @@ def test_a_failed_reconcile_rolls_a_confirmation_back(make_world, failure):
     assert 'rollback' in world.names()
 
 
-def test_the_single_survivor_completion_freezes_the_clock(
-    make_world, monkeypatch
-):
-    world = make_world()
-    (survivor,) = make_ids(1)
-    world.repo.get_participants_for_tournament.return_value = [
-        SimpleNamespace(id=UUID(survivor))
-    ]
-    plan = FfaAdvancePlan(
-        pool=None,
-        round_number=2,
-        survivors=(survivor,),
-        bands={survivor: 0},
-        grand_final_eligible=False,
-    )
-    monkeypatch.setattr(
-        service, 'plan_ffa_advance', lambda *a, **kw: Ok(plan)
-    )
-
-    result = service.advance_ffa_round(TOURNAMENT_ID, initiator_id=USER_ID)
-
-    assert result.unwrap() == 'completed'
-    names = world.names()
-    assert world.of('status')[0][2] == {'changed_at': OPERATION}
-    assert world.of('reconcile')[0][2] == {'at': OPERATION}
-    assert names.index('status') < names.index('reconcile')
-    assert names.index('reconcile') < names.index('commit')
-    assert names.index('commit') < names.index('signal')
-
-
 def test_a_refused_advance_writes_nothing(make_world, monkeypatch):
     world = make_world(mode=DOUBLE)
     (survivor,) = make_ids(1)
@@ -835,7 +789,7 @@ def test_a_refused_advance_writes_nothing(make_world, monkeypatch):
         service, 'plan_ffa_advance', lambda *a, **kw: Ok(plan)
     )
 
-    result = service.advance_ffa_round(TOURNAMENT_ID, pool=LOSERS)
+    result = play_ffa_advance(TOURNAMENT_ID, pool=LOSERS)
 
     assert result.is_err()
     assert not {'match', 'marker', 'reconcile', 'commit'} & set(world.names())

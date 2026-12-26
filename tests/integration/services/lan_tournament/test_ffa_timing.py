@@ -32,6 +32,10 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 START = datetime(2031, 5, 6, 18, 0, 0)
@@ -157,7 +161,7 @@ def make_ffa(party, players, admin, clock):
             )
         db.session.commit()
         if generate == 'direct':
-            generated = matches.generate_ffa_round(
+            generated = build_ffa_round(
                 tournament.id,
                 bracket=WINNERS if mode is DE else None,
                 initiator_id=admin.id,
@@ -301,6 +305,17 @@ def _play(match, admin) -> str:
     return order[0]
 
 
+def _advance_by_draft(tournament, admin, pool):
+    """Draft the next round and generate it, as the seeding board does."""
+    target = seeding.prepare_ffa_round_draft(
+        tournament.id, pool=pool, initiator_id=admin.id
+    ).unwrap()
+    version = seeding.get_board(tournament.id, target).unwrap().version
+    return seeding.generate_from_seeding(
+        tournament.id, target, expected_version=version, initiator_id=admin.id
+    )
+
+
 def _all_matches(tournament):
     db.session.rollback()
     return repo.get_matches_for_tournament(tournament.id)
@@ -315,7 +330,7 @@ def _to_waiting_winner(make_ffa, start, admin):
     start(tournament)
     for lobby in _round(tournament, WINNERS, 0):
         _play(lobby, admin)
-    matches.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=WINNERS, initiator_id=admin.id
     ).unwrap()
     for lobby in _round(tournament, LOSERS, 0):
@@ -332,7 +347,7 @@ def test_ffa_occupancy_after_complete_roster(
     boundary, make_ffa, start, admin, clock, marker_calls
 ):
     if boundary == 'complete':
-        tournament = make_ffa(size=8)
+        tournament = make_ffa(size=8, generate='seeding')
         facts = _lobbies(tournament)
         (call,) = marker_calls
 
@@ -374,9 +389,7 @@ def test_ffa_occupancy_after_complete_roster(
         ).unwrap()
         before = len(marker_calls)
 
-        advanced = matches.advance_ffa_round(
-            tournament.id, pool=WINNERS, initiator_id=admin.id
-        )
+        advanced = _advance_by_draft(tournament, admin, WINNERS)
 
         assert advanced.is_ok(), advanced.unwrap_err()
         winners_call, losers_call = marker_calls[before:]
@@ -398,12 +411,10 @@ def test_ffa_occupancy_after_complete_roster(
 
     else:
         tournament, winner = _to_waiting_winner(make_ffa, start, admin)
-        matches.advance_ffa_round(
-            tournament.id, pool=WINNERS, initiator_id=admin.id
-        ).unwrap()
+        _advance_by_draft(tournament, admin, WINNERS).unwrap()
         for lobby in _round(tournament, LOSERS, 1):
             _play(lobby, admin)
-        eligible = matches.advance_ffa_round(tournament.id, pool=LOSERS)
+        eligible = play_ffa_advance(tournament.id, pool=LOSERS)
         assert eligible.unwrap() == 'grand_final_eligible'
         assert _open(tournament) == {}
         before = len(marker_calls)
@@ -475,9 +486,7 @@ def test_wb_and_companion_lb_timing_is_atomic(
         )
 
     def advance():
-        return matches.advance_ffa_round(
-            tournament.id, pool=WINNERS, initiator_id=admin.id
-        )
+        return _advance_by_draft(tournament, admin, WINNERS)
 
     if failure == 'reconcile-raises':
         with pytest.raises(RuntimeError):
@@ -530,9 +539,7 @@ def test_waiting_survivor_without_lobby_has_no_demand(
 ):
     tournament, winner = _to_waiting_winner(make_ffa, start, admin)
 
-    advanced = matches.advance_ffa_round(
-        tournament.id, pool=WINNERS, initiator_id=admin.id
-    )
+    advanced = _advance_by_draft(tournament, admin, WINNERS)
 
     assert advanced.is_ok(), advanced.unwrap_err()
     # The winners survivor waits: no winners lobby exists for the next round.
@@ -548,7 +555,7 @@ def test_waiting_survivor_without_lobby_has_no_demand(
 
     for lobby in lobbies:
         _play(lobby, admin)
-    eligible = matches.advance_ffa_round(tournament.id, pool=LOSERS)
+    eligible = play_ffa_advance(tournament.id, pool=LOSERS)
 
     # Every lobby is confirmed and the Grand Final does not exist yet.
     assert eligible.unwrap() == 'grand_final_eligible'

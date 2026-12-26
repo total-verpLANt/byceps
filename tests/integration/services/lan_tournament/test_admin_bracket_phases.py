@@ -47,6 +47,7 @@ from tests.integration.services.lan_tournament.test_ffa_waiting_winner import ( 
     make_engine,  # noqa: F811
     play,
 )
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
@@ -366,7 +367,7 @@ def test_ffa_de_bracket_offers_the_wb_advance_when_both_pools_are_confirmed(
     tournament = make_engine('plain', double=True, size=16, minimum=3, cut=2)
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    tournament_match_service.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
     ).unwrap()
     for match in lobbies(tournament, Bracket.WINNERS, 1):
@@ -390,7 +391,7 @@ def test_highscore_de_bracket_wires_the_gate_into_the_gf_offer(
     before = _bracket(admin_app, admin, tournament)
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    tournament_match_service.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
     ).unwrap()
     db.session.rollback()

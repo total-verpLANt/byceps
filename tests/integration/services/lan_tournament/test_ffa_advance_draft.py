@@ -30,6 +30,10 @@ from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
 from byceps.util.result import Err, Ok
+from tests.integration.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 PARTY_ID = PartyID('lan-party-2026-ffa-advance-draft')
@@ -97,7 +101,7 @@ def _started(
         tournament.id, TournamentStatus.REGISTRATION_CLOSED
     ).is_ok()
 
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id,
         bracket=Bracket.WINNERS if mode is DE else None,
         initiator_id=admin.id,
@@ -424,7 +428,7 @@ def test_next_round_balanced_by_standing(ticketed, admin):
         cid: place for order in played.values() for place, cid in enumerate(order)
     }  # fmt: skip
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, initiator_id=admin.id
     )
 
@@ -443,7 +447,7 @@ def test_ffa_cut_tie_decision_unblocks_advance(ticketed, admin):
     )  # fmt: skip
     played = _play_round(tournament, admin, 0)
 
-    blocked = tournament_match_service.advance_ffa_round(
+    blocked = play_ffa_advance(
         tournament.id, initiator_id=admin.id
     )
     assert blocked == Err(tournament_match_service.QUALIFICATION_TIE_ERROR)
@@ -461,7 +465,7 @@ def test_ffa_cut_tie_decision_unblocks_advance(ticketed, admin):
         )
         assert decided.is_ok(), decided.unwrap_err()
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, initiator_id=admin.id
     )
 
@@ -525,7 +529,7 @@ def test_withdrawn_ffa_decision_blocks_the_advance_again(ticketed, admin):
     )
 
     assert withdrawn.is_ok()
-    assert tournament_match_service.advance_ffa_round(
+    assert play_ffa_advance(
         tournament.id, initiator_id=admin.id
     ) == Err(tournament_match_service.QUALIFICATION_TIE_ERROR)
 
@@ -544,7 +548,7 @@ def _de_with_pending_wb_drop(ticketed, admin, name):
         players=8, size_max=4, advancing=2, mode=DE,
     )  # fmt: skip
     _play_round(tournament, admin, 0, Bracket.WINNERS)
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
     )
     assert advanced == Ok('advanced_wb')
@@ -559,7 +563,7 @@ def test_lb_advance_counts_pending_wb_dropped_for_the_grand_final(
     """The Grand Final would hold six players, so it is not eligible yet."""
     tournament = _de_with_pending_wb_drop(ticketed, admin, 'Advance GF count')
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, pool=Bracket.LOSERS, initiator_id=admin.id
     )
 
@@ -665,7 +669,7 @@ def test_winners_round_made_without_a_seeding_stays_locked(ticketed, admin):
         players=8, size_max=4, advancing=2, mode=DE,
     )  # fmt: skip
     _play_round(tournament, admin, 0, Bracket.WINNERS)
-    assert tournament_match_service.advance_ffa_round(
+    assert play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
     ).is_ok()
     built = {m.id for m in _round(tournament, 1, Bracket.WINNERS)}

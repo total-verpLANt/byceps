@@ -51,6 +51,7 @@ from byceps.services.lan_tournament.models.tournament_participant import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import uuid7
+from tests.integration.services.lan_tournament.match_ops import write_score
 
 
 @pytest.fixture(scope='module')
@@ -524,7 +525,7 @@ def test_same_winner_correction_of_a_reported_unconfirmed_match_is_refused(
     )
     winner, loser = _keys(subject.id)
     for key, score in ((winner, 3), (loser, 1)):
-        assert engine.set_score(subject.id, key, score).is_ok()
+        assert write_score(subject.id, key, score).is_ok()
 
     result = engine.correct_match_result(
         subject.id,

@@ -43,6 +43,7 @@ from byceps.services.lan_tournament.tournament_domain_service import (
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import http_client, log_in_user
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 BASE_URL = 'http://www.acmecon.test/lan-tournaments'
@@ -208,7 +209,7 @@ def test_plain_ffa_generation_without_a_cut_is_refused_then_works(
     tournament = make_tournament(participants=8, group_size_max=4)
     _set_cut(tournament, None)
 
-    refused = tournament_match_service.generate_ffa_round(
+    refused = build_ffa_round(
         tournament.id, initiator_id=players[0].id
     )
 
@@ -218,7 +219,7 @@ def test_plain_ffa_generation_without_a_cut_is_refused_then_works(
 
     repaired = _repair_cut(tournament, 2)
     assert repaired.is_ok(), repaired.unwrap_err()
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, initiator_id=players[0].id
     )
 
@@ -232,7 +233,7 @@ def test_single_lobby_se_without_a_cut_generates_and_completes(
     tournament = make_tournament(participants=4, group_size_max=4)
     _set_cut(tournament, None)
 
-    generated = tournament_match_service.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, initiator_id=players[0].id
     )
 
@@ -271,7 +272,7 @@ def test_double_elimination_single_lobby_without_a_cut_is_refused(
     )
     _set_cut(tournament, None)
 
-    refused = tournament_match_service.generate_ffa_round(
+    refused = build_ffa_round(
         tournament.id, initiator_id=players[0].id
     )
 
@@ -309,7 +310,7 @@ def test_playoff_release_without_a_cut_is_refused_then_works(
 
 def test_advance_rounds_are_not_affected(make_tournament, players):
     tournament = make_tournament(participants=8, group_size_max=4)
-    tournament_match_service.generate_ffa_round(
+    build_ffa_round(
         tournament.id, initiator_id=players[0].id
     ).unwrap()
     tournament_service.change_status(

@@ -2587,25 +2587,6 @@ def get_user_match_role(
         return MatchUserRole(contestant=contestant, is_loser=False, can_confirm=False, can_submit=False)
 
 
-def set_score_by_participant(
-    match_id: TournamentMatchID,
-    initiator_id: UserID,
-    contestant_id: TournamentParticipantID | TournamentTeamID,
-    score: int,
-) -> Result[None, str]:
-    """Set a score for a contestant in an unconfirmed match.
-
-    Caller must be a participant in the match.
-    """
-    match = tournament_repository.get_match(match_id)
-    if match.confirmed_by is not None:
-        return Err('Cannot modify scores of a confirmed match.')
-    contestants = tournament_repository.get_contestants_for_match(match_id)
-    if _resolve_initiator_contestant(match.tournament_id, initiator_id, contestants) is None:
-        return Err('You are not a participant in this match.')
-    return set_score(match_id, contestant_id, score, _by_participant=True)
-
-
 def set_match_scores(
     match_id: TournamentMatchID,
     initiator_id: UserID,
@@ -5627,82 +5608,6 @@ def correct_match_result(
     return Ok((case, scores_applied))
 
 
-def set_score(
-    match_id: TournamentMatchID,
-    contestant_id: TournamentParticipantID | TournamentTeamID,
-    score: int,
-    *,
-    _by_participant: bool = False,
-) -> Result[None, str]:
-    """Set the score for a contestant in an unconfirmed match.
-
-    Lock the tournament first, write flush-only and commit once. On `Err`
-    after the lock, the session has been rolled back.
-    """
-    if score < 0:
-        return Err('Score cannot be negative.')
-    if score > MAX_MATCH_SCORE:
-        return Err(MAX_MATCH_SCORE_ERROR)
-
-    not_found = f'Contestant "{contestant_id}" not found in match "{match_id}"'
-
-    def _reject(error_message: str) -> Result[None, str]:
-        tournament_repository.rollback_session()
-        return Err(error_message)
-
-    match = tournament_repository.find_match(match_id)
-    if match is None:
-        return Err(not_found)
-
-    # The tournament row before any match row, then a fresh read.
-    tournament_repository.lock_tournament_for_update(match.tournament_id)
-    tournament_repository.lock_matches_for_update([match_id])
-    match = tournament_repository.find_match_fresh(match_id)
-    if match is None:
-        return _reject(not_found)
-
-    tournament = tournament_repository.get_tournament(
-        match.tournament_id, fresh=True
-    )
-    if _by_participant:
-        if tournament.tournament_status is not TournamentStatus.ONGOING:
-            return _reject('Tournament is not in progress.')
-    elif not allows_result_changes(tournament):
-        return _reject(RESULT_STATUS_ERROR)
-
-    locked = _refuse_phase1_change_after_release(tournament, match)
-    if locked.is_err():
-        return _reject(locked.unwrap_err())
-
-    # Find the contestant entry for this match.
-    # Try as participant first, then as team.
-    contestant = tournament_repository.find_contestant_for_match(
-        match_id,
-        participant_id=contestant_id,  # type: ignore[arg-type]
-    )
-    if contestant is None:
-        contestant = tournament_repository.find_contestant_for_match(
-            match_id,
-            team_id=contestant_id,  # type: ignore[arg-type]
-        )
-    if contestant is None:
-        return _reject(not_found)
-
-    if match.confirmed_by is not None:
-        return _reject('Cannot modify scores of a confirmed match.')
-
-    try:
-        tournament_repository.update_contestant_score(
-            contestant.id, score, commit=False
-        )
-        tournament_repository.commit_session()
-    except Exception:
-        tournament_repository.rollback_session()
-        raise
-
-    return Ok(None)
-
-
 def add_comment(
     match_id: TournamentMatchID,
     created_by_user_id: UserID,
@@ -5763,44 +5668,6 @@ def delete_comment(
     return Ok(None)
 
 
-def delete_match(
-    match_id: TournamentMatchID,
-) -> None:
-    """Delete a match and all dependent entities.
-
-    SECURITY NOTE: Authorization must be checked at blueprint layer before
-    calling this function (requires 'lan_tournament.administrate' permission).
-
-    CASCADE HANDLING: Deletes all dependent entities in correct order:
-    1. Match comments
-    2. Match contestants
-    3. Match itself
-    """
-    from . import signals
-    from .events import MatchDeletedEvent
-
-    # Tournament first, then fresh match; one commit and post-commit signal.
-    match = tournament_repository.get_match(match_id)
-    tournament_repository.lock_tournament_for_update(match.tournament_id)
-    match = tournament_repository.get_match_for_update(match_id)
-    try:
-        tournament_repository.delete_comments_for_match_flush(match_id)
-        _delete_contestants_for_match_flush(match_id)
-        tournament_repository.delete_match_flush(match_id)
-        tournament_repository.commit_session()
-    except Exception:
-        tournament_repository.rollback_session()
-        raise
-
-    event = MatchDeletedEvent(
-        occurred_at=datetime.now(UTC),
-        initiator=None,
-        tournament_id=match.tournament_id,
-        match_id=match_id,
-    )
-    signals.match_deleted.send(None, event=event)
-
-
 def get_comments_from_match(
     match_id: TournamentMatchID,
 ) -> list[TournamentMatchComment]:
@@ -5835,46 +5702,6 @@ def get_contestants_for_matches(
 # -------------------------------------------------------------------- #
 # FFA match service functions
 # -------------------------------------------------------------------- #
-
-
-def generate_ffa_round(
-    tournament_id: TournamentID,
-    round_number: int | None = None,
-    contestant_ids: list[str] | None = None,
-    *,
-    bracket: Bracket | None = None,
-    initiator_id: UserID | None = None,
-) -> Result[int, str]:
-    """Generate matches for one FFA round.
-
-    *round_number* is 0-indexed (round 0, 1, 2 ...).
-    When *round_number* is ``None`` (the default) it is determined
-    automatically after acquiring the tournament lock, avoiding
-    TOCTOU races.
-    When *contestant_ids* is ``None`` the roster is fetched from the
-    tournament's participant/team list (typical for round 0).
-
-    Returns ``Ok(match_count)`` on success.  Commits the session.
-    """
-    tournament_repository.lock_tournament_for_update(tournament_id)
-    tournament = tournament_repository.get_tournament(tournament_id)
-    if _ffa_phase(tournament) == 2:
-        return Err(PLAYOFF_ROUNDS_FROM_DRAFT_ERROR)
-    changed_at = _operation_time_of(tournament)
-    result = _generate_ffa_round_impl(
-        tournament_id, round_number, contestant_ids,
-        bracket=bracket, initiator_id=initiator_id,
-        **_changed(changed_at),
-    )
-    if result.is_err():
-        return result
-
-    timing = _reconcile_timing_flush(tournament_id, changed_at)
-    if timing.is_err():
-        return Err(timing.unwrap_err())
-
-    tournament_repository.commit_session()
-    return result
 
 
 def _generate_ffa_round_impl(
@@ -7098,91 +6925,6 @@ def ffa_undersized_pools(
             )
         )
     return tuple(p for p in pools if p is not None)
-
-
-def advance_ffa_round(
-    tournament_id: TournamentID,
-    *,
-    pool: Bracket | None = None,
-    initiator_id: UserID | None = None,
-) -> Result[int | str, str]:
-    """Advance an FFA tournament to the next round in one call.
-
-    Each lobby is ranked by points. A tie across the cut returns
-    ``Err(QUALIFICATION_TIE_ERROR)`` until an orga decision for that
-    lobby's scope exists. The survivors, ordered by standing, fill the
-    next round's lobbies in a balanced snake. The routes go through
-    ``tournament_seeding_service.prepare_ffa_round_draft`` instead.
-
-    For single-track (``pool=None``): the top ``advancement_count`` of
-    each lobby advance, the rest are eliminated.
-
-    For double elimination (``pool=Bracket.WINNERS`` or
-    ``pool=Bracket.LOSERS``): routes players between WB/LB pools.
-
-    Returns ``Ok(new_match_count)`` on success,
-    ``Ok('advanced_wb')``, ``Ok('advanced_lb')``, or
-    ``Ok('grand_final_eligible')`` for DE pools,
-    or ``Err(reason)`` on failure.
-
-    A losers pool of one contestant gets no lobby: the contestant has a
-    bye and carries over to the next losers round, or to the Grand
-    Final. A winners advance that leaves one behind in the losers pool
-    still creates the winners round, and logs ``bracket-lobby-bye``. A
-    losers advance with one survivor creates nothing and returns
-    ``Err(FFA_LONE_SURVIVOR_ERROR)``, so repeating it changes nothing.
-    """
-    # Lock tournament.
-    tournament_repository.lock_tournament_for_update(tournament_id)
-    tournament = tournament_repository.get_tournament(tournament_id)
-    changed_at = _operation_time_of(tournament)
-
-    plan_result = plan_ffa_advance(tournament, pool)
-    if plan_result.is_err():
-        return Err(plan_result.unwrap_err())
-    plan = plan_result.unwrap()
-
-    if plan.grand_final_eligible:
-        # Signal GF eligibility; the admin generates the Grand Final.
-        return Ok('grand_final_eligible')
-    if is_lone_losers_round(plan):
-        return Err(FFA_LONE_SURVIVOR_ERROR)
-
-    if is_single_survivor(plan):
-        completed = complete_ffa_single_survivor(
-            tournament, plan, initiator_id, **_changed(changed_at)
-        )
-        if completed.is_err():
-            tournament_repository.rollback_session()
-            return Err(completed.unwrap_err())
-        timing = _reconcile_timing_flush(tournament_id, changed_at)
-        if timing.is_err():
-            return Err(timing.unwrap_err())
-        tournament_repository.commit_session()
-        tournament_completed.send(None, event=completed.unwrap())
-        return Ok('completed')
-
-    # Use _impl (no commit) so WB + LB rounds are created atomically.
-    created = _create_planned_ffa_rounds(
-        tournament, plan, initiator_id=initiator_id,
-        seeding_target=(
-            ffa_round_seeding_target(pool, plan.round_number)
-            if is_waiting_winners_round(plan) else None
-        ),
-        **_changed(changed_at),
-    )
-    if created.is_err():
-        tournament_repository.rollback_session()
-        return Err(created.unwrap_err())
-
-    timing = _reconcile_timing_flush(tournament_id, changed_at)
-    if timing.is_err():
-        return Err(timing.unwrap_err())
-
-    tournament_repository.commit_session()
-    if pool is None:
-        return Ok(created.unwrap())
-    return Ok('advanced_wb' if pool is Bracket.WINNERS else 'advanced_lb')
 
 
 def plan_ffa_advance(

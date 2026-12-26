@@ -42,6 +42,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 PARTY_ID = PartyID('lan-party-ffa-undersized-pool')
@@ -328,7 +329,7 @@ def test_advance_ffa_round_generates_the_undersized_lobby(
 ):
     tournament, _victim = _setup(make_de, admin, kind, when)
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
     )
 
@@ -346,7 +347,7 @@ def test_without_a_removal_a_too_small_pool_stays_refused(make_de, admin, kind):
     for lobby in _first_round(tournament):
         _play(lobby, admin)
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
     )
     _target, _board, generated = _generate_from_draft(tournament, admin)
@@ -389,7 +390,7 @@ def _screen_name(players, tournament, participant_id):
 
 
 def _advance(tournament, admin, pool=Bracket.WINNERS):
-    return tournament_match_service.advance_ffa_round(
+    return play_ffa_advance(
         tournament.id, pool=pool, initiator_id=admin.id
     )
 

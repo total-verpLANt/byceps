@@ -40,7 +40,6 @@ _GENERATORS = (
     'generate_single_elimination_bracket',
     'generate_double_elimination_bracket',
     'generate_round_robin_bracket',
-    'generate_ffa_round',
 )
 
 # fmt: off
@@ -197,4 +196,3 @@ def test_generate_ffa_round_rejects_other_formats(app):
         _call(app, 'generate_ffa_round_action')
 
     mocks['flash_error'].assert_called_once()
-    mocks['match_svc'].generate_ffa_round.assert_not_called()

@@ -35,6 +35,9 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import (
+    build_ffa_round,
+)
 
 
 PARTY_ID = PartyID('lan-party-2024-phase-lock')
@@ -331,20 +334,6 @@ def test_phase_one_corrects_again_after_unrelease(
     assert _scores(match) == _corrected(ids)
 
 
-def test_set_score_refused_for_a_phase_one_match_after_release(
-    make_playoff_tournament, users
-):
-    tournament = make_playoff_tournament()
-    match, ids = _matches(tournament, 1)[0]
-    before = _scores(match)
-    _force_release(tournament, users[0])
-
-    result = tournament_match_service.set_score(match.id, ids[0], 7)
-
-    assert result.unwrap_err() == LOCKED
-    assert _scores(match) == before
-
-
 def test_participant_scores_refused_for_a_phase_one_match_after_release(
     make_playoff_tournament, users
 ):
@@ -401,7 +390,7 @@ def ffa_match(users, created):
     tournament, _ = result.unwrap()
     created.append(tournament)
     _join(tournament, users[:4])
-    assert tournament_match_service.generate_ffa_round(
+    assert build_ffa_round(
         tournament.id, initiator_id=users[0].id
     ).is_ok()
     assert tournament_service.change_status(

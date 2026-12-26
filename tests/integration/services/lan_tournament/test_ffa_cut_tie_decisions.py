@@ -46,6 +46,10 @@ from byceps.util.uuid import generate_uuid7
 from tests.integration.services.lan_tournament import (
     test_ffa_natural_undersized_wb as natural,
 )
+from tests.integration.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 engine_party = natural.engine_party
@@ -108,7 +112,7 @@ def make_ffa(party, players, admin):
                 )
             )
         db.session.commit()
-        generated = tournament_match_service.generate_ffa_round(
+        generated = build_ffa_round(
             tournament.id, initiator_id=admin.id
         )
         assert generated.is_ok(), generated.unwrap_err()
@@ -259,7 +263,7 @@ def test_completed_b2_report_query_count_is_constant(make_ffa, admin):
                 tournament_participant_service.admin_remove_participant(
                     tournament.id, TournamentParticipantID(cid), initiator=admin
                 ).unwrap()
-        assert tournament_match_service.advance_ffa_round(
+        assert play_ffa_advance(
             tournament.id, initiator_id=admin.id
         ).unwrap() == 'completed'
         done = tournament_repository.get_tournament(tournament.id)
@@ -303,7 +307,7 @@ def test_a_tie_in_a_lone_winners_lobby_within_the_cut_is_decidable(
     scope = tournament_match_service.ffa_lobby_scope(wb)
     ties = tournament_qualification_service.get_ffa_cut_ties(tournament.id)
     assert scope in [tie.scope for tie in ties]
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS
     )
     assert result == Err(tournament_match_service.QUALIFICATION_TIE_ERROR)
@@ -318,17 +322,17 @@ def test_a_tie_in_a_lone_winners_lobby_within_the_cut_is_decidable(
     for match in natural.base.repo.get_matches_for_tournament(tournament.id):
         if match.confirmed_by is None:
             natural.base.play(match, engine_admin)
-    result = tournament_match_service.advance_ffa_round(
+    result = play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS
     )
     if result == Err(tournament_match_service.FFA_LOBBY_BELOW_MINIMUM_ERROR):
-        tournament_match_service.advance_ffa_round(
+        play_ffa_advance(
             tournament.id, pool=Bracket.LOSERS
         ).unwrap()
         for match in natural.base.repo.get_matches_for_tournament(tournament.id):
             if match.confirmed_by is None:
                 natural.base.play(match, engine_admin)
-        result = tournament_match_service.advance_ffa_round(
+        result = play_ffa_advance(
             tournament.id, pool=Bracket.WINNERS
         )
     assert result.is_ok(), result.unwrap_err()
@@ -582,7 +586,7 @@ def test_decision_is_refused_after_a_sole_survivor_completion(make_ffa, admin):
         initiator_id=admin.id,
     )
     assert saved.is_ok(), saved.unwrap_err()
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, initiator_id=admin.id
     )
     assert advanced.unwrap() == 'completed'

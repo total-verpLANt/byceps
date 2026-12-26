@@ -48,6 +48,10 @@ from tests.helpers import create_site, http_client, log_in_user
 from tests.unit.services.lan_tournament.test_tournament_personal_service import (
     participant,
 )
+from tests.integration.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    play_ffa_advance,
+)
 
 
 pytestmark = pytest.mark.usefixtures('admin_app', 'email_config')
@@ -359,7 +363,7 @@ def test_engine_ffa_round_progression_and_cutoff(setup, make_user):
     )
     for u in [user, admin, *[make_user() for _ in range(6)]]:
         add(t, u)
-    engine.generate_ffa_round(t.id, initiator_id=admin.id).unwrap()
+    build_ffa_round(t.id, initiator_id=admin.id).unwrap()
     user_p = next(
         p
         for p in repository.get_participants_for_tournament(t.id)
@@ -378,7 +382,7 @@ def test_engine_ffa_round_progression_and_cutoff(setup, make_user):
         ).unwrap()
         engine.confirm_ffa_match(m.id, admin.id).unwrap()
     assert entry(party, user).group == PersonalGroup.WAITING
-    engine.advance_ffa_round(t.id, initiator_id=admin.id).unwrap()
+    play_ffa_advance(t.id, initiator_id=admin.id).unwrap()
     assert entry(party, user).matches[0].match.round == 1
 
 
@@ -395,7 +399,7 @@ def test_engine_ffa_de_gf_collector_keeps_wb_first_loss(setup, make_user):
     )
     for u in [user, admin, make_user(), make_user()]:
         add(t, u)
-    engine.generate_ffa_round(
+    build_ffa_round(
         t.id, bracket=Bracket.WINNERS, initiator_id=admin.id
     ).unwrap()
     wb = repository.get_matches_for_tournament_ordered(t.id)[0]
@@ -415,7 +419,7 @@ def test_engine_ffa_de_gf_collector_keeps_wb_first_loss(setup, make_user):
     ).unwrap()
     engine.confirm_ffa_match(wb.id, admin.id).unwrap()
     assert (
-        engine.advance_ffa_round(
+        play_ffa_advance(
             t.id, pool=Bracket.WINNERS, initiator_id=admin.id
         ).unwrap()
         == 'grand_final_eligible'

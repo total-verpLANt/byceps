@@ -39,6 +39,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import http_client, log_in_user
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 SITE_URL = 'http://www.acmecon.test/lan-tournaments'
@@ -178,7 +179,7 @@ def _play(match, initiator):
 def _make_gf_eligible(tournament, initiator):
     for match in _lobbies(tournament, Bracket.WINNERS, 0):
         _play(match, initiator)
-    tournament_match_service.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS
     ).unwrap()
     # The 'grand_final_eligible' answer returns without commit or rollback and

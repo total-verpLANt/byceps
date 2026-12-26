@@ -43,6 +43,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 PARTY_ID = PartyID('lan-party-2024-playoff-flows')
@@ -435,7 +436,7 @@ def test_highscore_to_ffa_auto_end_to_end(make_tournament, users, playoff_mode):
         decisive = final
     else:
         # Winners round 1 and losers round 0 come from one advance.
-        advanced = tournament_match_service.advance_ffa_round(
+        advanced = play_ffa_advance(
             tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
         )
         assert advanced.unwrap() == 'advanced_wb'

@@ -34,6 +34,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err, Ok
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 @pytest.fixture(scope='module')
@@ -175,7 +176,7 @@ def test_wb_winner_waits_while_merged_lb_plays(
     tournament = make_engine(kind)
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    matches.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
     ).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 0):
@@ -183,7 +184,7 @@ def test_wb_winner_waits_while_merged_lb_plays(
     (wb,) = lobbies(tournament, Bracket.WINNERS, 1)
     winner = play(wb, engine_admin)
     if entrypoint == 'direct':
-        result = matches.advance_ffa_round(
+        result = play_ffa_advance(
             tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
         )
     else:
@@ -233,7 +234,7 @@ def test_wb_winner_waits_while_merged_lb_plays(
     assert audit.data == {'pool': 'WB', 'round': 2, 'contestant': winner}
     for method in ('direct', 'draft'):
         repeat = (
-            matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS)
+            play_ffa_advance(tournament.id, pool=Bracket.WINNERS)
             if method == 'direct'
             else seeding.prepare_ffa_round_draft(
                 tournament.id,
@@ -249,7 +250,7 @@ def test_wb_winner_waits_while_merged_lb_plays(
     assert len(entries(tournament, 'bracket-lobby-bye')) == 1
     for match in lb:
         play(match, engine_admin)
-    eligible = matches.advance_ffa_round(tournament.id, pool=Bracket.LOSERS)
+    eligible = play_ffa_advance(tournament.id, pool=Bracket.LOSERS)
     assert eligible.is_ok() and eligible.unwrap() == 'grand_final_eligible'
     matches.generate_ffa_grand_final(
         tournament.id, initiator_id=engine_admin.id
@@ -271,7 +272,7 @@ def test_waiting_wb_requires_both_source_pools_confirmed(
     tournament = make_engine('plain')
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     wb = lobbies(tournament, Bracket.WINNERS, 1)
     lb = lobbies(tournament, Bracket.LOSERS, 0)
     for match in lb if unconfirmed_pool is Bracket.WINNERS else wb:
@@ -279,7 +280,7 @@ def test_waiting_wb_requires_both_source_pools_confirmed(
     before = len(repo.get_matches_for_tournament(tournament.id))
     for entrypoint in ('direct', 'draft'):
         result = (
-            matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS)
+            play_ffa_advance(tournament.id, pool=Bracket.WINNERS)
             if entrypoint == 'direct'
             else seeding.prepare_ffa_round_draft(
                 tournament.id,
@@ -298,7 +299,7 @@ def test_removed_wb_drops_leave_a_new_grand_final_eligible_plan(
     tournament = make_engine('plain')
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 0):
         play(match, engine_admin)
     (wb,) = lobbies(tournament, Bracket.WINNERS, 1)
@@ -310,7 +311,7 @@ def test_removed_wb_drops_leave_a_new_grand_final_eligible_plan(
                 TournamentParticipantID(cid),
                 initiator=engine_admin,
             ).unwrap()
-    result = matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS)
+    result = play_ffa_advance(tournament.id, pool=Bracket.WINNERS)
     assert result.is_ok(), result.unwrap_err()
     assert result.unwrap() == 'grand_final_eligible'
     assert not entries(tournament, 'bracket-lobby-bye')
@@ -323,7 +324,7 @@ def test_grand_final_gate_refuses_premature_and_unconfirmed_pools(
     tournament = make_engine(kind)
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 0):
         play(match, engine_admin)
     (wb,) = lobbies(tournament, Bracket.WINNERS, 1)
@@ -357,7 +358,7 @@ def test_grand_final_gate_refuses_premature_and_unconfirmed_pools(
         len(tournament_log_service.get_entries_for_tournament(tournament.id))
         == before
     )
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     writes.clear()
     commits.clear()
     unconfirmed = matches.generate_ffa_grand_final(tournament.id)
@@ -405,15 +406,15 @@ def test_grand_final_generation_is_audited_and_signalled(
     tournament = make_engine('plain')
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 0):
         play(match, engine_admin)
     (wb,) = lobbies(tournament, Bracket.WINNERS, 1)
     play(wb, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 1):
         play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.LOSERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.LOSERS).unwrap()
     before = len(entries(tournament, 'bracket-generated'))
 
     signals.match_created.connect(on_created)
@@ -454,7 +455,7 @@ def test_grand_final_gate_is_read_only_and_matches_the_generator(
     tournament = make_engine('plain')
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 0):
         play(match, engine_admin)
     (wb,) = lobbies(tournament, Bracket.WINNERS, 1)
@@ -476,10 +477,10 @@ def test_grand_final_gate_is_read_only_and_matches_the_generator(
     premature = matches.ffa_grand_final_gate(tournament.id)
     assert premature == Err(matches.FFA_GRAND_FINAL_NOT_ELIGIBLE_ERROR)
     assert not locks and not commits
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 1):
         play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.LOSERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.LOSERS).unwrap()
     locks.clear()
     commits.clear()
     assert matches.ffa_grand_final_gate(tournament.id) == Ok(3)
@@ -546,7 +547,7 @@ def _wait_for_merged_lb(tournament, admin, entrypoint, *, decide=False):
 
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         finish(match)
-    matches.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
     ).unwrap()
     for match in lobbies(tournament, Bracket.LOSERS, 0):
@@ -554,7 +555,7 @@ def _wait_for_merged_lb(tournament, admin, entrypoint, *, decide=False):
     (wb,) = lobbies(tournament, Bracket.WINNERS, 1)
     order = finish(wb)
     if entrypoint == 'direct':
-        matches.advance_ffa_round(
+        play_ffa_advance(
             tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
         ).unwrap()
     else:
@@ -639,7 +640,7 @@ def test_a_waiting_advance_locks_the_winners_tie_decision(
 def _open_losers_round(tournament, admin):
     for match in lobbies(tournament, Bracket.WINNERS, 0):
         play(match, admin)
-    matches.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=admin.id
     ).unwrap()
     for match in lobbies(tournament, Bracket.WINNERS, 1):
@@ -659,7 +660,7 @@ def test_a_winners_advance_refuses_an_open_losers_round(
     _open_losers_round(tournament, engine_admin)
     before = len(repo.get_matches_for_tournament(tournament.id))
     if entrypoint == 'direct':
-        result = matches.advance_ffa_round(
+        result = play_ffa_advance(
             tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
         )
     else:
@@ -681,7 +682,7 @@ def test_a_winners_advance_merges_the_confirmed_losers_round(
         order = members(match)
         play(match, engine_admin)
         lb0_losers.update(order[2:])
-    matches.advance_ffa_round(
+    play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
     ).unwrap()
     lb1 = lobbies(tournament, Bracket.LOSERS, 1)
@@ -723,7 +724,7 @@ def test_a_removed_waiting_winner_keeps_a_harmless_tie_harmless(
     ]
     for match in lobbies(tournament, Bracket.LOSERS, 1):
         play(match, engine_admin)
-    advanced = matches.advance_ffa_round(tournament.id, pool=Bracket.LOSERS)
+    advanced = play_ffa_advance(tournament.id, pool=Bracket.LOSERS)
     assert advanced.is_ok(), advanced.unwrap_err()
 
 
@@ -743,7 +744,7 @@ def test_a_removed_waiting_winner_is_not_replaced(
         if runner_up in seated:
             seated = [c for c in seated if c != runner_up] + [runner_up]
         _play_in_order(match, engine_admin, seated)
-    advanced = matches.advance_ffa_round(tournament.id, pool=Bracket.LOSERS)
+    advanced = play_ffa_advance(tournament.id, pool=Bracket.LOSERS)
     assert advanced == Ok('grand_final_eligible')
     matches.generate_ffa_grand_final(
         tournament.id, initiator_id=engine_admin.id

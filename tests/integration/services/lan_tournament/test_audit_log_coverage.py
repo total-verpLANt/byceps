@@ -21,6 +21,7 @@ from byceps.services.lan_tournament.models import (
 )
 from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 PARTY_ID = PartyID('lan-party-2026-audit-coverage')
@@ -155,7 +156,7 @@ def _ffa_match(name, ticketed, admin):
         advancement_count=2,
         point_table=[10, 6, 3, 1],
     )
-    assert tournament_match_service.generate_ffa_round(
+    assert build_ffa_round(
         tournament.id, initiator_id=admin.id
     ).is_ok()
     assert tournament_service.change_status(

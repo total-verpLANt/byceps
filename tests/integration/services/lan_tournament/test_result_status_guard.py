@@ -34,6 +34,10 @@ from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
 
 from tests.helpers import log_in_user
+from tests.integration.services.lan_tournament.match_ops import (
+    build_ffa_round,
+    write_score,
+)
 
 
 PARTY_ID = PartyID('lan-party-2026-result-status')
@@ -282,7 +286,7 @@ def _ffa(ticketed, admin):
         advancement_count=2,
         point_table=[10, 6, 3, 1],
     )
-    tournament_match_service.generate_ffa_round(
+    build_ffa_round(
         setup.id, initiator_id=admin.id
     ).unwrap()
     setup.move_to(TournamentStatus.ONGOING)
@@ -332,19 +336,6 @@ def _participant_scores(setup, match):
     )
 
 
-def _set_score(setup, match):
-    return tournament_match_service.set_score(
-        match.id, setup.sides(match)[0], 5
-    )
-
-
-def _set_score_by_participant(setup, match):
-    mine = setup.sides(match)[0]
-    return tournament_match_service.set_score_by_participant(
-        match.id, setup.user_of(mine), mine, 5
-    )
-
-
 def _retract(setup, match):
     return tournament_match_service.unconfirm_match(
         match.id, setup.admin.id, reason='wrong'
@@ -370,7 +361,7 @@ def _unplayed(ticketed, admin):
 def _scored(ticketed, admin):
     setup, match = _unplayed(ticketed, admin)
     for cid, score in setup.scores(match).items():
-        tournament_match_service.set_score(match.id, cid, score).unwrap()
+        write_score(match.id, cid, score).unwrap()
     return setup, match
 
 
@@ -384,13 +375,6 @@ BRACKET_WRITERS = [
     ('admin_set_and_confirm', _unplayed, _enter_and_confirm, STATUS_ERROR),
     ('confirm', _scored, _confirm, STATUS_ERROR),
     ('set_match_scores', _unplayed, _participant_scores, NOT_RUNNING_ERROR),
-    ('set_score', _unplayed, _set_score, STATUS_ERROR),
-    (
-        'set_score_by_participant',
-        _unplayed,
-        _set_score_by_participant,
-        NOT_RUNNING_ERROR,
-    ),
     ('unconfirm', _played, _retract, STATUS_ERROR),
     ('correct', _played, _correct, STATUS_ERROR),
 ]
@@ -480,7 +464,7 @@ def test_ffa_writer_is_refused(party, ticketed, admin, prepare, write, status):
 
 
 @pytest.mark.parametrize(
-    'write', [_enter_and_confirm, _participant_scores, _set_score]
+    'write', [_enter_and_confirm, _participant_scores]
 )
 def test_status_is_read_under_the_lock(
     party, ticketed, admin, monkeypatch, write

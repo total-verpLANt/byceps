@@ -36,6 +36,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 PARTY_ID = PartyID('lan-party-2024-seeding-service')
@@ -671,7 +672,7 @@ def test_a_fresh_stalling_ffa_is_refused_at_round_one(make_tournament, users):
         max_players=16,
     )
 
-    result = tournament_match_service.generate_ffa_round(
+    result = build_ffa_round(
         tournament.id, initiator_id=users[0].id
     )
 

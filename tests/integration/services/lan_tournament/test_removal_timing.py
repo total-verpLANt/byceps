@@ -50,6 +50,7 @@ from byceps.services.lan_tournament.tournament_operational_domain_service import
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 # Far from the real time of generation, so a fact that took the wall
@@ -1155,7 +1156,7 @@ def test_removal_without_initiator_from_a_lobby_leaves_no_phantom_demand(
     for user in players[:8]:
         worlds.register(tournament, user)
     db.session.commit()
-    generated = matches.generate_ffa_round(
+    generated = build_ffa_round(
         tournament.id, bracket=None, initiator_id=admin.id
     )
     assert generated.is_ok(), generated.unwrap_err()

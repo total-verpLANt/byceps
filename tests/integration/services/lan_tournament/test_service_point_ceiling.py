@@ -32,6 +32,7 @@ from byceps.services.lan_tournament.models.validation_message import (
 )
 from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 PARTY_ID = PartyID('lan-party-service-point-ceiling')
@@ -239,7 +240,7 @@ def test_confirming_a_group_stores_the_ceiling_points(party, ticketed, orga):
     assert tournament_service.change_status(
         tournament.id, TournamentStatus.REGISTRATION_CLOSED
     ).is_ok()
-    assert tournament_match_service.generate_ffa_round(
+    assert build_ffa_round(
         tournament.id, initiator_id=orga.id
     ).is_ok()
     assert tournament_service.change_status(

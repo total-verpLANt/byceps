@@ -47,6 +47,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 PARTY_ID = PartyID('lan-party-2024-qualification-matrix')
@@ -610,7 +611,7 @@ def test_tie_with_effect_in_a_phase_two_lobby_blocks_with_the_prd_sentence(
             lobby.id, users[0].id
         ).is_ok()
 
-    blocked = tournament_match_service.advance_ffa_round(
+    blocked = play_ffa_advance(
         tournament.id, initiator_id=users[0].id
     )
 

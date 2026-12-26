@@ -46,6 +46,9 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.party.models import PartyID
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import (
+    play_ffa_advance,
+)
 
 
 PARTY_ID = PartyID('lan-party-2024-highscore-playoffs')
@@ -740,7 +743,7 @@ def test_phase_two_rounds_advance_and_the_final_completes(
 
     still_running = tournament_repository.get_tournament(tournament.id)
     assert still_running.tournament_status is TournamentStatus.ONGOING
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, initiator_id=users[0].id
     )
     assert advanced.unwrap() == 1
@@ -774,7 +777,7 @@ def test_phase_two_cut_tie_takes_a_decision(make_tournament, users):
     for lobby in lobbies:
         _play(lobby, sorted(_contestant_ids(lobby)), users[0])
 
-    blocked = tournament_match_service.advance_ffa_round(
+    blocked = play_ffa_advance(
         tournament.id, initiator_id=users[0].id
     )
 
@@ -790,7 +793,7 @@ def test_phase_two_cut_tie_takes_a_decision(make_tournament, users):
             initiator_id=users[0].id,
         )
         assert decided.is_ok(), decided.unwrap_err()
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, initiator_id=users[0].id
     )
     assert advanced.unwrap() == 1
@@ -875,21 +878,14 @@ def test_a_phase_one_match_is_not_a_free_for_all_lobby(make_tournament, users):
     assert found.tournament_status is TournamentStatus.ONGOING
 
 
-def test_generate_ffa_round_is_closed_for_a_highscore_tournament(
+def test_drawing_an_ffa_round_is_closed_for_a_highscore_tournament(
     make_tournament, users
 ):
     tournament = make_tournament()
-    ids = _fill(tournament, users, [100, 90, 80, 70, 60])
+    _fill(tournament, users, [100, 90, 80, 70, 60])
 
-    refused = tournament_match_service.generate_ffa_round(
-        tournament.id, contestant_ids=ids
-    )
     direct = tournament_match_service._generate_ffa_round_impl(tournament.id)
 
-    assert (
-        refused.unwrap_err()
-        == tournament_match_service.PLAYOFF_ROUNDS_FROM_DRAFT_ERROR
-    )
     assert (
         direct.unwrap_err()
         == tournament_match_service.PLAYOFF_ROUNDS_FROM_DRAFT_ERROR
@@ -1043,7 +1039,7 @@ def test_phase_two_double_elimination_starts_in_the_winners_bracket(
     for lobby in lobbies:
         _play(lobby, sorted(_contestant_ids(lobby)), users[0])
 
-    advanced = tournament_match_service.advance_ffa_round(
+    advanced = play_ffa_advance(
         tournament.id, initiator_id=users[0].id
     )
 

@@ -34,6 +34,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 from byceps.services.party.models import PartyID
 from byceps.util.result import Err
 from byceps.util.uuid import generate_uuid7
+from tests.integration.services.lan_tournament.match_ops import build_ffa_round
 
 
 PARTY_ID = PartyID('lan-party-ffa-dead-end-guard')
@@ -153,7 +154,7 @@ def test_public_generate_ffa_round_is_guarded(make_ffa, players, explicit_ids):
             )
         ]
 
-    result = tournament_match_service.generate_ffa_round(
+    result = build_ffa_round(
         tournament.id, 0, contestant_ids
     )
 

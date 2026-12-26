@@ -34,6 +34,7 @@ from byceps.services.lan_tournament.models.tournament_match import (
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
+from tests.integration.services.lan_tournament.match_ops import write_score
 
 
 PARTY_ID = PartyID('lan-party-2026-correction')
@@ -177,7 +178,7 @@ def _confirm_match_with_scores(match, participants, admin_user):
     )
     assert len(contestants) == 2
     for i, contestant in enumerate(contestants):
-        score_result = tournament_match_service.set_score(
+        score_result = write_score(
             match.id, contestant.participant_id, 3 - i
         )
         assert score_result.is_ok()

@@ -22,6 +22,7 @@ from byceps.services.lan_tournament.models import (
 )
 from byceps.services.party.models import PartyID
 from byceps.services.ticketing import ticket_creation_service
+from tests.integration.services.lan_tournament.match_ops import write_score
 
 
 PARTY_ID = PartyID('lan-party-2024-match')
@@ -192,11 +193,11 @@ def test_set_scores_and_confirm_match(party, user1, user2, admin_user, grant_tic
     match = matches[0]
 
     # Set scores
-    set_result1 = tournament_match_service.set_score(
+    set_result1 = write_score(
         match.id, participant1.id, 10
     )
     assert set_result1.is_ok()
-    set_result2 = tournament_match_service.set_score(
+    set_result2 = write_score(
         match.id, participant2.id, 5
     )
     assert set_result2.is_ok()
@@ -235,30 +236,6 @@ def test_cannot_confirm_match_without_scores(party, user1, user2, admin_user, gr
     result = tournament_match_service.confirm_match(match.id, admin_user.id)
     assert result.is_err()
     assert 'must have scores' in result.unwrap_err()
-
-
-def test_cannot_set_negative_score(party, user1, user2, grant_ticket):
-    """Test that negative scores are rejected."""
-    tournament = _create_tournament(
-        'Negative Score Test',
-        contestant_type=ContestantType.SOLO,
-        max_players=4,
-    )
-
-    participants = _join_all(tournament, [user1, user2], grant_ticket)
-    participant = participants[user1.id]
-
-    generate_result = tournament_match_service.generate_single_elimination_bracket(
-        tournament.id
-    )
-    assert generate_result.is_ok()
-
-    matches = tournament_match_service.get_matches_for_tournament(tournament.id)
-    match = matches[0]
-
-    result = tournament_match_service.set_score(match.id, participant.id, -1)
-    assert result.is_err()
-    assert 'cannot be negative' in result.unwrap_err()
 
 
 def test_match_comments_workflow(party, user1, user2, admin_user, grant_ticket):

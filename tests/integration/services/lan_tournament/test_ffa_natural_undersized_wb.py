@@ -11,6 +11,7 @@ from byceps.services.lan_tournament.models.bracket import Bracket
 from tests.integration.services.lan_tournament import (
     test_ffa_waiting_winner as base,
 )
+from tests.integration.services.lan_tournament.match_ops import play_ffa_advance
 
 
 engine_party = base.engine_party
@@ -28,7 +29,7 @@ def reach_lone_wb_round_three(tournament, admin):
             if match.confirmed_by is None:
                 base.play(match, admin)
         for pool in (Bracket.WINNERS, Bracket.LOSERS):
-            matches.advance_ffa_round(tournament.id, pool=pool)
+            play_ffa_advance(tournament.id, pool=pool)
     pytest.fail('WB round 3 was not reached')
 
 
@@ -52,7 +53,7 @@ def test_a_winners_pool_within_the_cut_drops_its_last(
             if match.confirmed_by is None:
                 base.play(match, engine_admin)
         for pool in (Bracket.WINNERS, Bracket.LOSERS):
-            result = matches.advance_ffa_round(tournament.id, pool=pool)
+            result = play_ffa_advance(tournament.id, pool=pool)
             assert not base.lobbies(tournament, Bracket.WINNERS, 4)
             if result.is_ok() and result.unwrap() == 'grand_final_eligible':
                 all_matches = base.repo.get_matches_for_tournament(tournament.id)
@@ -81,7 +82,7 @@ def test_natural_shortfall_does_not_bypass_source_confirmation(
     tournament = make_engine(kind, size=8, minimum=3, cut=2)
     for match in base.lobbies(tournament, Bracket.WINNERS, 0):
         base.play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for match in base.lobbies(tournament, Bracket.LOSERS, 0):
         base.play(match, engine_admin)
     lock = base.repo.lock_tournament_for_update
@@ -93,7 +94,7 @@ def test_natural_shortfall_does_not_bypass_source_confirmation(
 
     monkeypatch.setattr(base.repo, 'lock_tournament_for_update', record_lock)
     if entrypoint == 'direct':
-        result = matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS)
+        result = play_ffa_advance(tournament.id, pool=Bracket.WINNERS)
     else:
         result = seeding.prepare_ffa_round_draft(
             tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
@@ -117,7 +118,7 @@ def test_natural_wb_shortfall_progresses_to_legal_gf(
     phase = 1 if kind == 'plain' else 2
     for match in base.lobbies(tournament, Bracket.WINNERS, 0):
         base.play(match, engine_admin)
-    matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+    play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
     for pool, rnd in ((Bracket.WINNERS, 1), (Bracket.LOSERS, 0)):
         for match in base.lobbies(tournament, pool, rnd):
             base.play(match, engine_admin)
@@ -129,7 +130,7 @@ def test_natural_wb_shortfall_progresses_to_legal_gf(
     removed = matches.removed_in_race(tournament)
     assert removed.count_for(Bracket.WINNERS) == 0
     assert (
-        matches.advance_ffa_round(
+        play_ffa_advance(
             tournament.id, pool=Bracket.LOSERS
         ).unwrap_err()
         == matches.FFA_LOBBY_BELOW_MINIMUM_ERROR
@@ -139,7 +140,7 @@ def test_natural_wb_shortfall_progresses_to_legal_gf(
         == matches.FFA_GRAND_FINAL_NOT_ELIGIBLE_ERROR
     )
     if entrypoint == 'direct':
-        result = matches.advance_ffa_round(
+        result = play_ffa_advance(
             tournament.id, pool=Bracket.WINNERS, initiator_id=engine_admin.id
         )
     else:
@@ -199,7 +200,7 @@ def test_natural_wb_shortfall_progresses_to_legal_gf(
         'minimum': 3,
         'reason': 'natural_shortfall',
     }
-    assert matches.advance_ffa_round(
+    assert play_ffa_advance(
         tournament.id, pool=Bracket.WINNERS
     ).is_err()
     assert len(base.lobbies(tournament, Bracket.LOSERS, 1)) == 1
@@ -209,7 +210,7 @@ def test_natural_wb_shortfall_progresses_to_legal_gf(
     base.play(lb, engine_admin)
     expected_gf = expected_wb | set(base.members(lb)[:2])
     assert (
-        matches.advance_ffa_round(tournament.id, pool=Bracket.WINNERS).unwrap()
+        play_ffa_advance(tournament.id, pool=Bracket.WINNERS).unwrap()
         == 'grand_final_eligible'
     )
     matches.generate_ffa_grand_final(
