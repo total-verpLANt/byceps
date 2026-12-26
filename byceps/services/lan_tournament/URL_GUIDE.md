@@ -20,6 +20,26 @@ This guide documents all available URLs for the LAN Tournament module, covering 
 - **Description**: Lists all tournaments for a specific party/event
 - **Example**: `/lan-tournaments/for_party/lanparty-2024-q1`
 
+#### Tournament Overview
+- **URL**: `/lan-tournaments/for_party/<party_id>/overview`
+- **Method**: GET
+- **Permission**: `lan_tournament.view`
+- **Query**: `category` (`ALL` by default, or a category name; another value is `400`)
+- **Description**: Overview of the party's tournaments with statistics, participant and team counts, and the state of the notification email templates
+
+#### Reorder Tournaments
+- **URL**: `/lan-tournaments/for_party/<party_id>/sort`
+- **Method**: POST (JSON body `{"tournament_ids": [...]}`)
+- **Permission**: `lan_tournament.update`
+- **Description**: Sets the order of the party's tournaments. The list must hold every tournament of the party exactly once, otherwise `400`
+- **Success**: `204`
+
+#### Create Email Templates
+- **URL**: `/lan-tournaments/for_party/<party_id>/setup_email_templates`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Description**: Creates the missing notification email snippets (match ready, tournament request accepted and rejected) for the brand of the party, then redirects to the overview
+
 #### View Tournament
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>`
 - **Method**: GET
@@ -211,6 +231,20 @@ All endpoints are in the `lan_tournament_admin` blueprint. Drafts belong to one 
 - The export is `application/zip` as an attachment with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`; every tournament is logged as exported.
 - The list (`/for_party/<party_id>`) takes `selected=<tournament_id>` to fill the pane (`404` for an ID that the list does not hold) and `copy_party=<party_id>` to choose the party whose tournaments the duplicate dialog offers (`404` outside the brand). The pane response carries `Cache-Control: no-store`.
 
+### Tournament Requests (Admin)
+
+Proposals that site users sent. All routes need `lan_tournament.request_view`. The routes that decide or edit also need `lan_tournament.request_decide`. An unknown or malformed `request_id` is `404`.
+
+| Method | URL (below `/lan-tournaments`) | Permission | Purpose |
+|--------|--------------------------------|------------|---------|
+| GET | `/for_party/<party_id>/requests` | `request_view` | List the requests of the party. Query `status` filters; an unknown value is ignored |
+| GET | `/requests/<request_id>` | `request_view` | Request detail with the create-gap preview and history |
+| POST | `/requests/<request_id>/accept` | `request_decide` and `request_view` | Accept the request |
+| POST | `/requests/<request_id>/reject` | `request_decide` and `request_view` | Reject the request. Field `reason` (required) |
+| GET | `/requests/<request_id>/reject` | `request_decide` and `request_view` | Redirects to the request detail |
+| GET | `/requests/<request_id>/update` | `request_decide` and `request_view` | Edit form for a request that an admin can still edit |
+| POST | `/requests/<request_id>/update` | `request_decide` and `request_view` | Save the edit. Fields `name`, `game`, `game_format`, `elimination_mode`, `team_size`, `participant_limit`, `preferred_start_time`, `preferred_end_time`, `description`, `special_rules`, `notes`, `desired_template` |
+
 ### Tournament Status Management
 
 #### Open Registration
@@ -256,6 +290,12 @@ All endpoints are in the `lan_tournament_admin` blueprint. Drafts belong to one 
 - **Method**: POST
 - **Permission**: `lan_tournament.administrate`
 - **Description**: Changes status to CANCELLED, tournament aborted
+
+#### Reopen Tournament
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/reopen`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Description**: Changes status from COMPLETED back to ONGOING
 
 #### Generate Bracket
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/generate_bracket`
@@ -344,6 +384,12 @@ All routes: `lan_tournament.administrate`. A seeding target is `initial` (defaul
 - **Form Fields**: `pool` (`WB` or `LB`, double elimination only)
 - **Description**: Drafts the next FFA round and redirects to its seeding board (`.../seeding?target=ffa:...`); the lobbies are generated from the draft, never here. Works for FFA tournaments and for an FFA playoff phase
 
+#### Generate FFA Round
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/generate_ffa_round`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Description**: Generates nothing. Redirects an FFA tournament to the seeding board
+
 #### Generate FFA Grand Final
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/generate_ffa_grand_final`
 - **Method**: POST
@@ -370,13 +416,41 @@ All routes: `lan_tournament.administrate`. A seeding target is `initial` (defaul
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/teams`
 - **Method**: POST
 - **Permission**: `lan_tournament.create`
-- **Description**: Processes team creation form submission
+- **Description**: Processes team creation form submission. When the creation needs a tournament restart, the route also needs `lan_tournament.administrate`
 - **Form Fields**:
+  - `captain`: User who becomes captain (required)
   - `name`: Team name (required)
   - `tag`: Team tag/abbreviation
   - `description`: Team description
   - `image_url`: Team logo URL
   - `join_code`: Join code for team access (optional, will be hashed)
+  - `confirm_restart`, `reason`: only when the creation needs a tournament restart
+
+#### View Team (Admin)
+- **URL**: `/lan-tournaments/teams/<team_id>`
+- **Method**: GET
+- **Permission**: `lan_tournament.view`
+- **Description**: Team detail with members, member management and substitutions
+
+#### Transfer Captain (Admin)
+- **URL**: `/lan-tournaments/teams/<team_id>/transfer_captain`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `new_captain` (user ID of a team member)
+
+#### Add Team Member (Admin)
+- **URL**: `/lan-tournaments/teams/<team_id>/add_member`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `screen_name` (required); `ack_coin_overbook` and `coin_overbook_reason` to confirm a coin overbooking
+- **Description**: Adds the user to the team and registers the user for the tournament if necessary
+
+#### Remove Team Member (Admin)
+- **URL**: `/lan-tournaments/teams/<team_id>/remove_member/<user_id>`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `ack_coin_overbook` and `coin_overbook_reason` to confirm a coin overbooking
+- **Description**: Removes a member from the team. A malformed `user_id` is `404`
 
 #### Update Team Form
 - **URL**: `/lan-tournaments/teams/<team_id>/update`
@@ -491,6 +565,14 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Errors**: `400` for a malformed ID, another `checked_in` value or no ID
 - **Description**: Sets or clears the check-in before the start. The check-in window and the on-site rule do not apply. The audit log records it
 
+### Orga Assignment (Admin)
+
+| Method | URL (below `/lan-tournaments`) | Permission | Purpose |
+|--------|--------------------------------|------------|---------|
+| GET | `/tournaments/<tournament_id>/orgas` | `lan_tournament.view` | List the orgas of the tournament |
+| POST | `/tournaments/<tournament_id>/orgas/assign` | `lan_tournament.orga_assign` | Assign an orga. Fields `screen_name` (required), `duties` (optional). A deleted or suspended account is refused |
+| POST | `/tournaments/<tournament_id>/orgas/<user_id>/revoke` | `lan_tournament.orga_assign` | Revoke the assignment. A malformed `user_id` is `404` |
+
 ### Match Management (Admin)
 
 #### List Matches for Tournament
@@ -508,16 +590,6 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Query**: `return=<encoded dashboard list query>` (optional, allowlisted list parameters only, see Orga Dashboard Reference). A holder of `lan_tournament.administrate` gets a link back to the dashboard list, anchored to the row of this match (`#lt-row-<match_id>`); everyone else gets the page unchanged. The value is read and never a redirect target
 - **Description**: Shows detailed match information including contestants, scores, and comments
 - **Example**: `/lan-tournaments/matches/abcdef01-2345-6789-abcd-ef0123456789`
-
-#### Set Match Score
-- **URL**: `/lan-tournaments/matches/<match_id>/set_score`
-- **Method**: POST
-- **Permission**: `lan_tournament.update`
-- **Description**: Sets the score for a contestant in a match
-- **Form Fields**:
-  - `contestant_id`: UUID of participant or team
-  - `score`: Integer score value
-- **Example**: `/lan-tournaments/matches/abcdef01-2345-6789-abcd-ef0123456789/set_score`
 
 #### Confirm Match
 - **URL**: `/lan-tournaments/matches/<match_id>/confirm_with_scores`
@@ -537,6 +609,27 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Form Fields**:
   - `comment`: Comment text (required)
 - **Example**: `/lan-tournaments/matches/abcdef01-2345-6789-abcd-ef0123456789/confirm_ffa`
+
+#### Set FFA Placements
+- **URL**: `/lan-tournaments/matches/<match_id>/set_ffa_placements`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `placement_<key>`: placement, one per contestant (`<key>` is the team ID or participant ID)
+- **Description**: Stores the placements of a free-for-all match without confirming it
+
+#### Correct Match Result
+- **URL**: `/lan-tournaments/matches/<match_id>/correct_result`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `reason` (required), `corrected_score_<key>` (one per contestant; all blank: retract only), `ack_critical`, `ack_match_ids`; `ack_coin_overbook` and `coin_overbook_reason` to confirm a coin overbooking
+- **Description**: Retracts the result of a bracket match and optionally confirms new scores. Refused for free-for-all matches
+
+#### Unconfirm Match
+- **URL**: `/lan-tournaments/matches/<match_id>/unconfirm`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `reason` (required); `ack_coin_overbook` and `coin_overbook_reason` to confirm a coin overbooking
+- **Description**: Retracts the result of a free-for-all match. Bracket matches are refused and use Correct Match Result
 
 #### Add Match Comment
 - **URL**: `/lan-tournaments/matches/<match_id>/add_comment`
@@ -560,6 +653,23 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Permission**: `lan_tournament.view`
 - **Description**: Displays tournament bracket visualization for administrators
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/bracket`
+
+#### FFA Standings
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/ffa_standings`
+- **Method**: GET
+- **Permission**: `lan_tournament.view`
+- **Description**: Cumulative and per-round standings of a free-for-all tournament. Another format redirects to the tournament with a flash
+
+### Highscore (Admin)
+
+| Method | URL (below `/lan-tournaments`) | Permission | Purpose |
+|--------|--------------------------------|------------|---------|
+| GET | `/tournaments/<tournament_id>/highscore` | `lan_tournament.view` | Leaderboard and score form |
+| POST | `/tournaments/<tournament_id>/highscore/submit` | `lan_tournament.administrate` | Submit a score for a contestant. Fields `contestant`, `score` (required), `note` (optional) |
+| POST | `/tournaments/<tournament_id>/highscore/delete-all` | `lan_tournament.administrate` | Delete all score submissions of the tournament |
+| POST | `/tournaments/<tournament_id>/highscore/submissions/<submission_id>/void` | `lan_tournament.administrate` | Void one submission. Field `reason` (required). The row stays with status void; audit entry. Refused for an entry that is void already and once scores are locked |
+
+A tournament of another game format redirects to the tournament with a flash.
 
 #### Party Maintenance (Admin)
 - **URLs**:
@@ -652,6 +762,20 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **Authentication**: Not required
 - **Description**: Lists all visible tournaments for the current party (excludes drafts). Sorted by registration status and start time.
 - **Example**: `/lan-tournaments/`
+
+#### My Tournaments
+- **URL**: `/lan-tournaments/mine`
+- **Method**: GET
+- **Authentication**: Required (`@login_required`)
+- **Query**: `category` (`ALL` by default, or a category name)
+- **Description**: The current user's solo and team participations, waitlist entries and team invitations for the current party
+
+#### Supervised Tournaments
+- **URL**: `/lan-tournaments/supervised`
+- **Method**: GET
+- **Authentication**: Required (`@login_required`)
+- **Query**: `category`; `assignment` (`mine` by default, or `all`). Another `assignment` value is `400`; `all` without `lan_tournament.administrate` is `403`
+- **Description**: The tournaments of the current party that the user is assigned to as orga
 
 #### View Tournament
 - **URL**: `/lan-tournaments/<tournament_id>`
@@ -770,6 +894,17 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **Description**: Leaves the team and signs the player off the tournament (only during REGISTRATION_OPEN); the last member dissolves the team
 - **Example**: `/lan-tournaments/teams/fedcba98-7654-3210-fedc-ba9876543210/leave`
 
+#### Captain Management
+
+All four routes need `@login_required`; the user must be the captain and still a member of the team (else `403`), and the tournament must be in REGISTRATION_OPEN or ONGOING. A team of another tournament and a solo tournament are `404`.
+
+| Method | URL (below `/lan-tournaments`) | Purpose |
+|--------|--------------------------------|---------|
+| GET | `/<tournament_id>/teams/<team_id>/update` | Edit form |
+| POST | `/<tournament_id>/teams/<team_id>/update` | Save. Fields `name` (required), `tag`, `description`, `join_code` |
+| POST | `/<tournament_id>/teams/<team_id>/transfer_captain` | Make another member captain. Field `new_captain_id` |
+| POST | `/<tournament_id>/teams/<team_id>/remove_member` | Remove a member other than the captain. Field `user_id` |
+
 ### Team Search (User)
 
 Only team tournaments with the team search switched on. Every writer needs an open registration.
@@ -832,6 +967,41 @@ Only team tournaments with the team search switched on. Every writer needs an op
 - **Description**: Displays tournament bracket visualization for public viewing
 - **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/bracket`
 
+#### Submit Match Score
+- **URL**: `/lan-tournaments/matches/<match_id>/set_score`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`)
+- **Form Fields**: `contestant_id` and `score`, repeated, one pair per contestant; a score is 0 to 999999999
+- **Description**: Only the proposed loser may submit (a draw: any participant of the match). The scores are stored and the match is confirmed in one step. Only while the tournament is ONGOING
+
+#### Add Match Comment
+- **URL**: `/lan-tournaments/matches/<match_id>/add_comment`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`); an orga of the tournament in every status, a contestant of the match only while ONGOING, others `403`
+- **Form Fields**: `comment` (required)
+
+### Highscore (Site)
+
+| Method | URL (below `/lan-tournaments`) | Authentication | Purpose |
+|--------|--------------------------------|----------------|---------|
+| GET | `/<tournament_id>/highscore` | Not required | Leaderboard. `404` for drafts and other game formats |
+| POST | `/<tournament_id>/highscore/submit` | `@login_required`, registered participant (team tournament: in a team) | Submit the own score. Fields `score` (required), `note` (optional). Only in REGISTRATION_OPEN or ONGOING |
+
+### Tournament Requests (Site)
+
+All routes need `@login_required` and work on the current party. A user sees and changes only the own requests; another ID is `404`.
+
+| Method | URL (below `/lan-tournaments`) | Purpose |
+|--------|--------------------------------|---------|
+| GET | `/requests/propose` | Proposal form |
+| POST | `/requests/propose` | Send a proposal. Needs a ticket for the party |
+| GET | `/requests` | Own requests |
+| GET | `/requests/<request_id>/update` | Edit form; read-only once the request is no longer editable |
+| POST | `/requests/<request_id>/update` | Save an open request |
+| POST | `/requests/<request_id>/withdraw` | Withdraw an open request |
+
+The form fields of propose and update are those of the admin request edit.
+
 ### Match Readiness (Site)
 
 Each side of a one-versus-one match reports itself ready or not ready. Both routes take the same guarded form; there is no reason field and no readiness history.
@@ -865,6 +1035,14 @@ The admin has no readiness routes: the admin match view shows the state of both 
 ### Orga Match Actions (Site)
 
 Tournament orgas (and global administrators) enter, confirm and retract match results on the site. All routes need `@login_required` and `@scoped_orga_required` (403 for anyone who may not administrate the tournament of the match) and work only while the tournament is ONGOING. A confirmation needs a comment written in the same submission: the comment is stored together with the confirmation in one transaction and marked in the comment history as a confirmation by the orga. A missing or blank comment refuses the confirmation and changes nothing. The comment is separate from the `reason` of a correction or an unconfirm.
+
+#### Change Tournament Status (Orga)
+- **URL**: `/lan-tournaments/orga/tournaments/<tournament_id>/<action>`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`, `@scoped_orga_required`)
+- **Actions**: `start`, `pause`, `resume`, `complete`; another value is `404`
+- **Form Fields**: `confirm_generated_layout`, `ack_coin_conflicts` (start), `ack_open_matches` (complete), as needed
+- **Description**: Changes the status of the tournament. A COMPLETED tournament is refused: only an administrator can reopen it. This route does not need the tournament to be ONGOING
 
 #### Confirm Match With Scores (Orga)
 - **URL**: `/lan-tournaments/orga/matches/<match_id>/confirm_with_scores`
@@ -937,6 +1115,14 @@ Tournament orgas (and global administrators) manage the waitlist of their tourna
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/promote` | POST | Move Waitlist Entry Up (`reason` optional) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/prioritize` | POST | Move Waitlist Entry to Head (`reason` required) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/remove` | POST | Remove Waitlist Entry (`reason` required) |
+
+### Orga Highscore (Site)
+
+- **URL**: `/lan-tournaments/orga/tournaments/<tournament_id>/highscore/submissions/<submission_id>/void`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`, `@scoped_orga_required`)
+- **Form Fields**: `reason` (required)
+- **Description**: Voids one score submission. The row stays with status void; audit entry. Refused for an entry that is void already and once scores are locked
 
 ### Orga Dashboard (Site)
 
@@ -1131,6 +1317,9 @@ Currently, there are no dedicated REST API endpoints. All interactions happen th
 - `lan_tournament.delete` - Delete tournaments and teams
 - `lan_tournament.administrate` - Full control including status changes, bracket generation, match confirmation, and the admin orga dashboard (list, poll, pin, acknowledge)
 - `lan_tournament.maintain` - Party maintenance: delete unused images and orphaned image files, and set or reset the dashboard thresholds of the party
+- `lan_tournament.orga_assign` - Assign and revoke tournament orgas
+- `lan_tournament.request_view` - View tournament requests
+- `lan_tournament.request_decide` - Accept, reject and edit tournament requests (with `request_view`)
 
 ### User Authentication
 - Most site URLs are publicly viewable (no authentication)
