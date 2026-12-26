@@ -1511,6 +1511,7 @@ def test_set_score_with_valid_score(mock_repo):
         participant_id=contestant_id, score=None
     )
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.find_contestant_for_match.return_value = contestant
     match = _create_match(confirmed_by=None)
     mock_repo.find_match.return_value = match
@@ -1534,6 +1535,7 @@ def test_set_score_with_zero(mock_repo):
         participant_id=contestant_id, score=None
     )
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.find_contestant_for_match.return_value = contestant
     match = _create_match(confirmed_by=None)
     mock_repo.find_match.return_value = match
@@ -1567,6 +1569,7 @@ def test_set_score_for_team(mock_repo):
 
     # First lookup (as participant) returns None, second (as team)
     # succeeds
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.find_contestant_for_match.side_effect = [
         None,
         contestant,
@@ -1591,6 +1594,7 @@ def test_set_score_for_nonexistent_contestant(mock_repo):
     contestant_id = TournamentParticipantID(generate_uuid())
 
     # Both lookups return None
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.find_contestant_for_match.side_effect = [None, None]
 
     result = tournament_match_service.set_score(MATCH_ID, contestant_id, 10)
@@ -1622,6 +1626,7 @@ def test_confirm_match_with_scores(mock_repo):
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
 
@@ -1657,6 +1662,7 @@ def test_confirm_match_uses_row_lock(mock_repo):
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = (
         contestants
@@ -1691,6 +1697,7 @@ def test_confirm_match_without_scores(mock_repo):
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
 
@@ -1707,6 +1714,7 @@ def test_confirm_match_already_confirmed(mock_repo):
     """Test that double-confirmation is rejected."""
     match = _create_match(confirmed_by=UserID(generate_uuid()))
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
 
     result = tournament_match_service.confirm_match(MATCH_ID, USER_ID)
@@ -1729,6 +1737,7 @@ def test_confirm_match_with_less_than_two_contestants(mock_repo):
         )
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
 
@@ -1743,6 +1752,7 @@ def test_confirm_match_with_less_than_two_contestants(mock_repo):
 )
 def test_confirm_nonexistent_match(mock_repo):
     """Test that confirming nonexistent match raises."""
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.side_effect = ValueError(
         f'Unknown match ID "{MATCH_ID}"'
     )
@@ -1804,6 +1814,7 @@ def test_confirm_match_no_advancement_without_next_match(mock_repo):
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
 
@@ -1984,6 +1995,7 @@ def test_unconfirm_match_success(mock_repo):
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
     mock_repo.set_tournament_winner.return_value = Ok(None)
@@ -2006,6 +2018,7 @@ def test_unconfirm_match_not_confirmed_returns_err(
     """Test that unconfirming an unconfirmed match returns Err."""
     match = _create_match(confirmed_by=None)
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
 
     result = tournament_match_service.unconfirm_match(
@@ -2022,6 +2035,7 @@ def test_unconfirm_match_not_confirmed_returns_err(
 )
 def test_unconfirm_match_not_found_raises(mock_repo):
     """Test that unconfirming a nonexistent match raises ValueError."""
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.side_effect = ValueError(
         'Unknown match ID "..."'
     )
@@ -2057,6 +2071,7 @@ def test_unconfirm_match_retracts_advanced_contestant(mock_repo):
     # Next match is not confirmed, so no cascade needed
     next_match = _create_match(match_id=next_match_id, confirmed_by=None)
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     _route_find_match(mock_repo, [match, next_match])
     mock_repo.get_contestants_for_match.return_value = contestants
@@ -2095,6 +2110,7 @@ def test_unconfirm_match_tolerates_dangling_next_match_id(mock_repo):
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     # Only the subject resolves; the routing target does not.
     _route_find_match(mock_repo, [match])
@@ -2129,6 +2145,7 @@ def test_unconfirm_match_draw_skips_cascade(mock_repo):
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = contestants
 
@@ -2356,6 +2373,7 @@ def test_unconfirm_match_retracts_loser_from_lb(mock_repo):
         match_id=loser_next_match_id, confirmed_by=None
     )
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     _route_find_match(mock_repo, [match, next_match, loser_next_match])
     mock_repo.get_contestants_for_match.return_value = contestants
@@ -2429,6 +2447,7 @@ def test_unconfirm_match_cascades_through_loser_bracket(
     # get_match_for_update calls:
     # 0) unconfirm_match top-level lock (passed as _match)
     # 1) loser_next_match (recursive _unconfirm_match_impl)
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.side_effect = [
         match,
         loser_next_match,
@@ -2491,6 +2510,7 @@ def test_unconfirm_match_no_loser_retract_without_loser_next_match(
 
     next_match = _create_match(match_id=next_match_id, confirmed_by=None)
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     _route_find_match(mock_repo, [match, next_match])
     mock_repo.get_contestants_for_match.return_value = contestants
@@ -2560,6 +2580,7 @@ def test_unconfirm_match_single_commit_for_cascade(
     # get_match_for_update calls:
     # 0) unconfirm_match top-level lock (passed as _match)
     # 1) match_b (recursive _unconfirm_match_impl)
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.side_effect = [match_a, match_b]
     # get_match calls (downstream cascade check):
     # 1) match_b (check winner cascade — confirmed)
@@ -2634,6 +2655,7 @@ def test_unconfirm_detects_circular_reference(
     # get_match_for_update calls:
     # 0) unconfirm_match top-level lock (passed as _match)
     # 1) match_b (recursive _unconfirm_match_impl)
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.side_effect = [
         match_a,
         match_b,
@@ -2948,6 +2970,7 @@ def test_unconfirm_retracts_lb_auto_advance(mock_repo):
         next_match_id=lb_next_match_id,
     )
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     lb_next_match = _create_match(match_id=lb_next_match_id)
     _route_find_match(mock_repo, [match, next_match, loser_next_match, lb_next_match])
@@ -3060,11 +3083,19 @@ def test_unconfirm_terminal_match_leaves_uncompleted_status_alone(
         ),
     ]
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_tournament.return_value = tournament
     mock_repo.get_contestants_for_match.return_value = contestants
 
-    result = tournament_match_service.unconfirm_match(MATCH_ID, USER_ID)
+    # The service refuses parked tournaments; open its gate to reach the
+    # cascade behind it.
+    with patch(
+        'byceps.services.lan_tournament.tournament_match_service'
+        '.allows_result_changes',
+        return_value=True,
+    ):
+        result = tournament_match_service.unconfirm_match(MATCH_ID, USER_ID)
 
     assert result.is_ok()
     mock_repo.set_tournament_winner.assert_not_called()
@@ -3287,6 +3318,7 @@ def test_unconfirm_non_terminal_match_no_uncompleted_event(
 
     next_match = _create_match(match_id=next_match_id, confirmed_by=None)
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     _route_find_match(mock_repo, [match, next_match])
     mock_repo.get_contestants_for_match.return_value = contestants
@@ -3916,6 +3948,7 @@ def test_set_score_by_participant_succeeds_when_caller_is_in_match(
 
     # get_match called twice: once in set_score_by_participant,
     # once in find_contestant_for_user
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match.return_value = match
     mock_repo.find_match.return_value = match
     mock_repo.find_match_fresh.return_value = match
@@ -4005,6 +4038,7 @@ def test_set_match_scores_succeeds_when_caller_is_loser(
     participant.id = loser_pid
     participant.team_id = None
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.find_match_fresh.return_value = match
     mock_repo.find_match.return_value = match
@@ -4091,6 +4125,7 @@ def test_set_match_scores_succeeds_draw_any_participant(
     participant.id = pid_a
     participant.team_id = None
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.find_match_fresh.return_value = match
     mock_repo.find_match.return_value = match
@@ -4293,6 +4328,7 @@ def test_set_match_scores_atomic_commit(mock_repo, mock_confirm_match):
     participant.id = pid_b  # loser
     participant.team_id = None
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.find_match_fresh.return_value = match
     mock_repo.find_match.return_value = match
@@ -4339,6 +4375,7 @@ def test_set_match_scores_team_mode(mock_repo, mock_confirm_match):
     participant.id = TournamentParticipantID(generate_uuid())
     participant.team_id = team_b
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.find_match_fresh.return_value = match
     mock_repo.find_match.return_value = match
@@ -4385,6 +4422,7 @@ def test_set_match_scores_auto_confirm_fails_rolls_back(
     participant.id = pid_a
     participant.team_id = None
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.find_match_fresh.return_value = match
     mock_repo.find_match.return_value = match
@@ -4473,6 +4511,7 @@ def test_set_match_scores_ignores_defwin_contestant(mock_repo, mock_confirm_matc
     participant.id = pid_a  # initiator is pid_a (lower score → loser)
     participant.team_id = None
 
+    mock_repo.get_tournament.return_value = _create_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.find_match_fresh.return_value = match
     mock_repo.find_match.return_value = match
@@ -4720,7 +4759,7 @@ def _create_tournament(**kwargs) -> Tournament:
         'min_players_in_team': None,
         'max_players_in_team': None,
         'contestant_type': None,
-        'tournament_status': None,
+        'tournament_status': TournamentStatus.ONGOING,
         'game_format': None,
         'elimination_mode': None,
     }

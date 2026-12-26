@@ -43,6 +43,17 @@ PARTICIPANT_A = TournamentParticipantID(generate_uuid())
 
 
 @pytest.fixture(autouse=True)
+def results_open():
+    """Open the status gate; its mocked tournaments carry no status."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_match_service'
+        '.allows_result_changes',
+        return_value=True,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def coins_disabled():
     """Keep the coin gates of the engine away from the database."""
     with patch(

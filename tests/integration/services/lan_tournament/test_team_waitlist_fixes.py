@@ -64,6 +64,14 @@ from tests.integration.services.lan_tournament.test_waitlist_routes import (
 )
 
 
+def _force_status(tournament, status):
+    """Write the status; a confirmed result needs a running tournament."""
+    tournament_repository.set_tournament_status_flush(
+        tournament.id, status
+    ).unwrap()
+    tournament_repository.commit_session()
+
+
 def _regular_and_waiting(tournament, make_player):
     regular = _new_team(tournament, make_player, 'Regular')
     waiting = _new_team(tournament, make_player, 'Waiting')
@@ -380,12 +388,14 @@ def test_emptied_team_is_deleted_although_matches_exist(
     match_id, contestants = pairing
     team = next(t for t in regulars if t.id == contestants[0].team_id)
     if confirmed:
+        _force_status(tournament, TournamentStatus.ONGOING)
         result = tournament_match_service.admin_set_and_confirm_match(
             match_id,
             administrator.id,
             {contestants[0].team_id: 1, contestants[1].team_id: 0},
         )
         assert result.is_ok(), result.unwrap_err()
+        _force_status(tournament, TournamentStatus.REGISTRATION_CLOSED)
     invitation = _post_and_invite(tournament, team, player)
     tournament_team_search_repository.create_post_flush(
         tournament.id, 'hi', datetime.now(UTC), team_id=team.id
@@ -469,10 +479,12 @@ def test_removed_solo_player_leaves_matches_before_the_start(
     match_id, contestants = next(iter(_assignments(tournament).items()))
     gone, other = (c.participant_id for c in contestants)
     if confirmed:
+        _force_status(tournament, TournamentStatus.ONGOING)
         result = tournament_match_service.admin_set_and_confirm_match(
             match_id, administrator.id, {gone: 1, other: 0}
         )
         assert result.is_ok(), result.unwrap_err()
+        _force_status(tournament, TournamentStatus.REGISTRATION_CLOSED)
 
     if way == 'leave_tournament':
         _set_status(tournament, TournamentStatus.REGISTRATION_OPEN)

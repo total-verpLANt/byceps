@@ -37,6 +37,17 @@ PARTICIPANT_A = TournamentParticipantID(generate_uuid())
 PARTICIPANT_B = TournamentParticipantID(generate_uuid())
 
 
+@pytest.fixture(autouse=True)
+def results_open():
+    """Open the status gate; its mocked tournaments carry no status."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_match_service'
+        '.allows_result_changes',
+        return_value=True,
+    ):
+        yield
+
+
 def _make_contestant(participant_id) -> TournamentMatchToContestant:
     """A real dataclass -- _validate_match_scores calls replace() on it."""
     return TournamentMatchToContestant(

@@ -873,6 +873,7 @@ def _render_lock(
     lock_env, *, released, phase, has_playoffs=True, is_walkover=True
 ):
     return lock_env.get_template('region').render(
+        may_change=True,
         tournament=SimpleNamespace(
             id='t0',
             has_playoffs=has_playoffs,
@@ -1140,6 +1141,7 @@ def test_close_qualification_asks_for_a_confirmation(template):
 def test_match_lock_notice_has_two_wordings(lock_env):
     def render(can_unrelease):
         return lock_env.get_template('region').render(
+            may_change=True,
             tournament=SimpleNamespace(
                 id='t0', has_playoffs=True, playoff_released_at=WHEN
             ),

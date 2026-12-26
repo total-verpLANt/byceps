@@ -42,6 +42,17 @@ PENDING_INVITATION_IDS = (
 )
 
 
+@pytest.fixture(autouse=True)
+def results_open():
+    """Open the status gate; its mocked tournaments carry no status."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_match_service'
+        '.allows_result_changes',
+        return_value=True,
+    ):
+        yield
+
+
 def _make_match() -> MagicMock:
     m = MagicMock()
     m.id = MATCH_ID

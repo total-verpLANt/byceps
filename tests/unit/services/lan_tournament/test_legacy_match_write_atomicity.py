@@ -22,6 +22,9 @@ from byceps.services.lan_tournament.models.tournament_match_to_contestant import
 from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipantID,
 )
+from byceps.services.lan_tournament.models.tournament_status import (
+    TournamentStatus,
+)
 from byceps.services.user.models import UserID
 
 from tests.helpers import generate_uuid
@@ -78,6 +81,7 @@ def _contestant(*, participant_id=PARTICIPANT_ID, team_id=None):
 
 def _tournament(*, released=False):
     return SimpleNamespace(
+        tournament_status=TournamentStatus.ONGOING,
         has_playoffs=released,
         playoff_released_at=NOW if released else None,
     )

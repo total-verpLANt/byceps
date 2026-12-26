@@ -245,10 +245,10 @@ def test_single_lobby_se_without_a_cut_generates_and_completes(
             start=1,
         )
     }
-    tournament_match_service.set_ffa_placements(match.id, placements).unwrap()
     tournament_service.change_status(
         tournament.id, TournamentStatus.ONGOING, players[0].id
     ).unwrap()
+    tournament_match_service.set_ffa_placements(match.id, placements).unwrap()
     confirmed = tournament_match_service.confirm_ffa_match(
         match.id, players[0].id
     )

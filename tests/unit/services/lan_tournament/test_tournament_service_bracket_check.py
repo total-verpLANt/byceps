@@ -51,6 +51,16 @@ SEEDING_SERVICE = 'byceps.services.lan_tournament.tournament_seeding_service'
 
 
 @pytest.fixture(autouse=True)
+def nothing_settled():
+    """Keep the completion after a start away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_match_service'
+        '.complete_settled_tournament'
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def no_seeding_draft():
     """Give every tournament the legacy shape: no seeding draft."""
     with patch(f'{SEEDING_SERVICE}.tournament_seeding_repository') as repo:

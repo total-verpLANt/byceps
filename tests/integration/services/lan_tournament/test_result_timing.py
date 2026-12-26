@@ -1205,8 +1205,22 @@ def test_every_result_owner_uses_one_operation_time(
 # -- paused and settled --
 
 
+@pytest.fixture
+def results_in_any_status(monkeypatch):
+    """Open the status gate: what follows a result in a parked tournament.
+
+    Only a walkover still settles a match there.
+    """
+    monkeypatch.setattr(
+        matches, 'allows_result_changes', lambda _: True
+    )
+
+
 def test_a_result_while_paused_opens_its_episodes_at_the_frozen_clock(
-    started, admin, clock
+    started,
+    admin,
+    clock,
+    results_in_any_status,
 ):
     tournament = started(mode=RR)
     first = _match(tournament, round=0, order=0)
@@ -1233,7 +1247,10 @@ def test_a_result_while_paused_opens_its_episodes_at_the_frozen_clock(
 
 
 def test_the_resume_that_completes_a_settled_round_robin_closes_the_clock_once(
-    make_tournament, admin, clock
+    make_tournament,
+    admin,
+    clock,
+    results_in_any_status,
 ):
     tournament = make_tournament(mode=RR, players=3)
     clock.now = START + timedelta(hours=1)

@@ -149,6 +149,9 @@ def _setup_se_bracket(tournament, users, grant_ticket):
         )
     )
     assert generate_result.is_ok()
+    assert tournament_service.change_status(
+        tournament.id, TournamentStatus.ONGOING
+    ).is_ok()
 
     matches = tournament_match_service.get_matches_for_tournament(
         tournament.id

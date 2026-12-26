@@ -84,6 +84,7 @@ def _render(
     ack_match_ids=(),
 ):
     return env.get_template('panel').render(
+        may_change=True,
         match=SimpleNamespace(id='m0', confirmed_by='admin'),
         ack_match_ids=list(ack_match_ids),
         contestants=list(contestants),
@@ -415,6 +416,7 @@ def panel_region_env():
 
 def _render_region(env, *, is_walkover, contestants):
     return env.get_template('region').render(
+        may_change=True,
         match=SimpleNamespace(id='m0', confirmed_by='admin'),
         is_walkover=is_walkover,
         contestants=list(contestants),
@@ -484,6 +486,7 @@ def ffa_unconfirm_env():
 
 def _render_ffa_unconfirm(env, *, ffa_result_consumed):
     return env.get_template('ffa_unconfirm').render(
+        may_change=True,
         match=SimpleNamespace(id='m0', confirmed_by='admin'),
         ffa_result_consumed=ffa_result_consumed,
     )

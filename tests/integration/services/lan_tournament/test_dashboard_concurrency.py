@@ -1090,9 +1090,25 @@ def _signal_snapshot(world: World, match) -> Callable[[], dict]:
     return probe
 
 
+@pytest.fixture
+def results_in_any_status(monkeypatch):
+    """Open the status gate: what follows a result in a parked tournament.
+
+    Only a walkover still settles a match there.
+    """
+    monkeypatch.setattr(
+        matches, 'allows_result_changes', lambda _: True
+    )
+
+
 @pytest.mark.parametrize('park_at', ['clock_edge', 'commit'])
 def test_pause_racing_confirmation_obeys_tournament_first(
-    park_at, world, race, clock, admin
+    park_at,
+    world,
+    race,
+    clock,
+    admin,
+    results_in_any_status,
 ):
     first, other = world.match(order=0), world.match(order=1)
     # Each reading adds a second, so the later transaction samples later.

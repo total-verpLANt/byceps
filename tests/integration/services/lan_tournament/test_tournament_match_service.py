@@ -157,6 +157,13 @@ def test_generate_and_seed_bracket_for_solo_tournament(
     assert all(match.confirmed_by is None for match in first_round)
 
 
+def _force_ongoing(tournament):
+    tournament_repository.set_tournament_status_flush(
+        tournament.id, TournamentStatus.ONGOING
+    ).unwrap()
+    tournament_repository.commit_session()
+
+
 def test_set_scores_and_confirm_match(party, user1, user2, admin_user, grant_ticket):
     """Test setting scores and confirming match results."""
     # Create tournament
@@ -176,6 +183,8 @@ def test_set_scores_and_confirm_match(party, user1, user2, admin_user, grant_tic
         tournament.id
     )
     assert generate_result.is_ok()
+    # Results are only taken in a running tournament.
+    _force_ongoing(tournament)
 
     # Get the match
     matches = tournament_match_service.get_matches_for_tournament(tournament.id)
@@ -217,6 +226,7 @@ def test_cannot_confirm_match_without_scores(party, user1, user2, admin_user, gr
         tournament.id
     )
     assert generate_result.is_ok()
+    _force_ongoing(tournament)
 
     matches = tournament_match_service.get_matches_for_tournament(tournament.id)
     match = matches[0]

@@ -130,7 +130,7 @@ def make_transaction(monkeypatch):
             tx.timeline.append('lock_match')
             return tx.state.match
 
-        def get_tournament(tournament_id):
+        def get_tournament(tournament_id, *, fresh=False):
             usable()
             assert tournament_id == tournament.id
             return tx.state.tournament

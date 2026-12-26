@@ -340,6 +340,7 @@ def test_confirm_ffa_match_rejects_missing_placements(mock_repo):
     pid_b = TournamentParticipantID(generate_uuid())
 
     match = _create_match(match_id=match_id)
+    mock_repo.get_tournament.return_value = _create_ffa_tournament()
     mock_repo.get_match_for_update.return_value = match
     mock_repo.get_contestants_for_match.return_value = [
         _make_contestant(pid_a, match_id, placement=1, points=10),
@@ -361,6 +362,7 @@ def test_confirm_ffa_match_rejects_already_confirmed(mock_repo):
     """Cannot confirm an already-confirmed match."""
     match_id = TournamentMatchID(generate_uuid())
     match = _create_match(match_id=match_id, confirmed_by=USER_ID)
+    mock_repo.get_tournament.return_value = _create_ffa_tournament()
     mock_repo.get_match_for_update.return_value = match
 
     result = tournament_match_service.confirm_ffa_match(

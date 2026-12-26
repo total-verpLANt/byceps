@@ -38,6 +38,16 @@ from tests.helpers import generate_uuid
 _S = 'byceps.services.lan_tournament.tournament_service'
 
 
+@pytest.fixture(autouse=True)
+def nothing_settled():
+    """Keep the completion after a start away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_match_service'
+        '.complete_settled_tournament'
+    ):
+        yield
+
+
 def _create_tournament(status: TournamentStatus) -> Tournament:
     return Tournament(
         id=TournamentID(generate_uuid()),

@@ -1729,17 +1729,14 @@ def _dispatch_status_change_effects(
     new_status = event.new_status
     signals.tournament_status_changed.send(None, event=event)
 
-    # A plain round robin completes only while ONGOING, so one settled
-    # while paused or before the start completes now. Not on a reopen:
-    # that would undo it at once.
+    # A tournament completes only while running, so one settled while
+    # paused or before the start completes now. Not on a reopen: that
+    # would undo it at once.
     if (
         new_status == TournamentStatus.ONGOING
         and tournament.tournament_status != TournamentStatus.COMPLETED
-        and tournament_match_service.is_plain_round_robin(tournament)
     ):
-        tournament_match_service.complete_settled_plain_round_robin(
-            tournament_id
-        )
+        tournament_match_service.complete_settled_tournament(tournament_id)
 
     # Only an ONGOING tournament releases, so a qualification that
     # became ready while PAUSED is due now. A refusal leaves things as

@@ -154,10 +154,19 @@ def test_board_disables_regenerate_while_a_result_is_confirmed(
     matches = tournament_repository.get_matches_for_tournament(tournament.id)
     contestants = tournament_repository.get_contestants_for_matches([m.id for m in matches])
     match = next(m for m in matches if m.round == 0 and len(contestants[m.id]) == 2)
+    # Results are only taken in a running tournament.
+    tournament_repository.set_tournament_status_flush(
+        tournament.id, TournamentStatus.ONGOING
+    ).unwrap()
+    tournament_repository.commit_session()
     assert tournament_match_service.admin_set_and_confirm_match(
         match.id, admin.id,
         {c.participant_id: i for i, c in enumerate(contestants[match.id])},
     ).is_ok()
+    tournament_repository.set_tournament_status_flush(
+        tournament.id, TournamentStatus.REGISTRATION_CLOSED
+    ).unwrap()
+    tournament_repository.commit_session()
     board = svc.get_board(tournament.id).unwrap()
     response = client.post(
         _url(tournament, '/actions'), data=_swap(board.version, 0, 7), headers=JSON

@@ -379,7 +379,7 @@ def _settled_owner(world: _World):
         side_effect=world.step('impl', Ok(event)),
     )
     return (
-        lambda: engine.complete_settled_plain_round_robin(TOURNAMENT_ID),
+        lambda: engine.complete_settled_tournament(TOURNAMENT_ID),
         'impl',
     )
 
@@ -391,7 +391,7 @@ OWNERS = [
     pytest.param(_unconfirm_owner, id='unconfirm_match'),
     pytest.param(_correct_owner, id='correct_match_result'),
     pytest.param(_in_place_owner, id='correct_match_result_in_place'),
-    pytest.param(_settled_owner, id='complete_settled_plain_round_robin'),
+    pytest.param(_settled_owner, id='complete_settled_tournament'),
 ]
 # fmt: on
 

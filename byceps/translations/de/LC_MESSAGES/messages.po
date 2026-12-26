@@ -19973,3 +19973,6 @@ msgstr "Eintrag annullieren"
 
 msgid "Counts"
 msgstr "Zählt"
+
+msgid "Match results can only be changed while the tournament is ongoing or completed."
+msgstr "Ergebnisse können nur geändert werden, während das Turnier läuft oder abgeschlossen ist."

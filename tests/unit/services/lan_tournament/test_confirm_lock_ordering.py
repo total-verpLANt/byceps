@@ -22,6 +22,9 @@ from byceps.services.lan_tournament.models.tournament_match_to_contestant import
 from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipantID,
 )
+from byceps.services.lan_tournament.models.tournament_status import (
+    TournamentStatus,
+)
 from byceps.util.result import Ok
 
 from tests.helpers import generate_uuid
@@ -346,6 +349,9 @@ def _set_match_scores_rejection(match, *, resolve, winner, scores):
         ]
         mock_resolve.return_value = resolve
         mock_winner.return_value = winner
+        mock_repo.get_tournament.return_value.tournament_status = (
+            TournamentStatus.ONGOING
+        )
 
         result = tournament_match_service.set_match_scores(
             MATCH_ID, USER_ID, scores

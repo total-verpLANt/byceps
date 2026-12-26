@@ -117,7 +117,7 @@ def _place_and_confirm(match, admin):
 def test_unconfirming_ffa_match_keeps_parked_status(
     parked_status, party, ticketed, admin
 ):
-    """PAUSED stays PAUSED; CANCELLED stays CANCELLED."""
+    """The retraction is refused; PAUSED and CANCELLED stay as they are."""
     tournament, (first, _second) = _started_ffa(
         f'FFA unconfirm {parked_status.name}', ticketed, admin
     )
@@ -130,9 +130,11 @@ def test_unconfirming_ffa_match_keeps_parked_status(
         first.id, admin.id, reason='fix a placement'
     )
 
-    assert result.is_ok(), result.unwrap_err()
+    assert result.is_err()
+    assert result.unwrap_err() == tournament_match_service.RESULT_STATUS_ERROR
     after = tournament_service.get_tournament(tournament.id)
     assert after.tournament_status == parked_status
+    assert tournament_match_service.get_match(first.id).confirmed_by == admin.id
 
 
 def _completed_ffa(name, ticketed, admin):

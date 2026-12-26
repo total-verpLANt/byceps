@@ -114,11 +114,31 @@ def _groups(tournament):
     return groups
 
 
+def _write_status(tournament_id, status):
+    tournament_repository.set_tournament_status_flush(
+        tournament_id, status
+    ).unwrap()
+    tournament_repository.commit_session()
+
+
 def _confirm(match, ids, scores, admin):
+    """Confirm a result, also for a tournament that has not started.
+
+    Results are only taken in a running tournament, so such a tournament
+    runs for the confirmation alone.
+    """
+    found = tournament_repository.get_tournament(match.tournament_id)
+    before_start = (
+        found.tournament_status is TournamentStatus.REGISTRATION_CLOSED
+    )
+    if before_start:
+        _write_status(match.tournament_id, TournamentStatus.ONGOING)
     result = tournament_match_service.admin_set_and_confirm_match(
         match.id, admin.id, dict(zip(ids, scores, strict=True))
     )
     assert result.is_ok(), result.unwrap_err()
+    if before_start:
+        _write_status(match.tournament_id, TournamentStatus.REGISTRATION_CLOSED)
 
 
 def _play_all_draws(tournament, admin):

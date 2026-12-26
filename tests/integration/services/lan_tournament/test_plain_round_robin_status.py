@@ -157,8 +157,21 @@ def _found(tournament):
     return tournament_repository.get_tournament(tournament.id)
 
 
+@pytest.fixture
+def results_in_any_status(monkeypatch):
+    """Open the status gate: what follows a result in a parked tournament.
+
+    Only a walkover still settles a match there.
+    """
+    monkeypatch.setattr(
+        tournament_match_service, 'allows_result_changes', lambda _: True
+    )
+
+
 def test_the_last_confirm_while_paused_does_not_complete(
-    make_tournament, users
+    make_tournament,
+    users,
+    results_in_any_status,
 ):
     admin = users[0]
     tournament = make_tournament()
@@ -183,8 +196,6 @@ def _remove_ticketless_pass(tournament, admin, monkeypatch, status):
     survivor_id = str(survivor.team_id or survivor.id)
     _generate(tournament, admin)
     _change(tournament, TournamentStatus.ONGOING, admin)
-    if status is TournamentStatus.PAUSED:
-        _change(tournament, status, admin)
 
     # The first removal settles both remaining matches. Before this fix,
     # its defwins crown the second ticketless contestant (two wins).
@@ -194,6 +205,8 @@ def _remove_ticketless_pass(tournament, admin, monkeypatch, status):
         if set(_members(m)) == {second_id, survivor_id}
     )
     _play(match, admin, second_id)
+    if status is TournamentStatus.PAUSED:
+        _change(tournament, status, admin)
     monkeypatch.setattr(
         tournament_participant_service.ticket_service,
         'select_ticket_users_for_party',
@@ -248,7 +261,9 @@ def test_a_ticketless_pass_never_crowns_a_team_it_removes(
 
 
 def test_confirming_every_match_before_the_start_does_not_complete(
-    make_tournament, users
+    make_tournament,
+    users,
+    results_in_any_status,
 ):
     admin = users[0]
     tournament = make_tournament()
@@ -263,7 +278,9 @@ def test_confirming_every_match_before_the_start_does_not_complete(
 
 
 def test_the_resume_completes_a_round_robin_settled_while_paused(
-    make_tournament, users
+    make_tournament,
+    users,
+    results_in_any_status,
 ):
     admin = users[0]
     tournament = make_tournament()

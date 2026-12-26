@@ -393,8 +393,24 @@ def test_removal_settling_last_match_preserves_unresolved_crossover_tie(
     assert not _released(tournament)
 
 
+@pytest.fixture
+def results_in_any_status(monkeypatch):
+    """Open the status gate: what follows a result in a parked tournament.
+
+    Only a walkover still settles a match there.
+    """
+    monkeypatch.setattr(
+        tournament_match_service, 'allows_result_changes', lambda _: True
+    )
+
+
 @pytest.mark.parametrize('mode', MODES, ids=['manual', 'automatic'])
-def test_resume_makes_a_ready_qualification_due(make_tournament, users, mode):
+def test_resume_makes_a_ready_qualification_due(
+    make_tournament,
+    users,
+    mode,
+    results_in_any_status,
+):
     admin = users[0]
     tournament = _make_groups_tournament(make_tournament, users, mode)
     matches = _group_matches(tournament)

@@ -183,6 +183,34 @@ def _decided_by_placements(
     return isinstance(game_format, GameFormat) and game_format.uses_placements
 
 
+RESULT_STATUS_ERROR = (
+    'Match results can only be changed while the tournament is ongoing '
+    'or completed.'
+)
+
+_RESULT_STATUSES = frozenset(
+    {TournamentStatus.ONGOING, TournamentStatus.COMPLETED}
+)
+
+
+def allows_result_changes(tournament: Tournament) -> bool:
+    """Return `True` if match results may change in this status."""
+    return tournament.tournament_status in _RESULT_STATUSES
+
+
+def _refuse_result_change(
+    tournament_id: TournamentID | None,
+) -> Result[None, str]:
+    """Check the status on a fresh read; the caller holds the lock."""
+    if tournament_id is None:
+        # Unknown match, which the caller reports.
+        return Ok(None)
+    tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
+    if not allows_result_changes(tournament):
+        return Err(RESULT_STATUS_ERROR)
+    return Ok(None)
+
+
 def _has_playoffs(tournament: Tournament) -> bool:
     """Return `True` if the tournament has a playoff phase.
 
@@ -2575,7 +2603,7 @@ def set_score_by_participant(
     contestants = tournament_repository.get_contestants_for_match(match_id)
     if _resolve_initiator_contestant(match.tournament_id, initiator_id, contestants) is None:
         return Err('You are not a participant in this match.')
-    return set_score(match_id, contestant_id, score)
+    return set_score(match_id, contestant_id, score, _by_participant=True)
 
 
 def set_match_scores(
@@ -2617,9 +2645,13 @@ def set_match_scores(
         tournament_repository.rollback_session()
         raise ValueError(f'Unknown match ID "{match_id}"')
 
-    locked = _refuse_phase1_change_after_release(
-        tournament_repository.get_tournament(match.tournament_id), match
+    tournament = tournament_repository.get_tournament(
+        match.tournament_id, fresh=True
     )
+    if tournament.tournament_status is not TournamentStatus.ONGOING:
+        return _reject('Tournament is not in progress.')
+
+    locked = _refuse_phase1_change_after_release(tournament, match)
     if locked.is_err():
         return _reject(locked.unwrap_err())
 
@@ -2974,7 +3006,10 @@ def admin_set_and_confirm_match(
         return Err(comment_result.unwrap_err())
     comment_text = comment_result.unwrap()
 
-    _lock_reachable_matches(match_id)
+    allowed = _refuse_result_change(_lock_reachable_matches(match_id))
+    if allowed.is_err():
+        tournament_repository.rollback_session()
+        return Err(allowed.unwrap_err())
     changed_at = _begin_operation(match_id)
 
     result = _admin_set_and_confirm_match_impl(
@@ -3677,6 +3712,10 @@ def _try_auto_complete_tournament(
     ``Ok(False)`` when the condition does not apply.
     Caller owns commit and event dispatch.
     """
+    # A paused, cancelled or unstarted tournament never completes.
+    if not allows_result_changes(tournament):
+        return Ok(False)
+
     if not is_deciding_match(match, tournament):
         return Ok(False)
 
@@ -3906,8 +3945,68 @@ def try_complete_plain_round_robin(
     )
 
 
-def complete_settled_plain_round_robin(tournament_id: TournamentID) -> None:
-    """Complete a plain round robin settled while it was not running.
+def _try_complete_settled_bracket(
+    tournament: Tournament,
+    *,
+    changed_at: datetime | None = None,
+) -> Result[TournamentCompletedEvent | None, str]:
+    """Complete a bracket whose deciding match is confirmed (flush only)."""
+    for match in tournament_repository.get_matches_for_tournament_ordered_fresh(
+        tournament.id
+    ):
+        if match.confirmed_by is None or not is_deciding_match(
+            match, tournament
+        ):
+            continue
+
+        plan = _single_survivor_source_plan(match, tournament)
+        if plan is not None:
+            completed = complete_ffa_single_survivor(
+                tournament, plan, None, **_changed(changed_at)
+            )
+            if completed.is_err():
+                return Err(completed.unwrap_err())
+            return Ok(completed.unwrap())
+
+        # The game for places 2 and 3 crowns the winner of the final.
+        source = _find_final_before_third_place(match) or match
+        contestants = tournament_repository.get_contestants_for_match(
+            source.id
+        )
+        winner = None
+        if len(contestants) == 1:
+            winner = contestants[0]  # walkover
+        elif _decided_by_placements(tournament, source):
+            winner = next((c for c in contestants if c.placement == 1), None)
+        else:
+            result = determine_match_winner(contestants)
+            if result.is_ok():
+                winner = result.unwrap()
+        if winner is None or contestant_id(
+            winner
+        ) not in active_contestant_ids(tournament.id):
+            continue
+
+        completed_now = _try_auto_complete_tournament(
+            match, tournament, winner, **_changed(changed_at)
+        )
+        if completed_now.is_err():
+            return Err(completed_now.unwrap_err())
+        return Ok(
+            TournamentCompletedEvent(
+                occurred_at=datetime.now(UTC),
+                initiator=None,
+                tournament_id=tournament.id,
+                winner_team_id=winner.team_id,
+                winner_participant_id=winner.participant_id,
+            )
+        )
+
+    return Ok(None)
+
+
+def complete_settled_tournament(tournament_id: TournamentID) -> None:
+    """Complete a tournament settled while it was not running.
 
     Call it after the commit of a change into ONGOING; it commits on its
     own.
@@ -3922,6 +4021,14 @@ def complete_settled_plain_round_robin(tournament_id: TournamentID) -> None:
     completed = try_complete_plain_round_robin(
         tournament, **_changed(changed_at)
     )
+    if (
+        completed.is_ok()
+        and completed.unwrap() is None
+        and tournament.tournament_status is TournamentStatus.ONGOING
+    ):
+        completed = _try_complete_settled_bracket(
+            tournament, **_changed(changed_at)
+        )
     event = completed.unwrap() if completed.is_ok() else None
     if event is None:
         tournament_repository.rollback_session()
@@ -4210,7 +4317,10 @@ def confirm_match(
     `_changed_at` are internal; external callers must not pass them.
     """
     if not _locks_held:
-        _lock_reachable_matches(match_id)
+        allowed = _refuse_result_change(_lock_reachable_matches(match_id))
+        if allowed.is_err():
+            tournament_repository.rollback_session()
+            return Err(allowed.unwrap_err())
     changed_at = (
         _begin_operation(match_id) if _changed_at is None else _changed_at
     )
@@ -4762,7 +4872,10 @@ def unconfirm_match(
     coins again. It needs `ack_coin_overbook` and a `coin_overbook_reason`
     when that overbooks someone.
     """
-    _lock_reachable_matches(match_id)
+    allowed = _refuse_result_change(_lock_reachable_matches(match_id))
+    if allowed.is_err():
+        tournament_repository.rollback_session()
+        return Err(allowed.unwrap_err())
     changed_at = _begin_operation(match_id)
     before = _coin_snapshot_flush(match_id)
 
@@ -4878,18 +4991,20 @@ def _as_match_id(match_id: TournamentMatchID) -> TournamentMatchID:
     return TournamentMatchID(UUID(str(match_id)))
 
 
-def _lock_reachable_matches(match_id: TournamentMatchID) -> None:
+def _lock_reachable_matches(
+    match_id: TournamentMatchID,
+) -> TournamentID | None:
     """Lock every match reachable from that match, in ID order.
 
     A single ordered acquisition keeps writers from deadlocking. An
     unknown match locks nothing. The set is re-read fresh after locking
-    and locked again while it keeps growing.
+    and locked again while it keeps growing. Return the tournament ID.
     """
     match_id = _as_match_id(match_id)
 
     subject = tournament_repository.find_match(match_id)
     if subject is None:
-        return
+        return None
 
     # Every writer locks the tournament row before any match row.
     tournament_repository.lock_tournament_for_update(subject.tournament_id)
@@ -4910,7 +5025,7 @@ def _lock_reachable_matches(match_id: TournamentMatchID) -> None:
             _collect_reachable_match_ids(current, matches_by_id)
         )
         if reachable <= locked:
-            return
+            return subject.tournament_id
 
         locked |= reachable
         tournament_repository.lock_matches_for_update(sorted(locked))
@@ -4922,6 +5037,7 @@ def _lock_reachable_matches(match_id: TournamentMatchID) -> None:
         _MAX_LOCK_REFRESH_ROUNDS,
         len(locked),
     )
+    return subject.tournament_id
 
 
 def acknowledgement_match_ids(
@@ -5248,10 +5364,14 @@ def correct_match_result(
     # Lock before classifying, or the acknowledgement gate may be stale.
     _lock_reachable_matches(match_id)
 
-    # Read the release under the lock, not from the pre-lock read above.
-    locked = _refuse_phase1_change_after_release(
-        tournament_repository.get_tournament(subject.tournament_id), subject
+    # Read the status and release under the lock, not from the read above.
+    current = tournament_repository.get_tournament(
+        subject.tournament_id, fresh=True
     )
+    if not allows_result_changes(current):
+        tournament_repository.rollback_session()
+        return Err(RESULT_STATUS_ERROR)
+    locked = _refuse_phase1_change_after_release(current, subject)
     if locked.is_err():
         tournament_repository.rollback_session()
         return Err(locked.unwrap_err())
@@ -5511,6 +5631,8 @@ def set_score(
     match_id: TournamentMatchID,
     contestant_id: TournamentParticipantID | TournamentTeamID,
     score: int,
+    *,
+    _by_participant: bool = False,
 ) -> Result[None, str]:
     """Set the score for a contestant in an unconfirmed match.
 
@@ -5539,10 +5661,16 @@ def set_score(
     if match is None:
         return _reject(not_found)
 
-    locked = _refuse_phase1_change_after_release(
-        tournament_repository.get_tournament(match.tournament_id, fresh=True),
-        match,
+    tournament = tournament_repository.get_tournament(
+        match.tournament_id, fresh=True
     )
+    if _by_participant:
+        if tournament.tournament_status is not TournamentStatus.ONGOING:
+            return _reject('Tournament is not in progress.')
+    elif not allows_result_changes(tournament):
+        return _reject(RESULT_STATUS_ERROR)
+
+    locked = _refuse_phase1_change_after_release(tournament, match)
     if locked.is_err():
         return _reject(locked.unwrap_err())
 
@@ -6043,7 +6171,12 @@ def set_ffa_placements(
         if match is not None:
             tournament_repository.lock_tournament_for_update(match.tournament_id)
         match = tournament_repository.get_match_for_update(match_id)
-        tournament = tournament_repository.get_tournament(match.tournament_id)
+        tournament = tournament_repository.get_tournament(
+            match.tournament_id, fresh=True
+        )
+        if not allows_result_changes(tournament):
+            tournament_repository.rollback_session()
+            return Err(RESULT_STATUS_ERROR)
         changed_at = _operation_time_of(tournament)
         result = _set_ffa_placements_impl(
             match, tournament, placements, **_changed(changed_at)
@@ -6166,7 +6299,12 @@ def confirm_ffa_match(
         if match is not None:
             tournament_repository.lock_tournament_for_update(match.tournament_id)
         match = tournament_repository.get_match_for_update(match_id)
-        tournament = tournament_repository.get_tournament(match.tournament_id)
+        tournament = tournament_repository.get_tournament(
+            match.tournament_id, fresh=True
+        )
+        if not allows_result_changes(tournament):
+            tournament_repository.rollback_session()
+            return Err(RESULT_STATUS_ERROR)
         changed_at = _operation_time_of(tournament)
         result = _confirm_ffa_match_impl(
             match, tournament, initiator_id, **_changed(changed_at)
@@ -6396,7 +6534,12 @@ def set_and_confirm_ffa_match(
         if match is not None:
             tournament_repository.lock_tournament_for_update(match.tournament_id)
         match = tournament_repository.get_match_for_update(match_id)
-        tournament = tournament_repository.get_tournament(match.tournament_id)
+        tournament = tournament_repository.get_tournament(
+            match.tournament_id, fresh=True
+        )
+        if not allows_result_changes(tournament):
+            tournament_repository.rollback_session()
+            return Err(RESULT_STATUS_ERROR)
         changed_at = _operation_time_of(tournament)
 
         placements_result = _set_ffa_placements_impl(

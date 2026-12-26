@@ -29,6 +29,17 @@ TOURNAMENT_ID = generate_uuid()
 USER_ID = generate_uuid()
 
 
+@pytest.fixture(autouse=True)
+def results_open():
+    """Open the status gate; its mocked tournaments carry no status."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_match_service'
+        '.allows_result_changes',
+        return_value=True,
+    ):
+        yield
+
+
 def _match(
     *,
     confirmed=False,

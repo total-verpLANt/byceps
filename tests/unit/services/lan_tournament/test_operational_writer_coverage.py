@@ -349,7 +349,7 @@ RESTART_TEAM = ('integration', 'test_create_team_restart.py', 'test_create_team_
 
 OWNERS = {
     (MATCH, 'admin_set_and_confirm_match'): Owner(('time', 'reconcile'), (RESULT, RESULT_ATOMIC)),
-    (MATCH, 'complete_settled_plain_round_robin'): Owner(('reconcile',), (RESULT_ATOMIC,)),
+    (MATCH, 'complete_settled_tournament'): Owner(('reconcile',), (RESULT_ATOMIC,)),
     (MATCH, 'confirm_match'): Owner(('time', 'reconcile'), (RESULT, RESULT_ATOMIC)),
     (MATCH, 'unconfirm_match'): Owner(('time', 'reconcile'), (RESULT, RESULT_ATOMIC)),
     (MATCH, '_correct_result_in_place'): Owner(('reconcile',), (RESULT_ATOMIC,)),

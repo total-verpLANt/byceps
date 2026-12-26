@@ -121,7 +121,17 @@
     {% endif %}
   </section>
 
-  {%- set may_confirm = not match.confirmed_by and g.user.has_permission('lan_tournament.administrate') %}
+  {#- Results change only in a running or completed tournament. #}
+  {%- set results_open = tournament.tournament_status is not none and tournament.tournament_status.name in ('ONGOING', 'COMPLETED') %}
+  {%- set may_change = results_open and g.user.has_permission('lan_tournament.administrate') %}
+  {%- set may_confirm = not match.confirmed_by and may_change %}
+  {%- if not results_open and g.user.has_permission('lan_tournament.administrate') %}
+  <div class='block'>
+    <div class='notification color-info'>{{ render_icon('information') }}
+      {{ _('Match results can only be changed while the tournament is ongoing or completed.') }}
+    </div>
+  </div>
+  {%- endif %}
   {%- set confirm_beside_scores = may_confirm and not is_ffa %}
 
   {# Add comment form; the orga confirm button sits in it too #}
@@ -166,7 +176,7 @@
   <div class='box block'>
     <h2>{{ _('Contestants & Placements') }}</h2>
 
-    {%- if not match.confirmed_by and g.user.has_permission('lan_tournament.administrate') %}
+    {%- if may_confirm %}
     {# Drag-and-drop placement editor (JS-enhanced) #}
     <form action='{{ url_for('.set_ffa_placements_action', match_id=match.id, **(return_args|default({}))) }}'
           method='post'>
@@ -348,8 +358,7 @@
   </div>
 
   {# FFA Unconfirm button; the confirm button sits in the comment form #}
-  {%- if match.confirmed_by and
-         g.user.has_permission('lan_tournament.administrate') %}
+  {%- if match.confirmed_by and may_change %}
   <div class='block'>
     {%- if ffa_result_consumed %}
     <div class='notification color-info'>{{ render_icon('information') }}
@@ -429,7 +438,7 @@
   {#- After the release, a group result is locked: the correction forms give way to a notice. #}
   {%- set phase1_locked = tournament.has_playoffs and tournament.playoff_released_at is not none and match.phase == 1 %}
   {%- if phase1_locked and match.confirmed_by and not is_walkover and
-         g.user.has_permission('lan_tournament.administrate') %}
+         may_change %}
   <div class='block' id='phase-lock'>
     <div class='lt-seed-nt nt-info' role='status'>
       {%- if can_unrelease is defined and not can_unrelease %}
@@ -449,15 +458,13 @@
     </div>
   </div>
   {%- else %}
-  {%- if match.confirmed_by and is_walkover and
-         g.user.has_permission('lan_tournament.administrate') %}
+  {%- if match.confirmed_by and is_walkover and may_change %}
   <div class='block'>
     <div class='notification color-info'>{{ render_icon('information') }}
       {{ _('This match was decided by a walkover, so it has no result to correct.') }}
     </div>
   </div>
-  {%- elif match.confirmed_by and
-         g.user.has_permission('lan_tournament.administrate') %}
+  {%- elif match.confirmed_by and may_change %}
   <div class='box block' id='correction'>
     {%- macro render_cascade(rows, teams_by_id, participants_by_id) -%}
     {%- set status_tag_classes = {

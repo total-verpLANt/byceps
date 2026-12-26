@@ -153,6 +153,13 @@ def _generate(tournament, board, admin):
     )
 
 
+def _set_status(tournament, status):
+    tournament_repository.set_tournament_status_flush(
+        tournament.id, status
+    ).unwrap()
+    tournament_repository.commit_session()
+
+
 def _confirm_round_zero(tournament, admin):
     matches = tournament_repository.get_matches_for_tournament(tournament.id)
     contestants = tournament_repository.get_contestants_for_matches(
@@ -160,9 +167,12 @@ def _confirm_round_zero(tournament, admin):
     )
     match = next(m for m in matches if m.round == 0 and len(contestants[m.id]) == 2)
     scores = {c.participant_id: i for i, c in enumerate(contestants[match.id])}
+    # Results are only taken in a running tournament.
+    _set_status(tournament, TournamentStatus.ONGOING)
     assert tournament_match_service.admin_set_and_confirm_match(
         match.id, admin.id, scores
     ).is_ok()
+    _set_status(tournament, TournamentStatus.REGISTRATION_CLOSED)
     return match.id, scores
 
 

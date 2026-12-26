@@ -265,6 +265,10 @@ def _entries(tournament, event_type):
 
 
 def _confirm_first_real_match(tournament, admin):
+    # Results are only taken in a running tournament.
+    paused = _fresh(tournament).tournament_status is PAUSED
+    if paused:
+        _change_status(tournament, ONGOING, admin)
     for match in _matches(tournament):
         contestants = tournament_match_service.get_contestants_for_match(
             match.id
@@ -280,6 +284,8 @@ def _confirm_first_real_match(tournament, admin):
                 match.id, admin.id, scores
             )
             assert confirmed.is_ok(), confirmed.unwrap_err()
+            if paused:
+                _change_status(tournament, PAUSED, admin)
             return match
     raise AssertionError('no match with two contestants to confirm')
 
