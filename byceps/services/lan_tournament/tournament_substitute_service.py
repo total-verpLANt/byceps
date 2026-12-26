@@ -68,6 +68,7 @@ SUBSTITUTE_ORIGINAL_COINS_ERROR = (
 )
 # The system reason of a substitution closed with its team, shown translated.
 SUBSTITUTE_TEAM_REMOVED_REASON = 'The team was removed.'
+SUBSTITUTE_RESTARTED_REASON = 'The tournament was restarted.'
 SUBSTITUTE_TEAM_FULL_ERROR = (
     'The team is full. Remove a member before the original player returns.'
 )
@@ -660,6 +661,50 @@ def close_team_substitutions_flush(
     substitutions = tournament_substitute_repository.get_substitutions_for_team(
         team_id, for_update=True
     )
+    return _close_substitutions_flush(
+        tournament_id,
+        substitutions,
+        reason=SUBSTITUTE_TEAM_REMOVED_REASON,
+        now=now,
+        initiator_id=initiator_id,
+    )
+
+
+def close_tournament_substitutions_flush(
+    tournament_id: TournamentID,
+    *,
+    now: datetime,
+    initiator_id: UserID | None,
+) -> int:
+    """Close the open and active substitutions of a restart (flush only).
+
+    Nobody is reactivated: the substitute stays in the team, and the
+    original can sign up again. The caller holds the tournament lock and
+    commits.
+    """
+    substitutions = (
+        tournament_substitute_repository.get_substitutions_for_tournament(
+            tournament_id, for_update=True
+        )
+    )
+    return _close_substitutions_flush(
+        tournament_id,
+        substitutions,
+        reason=SUBSTITUTE_RESTARTED_REASON,
+        now=now,
+        initiator_id=initiator_id,
+    )
+
+
+def _close_substitutions_flush(
+    tournament_id: TournamentID,
+    substitutions: list[Substitution],
+    *,
+    reason: str,
+    now: datetime,
+    initiator_id: UserID | None,
+) -> int:
+    """Close those that are open or active, with a system reason."""
     closed = 0
     for substitution in substitutions:
         if substitution.status is SubstitutionStatus.ACTIVE:
@@ -670,7 +715,7 @@ def close_team_substitutions_flush(
                 new=SubstitutionStatus.RETURNED,
                 returned_by=initiator_id,
                 returned_at=now,
-                return_reason=SUBSTITUTE_TEAM_REMOVED_REASON,
+                return_reason=reason,
             )
         elif substitution.status in (
             SubstitutionStatus.REQUESTED,
@@ -682,7 +727,7 @@ def close_team_substitutions_flush(
                 new=SubstitutionStatus.REJECTED,
                 reviewed_by=initiator_id,
                 reviewed_at=now,
-                review_reason=SUBSTITUTE_TEAM_REMOVED_REASON,
+                review_reason=reason,
             )
         else:
             continue
@@ -695,7 +740,7 @@ def close_team_substitutions_flush(
             tournament_id,
             initiator_id,
             substitution,
-            reason=SUBSTITUTE_TEAM_REMOVED_REASON,
+            reason=reason,
         )
         closed += 1
 

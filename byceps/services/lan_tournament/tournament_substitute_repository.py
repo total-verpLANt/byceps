@@ -172,6 +172,29 @@ def get_substitutions_for_team(
     return [_db_entity_to_substitution(s) for s in db_substitutions]
 
 
+def get_substitutions_for_tournament(
+    tournament_id: TournamentID, *, for_update: bool = False
+) -> list[Substitution]:
+    """Return all substitutions of the tournament, oldest first.
+
+    With `for_update`, lock the rows; the caller must hold the
+    tournament lock.
+    """
+    stmt = (
+        select(DbTournamentSubstitution)
+        .filter_by(tournament_id=tournament_id)
+        .order_by(
+            DbTournamentSubstitution.requested_at,
+            DbTournamentSubstitution.id,
+        )
+        .execution_options(populate_existing=True)
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    db_substitutions = db.session.scalars(stmt).all()
+    return [_db_entity_to_substitution(s) for s in db_substitutions]
+
+
 def get_open_requests_for_tournament(
     tournament_id: TournamentID,
 ) -> list[Substitution]:

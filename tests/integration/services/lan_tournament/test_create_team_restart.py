@@ -637,8 +637,8 @@ def test_create_team_with_restart_refuses_a_captain_already_on_a_team_and_keeps_
     )
 
 
-def test_create_team_with_restart_refuses_a_new_captain_when_the_tournament_is_full_and_keeps_the_bracket(
-    build, players, admin, flush_calls
+def test_create_team_with_restart_ignores_max_players_for_a_new_captain(
+    build, players, admin
 ):
     tournament = build(PAUSED, max_players=4, phase_two_state=True)
     before = _state(tournament)
@@ -647,14 +647,14 @@ def test_create_team_with_restart_refuses_a_new_captain_when_the_tournament_is_f
     with _Probe(tournament.id) as probe:
         result = _create(tournament, admin, players[5])
 
-    _assert_refused_and_kept(
-        tournament,
-        before,
-        probe,
-        flush_calls,
-        result,
-        'Tournament is full.',
-    )
+    assert result.is_ok(), result.unwrap_err()
+    team, _ = result.unwrap()
+    state = _state(tournament)
+    assert state['tournament'].tournament_status is CLOSED
+    assert len(state['participants']) == 5
+    (seated,) = [p for p in state['participants'] if p.user_id == players[5].id]
+    assert seated.team_id == team.id
+    assert 'participant_joined' in probe.names
 
 
 def test_create_team_with_restart_refuses_an_invalid_image_url_and_keeps_the_bracket(

@@ -174,6 +174,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     generation_flash,
     seeding_audit_context,
     start_gate,
+    substitution_reason,
     COMPLETE_ACK_FIELD,
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
@@ -841,8 +842,9 @@ def _substitution_rows(
                     else None
                 ),
                 reason=(
-                    substitution.return_reason
-                    or substitution.review_reason
+                    substitution_reason(
+                        substitution.return_reason or substitution.review_reason
+                    )
                     or substitution.decline_reason
                 ),
                 can_cancel=(

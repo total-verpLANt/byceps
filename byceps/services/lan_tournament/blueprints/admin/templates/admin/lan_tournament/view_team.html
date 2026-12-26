@@ -278,7 +278,7 @@
               {%- if substitution.reviewed_at %}, {{ substitution.reviewed_at|dateformat }}, {{ substitution.reviewed_at|timeformat('short') }}{% endif %}
             </div>
             {%- if substitution.review_reason %}
-            <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.review_reason }}</div>
+            <div><span class="dimmed">{{ _('Reason') }}:</span> {{ lan_tournament_substitution_reason(substitution.review_reason) }}</div>
             {%- endif %}
             {%- endif %}
             {%- if substitution.returned_by %}
@@ -288,7 +288,7 @@
               {%- if substitution.returned_at %}, {{ substitution.returned_at|dateformat }}, {{ substitution.returned_at|timeformat('short') }}{% endif %}
             </div>
             {%- if substitution.return_reason %}
-            <div><span class="dimmed">{{ _('Reason') }}:</span> {{ substitution.return_reason }}</div>
+            <div><span class="dimmed">{{ _('Reason') }}:</span> {{ lan_tournament_substitution_reason(substitution.return_reason) }}</div>
             {%- endif %}
             {%- endif %}
           </td>

@@ -258,6 +258,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     generation_flash,
     seeding_audit_context,
     start_gate,
+    substitution_reason,
     COMPLETE_ACK_FIELD,
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
@@ -2785,6 +2786,11 @@ def _editor_card(
 def _decides_second_place(match) -> bool:
     """Tell if the match is played for places 2 and 3."""
     return tournament_match_service.decides_second_place(match)
+
+
+blueprint.app_template_global('lan_tournament_substitution_reason')(
+    substitution_reason
+)
 
 
 @blueprint.app_template_global('lan_tournament_is_outside_party')

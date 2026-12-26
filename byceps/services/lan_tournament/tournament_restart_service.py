@@ -21,6 +21,7 @@ from . import (
     tournament_repository,
     tournament_seeding_repository,
     tournament_service,
+    tournament_substitute_service,
     tournament_team_service,
 )
 from .events import (
@@ -123,8 +124,8 @@ def restart_tournament_flush(
     """Take a running tournament back to `REGISTRATION_CLOSED` (flush only).
 
     Delete every match, the playoff release, the leaderboard close and the
-    decisions, and every seeding draft but the initial one. The caller
-    holds the tournament
+    decisions, and every seeding draft but the initial one. Close the
+    substitutions. The caller holds the tournament
     lock, passes the tournament it read under it, rolls back on `Err` and
     owns the commit. Call `dispatch_restart_effects` after the commit.
     """
@@ -168,6 +169,9 @@ def restart_tournament_flush(
     )
     tournament_seeding_repository.delete_seedings_for_tournament_except(
         tournament.id, keep_target=INITIAL_TARGET
+    )
+    tournament_substitute_service.close_tournament_substitutions_flush(
+        tournament.id, now=datetime.now(UTC), initiator_id=initiator_id
     )
 
     event = TournamentStatusChangedEvent(
@@ -313,13 +317,6 @@ def create_team_with_restart(
         )
         if held.is_err():
             return Err(held.unwrap_err())
-
-        count_result = tournament_domain_service.validate_participant_count(
-            tournament,
-            tournament_repository.get_participant_count(tournament_id),
-        )
-        if count_result.is_err():
-            return Err(count_result.unwrap_err())
 
     free_before = tournament_coin_service.snapshot_free_flush(
         tournament.party_id,

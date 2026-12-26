@@ -4340,6 +4340,20 @@ def _coin_overbooked_details(
 
 _SUBSTITUTE_USER_KEYS = ('outgoing_user_id', 'candidate_user_id')
 
+_SUBSTITUTION_SYSTEM_REASONS = frozenset(
+    {
+        tournament_substitute_service.SUBSTITUTE_TEAM_REMOVED_REASON,
+        tournament_substitute_service.SUBSTITUTE_RESTARTED_REASON,
+    }
+)
+
+
+def substitution_reason(reason: str | None) -> str | None:
+    """Translate a reason the system wrote; a typed one stays as typed."""
+    if reason in _SUBSTITUTION_SYSTEM_REASONS:
+        return gettext(reason)
+    return reason
+
 
 def _substitute_user_ids(entries: Sequence[Any]) -> set[UserID]:
     """Return the players the substitution entries of the audit log name."""
@@ -4378,8 +4392,7 @@ def _substitute_event_details(
     else:
         text = _audit_reason(data)
         label = gettext('Reason')
-    if text == tournament_substitute_service.SUBSTITUTE_TEAM_REMOVED_REASON:
-        text = gettext(text)
+    text = substitution_reason(text)
     if text is not None:
         parts.append(f'{label}: {text}')
     return ' \u00b7 '.join(parts)

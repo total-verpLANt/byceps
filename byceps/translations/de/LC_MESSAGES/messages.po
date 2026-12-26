@@ -19908,6 +19908,9 @@ msgstr "Die Partie ist seit %(time)s erneut fällig. Frühere Prüfungen gehöre
 msgid "The contestant type cannot be changed while the waitlist has entries."
 msgstr "Die Teilnehmerart kann nicht geändert werden, solange die Warteliste Einträge hat."
 
+msgid "The tournament was restarted."
+msgstr "Das Turnier wurde neu gestartet."
+
 msgid "You can only leave before the tournament starts. Contact an admin to be removed."
 msgstr "Du kannst dich nur vor dem Turnierstart abmelden. Wende dich an einen Admin, um entfernt zu werden."
 
