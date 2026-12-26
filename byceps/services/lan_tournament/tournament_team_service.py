@@ -2,6 +2,7 @@ import dataclasses
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, UTC
 from functools import wraps
+import logging
 from urllib.parse import urlparse
 
 
@@ -54,6 +55,9 @@ from .tournament_participant_service import (
     check_new_signup_flush,
     check_player_place,
 )
+
+
+log = logging.getLogger(__name__)
 
 
 def _rollback_roster_on_failure(operation):
@@ -1271,6 +1275,24 @@ def promote_joined_team(
         )
 
 
+def _promote_after_roster_loss(
+    tournament_id: TournamentID,
+    team_id: TournamentTeamID,
+    initiator_id: UserID | None,
+) -> None:
+    """Let the queue move: the member who left may have blocked the team.
+
+    Call it after the commit of the removal, which stands either way.
+    """
+    try:
+        promote_joined_team(tournament_id, team_id, initiator_id)
+    except Exception:
+        log.exception(
+            'Could not promote after a removal from team %s', team_id
+        )
+        tournament_repository.rollback_session()
+
+
 @_rollback_roster_on_failure
 def join_team(
     participant_id: TournamentParticipantID,
@@ -1509,6 +1531,10 @@ def leave_team(
             )
         tournament_waitlist_service.dispatch_promotion_signals(
             participant.tournament_id, promotion, initiator=None
+        )
+    if waiting and not emptied:
+        _promote_after_roster_loss(
+            tournament.id, team_id, participant.user_id
         )
 
     return Ok(event)
@@ -1841,6 +1867,10 @@ def remove_team_member(
                 team.tournament_id,
                 triggered_by=initiator_id or team.captain_user_id,
             )
+    if waiting and team_deleted_event is None:
+        _promote_after_roster_loss(
+            tournament.id, team_id, initiator_id or acting_captain_id
+        )
 
     return Ok(event)
 

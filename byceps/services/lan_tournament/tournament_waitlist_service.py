@@ -463,12 +463,21 @@ def promote_after_free_slot_flush(
     if only is not None:
         open_entries = [entry for entry in open_entries if entry.id == only]
 
-    player_entries = [e for e in open_entries if e.team_id is None]
+    # Entries of the other contestant type never move up.
+    needs_team = tournament_participant_service.needs_team_to_sign_up(
+        tournament
+    )
+
+    player_entries = [
+        e for e in open_entries if e.team_id is None and not needs_team
+    ]
     slots = _free_player_places(tournament) if player_entries else 0
     if slots == 0:
         player_entries = []
 
-    team_entries = [e for e in open_entries if e.team_id is not None]
+    team_entries = [
+        e for e in open_entries if e.team_id is not None and needs_team
+    ]
     team_slots = _free_team_places(tournament) if team_entries else 0
     if team_slots == 0:
         team_entries = []

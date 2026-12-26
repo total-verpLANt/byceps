@@ -19904,3 +19904,10 @@ msgstr "Die Partie ist erneut fällig. Frühere Prüfungen gehören zur vorherig
 
 msgid "The match is due again since %(time)s. Earlier checks belong to the previous episode and do not apply here."
 msgstr "Die Partie ist seit %(time)s erneut fällig. Frühere Prüfungen gehören zur vorherigen Episode und gelten hier nicht."
+
+msgid "The contestant type cannot be changed while the waitlist has entries."
+msgstr "Die Teilnehmerart kann nicht geändert werden, solange die Warteliste Einträge hat."
+
+msgid "The waitlist cannot be switched off while it has entries."
+msgstr "Die Warteliste kann nicht abgeschaltet werden, solange sie Einträge hat."
+

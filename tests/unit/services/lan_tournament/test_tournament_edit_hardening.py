@@ -233,6 +233,11 @@ def test_update_all_fields_when_registration_open():
     with (
         patch(f'{_REPO}.get_tournament', return_value=tournament),
         patch(f'{_REPO}.update_tournament'),
+        patch(
+            'byceps.services.lan_tournament.tournament_waitlist_repository'
+            '.get_open_entries',
+            return_value=[],
+        ),
         patch(f'{_SIGNALS}.tournament_updated.send'),
     ):
         result = _call_update(

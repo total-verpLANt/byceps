@@ -67,6 +67,12 @@ if TYPE_CHECKING:
 
 DUPLICATE_SUBMISSION_ERROR = 'This tournament has already been created.'
 IMAGE_UNAVAILABLE_ERROR = tournament_image_service.IMAGE_UNAVAILABLE_ERROR
+WAITLIST_TYPE_CHANGE_ERROR = (
+    'The contestant type cannot be changed while the waitlist has entries.'
+)
+WAITLIST_SWITCH_OFF_ERROR = (
+    'The waitlist cannot be switched off while it has entries.'
+)
 # Same msgid as the domain's place count rule, which has a German entry.
 TOO_MANY_PLACES_MSGID = 'At most %(max)s places.'
 
@@ -908,6 +914,28 @@ def update_tournament(
             tournament_repository.rollback_session()
             return Err(conflict)
 
+    type_changed = (
+        updated.contestant_type
+        != tournament_domain_service.derive_contestant_type(
+            tournament.contestant_type,
+            tournament.max_players_in_team,
+            tournament.min_players_in_team,
+        )
+    )
+    if type_changed and tournament_waitlist_repository.get_open_entries(
+        tournament_id
+    ):
+        tournament_repository.rollback_session()
+        return Err(WAITLIST_TYPE_CHANGE_ERROR)
+
+    if (
+        tournament.details.waitlist_enabled
+        and not updated.details.waitlist_enabled
+        and tournament_waitlist_repository.get_open_entries(tournament_id)
+    ):
+        tournament_repository.rollback_session()
+        return Err(WAITLIST_SWITCH_OFF_ERROR)
+
     # A stored pair below the minimum still saves while it is unchanged.
     if tournament_domain_service.de_too_small_field(
         _settings_of(updated)
@@ -922,11 +950,16 @@ def update_tournament(
         tournament_repository.rollback_session()
         return Err(tournament_domain_service.FFA_CUT_REQUIRED_MSGID)
 
-    max_players_raised = tournament.max_players is not None and (
-        max_players is None or max_players > tournament.max_players
+    # A type change swaps the maximums, which raises neither.
+    max_players_raised = (
+        not type_changed
+        and tournament.max_players is not None
+        and (max_players is None or max_players > tournament.max_players)
     )
-    max_teams_raised = tournament.max_teams is not None and (
-        max_teams is None or max_teams > tournament.max_teams
+    max_teams_raised = (
+        not type_changed
+        and tournament.max_teams is not None
+        and (max_teams is None or max_teams > tournament.max_teams)
     )
     auto_promote_turned_on = (
         updated.details.waitlist_auto_promote

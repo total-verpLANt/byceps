@@ -707,9 +707,8 @@ def test_the_held_original_cannot_rejoin_and_the_engine_skips_it(
     assert created.unwrap_err() == held
     assert waiting.unwrap_err() == waitlist.WAITLIST_TEAM_REQUIRED_ERROR
     assert outcome.promoted == ()
-    assert [(e.id, reason) for e, reason in outcome.skipped] == [
-        (entry.id, waitlist.SKIP_HELD_ORIGINAL)
-    ]
+    # A team tournament never looks at a single entry.
+    assert outcome.skipped == ()
     assert events.skipped == []
     assert _row(w, users[MEMBER_A1]) is None
     assert (

@@ -1045,9 +1045,11 @@ def test_held_original_cannot_be_readded_or_substitute_elsewhere(world, events):
     ]
     assert closed.unwrap_err() == held
     assert promoted.promoted == ()
-    assert [(e.id, reason) for e, reason in promoted.skipped] == [
-        (entry.id, waitlist.SKIP_HELD_ORIGINAL)
-    ]
+    # A team tournament never looks at a single entry.
+    assert promoted.skipped == ()
+    assert tournament_waitlist_repository.find_open_entry_by_user(
+        tid, w.users[MEMBER_A1].id
+    ).id == entry.id
     assert events.skipped == []
     assert _row(w, MEMBER_A1) is None
     assert _removed_row(w, MEMBER_A1).id == activated.outgoing_participant_id
