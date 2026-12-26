@@ -7,7 +7,13 @@ commits or locks.
 """
 
 from collections import defaultdict
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -44,6 +50,7 @@ from sqlalchemy.types import TypeEngine
 
 from byceps.database import db
 from byceps.services.party.models import PartyID
+from byceps.services.ticketing.dbmodels.ticket import DbTicket
 from byceps.services.user.models import UserID
 
 from .dbmodels.dashboard import (
@@ -1657,6 +1664,42 @@ def _retracted_result(match_id_text):
             log.data['match_id'].astext == match_id_text,
             log.data['cascaded_retracted_scores'].has_key(match_id_text),
         ),
+    )
+
+
+def get_result_change_times(
+    tournament_id: TournamentID, match_id: TournamentMatchID
+) -> list[datetime]:
+    """Return when the result of that match was retracted or corrected."""
+    log = DbTournamentLogEntry
+    return list(
+        db.session.scalars(
+            select(log.occurred_at).where(
+                log.tournament_id == tournament_id,
+                log.event_type.in_(
+                    ('match-result-retracted', 'match-result-corrected')
+                ),
+                log.data['match_id'].astext == str(match_id),
+            )
+        ).all()
+    )
+
+
+def get_user_ids_checked_in_at_party(
+    party_id: PartyID, user_ids: Collection[UserID]
+) -> set[UserID]:
+    """Return those of the users who hold a checked-in ticket."""
+    if not user_ids:
+        return set()
+    return set(
+        db.session.scalars(
+            select(DbTicket.used_by_id).where(
+                DbTicket.party_id == party_id,
+                DbTicket.used_by_id.in_(user_ids),
+                DbTicket.revoked.is_(False),
+                DbTicket.user_checked_in.is_(True),
+            )
+        ).all()
     )
 
 

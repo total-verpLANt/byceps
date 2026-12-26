@@ -195,6 +195,25 @@ def get_substitutions_for_tournament(
     return [_db_entity_to_substitution(s) for s in db_substitutions]
 
 
+def get_active_substitutions_for_tournament(
+    tournament_id: TournamentID,
+) -> list[Substitution]:
+    """Return the `ACTIVE` substitutions, oldest first."""
+    db_substitutions = db.session.scalars(
+        select(DbTournamentSubstitution)
+        .filter_by(tournament_id=tournament_id)
+        .where(
+            DbTournamentSubstitution.status == SubstitutionStatus.ACTIVE.value
+        )
+        .order_by(
+            DbTournamentSubstitution.requested_at,
+            DbTournamentSubstitution.id,
+        )
+        .execution_options(populate_existing=True)
+    ).all()
+    return [_db_entity_to_substitution(s) for s in db_substitutions]
+
+
 def get_open_requests_for_tournament(
     tournament_id: TournamentID,
 ) -> list[Substitution]:

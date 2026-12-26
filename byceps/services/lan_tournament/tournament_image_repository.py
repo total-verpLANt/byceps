@@ -58,6 +58,36 @@ def find_image(image_id: TournamentImageID) -> TournamentImage | None:
     return _db_image_to_image(db_image)
 
 
+def find_images(
+    image_ids: set[TournamentImageID],
+) -> list[TournamentImage]:
+    """Return those of the images that exist."""
+    if not image_ids:
+        return []
+
+    db_images = db.session.scalars(
+        select(DbTournamentImage).where(DbTournamentImage.id.in_(image_ids))
+    ).all()
+
+    return [_db_image_to_image(db_image) for db_image in db_images]
+
+
+def find_image_ids_in_templates(
+    image_ids: set[TournamentImageID],
+) -> set[TournamentImageID]:
+    """Return those of the images that a template holds."""
+    if not image_ids:
+        return set()
+
+    return set(
+        db.session.scalars(
+            select(DbTournamentTemplate.image_id).where(
+                DbTournamentTemplate.image_id.in_(image_ids)
+            )
+        )
+    )
+
+
 def delete_image(image_id: TournamentImageID) -> None:
     """Delete an image row (flush only -- caller commits)."""
     db.session.execute(

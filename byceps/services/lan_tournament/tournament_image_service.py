@@ -230,6 +230,36 @@ def find_attachable_image(
     return image
 
 
+def find_images(
+    image_ids: set[TournamentImageID],
+) -> dict[TournamentImageID, TournamentImage]:
+    """Return the images that exist, by ID."""
+    images = tournament_image_repository.find_images(image_ids)
+    return {image.id: image for image in images}
+
+
+def find_attachable_images(
+    image_ids: set[TournamentImageID], party: Party
+) -> dict[TournamentImageID, TournamentImage]:
+    """Return the images the party's brand may use, by ID.
+
+    The rule of `find_attachable_image`, with a fixed number of queries.
+    """
+    images = find_images(image_ids)
+    foreign = {i for i, x in images.items() if x.party_id != party.id}
+    if foreign:
+        brand_party_ids = {
+            p.id for p in party_service.get_parties_for_brand(party.brand_id)
+        }
+        foreign = {
+            i for i in foreign if images[i].party_id not in brand_party_ids
+        }
+        foreign -= tournament_image_repository.find_image_ids_in_templates(
+            foreign
+        )
+    return {i: x for i, x in images.items() if i not in foreign}
+
+
 def list_picker_images(
     party: Party,
     *,

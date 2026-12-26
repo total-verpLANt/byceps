@@ -2487,9 +2487,12 @@ def drafts_for_party(party_id):
     users = user_service.get_users_indexed_by_id(
         {draft.updated_by_id for draft in drafts}
     )
+    images = tournament_image_service.find_attachable_images(
+        {draft.image_id for draft in drafts if draft.image_id}, party
+    )
     cards = [
         {
-            **_editor_card(draft.form_values, draft.image_id, party),
+            **_editor_card(draft.form_values, draft.image_id, images),
             'draft': draft,
             'updated_by': users.get(draft.updated_by_id),
         }
@@ -2526,12 +2529,17 @@ def templates_for_party(party_id):
     """List the templates, which all parties share."""
     party = _get_party_or_404(party_id)
 
+    templates = tournament_template_service.get_templates()
+    # A template permits its own image to every party.
+    images = tournament_image_service.find_images(
+        {template.image_id for template in templates if template.image_id}
+    )
     cards = [
         {
-            **_editor_card(template.form_values, template.image_id, party),
+            **_editor_card(template.form_values, template.image_id, images),
             'template': template,
         }
-        for template in tournament_template_service.get_templates()
+        for template in templates
     ]
 
     return {
@@ -2737,7 +2745,9 @@ _TEMPLATE_SAVED_TOAST = 'lan_tournament_template_saved'
 
 
 def _editor_card(
-    values, image_id: TournamentImageID | None, party: Party
+    values,
+    image_id: TournamentImageID | None,
+    images: dict[TournamentImageID, TournamentImage],
 ) -> dict[str, Any]:
     """Summarize stored editor values, which may hold anything."""
     contestant_type = values.get('contestant_type')
@@ -2769,7 +2779,7 @@ def _editor_card(
     except ValueError:
         category_label = '–'
 
-    image = _find_staged_image(image_id, party) if image_id else None
+    image = images.get(image_id) if image_id else None
 
     return {
         'format_label': ' · '.join(

@@ -29,11 +29,11 @@ from byceps.services.lan_tournament import (
     tournament_coin_history_service,
     tournament_coin_service,
     tournament_dashboard_coordination_service,
+    tournament_dashboard_repository,
     tournament_dashboard_service,
     tournament_dashboard_settings_service,
     tournament_details_domain_service,
     tournament_domain_service,
-    tournament_log_service,
     tournament_match_service,
     tournament_orga_service,
     tournament_participant_service,
@@ -544,11 +544,12 @@ def _get_personal_waitlist_entries(party_id, user_id):
     repository = tournament_waitlist_repository
     entries = repository.get_open_entries_for_user(user_id, list(visible))
     entries += repository.get_open_team_entries_for_user(user_id, list(visible))
+    queues = repository.get_open_entries_for_tournaments(
+        {entry.tournament_id for entry in entries}
+    )
     waitlist_entries = []
     for entry in entries:
-        queue = tournament_waitlist_repository.get_open_entries(
-            entry.tournament_id
-        )
+        queue = queues[entry.tournament_id]
         is_team = entry.team_id is not None
         position = (
             _team_waitlist_position(queue, entry.team_id)
@@ -972,16 +973,15 @@ def _get_orga_substitution_panel(
     )
     active_rows: list[Substitution] = []
     if running:
-        for team in teams:
-            active_rows.extend(
-                substitution
-                for substitution in (
-                    tournament_substitute_repository.get_substitutions_for_team(
-                        team.id
-                    )
-                )
-                if substitution.status == SubstitutionStatus.ACTIVE
-            )
+        team_order = {team.id: index for index, team in enumerate(teams)}
+        repository = tournament_substitute_repository
+        active = repository.get_active_substitutions_for_tournament(
+            tournament.id
+        )
+        active_rows = sorted(
+            (s for s in active if s.team_id in team_order),
+            key=lambda s: team_order[s.team_id],
+        )
     substitutions = [*open_rows, *active_rows]
 
     names = _screen_names(
@@ -3506,15 +3506,9 @@ def _outdated_comment_ids(match, comments) -> set:
     if not confirmations:
         return set()
 
-    retracted_at = [
-        entry.occurred_at
-        for entry in tournament_log_service.get_entries_for_tournament(
-            match.tournament_id
-        )
-        if entry.event_type
-        in ('match-result-retracted', 'match-result-corrected')
-        and entry.data.get('match_id') == str(match.id)
-    ]
+    retracted_at = tournament_dashboard_repository.get_result_change_times(
+        match.tournament_id, match.id
+    )
 
     return find_outdated_confirmation_ids(
         confirmations,

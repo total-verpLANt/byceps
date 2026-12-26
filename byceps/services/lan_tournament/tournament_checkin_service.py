@@ -12,11 +12,11 @@ import logging
 from uuid import UUID
 
 from byceps.services.party.models import PartyID
-from byceps.services.ticketing import ticket_service
 from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok, Result
 
 from . import (
+    tournament_dashboard_repository,
     tournament_log_service,
     tournament_participant_service,
     tournament_repository,
@@ -234,16 +234,13 @@ def get_missing_on_site(
     party_id: PartyID, user_ids: Collection[UserID]
 ) -> set[UserID]:
     """Return the users who are not checked in at the party."""
-    return {
-        user_id
-        for user_id in set(user_ids)
-        if not any(
-            ticket.user_checked_in
-            for ticket in ticket_service.get_tickets_used_by_user(
-                user_id, party_id
-            )
+    wanted = set(user_ids)
+    return (
+        wanted
+        - tournament_dashboard_repository.get_user_ids_checked_in_at_party(
+            party_id, wanted
         )
-    }
+    )
 
 
 def _lock_tournament(tournament_id: TournamentID) -> Tournament:

@@ -25,6 +25,14 @@ from .models.waitlist_entry import (
 )
 
 
+_PROMOTION_ORDER = (
+    DbTournamentWaitlistEntry.prioritized_at.is_(None),
+    DbTournamentWaitlistEntry.prioritized_at.desc(),
+    DbTournamentWaitlistEntry.created_at,
+    DbTournamentWaitlistEntry.id,
+)
+
+
 def create_entry_flush(
     tournament_id: TournamentID,
     user_id: UserID,
@@ -146,18 +154,36 @@ def get_open_entries(
         select(DbTournamentWaitlistEntry)
         .filter_by(tournament_id=tournament_id)
         .where(DbTournamentWaitlistEntry.closed_at.is_(None))
-        .order_by(
-            DbTournamentWaitlistEntry.prioritized_at.is_(None),
-            DbTournamentWaitlistEntry.prioritized_at.desc(),
-            DbTournamentWaitlistEntry.created_at,
-            DbTournamentWaitlistEntry.id,
-        )
+        .order_by(*_PROMOTION_ORDER)
         .execution_options(populate_existing=True)
     )
     if for_update:
         stmt = stmt.with_for_update()
     db_entries = db.session.scalars(stmt).all()
     return [_db_entity_to_entry(db_entry) for db_entry in db_entries]
+
+
+def get_open_entries_for_tournaments(
+    tournament_ids: Collection[TournamentID],
+) -> dict[TournamentID, list[WaitlistEntry]]:
+    """Return the open entries of each tournament in promotion order."""
+    queues: dict[TournamentID, list[WaitlistEntry]] = {
+        tournament_id: [] for tournament_id in tournament_ids
+    }
+    if not queues:
+        return queues
+    db_entries = db.session.scalars(
+        select(DbTournamentWaitlistEntry)
+        .where(
+            DbTournamentWaitlistEntry.tournament_id.in_(queues),
+            DbTournamentWaitlistEntry.closed_at.is_(None),
+        )
+        .order_by(*_PROMOTION_ORDER)
+        .execution_options(populate_existing=True)
+    ).all()
+    for db_entry in db_entries:
+        queues[db_entry.tournament_id].append(_db_entity_to_entry(db_entry))
+    return queues
 
 
 def get_open_entries_for_user(
