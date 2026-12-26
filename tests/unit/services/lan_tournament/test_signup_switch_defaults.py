@@ -38,7 +38,11 @@ def _normalize(raw, contestant_type):
 
 
 def _tournament(details, **kwargs):
-    return SimpleNamespace(details=details, **kwargs)
+    return SimpleNamespace(
+        details=details,
+        elimination_mode=None,
+        **kwargs,
+    )
 
 
 @pytest.mark.parametrize('data', [None, {}, {'attempts': 3}])

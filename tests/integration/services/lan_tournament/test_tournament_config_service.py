@@ -391,14 +391,20 @@ def test_repeated_export_import_is_stable(party_a, party_b, admin):
     second_document = _export(first_import, admin)
     second_import = _import(party_b, second_document, admin)
 
-    assert first_document == second_document
+    # The import cuts seconds and microseconds.
+    cut_document = first_document.replace(b'18:00:00.123456', b'18:00:00')
+    assert cut_document == second_document
+    assert _export(second_import, admin) == second_document
 
     expected = _stored_input(source)
     assert expected.game == ''
     assert expected.description is None
     assert expected.start_time == start_time
-    assert _stored_input(first_import) == expected
-    assert _stored_input(second_import) == expected
+    cut = dataclasses.replace(
+        expected, start_time=start_time.replace(microsecond=0)
+    )
+    assert _stored_input(first_import) == cut
+    assert _stored_input(second_import) == cut
 
 
 def test_export_document_carries_no_instance_data(party_a, admin, decider):

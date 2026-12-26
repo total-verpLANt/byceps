@@ -1878,6 +1878,8 @@ def _import_summary_rows(
             else none,
         )
     )
+    if config.coin_cost > 0:
+        rows.append((labels['coin_cost'], str(config.coin_cost)))
     if settings.point_table:
         rows.append(
             (
@@ -2140,7 +2142,32 @@ def _parse_playoff_config(
     return config
 
 
-def _submitted_details(form) -> dict[str, Any]:
+def _shows_time(local: datetime, stored: datetime) -> bool:
+    """Tell if a posted local time is what the form shows for `stored`."""
+    shown = to_user_timezone(stored).replace(
+        tzinfo=None, second=0, microsecond=0
+    )
+    return local.replace(second=0, microsecond=0) == shown
+
+
+def _posted_time(
+    local: datetime | None, stored: datetime | None
+) -> datetime | None:
+    """Return a posted local time in UTC.
+
+    An unchanged entry keeps the stored value: the form drops seconds and
+    cannot tell the two passes of the repeated DST hour apart.
+    """
+    if local is None:
+        return None
+    if stored is not None and _shows_time(local, stored):
+        return stored
+    return to_utc(local)
+
+
+def _submitted_details(
+    form, stored: TournamentDetails | None = None
+) -> dict[str, Any]:
     """Return the detail values of the form, date-times in UTC."""
     values = {}
     for detail in dataclasses.fields(TournamentDetails):
@@ -2148,9 +2175,11 @@ def _submitted_details(form) -> dict[str, Any]:
         if field.errors:
             continue
         value = field.data
-        values[detail.name] = (
-            to_utc(value) if isinstance(value, datetime) else value
-        )
+        if isinstance(value, datetime):
+            value = _posted_time(
+                value, getattr(stored, detail.name) if stored else None
+            )
+        values[detail.name] = value
     return values
 
 
@@ -3989,10 +4018,7 @@ def _is_unchanged(form, name: str, tournament) -> bool:
             return stored is None and _is_blank(field)
         if stored is None:
             return False
-        stored_local = to_user_timezone(stored).replace(
-            tzinfo=None, second=0, microsecond=0
-        )
-        return field.data.replace(second=0, microsecond=0) == stored_local
+        return _shows_time(field.data, stored)
     stored = getattr(tournament, name)
     if field.data is None:
         # A value that failed to parse is `None` as well.
@@ -4201,8 +4227,7 @@ def _parse_update_submission(
     )
     image_url = form.image_url.data.strip() if form.image_url.data else None
     ruleset = form.ruleset.data.strip() if form.ruleset.data else None
-    start_time_local = form.start_time.data
-    start_time = to_utc(start_time_local) if start_time_local else None
+    start_time = _posted_time(form.start_time.data, tournament.start_time)
     try:
         contestant_type = (
             ContestantType[form.contestant_type.data]
@@ -4292,10 +4317,11 @@ def _parse_update_submission(
     details = None
     if form.has_details.data:
         match tournament_details_domain_service.normalize_details(
-            _submitted_details(form),
+            _submitted_details(form, tournament.details),
             start_time=start_time,
             contestant_type=effective_contestant_type,
             game_format=game_format,
+            elimination_mode=elimination_mode,
         ):
             case Ok(normalized_details):
                 details = normalized_details

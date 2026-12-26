@@ -17,6 +17,9 @@ from byceps.services.lan_tournament import (
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
 )
+from byceps.services.lan_tournament.models.elimination_mode import (
+    EliminationMode,
+)
 from byceps.services.lan_tournament.models.game_format import GameFormat
 from byceps.services.lan_tournament.models.tournament import Tournament
 from byceps.services.lan_tournament.models.tournament_details import (
@@ -211,6 +214,8 @@ _HIGHSCORE_FIELDS = (
     'orga_verification',
 )
 
+_SINGLE_ELIMINATION_FIELDS = ('best_of_third_place', 'consolation_round')
+
 _WINDOWS = (
     ('registration_opens_at', 'registration_closes_at'),
     ('checkin_opens_at', 'checkin_closes_at'),
@@ -223,11 +228,14 @@ def normalize_details(
     start_time: datetime | None,
     contestant_type: ContestantType | None,
     game_format: GameFormat | None,
+    elimination_mode: EliminationMode | None = None,
+    whole_minutes: bool = False,
 ) -> Result[TournamentDetails, dict[str, ValidationMessage]]:
     """Normalise submitted details and check them.
 
-    `None` and `''` mean "not set". Fields that do not fit the format or
-    contestant type are reset without being checked.
+    `None` and `''` mean "not set". Fields that do not fit the format,
+    elimination mode or contestant type are reset without being checked.
+    `whole_minutes` cuts seconds from all times.
     """
     unfit: set[str] = set()
     if contestant_type == ContestantType.SOLO:
@@ -236,6 +244,8 @@ def normalize_details(
         unfit.update(_ONE_V_ONE_FIELDS)
     if game_format is not None and game_format != GameFormat.HIGHSCORE:
         unfit.update(_HIGHSCORE_FIELDS)
+    if _lacks_single_elimination(elimination_mode):
+        unfit.update(_SINGLE_ELIMINATION_FIELDS)
 
     values: dict[str, Any] = {}
     errors: dict[str, ValidationMessage] = {}
@@ -247,6 +257,8 @@ def normalize_details(
         if error is not None:
             errors[field] = error
         elif parsed is not None:
+            if whole_minutes and isinstance(parsed, datetime):
+                parsed = parsed.replace(second=0, microsecond=0)
             values[field] = parsed
 
     # A captain is a role of teams only.
@@ -274,6 +286,13 @@ def normalize_details(
         return Err(errors)
 
     return Ok(TournamentDetails(**values))
+
+
+def _lacks_single_elimination(
+    elimination_mode: EliminationMode | None,
+) -> bool:
+    """Tell if a mode other than single elimination is chosen."""
+    return elimination_mode not in (None, EliminationMode.SINGLE_ELIMINATION)
 
 
 def details_to_json(details: TournamentDetails) -> dict[str, Any]:
@@ -374,8 +393,15 @@ class PublicDetail:
 def build_public_details(tournament: Tournament) -> list[PublicDetail]:
     """Return the non-default details that may be shown to everyone."""
     details = tournament.details
+    hidden = (
+        _SINGLE_ELIMINATION_FIELDS
+        if _lacks_single_elimination(tournament.elimination_mode)
+        else ()
+    )
     entries = []
     for field in PUBLIC_DETAIL_FIELDS:
+        if field in hidden:
+            continue
         label = PUBLIC_DETAIL_LABELS.get(field)
         value = getattr(details, field)
         default = getattr(_DEFAULT_DETAILS, field)

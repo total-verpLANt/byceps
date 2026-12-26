@@ -315,7 +315,10 @@ def test_public_fields_exclude_internal_notes():
 
 
 def _tournament(details):
-    return SimpleNamespace(details=details)
+    return SimpleNamespace(
+        details=details,
+        elimination_mode=None,
+    )
 
 
 def test_every_public_field_and_choice_has_a_label():

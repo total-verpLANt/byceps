@@ -629,7 +629,10 @@ def test_import_and_request_plan_actions(
     )
 
     assert imported.is_ok(), imported.unwrap_err()
-    assert _open_rows(imported.unwrap()[0]) == {K.OPEN_REGISTRATION: opens}
+    # The import cuts seconds.
+    assert _open_rows(imported.unwrap()[0]) == {
+        K.OPEN_REGISTRATION: opens.replace(second=0)
+    }
 
     request = tournament_request_service.submit_request(
         PARTY_ID,

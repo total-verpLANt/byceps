@@ -187,7 +187,9 @@ def test_box_states(box_args, expected, absent):
 def _details_html(monkeypatch, **details):
     """Render the public details the way the site view builds them."""
     monkeypatch.setattr(views, 'gettext', lambda text: text)
-    tournament = SimpleNamespace(details=TournamentDetails(**details))
+    tournament = SimpleNamespace(
+        details=TournamentDetails(**details), elimination_mode=None
+    )
     env_ = Environment(undefined=StrictUndefined, autoescape=True)
     env_.globals['_'] = _translate
     env_.filters['dateformat'] = lambda value, *args: f'D{value:%d.%m.}'

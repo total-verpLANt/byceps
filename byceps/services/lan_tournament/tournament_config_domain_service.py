@@ -223,6 +223,8 @@ def normalize_config(
     )
 
     start_time = config_input.start_time
+    if start_time is not None:
+        start_time = start_time.replace(second=0, microsecond=0)
     if (
         start_time is not None
         and not tournament_request_domain_service.is_within_service_datetime_bounds(
@@ -274,6 +276,8 @@ def normalize_config(
             start_time=start_time,
             contestant_type=checked_type,
             game_format=game_format,
+            elimination_mode=elimination_mode,
+            whole_minutes=True,
         ):
             case Err(details_errors):
                 for field, message in details_errors.items():

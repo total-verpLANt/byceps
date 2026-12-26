@@ -266,13 +266,15 @@ def _create_exportable(name, details, **kwargs):
     return tournament
 
 
-def _create_team_bracket(name):
+def _create_team_bracket(
+    name, elimination_mode=EliminationMode.DOUBLE_ELIMINATION
+):
     return _create_exportable(
         name,
         TEAM_DETAILS,
         contestant_type=ContestantType.TEAM,
         game_format=GameFormat.ONE_V_ONE,
-        elimination_mode=EliminationMode.DOUBLE_ELIMINATION,
+        elimination_mode=elimination_mode,
         min_teams=2,
         max_teams=8,
         min_players_in_team=2,
@@ -308,6 +310,10 @@ def test_export_import_round_trip(party, admin):
     sources = [
         _create_team_bracket(f'Round Trip {uuid4().hex[:8]}'),
         _create_highscore(f'Round Trip {uuid4().hex[:8]}'),
+        _create_team_bracket(
+            f'Round Trip {uuid4().hex[:8]}',
+            EliminationMode.SINGLE_ELIMINATION,
+        ),
     ]
     covered = set()
 
@@ -317,9 +323,13 @@ def test_export_import_round_trip(party, admin):
         )
         imported = _reload(_import(document, admin))
 
-        assert imported.details == dataclasses.replace(
-            source.details, internal_notes=None
-        )
+        expected = dataclasses.replace(source.details, internal_notes=None)
+        if source.elimination_mode is EliminationMode.DOUBLE_ELIMINATION:
+            # Only single elimination has a game for third place.
+            expected = dataclasses.replace(
+                expected, best_of_third_place=None, consolation_round=False
+            )
+        assert imported.details == expected
         assert imported.use_bracket_reset is source.use_bracket_reset
         covered |= {
             f.name
