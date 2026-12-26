@@ -2655,7 +2655,7 @@ def delete_template(party_id, template_id):
     party = _get_party_or_404(party_id)
     template = _get_template_or_404(template_id)
 
-    match tournament_template_service.delete_template(template.id):
+    match tournament_template_service.delete_template(template.id, g.user.id):
         case Ok(_):
             flash_success(gettext('The template has been deleted.'))
         case Err(message):

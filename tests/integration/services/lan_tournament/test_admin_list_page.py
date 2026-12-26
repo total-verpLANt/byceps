@@ -354,7 +354,9 @@ def test_template_cards_name_one_tournament_of_a_category(world):
     html = _get(world.client, f'{_list_url()}/templates')
 
     assert 'Main tournament</dd>' in html
-    tournament_template_service.delete_template(template.id).unwrap()
+    tournament_template_service.delete_template(
+        template.id, world.admin.id
+    ).unwrap()
 
 
 def test_saving_a_template_is_announced_once(world):
@@ -368,7 +370,9 @@ def test_saving_a_template_is_announced_once(world):
     assert 'data-list-toast' not in second
     for template in tournament_template_service.get_templates():
         if template.name == world.fun.name:
-            tournament_template_service.delete_template(template.id).unwrap()
+            tournament_template_service.delete_template(
+                template.id, world.admin.id
+            ).unwrap()
 
 
 def test_import_page_says_that_the_import_failed(world):

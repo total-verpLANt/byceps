@@ -1200,10 +1200,34 @@ deployed.
 
 **Rollback:** `rollback_034.sql` refuses to run while a team waits. It drops
 the posts, the invitations and the closed team entries, and turns `WAITLISTED`
-coin movements into `LEFT`. Run it only after the application no longer uses
-these objects.
+coin movements into `LEFT`. The old code does not know waiting teams: it counts
+them as regular teams and puts them into the bracket, above the team limit. So
+go back in this order:
+
+1. In the admin app, remove or promote all waiting teams.
+2. Stop the web application and the worker.
+3. Roll back the code.
+4. Run `rollback_034.sql`, then start the web application and the worker.
 
 Deployment requires human approval: apply 034 (and any rollback) on the target
+database yourself, after a backup.
+
+### 035_allow_log_entries_without_tournament.sql
+
+Drops `NOT NULL` from `lan_tournament_log_entries.tournament_id`. Creating and
+deleting a template (`template-created`, `template-deleted`) and changing the
+coin settings of a party (`coin-settings-changed`) write audit entries without
+a tournament. The retention purge removes them like all other entries.
+
+The script is idempotent. Apply after 013 and before the new code is deployed:
+without it, these three actions fail. The old code runs on the new schema.
+
+**Rollback:** `rollback_035.sql` refuses to run while entries without a
+tournament exist. Roll back the code first. Then save a copy of the rows
+(`SELECT * FROM lan_tournament_log_entries WHERE tournament_id IS NULL;`),
+delete them, and run the script. You can also leave the column nullable.
+
+Deployment requires human approval: apply 035 (and any rollback) on the target
 database yourself, after a backup.
 
 ## Pre-Application Checklist
@@ -1353,7 +1377,7 @@ WHERE tc.constraint_type = 'FOREIGN KEY'
 ORDER BY tc.table_name, kcu.column_name;
 ```
 
-**Expected** (with all scripts up to 034 applied): `delete_rule` is `NO ACTION` for every row except these.
+**Expected** (with all scripts up to 035 applied): `delete_rule` is `NO ACTION` for every row except these.
 
 | table_name | column_name | foreign_table_name | delete_rule |
 |------------|-------------|--------------------|-------------|

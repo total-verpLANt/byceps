@@ -413,6 +413,23 @@ def set_party_coin_settings(
     if not stored:
         return Err(COIN_SETTINGS_STALE_ERROR)
 
+    old_default_coins = 0 if current is None else current.default_coins
+    if (enabled, default_coins) != (was_enabled, old_default_coins):
+        tournament_log_service.create_log_entry(
+            'coin-settings-changed',
+            None,
+            initiator.id,
+            data={
+                'party_id': str(party_id),
+                'old_enabled': was_enabled,
+                'enabled': enabled,
+                'old_default_coins': old_default_coins,
+                'default_coins': default_coins,
+                'revision': expected_revision + 1,
+            },
+            commit=False,
+        )
+
     tournament_repository.commit_session()
 
     logger.info(

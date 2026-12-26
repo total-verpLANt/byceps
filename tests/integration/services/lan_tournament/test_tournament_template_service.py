@@ -120,8 +120,8 @@ def test_templates_are_shared_by_all_brands(brand, other_brand, user):
     assert {own.id, other.id} <= {t.id for t in service.get_templates()}
     assert service.count_templates() == len(service.get_templates())
     assert service.find_template(other.id) is not None
-    assert service.delete_template(other.id).is_ok()
-    assert service.delete_template(other.id).is_err()
+    assert service.delete_template(other.id, user.id).is_ok()
+    assert service.delete_template(other.id, user.id).is_err()
     assert service.find_template(other.id) is None
 
 
@@ -160,8 +160,8 @@ def test_image_of_template_is_usable_by_all_brands(
     copy = _create(other_brand, user, image_id=image.id).unwrap()
     assert copy.image_id == image.id
 
-    tournament_template_service.delete_template(template.id)
-    tournament_template_service.delete_template(copy.id)
+    tournament_template_service.delete_template(template.id, user.id)
+    tournament_template_service.delete_template(copy.id, user.id)
     assert find(image.id, other_party) is None
 
 
@@ -180,5 +180,5 @@ def test_image_of_template_is_not_unused(brand, party, user):
         == []
     )
 
-    tournament_template_service.delete_template(template.id)
+    tournament_template_service.delete_template(template.id, user.id)
     assert not tournament_image_repository.is_image_referenced(image.id)

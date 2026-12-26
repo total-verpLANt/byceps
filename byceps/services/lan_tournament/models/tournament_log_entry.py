@@ -21,6 +21,6 @@ class TournamentLogEntry:
     id: TournamentLogEntryID
     occurred_at: datetime
     event_type: str
-    tournament_id: TournamentID
+    tournament_id: TournamentID | None
     initiator_id: UserID | None
     data: dict[str, Any]

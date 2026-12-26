@@ -26,7 +26,7 @@ from byceps.util.uuid import generate_uuid7
 
 def create_log_entry(
     event_type: str,
-    tournament_id: TournamentID,
+    tournament_id: TournamentID | None,
     initiator_id: UserID | None,
     *,
     data: dict[str, Any] | None = None,

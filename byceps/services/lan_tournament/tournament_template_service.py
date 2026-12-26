@@ -15,6 +15,7 @@ from byceps.util.uuid import generate_uuid7
 from . import (
     editor_values,
     tournament_image_repository,
+    tournament_log_service,
     tournament_repository,
     tournament_template_repository,
 )
@@ -70,6 +71,7 @@ def create_template(
         creator_id=creator_id,
     )
     tournament_template_repository.create_template(template)
+    _stage_log_entry('template-created', template, creator_id)
     tournament_repository.commit_session()
 
     return Ok(template)
@@ -92,12 +94,18 @@ def find_template(
     return tournament_template_repository.find_template(template_id)
 
 
-def delete_template(template_id: TournamentTemplateID) -> Result[None, str]:
+def delete_template(
+    template_id: TournamentTemplateID, initiator_id: UserID
+) -> Result[None, str]:
     """Delete the template."""
-    if not tournament_template_repository.delete_template(template_id):
+    template = tournament_template_repository.find_template(template_id)
+    if template is None or not (
+        tournament_template_repository.delete_template(template_id)
+    ):
         tournament_repository.rollback_session()
         return Err('The template does not exist.')
 
+    _stage_log_entry('template-deleted', template, initiator_id)
     tournament_repository.commit_session()
 
     return Ok(None)
@@ -127,3 +135,20 @@ def lock_attachable_image_id(
         return None
 
     return images[0].id
+
+
+def _stage_log_entry(
+    event_type: str, template: TournamentTemplate, initiator_id: UserID
+) -> None:
+    """Stage the audit entry of a template action (no commit)."""
+    tournament_log_service.create_log_entry(
+        event_type,
+        None,
+        initiator_id,
+        data={
+            'template_id': str(template.id),
+            'name': template.name,
+            'brand_id': str(template.brand_id),
+        },
+        commit=False,
+    )

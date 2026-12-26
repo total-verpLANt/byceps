@@ -28,7 +28,8 @@ class DbTournamentLogEntry(db.Model):
     occurred_at: Mapped[datetime] = mapped_column(index=True)
     event_type: Mapped[str] = mapped_column(db.UnicodeText)
     # No foreign key: entries must survive their tournament's deletion.
-    tournament_id: Mapped[TournamentID] = mapped_column(
+    # None for actions that concern no single tournament.
+    tournament_id: Mapped[TournamentID | None] = mapped_column(
         db.Uuid, index=True
     )
     initiator_id: Mapped[UserID | None] = mapped_column(
@@ -41,7 +42,7 @@ class DbTournamentLogEntry(db.Model):
         entry_id: TournamentLogEntryID,
         occurred_at: datetime,
         event_type: str,
-        tournament_id: TournamentID,
+        tournament_id: TournamentID | None,
         initiator_id: UserID | None,
         data: dict[str, Any],
     ) -> None:
