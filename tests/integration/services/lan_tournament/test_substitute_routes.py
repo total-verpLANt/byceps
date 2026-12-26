@@ -1537,9 +1537,8 @@ def test_create_team_is_offered_only_when_it_can_succeed(
         _purge(tournament.id)
 
 
-@pytest.mark.parametrize('individual_signup', [True, False])
 def test_tournament_page_says_why_no_team_can_be_founded(
-    any_site_app, party, users, coins, individual_signup
+    any_site_app, party, users, coins
 ):
     app = any_site_app
     result = tournament_service.create_tournament(
@@ -1551,7 +1550,6 @@ def test_tournament_page_says_why_no_team_can_be_founded(
         tournament_status=TournamentStatus.REGISTRATION_OPEN,
         max_teams=4,
         max_players_in_team=3,
-        details=TournamentDetails(individual_signup=individual_signup),
     )
     assert result.is_ok(), result.unwrap_err()
     tournament, _ = result.unwrap()
@@ -1565,7 +1563,6 @@ def test_tournament_page_says_why_no_team_can_be_founded(
         coins(2)
         page = _get(app, view_url, outsider)
         assert link not in page
-        # With the switch on, the disabled "Join" button states it.
         assert page.count(reason) == 1
         page = _get(app, view_url, users[TICKETLESS])
         assert reason not in page
@@ -1586,9 +1583,8 @@ def test_tournament_page_says_why_no_team_can_be_founded(
         _purge(tournament.id)
 
 
-@pytest.mark.parametrize('individual_signup', [True, False])
 def test_tournament_page_offers_one_step_team_creation(
-    any_site_app, party, users, individual_signup
+    any_site_app, party, users
 ):
     app = any_site_app
     result = tournament_service.create_tournament(
@@ -1600,7 +1596,6 @@ def test_tournament_page_offers_one_step_team_creation(
         tournament_status=TournamentStatus.REGISTRATION_OPEN,
         max_teams=1,
         max_players_in_team=3,
-        details=TournamentDetails(individual_signup=individual_signup),
     )
     assert result.is_ok(), result.unwrap_err()
     tournament, _ = result.unwrap()
@@ -1612,8 +1607,8 @@ def test_tournament_page_offers_one_step_team_creation(
     try:
         page = _get(app, view_url, outsider)
         assert page.count(link) == 1
-        assert (f'{view_url}/join' in _forms(page)) is individual_signup
-        assert f'href="{view_url}/teams"' in page or individual_signup
+        assert f'{view_url}/join' not in _forms(page)
+        assert f'href="{view_url}/teams"' in page
         assert will_wait not in page
         assert link not in _get(app, view_url, users[TICKETLESS])
         assert link not in _get(app, view_url)

@@ -355,15 +355,15 @@ def test_team_tournament_bracket_workflow(
         max_players_in_team=2,
     )
 
-    # All team members must be registered participants.
-    _join_all(tournament, [user1, user2, user3, user4], grant_ticket)
+    for user in (user1, user2, user3, user4):
+        grant_ticket(user)
 
-    # Create teams
+    # Creating a team registers its captain.
     team1_result = tournament_team_service.create_team(
-        tournament.id, 'Team Alpha', user1.id
+        tournament.id, 'Team Alpha', user1.id, by_player=True
     )
     team2_result = tournament_team_service.create_team(
-        tournament.id, 'Team Beta', user3.id
+        tournament.id, 'Team Beta', user3.id, by_player=True
     )
 
     assert team1_result.is_ok()
@@ -372,10 +372,10 @@ def test_team_tournament_bracket_workflow(
     team1, _ = team1_result.unwrap()
     team2, _ = team2_result.unwrap()
 
-    # Add members to teams
-    add_result1 = tournament_team_service.admin_add_member(team1.id, user2.id)
+    # Joining a team registers the member.
+    add_result1 = tournament_team_service.join_team_by_user(team1.id, user2.id)
     assert add_result1.is_ok()
-    add_result2 = tournament_team_service.admin_add_member(team2.id, user4.id)
+    add_result2 = tournament_team_service.join_team_by_user(team2.id, user4.id)
     assert add_result2.is_ok()
 
     # Generate bracket (creates and seeds all matches)
@@ -436,26 +436,28 @@ def test_bracket_generation_rejects_empty_team(
         max_players_in_team=2,
     )
 
-    # Register participants
-    participants = _join_all(tournament, [user1, user2, user3], grant_ticket)
-    participant2 = participants[user2.id]
+    for user in (user1, user2, user3):
+        grant_ticket(user)
 
     # Create two teams (captains are auto-assigned as members)
     team1_result = tournament_team_service.create_team(
-        tournament.id, 'Full Team', user1.id
+        tournament.id, 'Full Team', user1.id, by_player=True
     )
     team2_result = tournament_team_service.create_team(
-        tournament.id, 'Ghost Team', user2.id
+        tournament.id, 'Ghost Team', user2.id, by_player=True
     )
     assert team1_result.is_ok()
     assert team2_result.is_ok()
 
     # Add an extra member to team1 so it clearly has members
     team1, _ = team1_result.unwrap()
-    add_result = tournament_team_service.admin_add_member(team1.id, user3.id)
+    add_result = tournament_team_service.join_team_by_user(team1.id, user3.id)
     assert add_result.is_ok()
 
     # Make team2 empty by un-assigning its captain
+    participant2 = tournament_repository.find_participant_by_user(
+        tournament.id, user2.id
+    )
     updated_participant = dataclasses.replace(participant2, team_id=None)
     tournament_repository.update_participant(updated_participant)
 

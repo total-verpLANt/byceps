@@ -35,7 +35,7 @@ BASE_URL = 'http://admin.acmecon.test/lan-tournaments'
 
 PARTY_ID = PartyID('lan-party-signup-switches')
 
-_SWITCHES = ('individual_signup', 'waitlist_enabled', 'waitlist_auto_promote')
+_SWITCHES = ('waitlist_enabled', 'waitlist_auto_promote')
 
 _ALL_ON = dict.fromkeys(_SWITCHES, True)
 _ALL_OFF = dict.fromkeys(_SWITCHES, False)
@@ -199,9 +199,8 @@ def test_off_is_stored_and_shown(world):
     )
     assert _switches(_stored(tournament.id)) == _ALL_OFF
 
-    # The team fields are disabled for solo: that box cannot say "off".
     solo = _create(world, _data('SOLO', has_signup_switches='y'))
-    assert _switches(solo) == _ALL_OFF | {'individual_signup': True}
+    assert _switches(solo) == _ALL_OFF
 
 
 def test_post_without_marker_keeps_defaults(world):
@@ -249,12 +248,6 @@ def test_old_draft_and_template_stay_on(world):
     new = old | {'has_signup_switches': 'y'}
     assert _checked(open_draft(new)) == _ALL_OFF
 
-    # ... but not for a box that was disabled, as no team type was chosen.
-    typeless = new | {'contestant_type': ''}
-    assert _checked(open_draft(typeless)) == _ALL_OFF | {
-        'individual_signup': True
-    }
-
 
 def test_locked_edit_keeps_stored_values(world):
     off = _create(world, _data(has_signup_switches='y'))
@@ -278,6 +271,62 @@ def test_locked_edit_keeps_stored_values(world):
     stored = _stored(on.id)
     assert stored.details.match_minutes == 40
     assert _switches(stored) == _ALL_ON
+
+
+@pytest.mark.parametrize('value', [True, False])
+def test_retired_individual_signup_key_is_ignored(world, value):
+    def silent(response) -> _Inputs:
+        page = _page(response)
+        html = response.get_data(as_text=True)
+        assert 'individual_signup' not in html
+        assert 'Einzelanmeldung' not in html
+        assert 'individual sign-up' not in html.lower()
+        return page
+
+    def stored_keys(tournament_id) -> set[str]:
+        db.session.expire_all()
+        return set(db.session.get(DbTournament, tournament_id).details or {})
+
+    # A browser that still has the old page posts the field.
+    post = {'has_signup_switches': 'y', 'individual_signup': 'y'}
+    tournament = _create(world, _data(**post))
+    assert 'individual_signup' not in stored_keys(tournament.id)
+
+    db.session.execute(
+        update(DbTournament)
+        .where(DbTournament.id == tournament.id)
+        .values(details={'individual_signup': value, 'team_search': True})
+    )
+    db.session.commit()
+    assert _stored(tournament.id).details.team_search
+
+    edit_url = f'{BASE_URL}/tournaments/{tournament.id}/update'
+    silent(world.client.get(edit_url))
+    silent(
+        world.client.get(
+            _create_url('/create'), query_string={'copy_from': tournament.id}
+        )
+    )
+    _post_update(world, tournament, _update_data(tournament, **post))
+    assert 'individual_signup' not in stored_keys(tournament.id)
+
+    values = _data(individual_signup='y' if value else '')
+    del values['submission_token']
+    draft = tournament_draft_service.save_draft(
+        PARTY_ID,
+        world.admin.id,
+        tournament_draft_service.TournamentDraftKind.TOURNAMENT,
+        values['name'],
+        values,
+        3,
+        None,
+    ).unwrap()
+    template = tournament_template_service.create_template(
+        world.brand_id, values['name'], values, None, world.admin.id
+    ).unwrap()
+    for query in ({'draft': draft.id}, {'template': template.id}):
+        url = _create_url('/create')
+        silent(world.client.get(url, query_string=query))
 
 
 def test_import_without_keys_stays_on(world):
@@ -327,10 +376,6 @@ def test_import_without_keys_stays_on(world):
         return tournament_service.find_tournament_by_creation_token(UUID(token))
 
     labels = {
-        'individual_signup': (
-            'Allow individual sign-up',
-            'Einzelanmeldung zulassen',
-        ),
         'waitlist_enabled': ('Enable waitlist', 'Warteliste aktivieren'),
         'waitlist_auto_promote': (
             'Move up automatically',

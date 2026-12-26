@@ -688,7 +688,10 @@ def test_the_held_original_cannot_rejoin_and_the_engine_skips_it(
     as_candidate = _request(w, users, MEMBER_A2, MEMBER_A1)
     _set_status(tid, TournamentStatus.REGISTRATION_OPEN)
 
-    joined = participant_service.join_tournament(tid, users[MEMBER_A1].id)
+    joined = team_service.join_team_by_user(w.team_b.id, users[MEMBER_A1].id)
+    created = team_service.create_team(
+        tid, f'Team {generate_uuid7()}', users[MEMBER_A1].id, by_player=True
+    )
     waiting = waitlist.join_waitlist(tid, users[MEMBER_A1].id)
     entry = tournament_waitlist_repository.create_entry_flush(
         tid, users[MEMBER_A1].id, datetime.now(UTC)
@@ -701,7 +704,8 @@ def test_the_held_original_cannot_rejoin_and_the_engine_skips_it(
         as_candidate.unwrap_err() == substitutes.SUBSTITUTE_NOT_ELIGIBLE_ERROR
     )
     assert joined.unwrap_err() == held
-    assert waiting.unwrap_err() == held
+    assert created.unwrap_err() == held
+    assert waiting.unwrap_err() == waitlist.WAITLIST_TEAM_REQUIRED_ERROR
     assert outcome.promoted == ()
     assert [(e.id, reason) for e, reason in outcome.skipped] == [
         (entry.id, waitlist.SKIP_HELD_ORIGINAL)

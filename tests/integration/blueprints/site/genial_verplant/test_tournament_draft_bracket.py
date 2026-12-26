@@ -12,7 +12,6 @@ import pytest
 from byceps.database import db
 from byceps.services.lan_tournament import (
     tournament_match_service,
-    tournament_participant_service,
     tournament_service,
     tournament_team_service,
 )
@@ -137,21 +136,16 @@ def brackets(gv_app, gv_party, make_user, make_ticket_category, make_client):
     _status(teams, TournamentStatus.REGISTRATION_OPEN)
     for index in range(4):
         captain, *members = players[index * TEAM_SIZE :][:TEAM_SIZE]
-        _ok(
-            tournament_participant_service.join_tournament(teams.id, captain.id)
-        )
         team, _ = _ok(
             tournament_team_service.create_team(
-                teams.id, f'Draft Team {index} <gv-x>', captain.id
+                teams.id,
+                f'Draft Team {index} <gv-x>',
+                captain.id,
+                by_player=True,
             )
         )
         for member in members:
-            participant, _ = _ok(
-                tournament_participant_service.join_tournament(
-                    teams.id, member.id
-                )
-            )
-            _ok(tournament_team_service.join_team(participant.id, team.id))
+            _ok(tournament_team_service.join_team_by_user(team.id, member.id))
     _status(teams, TournamentStatus.REGISTRATION_CLOSED)
     _generate(teams, admin)
     _status(teams, TournamentStatus.ONGOING)

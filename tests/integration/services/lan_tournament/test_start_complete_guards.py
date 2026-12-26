@@ -74,7 +74,6 @@ def _knockout(party, *, team=False, max_teams=4):
         details=TournamentDetails(
             waitlist_enabled=team,
             waitlist_auto_promote=True,
-            individual_signup=True,
         ),
         **(size if team else {}),
     )
@@ -265,9 +264,7 @@ def test_waiting_team_cannot_score(site_app, party, make_player):
         contestant_type=ContestantType.TEAM,
         max_players_in_team=2,
         max_teams=1,
-        details=TournamentDetails(
-            waitlist_enabled=True, individual_signup=True
-        ),
+        details=TournamentDetails(waitlist_enabled=True),
     )
     regular = _new_team(tournament, make_player, 'Regular')
     waiting = _new_team(tournament, make_player, 'Waiting')
@@ -294,7 +291,6 @@ def test_team_page_names_the_missing_ticket(any_site_app, party, make_player):
         max_players=None,
         contestant_type=ContestantType.TEAM,
         max_players_in_team=3,
-        details=TournamentDetails(individual_signup=False),
     )
     captain = make_player('Captain')
     team = tournament_team_service.create_team(

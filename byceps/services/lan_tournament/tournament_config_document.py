@@ -62,6 +62,8 @@ REQUIRED_KEYS = frozenset({'name', 'category'})
 DETAIL_KEYS = frozenset(
     f.name for f in dataclasses.fields(TournamentDetails)
 ) - {'internal_notes'}
+# Detail keys of older documents that are accepted and dropped.
+RETIRED_DETAIL_KEYS = frozenset({'individual_signup'})
 
 _ENVELOPE_KEYS = frozenset({'format', 'version', 'tournament'})
 
@@ -215,6 +217,9 @@ def parse_document(
             continue
 
         if _KEY_TYPES[key] == _DETAILS and value is not None:
+            value = {
+                k: v for k, v in value.items() if k not in RETIRED_DETAIL_KEYS
+            }
             for detail_key in value:
                 if detail_key not in DETAIL_KEYS:
                     add('', UNKNOWN_KEY_ERROR, key=_echo(detail_key))

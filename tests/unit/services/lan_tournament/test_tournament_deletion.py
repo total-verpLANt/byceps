@@ -525,7 +525,7 @@ def test_delete_tournament_rolls_back_on_failure(
 def test_delete_team_removes_references_before_deletion(
     mock_signals, mock_repository, roster_lock_reads, invitation_dispatch
 ):
-    """Test that delete_team() sets team_id to NULL on participants and contestants."""
+    """Test that delete_team() clears every reference before the team row."""
     from datetime import datetime
 
     from byceps.services.lan_tournament import tournament_team_service
@@ -571,6 +571,8 @@ def test_delete_team_removes_references_before_deletion(
         call.get_team_for_update(team_id),
         # The owner reads the tournament once for its operation time.
         call.get_tournament(tournament_id, fresh=True),
+        # Registration is open: the members (none here) are signed off.
+        call.get_participants_for_team(team_id),
         call.remove_team_from_participants_flush(team_id),
         call.remove_team_from_contestants_flush(team_id),
         call.get_tournament(tournament_id, fresh=True),
@@ -886,8 +888,8 @@ def test_leave_team_auto_delete_clears_winner_reference(
     mock_repository.clear_winner_for_tournament.assert_called_once_with(
         tournament_id, commit=False,
     )
-    mock_repository.update_participant_flush.assert_called_once_with(
-        replace(mock_participant, team_id=None),
+    mock_repository.delete_participants_by_ids.assert_called_once_with(
+        {participant_id}
     )
     mock_repository.commit_session.assert_called_once_with()
     roster_lock_reads[4].assert_called_once_with([participant_id])

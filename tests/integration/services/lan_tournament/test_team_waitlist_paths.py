@@ -121,7 +121,7 @@ def make_world(make_brand, make_party, make_user, make_ticket_category, admin):
 
 def _sign_up(world, label):
     user = world.user(label)
-    result = participants.join_tournament(world.tournament_id, user.id)
+    result = participants.admin_add_participant(world.tournament_id, user.id)
     assert result.is_ok(), result.unwrap_err()
     return SimpleNamespace(user=user, id=result.unwrap()[0].id)
 
@@ -348,8 +348,8 @@ def test_deleted_team_promotes_next(make_world):
     assert _regular(world) == {second.id}
     assert _waiting(world) == set()
     assert _bound(second.captain) == COST
-    # A deleted regular team leaves its players signed up.
-    assert _signed_up(world, first.captain)
+    # A regular team that goes during registration signs its players off.
+    assert not _signed_up(world, first.captain)
 
 
 @pytest.mark.parametrize(

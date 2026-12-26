@@ -12,13 +12,15 @@ from byceps.services.lan_tournament import (
     tournament_match_service,
     tournament_participant_service,
     tournament_personal_service,
+    tournament_service,
 )
+from byceps.services.lan_tournament.models import TournamentStatus
 from byceps.services.ticketing import (
     ticket_creation_service,
     ticket_revocation_service,
 )
 
-from .conftest import BASE
+from .conftest import _create, _status, BASE
 
 from tests.helpers import log_in_user
 
@@ -224,12 +226,33 @@ def test_participation_form_keeps_leave_action(lan):
     assert _participation_forms(html) == [f'{BASE}/{lan.teams.id}/leave']
 
 
-def test_participation_form_keeps_join_action(lan, ticket_holder):
+@pytest.fixture
+def open_solo(lan, gv_party):
+    tournament = _create(gv_party, 'Design Open Solo', max_players=8)
+    _status(tournament, TournamentStatus.REGISTRATION_OPEN)
+    yield tournament
+    tournament_service.delete_tournament(tournament.id)
+
+
+def test_participation_form_keeps_join_action(open_solo, ticket_holder):
+    response = ticket_holder.get(f'{BASE}/{open_solo.id}')
+
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert _participation_forms(html) == [f'{BASE}/{open_solo.id}/join']
+    assert 'Ticket erforderlich' not in html
+
+
+def test_team_tournament_offers_a_team_instead_of_a_join_form(
+    lan, ticket_holder
+):
     response = ticket_holder.get(f'{BASE}/{lan.teams.id}')
 
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert _participation_forms(html) == [f'{BASE}/{lan.teams.id}/join']
+    assert _participation_forms(html) == []
+    assert f'{BASE}/{lan.teams.id}/join' not in html
+    assert f'href="{BASE}/{lan.teams.id}/teams/create"' in html
     assert 'Ticket erforderlich' not in html
 
 

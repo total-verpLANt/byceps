@@ -1360,7 +1360,6 @@ CREATE_WIZARD_STEP_FIELDS: tuple[tuple[str, ...], ...] = (
         'min_players_in_team',
         'max_players_in_team',
         'max_substitutes',
-        'individual_signup',
         'team_search',
         'waitlist_enabled',
         'waitlist_auto_promote',

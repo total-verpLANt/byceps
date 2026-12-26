@@ -392,12 +392,17 @@ def lan(
         )
     )
     _status(teams, TournamentStatus.REGISTRATION_OPEN)
-    _ok(tournament_participant_service.join_tournament(teams.id, captain.id))
     team, _ = _ok(
-        tournament_team_service.create_team(teams.id, 'Team <gv-x>', captain.id)
+        tournament_team_service.create_team(
+            teams.id, 'Team <gv-x>', captain.id, by_player=True
+        )
     )
-    # Only a registered player without a team may open the create form.
-    _ok(tournament_participant_service.join_tournament(teams.id, players[1].id))
+    # A registered player without a team, as only an orga adds one.
+    _ok(
+        tournament_participant_service.admin_add_participant(
+            teams.id, players[1].id
+        )
+    )
 
     highscore = keep(
         _create(

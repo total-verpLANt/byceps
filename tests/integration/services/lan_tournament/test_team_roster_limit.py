@@ -338,11 +338,13 @@ def test_new_team_of_a_former_substitute_has_an_active_captain(world):
     w = world(active=1, subs=1)
     _join(w, 1)
     assert _subs(w) == {1}
-    # Deleting the team detaches its members and keeps their flag.
+    # Deleting the team signs its members off; the flag goes with them.
     _ok(team_service.delete_team(w.team.id))
 
     w.team, _ = _ok(
-        team_service.create_team(w.tournament.id, 'Next', w.users[1].id)
+        team_service.create_team(
+            w.tournament.id, 'Next', w.users[1].id, by_player=True
+        )
     )
 
     assert _subs(w) == set()
@@ -351,11 +353,8 @@ def test_new_team_of_a_former_substitute_has_an_active_captain(world):
 def test_sign_up_into_a_full_team_makes_a_substitute(world):
     w = world(active=1, subs=1)
 
-    participant, _ = _ok(
-        participant_service.join_tournament(
-            w.tournament.id, w.users[1].id, team_id=w.team.id
-        )
-    )
+    _ok(team_service.join_team_by_user(w.team.id, w.users[1].id))
 
+    participant = _row(w, 1)
     assert participant.substitute_player
     assert _subs(w) == {1}

@@ -154,12 +154,16 @@ def _start(name, users, admin, *, teams=False):
         tournament.id, TournamentStatus.REGISTRATION_OPEN
     ).unwrap()
     for user in users:
-        tournament_participant_service.join_tournament(
-            tournament.id, user.id
-        ).unwrap()
         if teams:
             tournament_team_service.create_team(
-                tournament.id, f'Team {user.screen_name}', user.id
+                tournament.id,
+                f'Team {user.screen_name}',
+                user.id,
+                by_player=True,
+            ).unwrap()
+        else:
+            tournament_participant_service.join_tournament(
+                tournament.id, user.id
             ).unwrap()
     tournament_service.change_status(
         tournament.id, TournamentStatus.REGISTRATION_CLOSED

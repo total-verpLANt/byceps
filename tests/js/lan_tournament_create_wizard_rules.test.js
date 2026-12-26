@@ -1659,7 +1659,7 @@ const BLANK = {
   game_format: null, elimination_mode: null, seeding_method: null,
   participation_prizes: false, min_players: '', max_players: '',
   min_teams: '', max_teams: '', min_players_in_team: '',
-  max_players_in_team: '', max_substitutes: '', individual_signup: false,
+  max_players_in_team: '', max_substitutes: '',
   team_search: false, coin_cost: '0', best_of: '', best_of_semifinal: '',
   best_of_final: '', best_of_third_place: '', consolation_round: false,
   map_pool: '', side_choice: '', map_veto: false, use_bracket_reset: true,

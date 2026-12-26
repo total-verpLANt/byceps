@@ -233,6 +233,7 @@ class _World:
         ]
         repo.get_participant_count.return_value = 2
         repo.update_participant_flush.side_effect = self._update_participant
+        repo.delete_participants_by_ids.side_effect = self._delete_participants
         repo.remove_team_from_participants_flush.side_effect = lambda tid: (
             self.members.clear()
         )
@@ -336,6 +337,11 @@ class _World:
         self.members[:] = [m for m in self.members if m.id != participant.id]
         if participant.team_id is not None:
             self.members.append(participant)
+
+    def _delete_participants(self, participant_ids):
+        self.members[:] = [
+            m for m in self.members if m.id not in participant_ids
+        ]
 
     def events(self) -> list[str]:
         return [str(call[0]) for call in self.manager.method_calls]

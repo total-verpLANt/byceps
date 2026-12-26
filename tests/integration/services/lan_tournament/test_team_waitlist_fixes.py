@@ -146,7 +146,6 @@ def test_metrics_leave_out_waiting_teams_and_members(
     [
         'join',
         'creation',
-        'signup_with_team',
         'orga',
         'orga_new_participant',
         'orga_new_team',
@@ -171,10 +170,6 @@ def test_joining_a_team_clears_post_and_invitations(
             f'Own{uuid4().hex[:8]}',
             player.id,
             by_player=True,
-        )
-    elif way == 'signup_with_team':
-        result = tournament_participant_service.join_tournament(
-            tournament.id, player.id, team_id=joined.id
         )
     elif way == 'orga':
         result = tournament_team_service.admin_add_member(joined.id, player.id)
@@ -364,7 +359,6 @@ def test_emptied_team_is_deleted_although_matches_exist(
         details=TournamentDetails(
             waitlist_enabled=True,
             waitlist_auto_promote=True,
-            individual_signup=True,
         ),
     )
     regulars = [

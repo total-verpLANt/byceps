@@ -137,7 +137,7 @@
             <div class="button-row is-compact is-right-aligned">
               {%- if member.user_id != team.captain_user_id %}
               <form action="{{ url_for('.admin_remove_team_member', team_id=team.id, user_id=member.user_id) }}" method="post" class="inline" id="remove-member-{{ member.user_id }}">
-                <button type="submit" class="button is-compact" title="{{ _('Remove') }}" onclick="return confirm('{{ _('Remove this member from the team?') }}');">{{ render_icon('delete') }}</button>
+                <button type="submit" class="button is-compact" title="{{ _('Remove') }}" onclick="return confirm('{{ _('Remove this member from the team? Before the tournament starts, this also signs the player off.') }}');">{{ render_icon('delete') }}</button>
               </form>
               {%- endif %}
             </div>

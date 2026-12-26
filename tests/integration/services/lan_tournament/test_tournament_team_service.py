@@ -91,7 +91,7 @@ def _create_team_tournament(name, *, min_players_in_team=1, max_players_in_team=
 
 def _join(tournament, user, grant_ticket):
     grant_ticket(user)
-    result = tournament_participant_service.join_tournament(
+    result = tournament_participant_service.admin_add_participant(
         tournament.id, user.id
     )
     assert result.is_ok()

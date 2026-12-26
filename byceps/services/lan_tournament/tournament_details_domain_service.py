@@ -151,7 +151,6 @@ _PARSERS: dict[str, Callable[[Any], _Parsed]] = {
     'seeding_method': partial(_parse_choice, SeedingMethod),
     'participation_prizes': _parse_flag,
     'max_substitutes': partial(_parse_number, 0, 32),
-    'individual_signup': _parse_flag,
     'team_search': _parse_flag,
     'waitlist_enabled': _parse_flag,
     'waitlist_auto_promote': _parse_flag,
@@ -189,7 +188,7 @@ _PARSERS: dict[str, Callable[[Any], _Parsed]] = {
     'internal_notes': partial(_parse_text, MAX_NOTES_LENGTH, True),
 }
 
-_TEAM_ONLY_FIELDS = ('max_substitutes', 'individual_signup', 'team_search')
+_TEAM_ONLY_FIELDS = ('max_substitutes', 'team_search')
 
 _ONE_V_ONE_FIELDS = (
     'best_of',
@@ -296,7 +295,6 @@ PUBLIC_DETAIL_LABELS = {
     'seeding_method': 'Seeding',
     'participation_prizes': 'Participation prizes',
     'max_substitutes': 'Substitutes per team',
-    'individual_signup': 'Individual sign-up',
     'team_search': 'Team search',
     'waitlist_enabled': 'Waitlist',
     'best_of': 'Best of (preliminary rounds)',

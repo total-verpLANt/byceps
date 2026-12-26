@@ -53,6 +53,7 @@ WAITLIST_TICKET_REQUIRED_ERROR = (
 WAITLIST_ALREADY_REGISTERED_ERROR = (
     'User is already registered for this tournament.'
 )
+WAITLIST_TEAM_REQUIRED_ERROR = 'Sign up with a team: create one or join one.'
 
 SKIP_NO_TICKET = 'No valid ticket for this party.'
 # Mailed in the recipient's language: the German msgid is the coin service's.
@@ -95,6 +96,10 @@ def join_waitlist(
 
     if not tournament_participant_service.is_registration_open(tournament):
         return Err(WAITLIST_NOT_OPEN_ERROR)
+
+    # A single player promoted from the queue would have no team.
+    if tournament_participant_service.needs_team_to_sign_up(tournament):
+        return Err(WAITLIST_TEAM_REQUIRED_ERROR)
 
     if not tournament.details.waitlist_enabled:
         return Err(WAITLIST_DISABLED_ERROR)

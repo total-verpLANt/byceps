@@ -37,7 +37,6 @@ from werkzeug.exceptions import NotFound
 from byceps.database import db
 from byceps.services.lan_tournament import (
     tournament_match_service,
-    tournament_participant_service,
     tournament_repository,
     tournament_service,
     tournament_team_service,
@@ -369,16 +368,12 @@ def test_legacy_null_row_with_two_teams_resolves_team_names(
 
     for user in (team_user1, team_user2):
         grant_ticket(user)
-        join_result = tournament_participant_service.join_tournament(
-            tournament.id, user.id
-        )
-        assert join_result.is_ok()
 
     team1_result = tournament_team_service.create_team(
-        tournament.id, 'Legacy Team Alpha', team_user1.id
+        tournament.id, 'Legacy Team Alpha', team_user1.id, by_player=True
     )
     team2_result = tournament_team_service.create_team(
-        tournament.id, 'Legacy Team Beta', team_user2.id
+        tournament.id, 'Legacy Team Beta', team_user2.id, by_player=True
     )
     assert team1_result.is_ok()
     assert team2_result.is_ok()

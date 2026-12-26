@@ -278,7 +278,7 @@ def test_forms_and_permissions_unchanged(
     delete = f'/lan-tournaments/teams/{team.id}/delete'
     assert f'action="{delete}"' in html
     assert f'id="delete-team-{team.id}"' in html
-    assert "confirm('Delete team?')" in html
+    assert "confirm('Delete team? Before the tournament starts, this also signs off its players.')" in html
     assert f'href="/lan-tournaments/teams/{team.id}/update"' in html
     assert f'href="/lan-tournaments/teams/{team.id}"' in html
     assert f'href="{base}/{teams.id}/teams/create"' in html

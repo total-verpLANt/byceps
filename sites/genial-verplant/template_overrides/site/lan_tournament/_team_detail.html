@@ -17,7 +17,7 @@
         {%- if can_manage_team and member.user_id != team.captain_user_id %}
         <form action="{{ url_for('.site_remove_member', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="inline">
           <input type="hidden" name="user_id" value="{{ member.user_id }}">
-          <button type="submit" class="button is-compact secondary">{{ _('Remove') }}</button>
+          <button type="submit" class="button is-compact secondary" onclick="return confirm('{{ _('Remove this member from the team? Before the tournament starts, this also signs the player off.') }}');">{{ _('Remove') }}</button>
         </form>
         {%- endif %}
       </li>
@@ -96,6 +96,8 @@
       {%- endif %}
       <button type="submit" class="button color-primary">{{ _('Join as substitute') if join_as_substitute|default(false) else _('Join team') }}</button>
     </form>
+    {%- elif no_free_place|default(false) %}
+    <p class="gv-muted">{{ _('Tournament is full.') }}</p>
     {%- elif is_team_member %}
     <p class="gv-muted">{{ _('You are a member of this team.') }}</p>
     {%- endif %}
@@ -117,8 +119,8 @@
     </div>
     {%- endif %}
 
-    {%- if can_leave_team and not can_join_team and team_waitlist_position|default(none) %}
-    <p class="gv-muted">{{ _('Whoever leaves a team on the waitlist is signed off from the tournament.') }}</p>
+    {%- if can_leave_team and not can_join_team %}
+    <p class="gv-muted">{{ _('Whoever leaves the team is signed off from the tournament.') }}</p>
     {%- endif %}
 
     {%- if can_manage_team and team_members|rejectattr('user_id', 'equalto', team.captain_user_id)|list %}

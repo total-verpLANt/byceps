@@ -555,9 +555,6 @@ class _DetailsFieldsMixin:
     participation_prizes = BooleanField(_detail_label('participation_prizes'))
 
     max_substitutes = _detail_number(lazy_gettext('Substitutes'))
-    individual_signup = BooleanField(
-        lazy_gettext('Allow individual sign-up'), default=True
-    )
     team_search = BooleanField(lazy_gettext('Offer team search'))
     waitlist_enabled = BooleanField(
         lazy_gettext('Enable waitlist'), default=True

@@ -87,7 +87,7 @@
             <td class="is-action">
               <a href="{{ url_for('.update_team_form', team_id=team.id) }}" class="button" title="{{ _('Edit') }}" aria-label="{{ _('Edit') }}: {{ team.name }}">{{ lt_icon('pencil') }}</a>
               <form action="{{ url_for('.delete_team', team_id=team.id) }}" method="post" id="delete-team-{{ team.id }}">
-                <button type="submit" class="lt-admin-wait__link" aria-label="{{ _('Delete') }}: {{ team.name }}" onclick="return confirm('{{ _('Delete team?') }}');">{{ _('Delete') }}</button>
+                <button type="submit" class="lt-admin-wait__link" aria-label="{{ _('Delete') }}: {{ team.name }}" onclick="return confirm('{{ _('Delete team? Before the tournament starts, this also signs off its players.') }}');">{{ _('Delete') }}</button>
               </form>
             </td>
           </tr>

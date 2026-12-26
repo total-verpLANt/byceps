@@ -431,7 +431,6 @@
               {%- set substitutes_caption %}{{ _('Additional places in the roster, on top of the active players.') }} <span data-wiz-roster-sum="{{ _('A team here has at most %(active)s + %(substitutes)s = %(total)s players.', active='{active}', substitutes='{substitutes}', total='{total}') }}" hidden></span>{% endset %}
               {{ wiz_field(form.max_substitutes, optional=True, caption=substitutes_caption, **numeric) }}
             </div>
-            {{ wiz_check(form.individual_signup, caption=_('Off: players sign up only by founding or joining a team.')) }}
             {{ wiz_check(form.team_search, caption=_('Players and teams find each other in the "Team search" tab. Captains can invite players.')) }}
           </div>
 

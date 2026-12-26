@@ -118,9 +118,12 @@ def _set_status(tournament, status):
 
 
 def _join(tournament, user):
-    result = tournament_participant_service.join_tournament(
-        tournament.id, user.id
+    sign_up = (
+        tournament_participant_service.admin_add_participant
+        if tournament.contestant_type == ContestantType.TEAM
+        else tournament_participant_service.join_tournament
     )
+    result = sign_up(tournament.id, user.id)
     assert result.is_ok(), result.unwrap_err()
     participant, _ = result.unwrap()
     return participant
@@ -940,8 +943,25 @@ def test_removed_no_show_team_gives_its_place_to_the_queue(
     waiting = created.unwrap()[0]
     assert waiting.id not in _team_ids(tournament)
 
-    assert service.remove_no_shows(tournament.id, _due()) == 1
+    left, deleted = [], []
 
+    def _left(sender, *, event):
+        left.append(event.participant_id)
+
+    def _deleted(sender, *, event):
+        deleted.append(event.team_id)
+
+    signals.participant_left.connect(_left)
+    signals.team_deleted.connect(_deleted)
+    try:
+        assert service.remove_no_shows(tournament.id, _due()) == 1
+    finally:
+        signals.participant_left.disconnect(_left)
+        signals.team_deleted.disconnect(_deleted)
+
+    # The no-show leaves once, and the emptied team goes once.
+    assert len(left) == 1
+    assert deleted == [team.id]
     assert _team_ids(tournament) == {waiting.id}
     assert tournament_repository.find_team(team.id) is None
     assert _row(tournament, captain).team_id == waiting.id

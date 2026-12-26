@@ -65,7 +65,6 @@ class TournamentDetails:
 
     # Participation
     max_substitutes: int | None = None
-    individual_signup: bool = True
     team_search: bool = False
     waitlist_enabled: bool = True
     waitlist_auto_promote: bool = True
@@ -123,7 +122,6 @@ ENFORCED_DETAIL_FIELDS = (
     'onsite_only',
     'reminders',
     'max_substitutes',
-    'individual_signup',
     'team_search',
     'waitlist_enabled',
     'waitlist_auto_promote',
@@ -135,7 +133,6 @@ PUBLIC_DETAIL_FIELDS = (
     'seeding_method',
     'participation_prizes',
     'max_substitutes',
-    'individual_signup',
     'team_search',
     'waitlist_enabled',
     'best_of',

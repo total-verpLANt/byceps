@@ -12,7 +12,6 @@ import pytest
 from byceps.services.lan_tournament import (
     tournament_match_service,
     tournament_orga_service,
-    tournament_participant_service,
     tournament_service,
     tournament_team_service,
 )
@@ -98,21 +97,15 @@ def seated(gv_app, gv_party, make_user, make_ticket_category, make_client):
     _status(duo, TournamentStatus.REGISTRATION_OPEN)
     teams = []
     for first, second in (players[:2], players[2:4]):
-        for user in (first, second):
-            _ok(tournament_participant_service.join_tournament(duo.id, user.id))
         team, _ = _ok(
             tournament_team_service.create_team(
-                duo.id, f'Seats {first.screen_name}', first.id
+                duo.id,
+                f'Seats {first.screen_name}',
+                first.id,
+                by_player=True,
             )
         )
-        participant = next(
-            p
-            for p in tournament_participant_service.get_participants_for_tournament(
-                duo.id
-            )
-            if p.user_id == second.id
-        )
-        _ok(tournament_team_service.join_team(participant.id, team.id))
+        _ok(tournament_team_service.join_team_by_user(team.id, second.id))
         teams.append(team)
     _status(duo, TournamentStatus.REGISTRATION_CLOSED)
     _generate(duo, captain)

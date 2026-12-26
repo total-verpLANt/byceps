@@ -10,7 +10,6 @@ import pytest
 
 from byceps.services.lan_tournament import (
     tournament_match_service,
-    tournament_participant_service,
     tournament_service,
     tournament_team_service,
 )
@@ -79,13 +78,8 @@ def team_done(lan, gv_party, players):
     _status(tournament, TournamentStatus.REGISTRATION_OPEN)
     for i, user in enumerate(players[:2]):
         _ok(
-            tournament_participant_service.join_tournament(
-                tournament.id, user.id
-            )
-        )
-        _ok(
             tournament_team_service.create_team(
-                tournament.id, f'States <team {i}>', user.id
+                tournament.id, f'States <team {i}>', user.id, by_player=True
             )
         )
     _status(tournament, TournamentStatus.REGISTRATION_CLOSED)

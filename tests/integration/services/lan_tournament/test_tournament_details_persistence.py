@@ -82,7 +82,6 @@ TEAM_DETAILS = TournamentDetails(
     **COMMON_DETAILS,
     checkin_mode=CheckinMode.CAPTAIN,
     max_substitutes=2,
-    individual_signup=False,
     waitlist_enabled=False,
     waitlist_auto_promote=False,
     team_search=True,

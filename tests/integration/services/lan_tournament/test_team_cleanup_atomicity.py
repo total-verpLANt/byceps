@@ -759,7 +759,7 @@ def test_join_versus_last_member_cleanup_cannot_deadlock(
     assert cleanup_worker.error is None, cleanup_worker.error
     assert join_worker.error is None, join_worker.error
     joiner = world.participant_ids[2]
-    [(joiner_team,)] = _read(
+    joiner_rows = _read(
         'SELECT team_id FROM lan_tournament_participants WHERE id = :id',
         id=joiner,
     )
@@ -768,14 +768,14 @@ def test_join_versus_last_member_cleanup_cannot_deadlock(
         assert cleanup_worker.result.is_ok(), cleanup_worker.result
         assert join_worker.result.unwrap_err() == UNKNOWN_TEAM
         assert _team_is_gone(world)
-        assert joiner_team is None
+        assert joiner_rows == [(None,)]
         assert not _members(world)
     elif cleanup == 'delete_team':
-        # The join won, then the delete took the new member off the team.
+        # The join won, then the delete signed the new member off.
         assert join_worker.result.is_ok(), join_worker.result
         assert cleanup_worker.result.is_ok(), cleanup_worker.result
         assert _team_is_gone(world)
-        assert joiner_team is None
+        assert joiner_rows == []
         assert not _members(world)
     else:
         # The join won; the captain can no longer leave an occupied team.

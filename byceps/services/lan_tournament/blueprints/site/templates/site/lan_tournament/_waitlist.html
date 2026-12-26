@@ -34,8 +34,6 @@
       <button type="submit" class="button color-warning">{{ _('Leave waitlist') }}</button>
     </form>
   </div>
-  {%- elif team_will_wait|default(false) %}
-    {#- `_participation.html` says it above its buttons #}
   {%- elif can_join_waitlist|default(false) %}
   <div class="block lt-waitlist">
     <p class="dimmed">

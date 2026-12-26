@@ -42,7 +42,6 @@ from .tournament_participant_service import (
     _lock_roster_matches_flush,
     _refresh_roster_matches_flush,
     is_registration_open,
-    needs_team_to_sign_up,
     run_due_actions,
 )
 from .tournament_team_service import (
@@ -100,8 +99,7 @@ class TeamSearchBoard:
 def may_see_search(tournament: Tournament, user_id: UserID) -> bool:
     """Tell if the user may see the lists of the team search.
 
-    Participants may, and without individual sign-up everybody with a
-    ticket of the party.
+    Participants may, and everybody with a ticket of the party.
     """
     if not _search_enabled(tournament):
         return False
@@ -112,9 +110,9 @@ def may_see_search(tournament: Tournament, user_id: UserID) -> bool:
     ):
         return True
 
-    return needs_team_to_sign_up(
-        tournament
-    ) and ticket_service.uses_any_ticket_for_party(user_id, tournament.party_id)
+    return ticket_service.uses_any_ticket_for_party(
+        user_id, tournament.party_id
+    )
 
 
 def get_board(tournament: Tournament, viewer_id: UserID) -> TeamSearchBoard:
@@ -161,11 +159,9 @@ def get_board(tournament: Tournament, viewer_id: UserID) -> TeamSearchBoard:
             tournament.id
         )
     }
-    eligible = set(participants)
-    if needs_team_to_sign_up(tournament):
-        eligible |= ticket_service.get_ticket_users_for_party(
-            tournament.party_id
-        )
+    eligible = set(participants) | ticket_service.get_ticket_users_for_party(
+        tournament.party_id
+    )
     players = tuple(
         post
         for post in posts

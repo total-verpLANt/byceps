@@ -588,8 +588,15 @@ def test_waitlist_count_shown_on_index_and_view(
     team = _open_tournament(
         party, max_players=1, contestant_type=ContestantType.TEAM, max_teams=4
     )
-    _register(team, make_player('TeamHolder'))
-    _wait(team, make_player('TeamWaiter'))
+    added = tournament_participant_service.admin_add_participant(
+        team.id, make_player('TeamHolder').id
+    )
+    assert added.is_ok(), added.unwrap_err()
+    # An individual entry of old: team tournaments take no new ones.
+    tournament_waitlist_repository.create_entry_flush(
+        team.id, make_player('TeamWaiter').id, datetime.now(UTC)
+    )
+    db.session.commit()
     outsider = make_player('Outsider')
     url = f'{SITE}/{tournament.id}'
 

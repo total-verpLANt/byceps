@@ -972,6 +972,7 @@ def _roster_world(world, *, started=True, coins_on=True):
     """Take a member off a team of a running tournament.
 
     The member has no team, so they are out and their coins are free.
+    Before the start they are registered and hold their coins.
     """
     tournament, teams = _team_world(world)
     if started:
@@ -982,6 +983,12 @@ def _roster_world(world, *, started=True, coins_on=True):
         team.id, user.id, initiator_id=world.admin.id
     )
     assert removed.is_ok(), removed.unwrap_err()
+    if not started:
+        # The removal signed the member off; an orga adds them without a team.
+        added = tournament_participant_service.admin_add_participant(
+            tournament.id, user.id
+        )
+        assert added.is_ok(), added.unwrap_err()
     if coins_on:
         _enable(world)
         _spend_elsewhere(world, user)

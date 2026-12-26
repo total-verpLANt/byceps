@@ -183,8 +183,6 @@ def _operation(world, name, monkeypatch):
         return lambda: participants.admin_remove_participant(world.tournament_id, world.participant_ids[1])
     if name == 'leave_tournament':
         return lambda: participants.leave_tournament(world.tournament_id, world.participant_ids[1])
-    if name == 'join_tournament':
-        return lambda: participants.join_tournament(world.tournament_id, world.user_ids[5], team_id=world.team_ids[0])
     if name == 'admin_add_participant':
         return lambda: participants.admin_add_participant(world.tournament_id, world.user_ids[5], team_id=world.team_ids[0])
     assert name == 'ticketless'
@@ -194,7 +192,7 @@ def _operation(world, name, monkeypatch):
 
 
 OPERATIONS = ['join', 'admin_add_member', 'leave', 'delete', 'remove_member',
-              'transfer', 'admin_remove', 'leave_tournament', 'join_tournament',
+              'transfer', 'admin_remove', 'leave_tournament',
               'admin_add_participant', 'ticketless']
 
 
@@ -627,11 +625,10 @@ def test_generated_and_active_removals_preserve_engine_rules(generated_factory, 
             assert removed is not None and removed.removed_at is not None
             if team:
                 assert session.get(DbTournamentTeam, world.team_ids[0]).removed_at is not None
-        elif team and not ticketless:
-            assert removed is not None and removed.team_id is None
-            assert session.get(DbTournamentTeam, world.team_ids[0]) is None
         else:
             assert removed is None
+            if team and not ticketless:
+                assert session.get(DbTournamentTeam, world.team_ids[0]) is None
     after = repo.get_matches_for_tournament(world.tournament_id)
     entries = [c for m in after for c in repo.get_contestants_for_match(m.id)]
     if team:
@@ -752,7 +749,7 @@ def test_owner_captures_exact_ids_before_commit_and_hands_off_after_signals(worl
             )).all()
             assert len(created) == 2
             assert {row.id for row in created} <= set(captured[0])
-    if operation in {'join_tournament', 'admin_add_participant'}:
+    if operation == 'admin_add_participant':
         with Session(db.engine) as independent:
             created = independent.scalars(select(DbMatchInvitation).where(
                 DbMatchInvitation.tournament_id == world.tournament_id,

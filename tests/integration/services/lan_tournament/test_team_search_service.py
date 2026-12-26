@@ -26,7 +26,7 @@ from byceps.services.lan_tournament import (
     tournament_team_search_repository as search_repository,
     tournament_team_search_service as search,
     tournament_team_service as teams,
-    tournament_waitlist_service as waitlist,
+    tournament_waitlist_repository,
 )
 from byceps.services.lan_tournament.dbmodels.tournament import DbTournament
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
@@ -70,7 +70,6 @@ def make_world(make_brand, make_party, make_user, make_ticket_category, admin):
 
     def _make(
         *,
-        individual_signup=False,
         team_search=True,
         team_size=5,
         max_substitutes=None,
@@ -101,7 +100,6 @@ def make_world(make_brand, make_party, make_user, make_ticket_category, admin):
             elimination_mode=EliminationMode.SINGLE_ELIMINATION,
             tournament_status=TournamentStatus.REGISTRATION_OPEN,
             details=TournamentDetails(
-                individual_signup=individual_signup,
                 team_search=team_search,
                 max_substitutes=max_substitutes,
             ),
@@ -160,10 +158,6 @@ def _tournament(world):
 
 def _team(world, *, name='captain', join_code=None):
     captain = world.user(name)
-    if _tournament(world).details.individual_signup:
-        assert participants.join_tournament(
-            world.tournament_id, captain.id
-        ).is_ok()
     result = teams.create_team(
         world.tournament_id,
         f'Team {uuid4().hex[:8]}',
@@ -256,19 +250,11 @@ def test_accept_joins_without_code(make_world):
     assert again.unwrap_err() == 'Invitation is no longer open.'
 
 
-def _switch_individual_signup_on(world):
-    """Turn the switch after invitations reached unregistered players."""
-    db_tournament = db.session.get(DbTournament, world.tournament_id)
-    db_tournament.details = db_tournament.details | {'individual_signup': True}
-    db.session.commit()
-
-
-def test_accept_registers_with_individual_signup(make_world):
+def test_accept_registers_an_unregistered_player(make_world):
     world = make_world()
     team = _team(world)
     player = _listed(world)
     invitation = _invite(world, team, player)
-    _switch_individual_signup_on(world)
 
     _set_column(world.tournament_id, coin_cost=11)
     assert _accept(world, invitation, player).is_err()
@@ -291,10 +277,13 @@ def test_accept_cannot_overtake_the_queue(make_world):
     team = _team(world)
     player = _listed(world)
     invitation = _invite(world, team, player)
-    _switch_individual_signup_on(world)
     _set_column(world.tournament_id, max_players=1)
     queued = world.user('queued')
-    assert waitlist.join_waitlist(world.tournament_id, queued.id).is_ok()
+    # An individual entry of old keeps its turn.
+    tournament_waitlist_repository.create_entry_flush(
+        world.tournament_id, queued.id, datetime.now(UTC)
+    )
+    db.session.commit()
     # One place, freed by a plain column write: the queue takes it first.
     _set_column(world.tournament_id, max_players=2)
 
@@ -306,10 +295,12 @@ def test_accept_cannot_overtake_the_queue(make_world):
 
 
 def test_accept_of_a_registered_player(make_world):
-    world = make_world(individual_signup=True)
+    world = make_world()
     team = _team(world)
     player = world.user('player')
-    assert participants.join_tournament(world.tournament_id, player.id).is_ok()
+    assert participants.admin_add_participant(
+        world.tournament_id, player.id
+    ).is_ok()
     assert search.set_player_post(world.tournament_id, player.id, 'Hi').is_ok()
     invitation = _invite(world, team, player)
 
@@ -361,10 +352,12 @@ def test_accept_rechecks_under_the_lock(make_world, monkeypatch):
 def test_accept_of_a_registered_player_rechecks_the_ticket(
     make_world, monkeypatch
 ):
-    world = make_world(individual_signup=True)
+    world = make_world()
     team = _team(world)
     player = world.user('player')
-    assert participants.join_tournament(world.tournament_id, player.id).is_ok()
+    assert participants.admin_add_participant(
+        world.tournament_id, player.id
+    ).is_ok()
     assert search.set_player_post(world.tournament_id, player.id, 'Hi').is_ok()
     invitation = _invite(world, team, player)
     monkeypatch.setattr(
@@ -562,10 +555,6 @@ def test_outsider_does_not_see_board(make_world):
     board = search.get_board(tournament, ticket_holder.id)
     assert [p.user_id for p in board.players] == [player.id]
     assert [t.team.id for t in board.teams] == [team.team.id]
-
-    # With individual sign-up, a ticket alone is not enough.
-    solo = make_world(individual_signup=True)
-    assert not search.may_see_search(_tournament(solo), solo.user('t').id)
 
 
 def test_board_lists_only_free_teams_and_players_without_team(make_world):

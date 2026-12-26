@@ -46,7 +46,7 @@ from tests.integration.services.lan_tournament.test_waitlist_routes import (
 from tests.helpers import http_client
 
 
-def _tournament(party, *, search=True, single=True, size=3, substitutes=0):
+def _tournament(party, *, search=True, size=3, substitutes=0):
     return _open_tournament(
         party,
         max_players=None,
@@ -56,14 +56,13 @@ def _tournament(party, *, search=True, single=True, size=3, substitutes=0):
         max_teams=8,
         details=TournamentDetails(
             team_search=search,
-            individual_signup=single,
             max_substitutes=substitutes,
         ),
     )
 
 
 def _register(tournament, user):
-    result = tournament_participant_service.join_tournament(
+    result = tournament_participant_service.admin_add_participant(
         tournament.id, user.id
     )
     assert result.is_ok(), result.unwrap_err()
@@ -178,7 +177,7 @@ def test_invitation_shows_on_overview_teams_and_search(
 
 def test_accept_joins_without_code(any_site_app, party, make_player):
     app = any_site_app
-    tournament = _tournament(party, single=False)
+    tournament = _tournament(party)
     team = _team_without_signup(tournament, make_player, join_code='s3cret')
     player = make_player('Listed')
     listed = tournament_team_search_service.set_player_post(
@@ -425,7 +424,7 @@ def test_outsider_does_not_see_board(any_site_app, party, make_player):
     app = any_site_app
     tournament = _tournament(party)
     _listed(tournament, make_player, 'Secret note')
-    outsider = make_player('Outsider')
+    outsider = make_player('Outsider', ticket=False)
     url = f'{_url(tournament)}/team-search'
 
     for user in (outsider, None):

@@ -387,14 +387,39 @@ def check_onsite_signup(
 def needs_team_to_sign_up(tournament: Tournament) -> bool:
     """Tell if players sign up only by creating or joining a team."""
     return (
-        not tournament.details.individual_signup
-        and tournament_domain_service.derive_contestant_type(
+        tournament_domain_service.derive_contestant_type(
             tournament.contestant_type,
             tournament.max_players_in_team,
             tournament.min_players_in_team,
         )
         == ContestantType.TEAM
     )
+
+
+def check_player_place(tournament: Tournament) -> Result[None, str]:
+    """Check that there is a free place for one more participant."""
+    count_result = tournament_domain_service.validate_participant_count(
+        tournament,
+        tournament_repository.get_participant_count(tournament.id),
+    )
+    if count_result.is_err():
+        return Err(count_result.unwrap_err())
+
+    # With the automatic off, a free place stays reserved for the queue.
+    # Old single entries hold no place in a team tournament.
+    if (
+        not needs_team_to_sign_up(tournament)
+        and not tournament.details.waitlist_auto_promote
+        and any(
+            entry.team_id is None
+            for entry in tournament_waitlist_repository.get_open_entries(
+                tournament.id
+            )
+        )
+    ):
+        return Err('Tournament is full.')
+
+    return Ok(None)
 
 
 def check_new_signup_flush(
@@ -472,20 +497,9 @@ def join_tournament(
     if allowed.is_err():
         return Err(allowed.unwrap_err())
 
-    current_count = tournament_repository.get_participant_count(tournament_id)
-    count_result = tournament_domain_service.validate_participant_count(
-        tournament, current_count
-    )
-    if count_result.is_err():
-        return Err(count_result.unwrap_err())
-    # With the automatic off, a free place stays reserved for the queue.
-    if not tournament.details.waitlist_auto_promote and any(
-        entry.team_id is None
-        for entry in tournament_waitlist_repository.get_open_entries(
-            tournament_id
-        )
-    ):
-        return Err('Tournament is full.')
+    place = check_player_place(tournament)
+    if place.is_err():
+        return Err(place.unwrap_err())
 
     locked = _lock_optional_team_flush(tournament_id, team_id)
     if locked.is_err():

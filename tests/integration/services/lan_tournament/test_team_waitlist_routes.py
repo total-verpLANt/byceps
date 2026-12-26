@@ -59,7 +59,6 @@ def _team_tournament(
     max_teams=1,
     waitlist=True,
     auto=True,
-    single=True,
     size=2,
     substitutes=0,
 ):
@@ -73,14 +72,13 @@ def _team_tournament(
         details=TournamentDetails(
             waitlist_enabled=waitlist,
             waitlist_auto_promote=auto,
-            individual_signup=single,
             max_substitutes=substitutes,
         ),
     )
 
 
 def _register(tournament, user):
-    result = tournament_participant_service.join_tournament(
+    result = tournament_participant_service.admin_add_participant(
         tournament.id, user.id
     )
     assert result.is_ok(), result.unwrap_err()
@@ -205,29 +203,16 @@ def test_own_waiting_team_shows_place(any_site_app, party, make_player):
     assert 'Your team moves up automatically' not in page
 
 
-def test_single_signup_button_hidden_when_off(any_site_app, party, make_player):
+def test_team_tournament_offers_no_single_signup(
+    any_site_app, party, make_player
+):
     app = any_site_app
+    tournament = _team_tournament(party, max_teams=4)
+    url = f'{SITE}/{tournament.id}'
     newcomer = make_player('Newcomer')
-
-    on = _team_tournament(party, max_teams=4)
-    on_team = _new_team(on, make_player, 'Regular')
-    assert f'action="{SITE}/{on.id}/join"' in _get(
-        app, f'{SITE}/{on.id}', newcomer
-    )
-    # Joining a team signs the user up, with the switch on too.
-    response, flashes = _post(app, newcomer, f'{SITE}/teams/{on_team.id}/join')
-    assert [category for category, _ in flashes] == ['success']
-    participant = tournament_repository.find_participant_by_user(
-        on.id, newcomer.id
-    )
-    assert participant.team_id == on_team.id
-
-    off = _team_tournament(party, max_teams=4, single=False)
-    url = f'{SITE}/{off.id}'
-    newcomer = make_player('Another')
     captain = make_player('Captain')
     created = tournament_team_service.create_team(
-        off.id, f'Off{uuid4().hex[:8]}', captain.id, by_player=True
+        tournament.id, f'T{uuid4().hex[:8]}', captain.id, by_player=True
     )
     assert created.is_ok(), created.unwrap_err()
     team_id = created.unwrap()[0].id
@@ -239,17 +224,16 @@ def test_single_signup_button_hidden_when_off(any_site_app, party, make_player):
     response, flashes = _post(app, newcomer, f'{SITE}/teams/{team_id}/join')
     assert [category for category, _ in flashes] == ['success']
     participant = tournament_repository.find_participant_by_user(
-        off.id, newcomer.id
+        tournament.id, newcomer.id
     )
     assert participant.team_id == team_id
 
 
-@pytest.mark.parametrize('single', [True, False])
 def test_team_page_offers_the_join_to_the_unregistered(
-    any_site_app, party, make_player, make_user, single
+    any_site_app, party, make_player, make_user
 ):
     app = any_site_app
-    tournament = _team_tournament(party, max_teams=4, single=single)
+    tournament = _team_tournament(party, max_teams=4)
     captain = make_player('Captain')
     created = tournament_team_service.create_team(
         tournament.id, f'T{uuid4().hex[:8]}', captain.id, by_player=True
@@ -416,7 +400,7 @@ def test_waiting_team_states_render_in_both_sets(
     assert note not in page
     page = _get(app, team_url, waiting.captain)
     assert note in page
-    assert 'Whoever leaves a team on the waitlist' in page
+    assert 'Whoever leaves the team is signed off' in page
     assert 'Waitlist #' not in _get(app, f'{SITE}/teams/{regular.id}', viewer)
 
     # Create form: the place the new team would get, and what the button does.
@@ -442,13 +426,13 @@ def test_signup_with_team_only_offers_both_ways(
     any_site_app, party, make_player
 ):
     app = any_site_app
-    tournament = _team_tournament(party, max_teams=4, single=False)
+    tournament = _team_tournament(party, max_teams=4)
     url = f'{SITE}/{tournament.id}'
 
     page = _get(app, url, make_player('Newcomer'))
 
     assert 'In this tournament you sign up with a team' in page
-    # The primary action comes last.
+    # The primary action comes first.
     assert page.index(f'href="{url}/teams/create"') < page.index('Find team')
     assert 'Found a team' in page
     assert NOTICE not in page
@@ -544,7 +528,7 @@ def test_player_without_team_can_found_one_when_full(
     _register(tournament, newcomer)
 
     page = _get(app, url, newcomer)
-    assert 'Found a team' not in page
+    assert 'Found a team' in page
     assert NOTICE not in page
 
     _new_team(tournament, make_player, 'Regular')
@@ -555,9 +539,9 @@ def test_player_without_team_can_found_one_when_full(
     assert page.index(NOTICE) < page.index(f'href="{url}/teams/create"')
     assert 'Find team' in page or 'Team finden' in page
 
-    signup_by_team = _team_tournament(party, single=False)
-    _new_team_without_signup(signup_by_team, make_player)
-    url = f'{SITE}/{signup_by_team.id}'
+    unregistered = _team_tournament(party)
+    _new_team_without_signup(unregistered, make_player)
+    url = f'{SITE}/{unregistered.id}'
     page = _get(app, url, make_player('Outsider'))
     assert page.count(NOTICE) == 1
     assert page.index(NOTICE) < page.index(f'href="{url}/teams/create"')

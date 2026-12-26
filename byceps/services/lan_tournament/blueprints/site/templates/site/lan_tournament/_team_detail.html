@@ -43,7 +43,7 @@
                 {%- if member.user_id != team.captain_user_id %}
                 <form action="{{ url_for('.site_remove_member', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="inline">
                   <input type="hidden" name="user_id" value="{{ member.user_id }}">
-                  <button type="submit" class="button is-compact secondary">{{ _('Remove') }}</button>
+                  <button type="submit" class="button is-compact secondary" onclick="return confirm('{{ _('Remove this member from the team? Before the tournament starts, this also signs the player off.') }}');">{{ _('Remove') }}</button>
                 </form>
                 {%- endif %}
               </td>
@@ -167,6 +167,8 @@
             </div>
           </div>
         </form>
+        {%- elif no_free_place|default(false) %}
+        <p class="dimmed">{{ _('Tournament is full.') }}</p>
         {%- elif can_leave_team %}
         <div class="button-row is-compact row--wrap block">
           <form action="{{ url_for('.leave_team', team_id=team.id) }}" method="post">
@@ -174,9 +176,7 @@
           </form>
           <span class="dimmed">{{ _('You are a member of this team.') }}</span>
         </div>
-        {%- if team_waitlist_position|default(none) %}
-        <p class="dimmed">{{ _('Whoever leaves a team on the waitlist is signed off from the tournament.') }}</p>
-        {%- endif %}
+        <p class="dimmed">{{ _('Whoever leaves the team is signed off from the tournament.') }}</p>
         {%- elif is_team_member %}
         <div class="button-row is-compact row--wrap">
           <span class="dimmed">{{ _('You are a member of this team.') }}</span>

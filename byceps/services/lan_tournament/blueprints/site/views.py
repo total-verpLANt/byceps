@@ -1336,7 +1336,7 @@ def view(tournament_id):
                 break
 
     registration_open = _registration_open(tournament)
-    signup_needs_team = tournament_participant_service.needs_team_to_sign_up(
+    is_team_tournament = tournament_participant_service.needs_team_to_sign_up(
         tournament
     )
 
@@ -1357,7 +1357,7 @@ def view(tournament_id):
         g.user.authenticated
         and current_user_participant is None
         and registration_open
-        and not signup_needs_team
+        and not is_team_tournament
         and not closed_for_newcomers
     )
 
@@ -1378,6 +1378,7 @@ def view(tournament_id):
         and current_user_participant is None
         and current_user_waitlist_position is None
         and registration_open
+        and not is_team_tournament
         and tournament.details.waitlist_enabled
         and closed_for_newcomers
     )
@@ -1412,9 +1413,6 @@ def view(tournament_id):
     )
 
     # Team data for team tournaments
-    is_team_tournament = (
-        tournament.contestant_type == ContestantType.TEAM
-    )
     all_teams = []
     teams = []
     waiting_teams = []
@@ -1518,7 +1516,6 @@ def view(tournament_id):
         'team_will_wait': team_will_wait,
         'create_team_coin_blocked': create_team_coin_blocked,
         'ticket_required': ticket_required,
-        'signup_needs_team': signup_needs_team,
         'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
         'current_user_participant': current_user_participant,
         'can_join': can_join,
@@ -2150,6 +2147,18 @@ def view_team(team_id):
     if ticket_required:
         can_join_team = False
 
+    queue = tournament_waitlist_repository.get_open_entries(tournament.id)
+
+    # A new player needs a free place; a registered one has a place already.
+    no_free_place = (
+        can_join_team
+        and current_user_participant is None
+        and tournament_participant_service.check_player_place(
+            tournament
+        ).is_err()
+    )
+    if no_free_place:
+        can_join_team = False
     can_leave_team = (
         g.user.authenticated
         and is_team_member
@@ -2192,8 +2201,6 @@ def view_team(team_id):
         )
     )
 
-    queue = tournament_waitlist_repository.get_open_entries(tournament.id)
-
     search_enabled = _team_search_enabled(tournament)
     sent_invitations = (
         tournament_team_search_repository.get_open_invitations_for_team(team.id)
@@ -2231,6 +2238,7 @@ def view_team(team_id):
         'is_captain': is_captain,
         'can_manage_team': can_manage_team,
         'can_join_team': can_join_team,
+        'no_free_place': no_free_place,
         'ticket_required': ticket_required,
         'can_leave_team': can_leave_team,
         'users_by_id': users_by_id,
@@ -2339,6 +2347,9 @@ def leave_team(team_id):
                     name=team.name,
                 )
             )
+            # The last member who leaves dissolves the team.
+            if tournament_team_service.find_team(team.id) is None:
+                return redirect_to('.view', tournament_id=tournament.id)
         case Err(error_message):
             flash_error(
                 gettext(
@@ -2873,9 +2884,6 @@ def team_search(tournament_id):
         'tournament': tournament,
         'board': board,
         'registration_open': registration_open,
-        'ticket_holders_may_see': (
-            tournament_participant_service.needs_team_to_sign_up(tournament)
-        ),
         'own_invitations': _own_invitations(tournament),
         'active_tab': 'team_search',
     }

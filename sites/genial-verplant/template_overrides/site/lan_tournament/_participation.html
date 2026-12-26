@@ -38,7 +38,10 @@
   <h2>Meine Teilnahme</h2>
   {%- set gv_place = own_team_waitlist_position|default(none) %}
   {%- set gv_ticket = ticket_required|default(false) %}
-  {%- set gv_team_only = signup_needs_team|default(false) and gv_open and not gv_ticket %}
+  {#- one primary button: the check-in first, then "Found a team" #}
+  {%- set gv_checkin_wins = checkin_box|default(none) and checkin_box.can_check_in %}
+  {%- set gv_create_class = 'gv-btn' if gv_checkin_wins else 'gv-btn gv-primary' %}
+  {%- set gv_find_class = 'gv-btn' if gv_checkin_wins or can_create_team|default(false) else 'gv-btn gv-primary' %}
   {%- if current_user_participant %}
     {%- set gv_team = own_team|default(none) %}
     {%- set gv_seat = seats_by_user_id.get(g.user.id) %}
@@ -68,11 +71,14 @@
         {%- if team_will_wait|default(false) %}
   <p>{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
         {%- endif %}
-  <div class="gv-panel-actions">
-        {%- if team_will_wait|default(false) %}
-    <a class="gv-btn" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+        {%- if create_team_coin_blocked|default(false) %}
+  <p class="gv-muted">{{ _('Not enough free coins.') }}</p>
         {%- endif %}
-    <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a>
+  <div class="gv-panel-actions">
+        {%- if can_create_team|default(false) %}
+    <a class="{{ gv_create_class }}" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+        {%- endif %}
+    <a class="{{ gv_find_class }}" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a>
   </div>
       {%- endif %}
     {%- endif %}
@@ -80,7 +86,7 @@
   <p class="gv-me-seat">{{ _('Ticket required') }}</p>
   <p>{{ _('You need a ticket for this party to take part.') }}</p>
   <div class="gv-panel-actions"><a class="gv-btn gv-primary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a></div>
-  {%- elif gv_team_only %}
+  {%- elif is_team_tournament and gv_open %}
   <p class="gv-me-seat">Nicht angemeldet</p>
   <p>{{ _('In this tournament you sign up with a team: join a team or create one. This signs you up at the same time.') }}</p>
   {%- if create_team_coin_blocked|default(false) %}
@@ -91,20 +97,9 @@
   {%- endif %}
   <div class="gv-panel-actions">
     {%- if can_create_team|default(false) %}
-    <a class="gv-btn" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    <a class="{{ gv_create_class }}" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
     {%- endif %}
-    <a class="gv-btn gv-primary" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
-  </div>
-  {%- elif is_team_tournament and gv_open %}
-  <p class="gv-me-seat">Finde einen freien Platz oder gründe dein eigenes Team.</p>
-  {%- if team_will_wait|default(false) %}
-  <p>{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
-  {%- endif %}
-  <div class="gv-panel-actions">
-    {%- if can_create_team|default(false) %}
-    <a class="gv-btn" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
-    {%- endif %}
-    <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a>
+    <a class="{{ gv_find_class }}" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
   </div>
   {%- else %}
   <p class="gv-me-seat">Nicht angemeldet</p>

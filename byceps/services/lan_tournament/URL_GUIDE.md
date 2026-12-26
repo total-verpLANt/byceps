@@ -396,7 +396,7 @@ All routes: `lan_tournament.administrate`. A seeding target is `initial` (defaul
 - **URL**: `/lan-tournaments/teams/<team_id>/delete`
 - **Method**: POST
 - **Permission**: `lan_tournament.delete`
-- **Description**: Deletes a team and removes all members
+- **Description**: Deletes a team; before the tournament starts, its members are signed off the tournament
 - **Example**: `/lan-tournaments/teams/fedcba98-7654-3210-fedc-ba9876543210/delete`
 
 ### Participation Dialog (Fragment)
@@ -667,7 +667,7 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **URL**: `/lan-tournaments/<tournament_id>/join`
 - **Method**: POST
 - **Authentication**: Required (`@login_required`)
-- **Description**: Allows user to register as participant in a tournament (only during REGISTRATION_OPEN status)
+- **Description**: Registers the user as participant of a solo tournament (only during REGISTRATION_OPEN status). A team tournament refuses: a player signs up by creating a team, joining one or accepting an invitation
 - **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/join`
 
 #### Leave Tournament
@@ -681,7 +681,7 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **URL**: `/lan-tournaments/<tournament_id>/waitlist/join`
 - **Method**: POST
 - **Authentication**: Required (`@login_required`)
-- **Description**: Puts the current user on the waitlist of a full tournament. Only during REGISTRATION_OPEN, with a valid ticket for the party, and only while the tournament is full (capacity is `max_players`; a tournament without `max_players` is never full and has no waitlist). Refused for a registered participant and for a user who is on the list already. When a place becomes free, the first eligible entry is registered automatically and the user gets a mail. The user is always the logged-in user, never a form field
+- **Description**: Puts the current user on the waitlist of a full tournament. Only during REGISTRATION_OPEN, with a valid ticket for the party, and only while the tournament is full (capacity is `max_players`; a tournament without `max_players` is never full and has no waitlist). Refused for a registered participant, for a user who is on the list already, and in team tournaments, which queue teams only. When a place becomes free, the first eligible entry is registered automatically and the user gets a mail. The user is always the logged-in user, never a form field
 - **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/waitlist/join`
 
 #### Leave Waitlist
@@ -767,7 +767,7 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **URL**: `/lan-tournaments/teams/<team_id>/leave`
 - **Method**: POST
 - **Authentication**: Required (`@login_required`)
-- **Description**: Allows a team member to leave their team (only during REGISTRATION_OPEN)
+- **Description**: Leaves the team and signs the player off the tournament (only during REGISTRATION_OPEN); the last member dissolves the team
 - **Example**: `/lan-tournaments/teams/fedcba98-7654-3210-fedc-ba9876543210/leave`
 
 ### Team Search (User)
@@ -777,7 +777,7 @@ Only team tournaments with the team search switched on. Every writer needs an op
 #### Team Search Page
 - **URL**: `/lan-tournaments/<tournament_id>/team-search`
 - **Method**: GET
-- **Authentication**: Not required; the lists show only to participants, and with individual sign-up off to ticket holders of the party
+- **Authentication**: Not required; the lists show only to participants and ticket holders of the party
 - **Description**: Players and teams that look for each other, own entry and received invitations. `404` with the team search off, for solo tournaments and drafts
 
 #### Save or Remove Own Entry
@@ -1180,11 +1180,10 @@ Currently, there are no dedicated REST API endpoints. All interactions happen th
 
 ### User: Team Tournament Participation
 1. View tournaments → `/lan-tournaments/`
-2. Join tournament → `/lan-tournaments/<tournament_id>/join`
-3. Create team → `/lan-tournaments/<tournament_id>/teams/create`
-4. Share team ID with teammates
-5. Teammates join team → `/lan-tournaments/teams/<team_id>/join`
-6. View matches → `/lan-tournaments/<tournament_id>/matches`
+2. Create team (signs the captain up) → `/lan-tournaments/<tournament_id>/teams/create`
+3. Share team ID with teammates
+4. Teammates join team (signs them up) → `/lan-tournaments/teams/<team_id>/join`, or accept an invitation from the team search
+5. View matches → `/lan-tournaments/<tournament_id>/matches`
 
 ---
 

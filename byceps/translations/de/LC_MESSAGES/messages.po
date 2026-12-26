@@ -10838,8 +10838,8 @@ msgstr "LAN-Turniere warten"
 msgid "Delete all scores"
 msgstr "Alle Ergebnisse löschen"
 
-msgid "Delete team?"
-msgstr "Team löschen?"
+msgid "Delete team? Before the tournament starts, this also signs off its players."
+msgstr "Team löschen? Vor dem Turnierstart werden damit auch seine Spieler abgemeldet."
 
 msgid "Details"
 msgstr "Details"
@@ -11358,8 +11358,8 @@ msgstr "Teilnehmer ohne Tickets entfernen"
 msgid "Remove participant?"
 msgstr "Teilnehmer entfernen?"
 
-msgid "Remove this member from the team?"
-msgstr "Dieses Mitglied aus dem Team entfernen?"
+msgid "Remove this member from the team? Before the tournament starts, this also signs the player off."
+msgstr "Dieses Mitglied aus dem Team entfernen? Vor dem Turnierstart wird der Spieler damit auch abgemeldet."
 
 msgid "Reopen registration"
 msgstr "Anmeldung wieder öffnen"
@@ -18174,9 +18174,6 @@ msgstr "Teilnahmepreise"
 msgid "Substitutes per team"
 msgstr "Ersatzspieler pro Team"
 
-msgid "Individual sign-up"
-msgstr "Einzelanmeldung"
-
 msgid "Team search"
 msgstr "Teamsuche"
 
@@ -18923,9 +18920,6 @@ msgstr "Weiter pro Lobby"
 msgid "Through per group"
 msgstr "Weiter pro Gruppe"
 
-msgid "Allow individual sign-up"
-msgstr "Einzelanmeldung zulassen"
-
 msgid "Offer team search"
 msgstr "Teamsuche anbieten"
 
@@ -19357,9 +19351,6 @@ msgstr "Automatisch nachrücken"
 msgid "Additional places in the roster, on top of the active players."
 msgstr "Zusätzliche Plätze im Kader, über die aktiven Spieler hinaus."
 
-msgid "Off: players sign up only by founding or joining a team."
-msgstr "Aus: Spieler melden sich nur an, indem sie ein Team gründen oder einem beitreten."
-
 msgid "Players and teams find each other in the \"Team search\" tab. Captains can invite players."
 msgstr "Spieler und Teams finden sich im Tab „Teamsuche“. Kapitäne können Spieler einladen."
 
@@ -19625,8 +19616,8 @@ msgstr "Coins werden erst dann abgezogen."
 msgid "If a member has too few free coins, you keep your place and the next team takes its turn."
 msgstr "Hat ein Mitglied zu wenige freie Coins, bleibt ihr auf eurem Platz und das nächste Team kommt dran."
 
-msgid "Whoever leaves a team on the waitlist is signed off from the tournament."
-msgstr "Wer das Team auf der Warteliste verlässt, wird vom Turnier abgemeldet."
+msgid "Whoever leaves the team is signed off from the tournament."
+msgstr "Wer das Team verlässt, wird vom Turnier abgemeldet."
 
 #, python-format
 msgid "%(num)s team waiting"
@@ -19671,9 +19662,6 @@ msgstr "Bitte melde dich an, um die Teamsuche zu nutzen."
 
 msgid "Only players with a ticket for this party see this page."
 msgstr "Nur Spieler mit Ticket für diese LAN sehen diese Seite."
-
-msgid "Only registered participants see this page."
-msgstr "Nur angemeldete Teilnehmer sehen diese Seite."
 
 #, python-format
 msgid "%(team)s is looking for players"

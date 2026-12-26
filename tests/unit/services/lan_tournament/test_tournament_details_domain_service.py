@@ -54,7 +54,6 @@ FULL = TournamentDetails(
     seeding_method=SeedingMethod.RATING,
     participation_prizes=True,
     max_substitutes=0,
-    individual_signup=False,
     team_search=True,
     waitlist_enabled=False,
     waitlist_auto_promote=False,
@@ -121,7 +120,7 @@ def test_json_round_trip_keeps_all_fields():
 
     data = json.loads(json.dumps(details_to_json(FULL)))
 
-    assert len(data) == 39
+    assert len(data) == 38
     assert data['planned_end'] == '2026-10-09T23:00:00Z'
     assert data['seeding_method'] == 'RATING'
     assert details_from_json(data) == FULL
@@ -284,7 +283,6 @@ def test_fields_of_other_formats_are_reset():
     assert highscore.best_of is None
     assert highscore.attempts == 3
     assert highscore.max_substitutes is None
-    assert highscore.individual_signup is True
     assert highscore.waitlist_enabled is False
     assert highscore.waitlist_auto_promote is False
     assert highscore.team_search is False

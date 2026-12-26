@@ -227,14 +227,12 @@ def test_member_sees_the_own_team_bracket(gv_app, gv_party, lan):
         _status(tournament, TournamentStatus.REGISTRATION_OPEN)
         teams = []
         for number, user in enumerate(users):
-            _ok(
-                tournament_participant_service.join_tournament(
-                    tournament.id, user.id
-                )
-            )
             team, _ = _ok(
                 tournament_team_service.create_team(
-                    tournament.id, f'Context {number}', user.id
+                    tournament.id,
+                    f'Context {number}',
+                    user.id,
+                    by_player=True,
                 )
             )
             teams.append(team)

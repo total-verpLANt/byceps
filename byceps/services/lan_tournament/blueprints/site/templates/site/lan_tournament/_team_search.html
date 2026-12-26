@@ -4,23 +4,15 @@
   <p class="dimmed">
     {%- if not g.user.authenticated %}
       {{ _('Please log in to use the team search.') }}
-    {%- elif ticket_holders_may_see %}
-      {{ _('Only players with a ticket for this party see this page.') }}
     {%- else %}
-      {{ _('Only registered participants see this page.') }}
+      {{ _('Only players with a ticket for this party see this page.') }}
     {%- endif -%}
   </p>
-  {%- if g.user.authenticated and ticket_holders_may_see %}
+  {%- if g.user.authenticated %}
   <a class="button secondary gv-btn" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
   {%- endif %}
 {%- else %}
-  <p class="dimmed">
-    {%- if ticket_holders_may_see %}
-      {{ _('Only players with a ticket for this party see this page.') }}
-    {%- else %}
-      {{ _('Only registered participants see this page.') }}
-    {%- endif -%}
-  </p>
+  <p class="dimmed">{{ _('Only players with a ticket for this party see this page.') }}</p>
 
   {%- set captain_team = board.captain_team %}
   {%- if registration_open and (captain_team or not has_team) %}

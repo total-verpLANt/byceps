@@ -158,6 +158,10 @@ class _World:
         repo.remove_team_from_participants_flush.side_effect = lambda team_id: (
             self.members.clear()
         )
+        repo.delete_participants_by_ids.side_effect = self._delete_participants
+        repo.get_participant_count.side_effect = lambda tournament_id: len(
+            self.members
+        )
         repo.get_contestants_for_tournament.return_value = {
             self.match_id: [
                 SimpleNamespace(participant_id=None, team_id=self.team.id)
@@ -223,6 +227,11 @@ class _World:
         if participant.team_id is not None:
             self.members.append(participant)
 
+    def _delete_participants(self, participant_ids):
+        self.members[:] = [
+            m for m in self.members if m.id not in participant_ids
+        ]
+
     def events(self) -> list[str]:
         return [str(call[0]) for call in self.manager.method_calls]
 
@@ -268,45 +277,55 @@ OPERATIONS = {
         },
         cleanup=[
             'repo.get_tournament_for_update', 'repo.get_team_for_update',
+            'repo.delete_participants_by_ids',
             'repo.remove_team_from_participants_flush',
             'repo.remove_team_from_contestants_flush', 'audit',
             'repo.clear_winner_for_tournament', 'repo.delete_team_flush',
             'refresh',
         ],
-        signals=['signals.team_deleted.send'],
+        signals=[
+            'signals.participant_left.send', 'signals.participant_left.send',
+            'signals.team_deleted.send',
+        ],
     ),
     'leave_team': dict(
         call=_leave_team, status=OPEN, roster=('captain',),
         steps={
-            'membership': 'repo.update_participant_flush',
+            'membership': 'repo.delete_participants_by_ids',
             'match_entries': 'repo.remove_team_from_contestants_flush',
             'team_row': 'repo.delete_team_flush',
         },
         cleanup=[
             'repo.get_tournament_for_update', 'repo.get_team_for_update',
-            'repo.update_participant_flush',
+            'repo.delete_participants_by_ids',
             'repo.remove_team_from_contestants_flush', 'audit',
             'repo.clear_winner_for_tournament', 'repo.delete_team_flush',
             'refresh',
         ],
-        signals=['signals.team_member_left.send'],
+        signals=[
+            'signals.team_member_left.send', 'signals.participant_left.send',
+            'signals.team_deleted.send',
+        ],
     ),
     'remove_team_member_before_start': dict(
         call=_remove_member, status=OPEN, roster=('member',),
         steps={
-            'membership': 'repo.update_participant_flush',
+            'membership': 'repo.delete_participants_by_ids',
             'match_entries': 'repo.remove_team_from_contestants_flush',
             'team_row': 'repo.delete_team_flush',
         },
         cleanup=[
             'repo.get_tournament_for_update', 'repo.get_team_for_update',
-            'repo.update_participant_flush',
+            'repo.delete_participants_by_ids',
             'repo.remove_team_from_participants_flush',
             'repo.remove_team_from_contestants_flush', 'audit',
             'repo.clear_winner_for_tournament', 'repo.delete_team_flush',
             'refresh',
         ],
-        signals=['signals.team_member_left.send', 'signals.team_deleted.send'],
+        signals=[
+            'signals.team_member_left.send', 'signals.participant_left.send',
+            'signals.team_deleted.send',
+        ],
     ),
     'remove_team_member_while_ongoing': dict(
         call=_remove_member, status=ONGOING, roster=('member',),
@@ -349,6 +368,13 @@ def no_waiting_teams(monkeypatch):
         tournament_waitlist_repository,
         'get_open_entries',
         lambda tournament_id, **kwargs: [],
+    )
+
+
+@pytest.fixture(autouse=True)
+def audit_log(monkeypatch):
+    monkeypatch.setattr(
+        tournament_participant_service, 'tournament_log_service', MagicMock()
     )
 
 

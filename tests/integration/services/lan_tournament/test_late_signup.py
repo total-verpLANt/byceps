@@ -142,6 +142,12 @@ def _join(tournament, user):
     )
 
 
+def _add_without_team(tournament, user):
+    return tournament_participant_service.admin_add_participant(
+        tournament.id, user.id
+    )
+
+
 def _ok(result):
     assert result.is_ok(), result.unwrap_err()
     return result.unwrap()
@@ -331,11 +337,11 @@ def test_late_join_makes_the_draft_stale(make_player, admin_user):
 def test_team_create_and_join_follow_the_rule(make_player):
     tournament = _tournament(team=True)
     captain, member, late = make_player(), make_player(), make_player()
-    for user in (captain, member, late):
-        _ok(_join(tournament, user))
 
     team, _ = _ok(_create_team(tournament, captain))
-    _ok(_join_team(tournament, member, team))
+    _ok(tournament_team_service.join_team_by_user(team.id, member.id))
+    assert _row(tournament, member).team_id == team.id
+    _ok(_add_without_team(tournament, late))
 
     _add_match(tournament)
 
@@ -352,9 +358,8 @@ def test_team_create_and_join_follow_the_rule(make_player):
 def test_player_team_actions_need_an_accepting_status(make_player, status):
     tournament = _tournament(team=True, status=S.REGISTRATION_OPEN)
     captain, other = make_player(), make_player()
-    _ok(_join(tournament, captain))
-    _ok(_join(tournament, other))
     team, _ = _ok(_create_team(tournament, captain))
+    _ok(_add_without_team(tournament, other))
     if status is S.ONGOING:
         _set_status(tournament, S.REGISTRATION_CLOSED)
         _add_match(tournament)
@@ -430,8 +435,8 @@ def test_onsite_only_blocks_the_team_actions(make_player):
         make_player(),
         make_player(),
     )
-    for user in (captain, away, away_captain):
-        _ok(_join(tournament, user))
+    for user in (away, away_captain):
+        _ok(_add_without_team(tournament, user))
     db_tournament = db.session.get(
         tournament_repository.DbTournament, tournament.id
     )
@@ -453,11 +458,11 @@ def test_onsite_only_with_check_in_blocks_nothing_at_sign_up(make_player):
         team=True,
     )
     captain, member = make_player(), make_player()
-    _ok(_join(tournament, captain))
-    _ok(_join(tournament, member))
 
     team, _ = _ok(_create_team(tournament, captain))
-    _ok(_join_team(tournament, member, team))
+    _ok(tournament_team_service.join_team_by_user(team.id, member.id))
+    assert _row(tournament, captain).team_id == team.id
+    assert _row(tournament, member).team_id == team.id
 
 
 # -------------------------------------------------------------------- #
@@ -659,8 +664,6 @@ def test_site_team_routes_follow_the_rule(
     captain = _site_player(make_player, site_ticket_category)
     member = _site_player(make_player, site_ticket_category)
     path = f'{SITE}/{tournament.id}'
-    for user in (captain, member):
-        _ok(_join(tournament, user))
 
     assert f'{path}/teams/create' in _get(
         site_app, captain, f'{path}/teams'

@@ -154,9 +154,12 @@ def _tournament(
 
 def _join(tournament, *users):
     for user in users:
-        result = tournament_participant_service.join_tournament(
-            tournament.id, user.id
+        sign_up = (
+            tournament_participant_service.admin_add_participant
+            if tournament.contestant_type == ContestantType.TEAM
+            else tournament_participant_service.join_tournament
         )
+        result = sign_up(tournament.id, user.id)
         assert result.is_ok(), result.unwrap_err()
 
 
@@ -372,8 +375,8 @@ def test_team_links_show_during_late_sign_up(site_apps, make_player):
     closed = _tournament(team=True, status=S.REGISTRATION_CLOSED)
     user = make_player()
 
-    assert 'Team finden' in _get(app, user, _path(tournament))
-    assert 'Team finden' not in _get(app, user, _path(closed))
+    assert 'Find team' in _get(app, user, _path(tournament))
+    assert 'Find team' not in _get(app, user, _path(closed))
 
 
 def _make_orga(tournament, make_player, admin):

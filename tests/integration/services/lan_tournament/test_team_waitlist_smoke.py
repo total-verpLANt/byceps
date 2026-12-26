@@ -163,7 +163,7 @@ def make_world(mail_brand, make_party, make_user, make_ticket_category, admin):
 
 
 def _register(world, user):
-    result = participants.join_tournament(world.tournament_id, user.id)
+    result = participants.admin_add_participant(world.tournament_id, user.id)
     assert result.is_ok(), result.unwrap_err()
     return result.unwrap()[0]
 
@@ -334,7 +334,7 @@ def test_full_tournament_queue_leave_and_promotions(make_world, sent, admin):
 def test_switches_off(make_world, admin):
     # No waitlist: a full tournament refuses the team, nobody is signed up.
     world = make_world(
-        max_teams=1, waitlist_enabled=False, individual_signup=False
+        max_teams=1, waitlist_enabled=False
     )
     single = world.user()
     refused = participants.join_tournament(world.tournament_id, single.id)

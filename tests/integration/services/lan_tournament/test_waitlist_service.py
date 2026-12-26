@@ -855,7 +855,10 @@ def _waiting_team(ticketed_user):
     tournament, _ = result.unwrap()
     _set_status(tournament, S.REGISTRATION_OPEN)
     captain = ticketed_user()
-    _join(tournament, captain)
+    added = tournament_participant_service.admin_add_participant(
+        tournament.id, captain.id
+    )
+    assert added.is_ok(), added.unwrap_err()
     result = tournament_team_service.create_team(
         tournament.id, f'Team {uuid4().hex[:8]}', captain.id
     )

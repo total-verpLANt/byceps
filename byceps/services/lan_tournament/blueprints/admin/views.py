@@ -1950,24 +1950,12 @@ def _fill_signup_switches(formdata, stored: TournamentDetails):
 
     A missing checkbox means "off" only if the switch was on the page.
     """
-    if not formdata.get('has_signup_switches'):
-        values = {
-            name: getattr(stored, name)
-            for name in (
-                'individual_signup',
-                'waitlist_enabled',
-                'waitlist_auto_promote',
-            )
-        }
-    elif formdata.get('contestant_type') != ContestantType.TEAM.name:
-        # This switch is one of the team fields, which were disabled.
-        values = {'individual_signup': True}
-    else:
+    if formdata.get('has_signup_switches'):
         return formdata
 
     formdata = formdata.copy()
-    for name, value in values.items():
-        if value:
+    for name in ('waitlist_enabled', 'waitlist_auto_promote'):
+        if getattr(stored, name):
             formdata[name] = 'y'
         else:
             formdata.pop(name, None)

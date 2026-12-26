@@ -5,19 +5,21 @@
     <a class="button secondary" href="{{ url_for('ticketing.index_mine') }}">{{ _('My tickets') }}</a>
   </div>
   {%- endif %}
-  {%- if team_will_wait|default(false) and current_user_participant %}
-  <div class="block lt-team-full">
-    <p class="dimmed">{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
-    <a class="button secondary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
-    <a class="button color-info" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
-  </div>
-  {%- endif %}
-  {%- if can_create_team|default(false) and not current_user_participant and not signup_needs_team|default(false) %}
-  <div class="block">
+  {#- one primary button: the check-in first, then "Found a team" -#}
+  {%- set checkin_wins = checkin_box|default(none) and checkin_box.can_check_in %}
+  {%- set create_class = 'button secondary' if checkin_wins else 'button color-info' %}
+  {%- set find_class = 'button secondary' if checkin_wins or can_create_team|default(false) else 'button color-info' %}
+  {%- if is_team_tournament|default(false) and registration_open|default(false) and current_user_participant and not own_team|default(none) %}
+  <div class="block{% if team_will_wait|default(false) %} lt-team-full{% endif %}">
     {%- if team_will_wait|default(false) %}
     <p class="dimmed">{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
     {%- endif %}
-    <a class="button secondary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    {%- if can_create_team|default(false) %}
+    <a class="{{ create_class }}" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    {%- elif create_team_coin_blocked|default(false) %}
+    <p class="dimmed">{{ _('Not enough free coins.') }}</p>
+    {%- endif %}
+    <a class="{{ find_class }}" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
   </div>
   {%- endif %}
   {%- if can_join and coin_join_blocked|default(false) %}
@@ -41,18 +43,18 @@
   <div class="block">
     <p class="dimmed">{{ _('You are registered for this tournament.') }}</p>
   </div>
-  {%- elif signup_needs_team|default(false) and registration_open|default(false) and not ticket_required|default(false) %}
+  {%- elif is_team_tournament|default(false) and registration_open|default(false) and not ticket_required|default(false) %}
   <div class="block">
     <p class="dimmed">{{ _('In this tournament you sign up with a team: join a team or create one. This signs you up at the same time.') }}</p>
     {%- if team_will_wait|default(false) %}
     <p class="dimmed">{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
     {%- endif %}
     {%- if can_create_team|default(false) %}
-    <a class="button secondary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    <a class="{{ create_class }}" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
     {%- elif create_team_coin_blocked|default(false) %}
     <p class="dimmed">{{ _('Not enough free coins.') }}</p>
     {%- endif %}
-    <a class="button color-info" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
+    <a class="{{ find_class }}" href="{{ url_for('.teams', tournament_id=tournament.id) }}">{{ _('Find team') }}</a>
   </div>
   {%- endif %}
 

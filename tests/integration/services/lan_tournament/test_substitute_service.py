@@ -1018,7 +1018,13 @@ def test_held_original_cannot_be_readded_or_substitute_elsewhere(world, events):
     ]
     _set_status(tid, TournamentStatus.REGISTRATION_OPEN)
     registered = [
-        participant_service.join_tournament(tid, w.users[MEMBER_A1].id),
+        team_service.join_team_by_user(w.team_b.id, w.users[MEMBER_A1].id),
+        team_service.create_team(
+            tid,
+            f'Team {generate_uuid7()}',
+            w.users[MEMBER_A1].id,
+            by_player=True,
+        ),
         participant_service.admin_add_participant(tid, w.users[MEMBER_A1].id),
         waitlist.join_waitlist(tid, w.users[MEMBER_A1].id),
     ]
@@ -1034,7 +1040,9 @@ def test_held_original_cannot_be_readded_or_substitute_elsewhere(world, events):
 
     assert _errors(as_candidate) == [refused] * 3
     assert _errors(replaced) == [held] * 2
-    assert _errors(registered) == [held] * 3
+    assert _errors(registered) == [held] * 3 + [
+        waitlist.WAITLIST_TEAM_REQUIRED_ERROR
+    ]
     assert closed.unwrap_err() == held
     assert promoted.promoted == ()
     assert [(e.id, reason) for e, reason in promoted.skipped] == [

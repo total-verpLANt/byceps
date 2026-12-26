@@ -345,6 +345,7 @@ def test_helpers_flush_without_committing(party, users):
     ('caller', 'status'),
     [
         ('join', TournamentStatus.REGISTRATION_OPEN),
+        ('create', TournamentStatus.REGISTRATION_OPEN),
         ('add', TournamentStatus.REGISTRATION_OPEN),
         ('replace', TournamentStatus.ONGOING),
     ],
@@ -361,7 +362,14 @@ def test_a_held_original_cannot_join_or_be_added(party, users, caller, status):
     _set_status(tournament.id, status)
 
     if caller == 'join':
-        result = participant_service.join_tournament(tournament.id, users[1].id)
+        result = team_service.join_team_by_user(team_b.id, users[1].id)
+    elif caller == 'create':
+        result = team_service.create_team(
+            tournament.id,
+            f'Team {generate_uuid7()}',
+            users[1].id,
+            by_player=True,
+        )
     elif caller == 'add':
         result = participant_service.admin_add_participant(
             tournament.id, users[1].id

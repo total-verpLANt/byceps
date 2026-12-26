@@ -57,24 +57,16 @@ def team_match(lan):
         max_players_in_team=3,
     )
     _status(tournament, TournamentStatus.REGISTRATION_OPEN)
-    participants = [
-        _ok(
-            tournament_participant_service.join_tournament(
-                tournament.id, user_id
-            )
-        )[0]
-        for user_id in users
-    ]
     for name, captain, member in (
         ('Echte Hacker <gv-x>', 0, 2),
         ('Sofa Kommando', 1, 3),
     ):
         team, _ = _ok(
             tournament_team_service.create_team(
-                tournament.id, name, users[captain]
+                tournament.id, name, users[captain], by_player=True
             )
         )
-        _ok(tournament_team_service.join_team(participants[member].id, team.id))
+        _ok(tournament_team_service.join_team_by_user(team.id, users[member]))
     _status(tournament, TournamentStatus.REGISTRATION_CLOSED)
     initiator = lan.captain
     _generate(tournament, initiator)

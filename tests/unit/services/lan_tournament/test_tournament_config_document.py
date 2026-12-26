@@ -460,6 +460,30 @@ def test_parse_reports_unknown_tournament_keys():
     ]
 
 
+@pytest.mark.parametrize('value', [True, False, None])
+def test_parse_drops_the_retired_individual_signup_key(value):
+    raw = _with(details={'individual_signup': value, 'team_search': True})
+
+    config_input = parse_document(raw).unwrap()
+
+    assert config_input.details == {'team_search': True}
+    assert b'individual_signup' not in serialize(config_input)
+
+
+def test_parse_refuses_another_detail_key_beside_the_retired_one():
+    raw = _with(details={'individual_signup': False, 'individual': True})
+
+    assert _problems(raw) == [
+        _problem('', document.UNKNOWN_KEY_ERROR, key='individual')
+    ]
+
+
+def test_parse_refuses_the_retired_key_outside_the_details():
+    assert _problems(_with(individual_signup=True)) == [
+        _problem('', document.UNKNOWN_KEY_ERROR, key='individual_signup')
+    ]
+
+
 def test_parse_reports_unknown_keys_with_sanitised_echo():
     key = 'bad\nkey\t' + 'x' * 200
 

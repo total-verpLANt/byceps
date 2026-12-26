@@ -62,7 +62,7 @@ MINE = f'{SITE}/mine'
 
 def _invited(party, make_player, **kwargs):
     """Invite a player who is not signed up into a team."""
-    tournament = _tournament(party, single=False, **kwargs)
+    tournament = _tournament(party, **kwargs)
     team = _team_without_signup(tournament, make_player)
     player = _looking(tournament, make_player)
     return tournament, team, player, _invite(team, player)
@@ -105,7 +105,7 @@ def test_list_shows_own_invitation_with_tournament_name(
 
 
 def test_team_name_is_escaped_on_the_lists(any_site_app, party, make_player):
-    tournament = _tournament(party, single=False)
+    tournament = _tournament(party)
     captain = make_player('Captain')
     name = f'<i>&{uuid4().hex[:8]}'
     created = tournament_team_service.create_team(
@@ -155,7 +155,7 @@ def test_other_party_and_other_user_not_shown(
     captain = make_player('Away', ticket=False)
     for user in (captain, player):
         ticket_creation_service.create_ticket(category, user, user=user)
-    away = _tournament(other_party, single=False)
+    away = _tournament(other_party)
     created = tournament_team_service.create_team(
         away.id, f'Away{uuid4().hex[:8]}', captain.id, by_player=True
     )

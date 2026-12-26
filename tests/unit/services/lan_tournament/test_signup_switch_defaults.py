@@ -25,7 +25,7 @@ from byceps.services.lan_tournament.tournament_details_domain_service import (
 )
 
 
-SWITCHES = ('individual_signup', 'waitlist_enabled', 'waitlist_auto_promote')
+SWITCHES = ('waitlist_enabled', 'waitlist_auto_promote')
 
 
 def _normalize(raw, contestant_type):
@@ -45,7 +45,7 @@ def _tournament(details, **kwargs):
 def test_stored_row_without_keys_reads_as_on(data):
     details = details_from_json(data)
 
-    assert [getattr(details, name) for name in SWITCHES] == [True] * 3
+    assert [getattr(details, name) for name in SWITCHES] == [True] * 2
 
 
 def test_off_survives_round_trip():
@@ -58,10 +58,24 @@ def test_off_survives_round_trip():
     assert _normalize(data, ContestantType.TEAM) == details
 
 
-def test_solo_tournament_keeps_individual_signup():
+@pytest.mark.parametrize('value', [True, False])
+def test_retired_individual_signup_key_is_ignored(value):
+    data = {'individual_signup': value}
+
+    for details in (
+        details_from_json(data),
+        _normalize(data, ContestantType.TEAM),
+        _normalize(data, ContestantType.SOLO),
+    ):
+        assert details == TournamentDetails()
+        assert details_to_json(details) == {}
+        assert not hasattr(details, 'individual_signup')
+        assert build_public_details(_tournament(details)) == []
+
+
+def test_solo_tournament_keeps_waitlist_switches():
     details = _normalize(dict.fromkeys(SWITCHES, False), ContestantType.SOLO)
 
-    assert details.individual_signup is True
     assert details.waitlist_enabled is False
     assert details.waitlist_auto_promote is False
 
@@ -72,7 +86,6 @@ def test_public_details_show_only_off():
     details = TournamentDetails(**dict.fromkeys(SWITCHES, False))
 
     assert build_public_details(_tournament(details)) == [
-        PublicDetail('Individual sign-up', 'No', 'flag', enforced=True),
         PublicDetail('Waitlist', 'No', 'flag', enforced=True),
     ]
 
