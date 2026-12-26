@@ -60,10 +60,12 @@ SKIP_NO_TICKET = 'No valid ticket for this party.'
 SKIP_NO_COINS = tournament_coin_service.COIN_INSUFFICIENT_ERROR
 SKIP_ACCOUNT_INACTIVE = 'account_inactive'
 SKIP_HELD_ORIGINAL = 'held_original'
+SKIP_NOT_ON_SITE = 'Not checked in at the party.'
 # A team reason never says which member it is about.
 TEAM_SKIP_NO_TICKET = 'A member of the team has no valid ticket for this party.'
 TEAM_SKIP_NO_COINS = 'A member of the team has too few free coins.'
 TEAM_SKIP_INCOMPLETE = 'The team has too few players.'
+TEAM_SKIP_NOT_ON_SITE = 'A member of the team is not checked in at the party.'
 
 WAITLIST_DISABLED_ERROR = 'The tournament has no waitlist.'
 WAITLIST_NO_PLACE_ERROR = 'No place is free.'
@@ -486,6 +488,16 @@ def promote_after_free_slot_flush(
         return PromotionOutcome()
 
     rosters = _lock_waiting_rosters(team_entries)
+    waiting_user_ids = {entry.user_id for entry in player_entries}
+    waiting_user_ids.update(
+        member.user_id
+        for _, members in rosters.values()
+        for member in members
+    )
+    # A move up by hand may pick a player who is not on site.
+    off_site = (
+        _find_off_site(tournament, waiting_user_ids) if only is None else set()
+    )
 
     # Lock every waiting user's account once, in ascending order, before the
     # loops: a lock per entry would follow the queue order instead.
@@ -493,14 +505,8 @@ def promote_after_free_slot_flush(
     if tournament.coin_cost > 0 and tournament_coin_service.is_enabled(
         tournament.party_id
     ):
-        user_ids = {entry.user_id for entry in player_entries}
-        user_ids.update(
-            member.user_id
-            for _, members in rosters.values()
-            for member in members
-        )
         free = tournament_coin_service.snapshot_free_flush(
-            tournament.party_id, user_ids
+            tournament.party_id, waiting_user_ids
         )
 
     promoted: list[tuple[WaitlistEntry, TournamentParticipant]] = []
@@ -522,7 +528,9 @@ def promote_after_free_slot_flush(
             )
             continue
 
-        refusal = _promotion_refusal(tournament, entry.user_id, free)
+        refusal = _promotion_refusal(
+            tournament, entry.user_id, free, off_site
+        )
         if refusal is not None:
             changed = entry.last_skip_reason != refusal
             if changed:
@@ -581,6 +589,7 @@ def promote_after_free_slot_flush(
         rosters=rosters,
         slots=team_slots,
         free=free,
+        off_site=off_site,
         only=only,
         log_details=log_details,
     )
@@ -604,6 +613,7 @@ def _promote_teams_flush(
     ],
     slots: int | None,
     free: dict[UserID, int] | None,
+    off_site: set[UserID],
     only: WaitlistEntryID | None,
     log_details: Mapping[str, Any] | None,
 ) -> tuple[
@@ -627,7 +637,9 @@ def _promote_teams_flush(
             dissolve_waiting_team_flush(tournament, team)
             continue
 
-        refusal = _team_promotion_refusal(tournament, members, free)
+        refusal = _team_promotion_refusal(
+            tournament, members, free, off_site
+        )
         if refusal is not None:
             changed = entry.last_skip_reason != refusal
             if changed:
@@ -886,10 +898,26 @@ def _is_promoted(outcome: PromotionOutcome, entry: WaitlistEntry) -> bool:
     )
 
 
+def _find_off_site(
+    tournament: Tournament, user_ids: set[UserID]
+) -> set[UserID]:
+    """Return the users whom the on-site rule keeps in the queue."""
+    # Function-local: the check-in service imports the participant service.
+    from . import tournament_checkin_service
+
+    if not tournament_participant_service.must_be_on_site_now(tournament):
+        return set()
+
+    return tournament_checkin_service.get_missing_on_site(
+        tournament.party_id, user_ids
+    )
+
+
 def _promotion_refusal(
     tournament: Tournament,
     user_id: UserID,
     free: Mapping[UserID, int] | None,
+    off_site: set[UserID],
 ) -> str | None:
     """Return why the user cannot be promoted now, or `None`.
 
@@ -909,6 +937,9 @@ def _promotion_refusal(
     ):
         return SKIP_NO_TICKET
 
+    if user_id in off_site:
+        return SKIP_NOT_ON_SITE
+
     if free is not None and free[user_id] < tournament.coin_cost:
         return SKIP_NO_COINS
 
@@ -919,6 +950,7 @@ def _team_promotion_refusal(
     tournament: Tournament,
     members: list[TournamentParticipant],
     free: Mapping[UserID, int] | None,
+    off_site: set[UserID],
 ) -> str | None:
     """Return why the team cannot move up now, or `None`.
 
@@ -945,6 +977,9 @@ def _team_promotion_refusal(
         for u in user_ids
     ):
         return TEAM_SKIP_NO_TICKET
+
+    if any(u in off_site for u in user_ids):
+        return TEAM_SKIP_NOT_ON_SITE
 
     if free is not None and any(
         free[u] < tournament.coin_cost for u in user_ids

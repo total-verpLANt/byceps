@@ -19908,6 +19908,17 @@ msgstr "Die Partie ist seit %(time)s erneut fällig. Frühere Prüfungen gehöre
 msgid "The contestant type cannot be changed while the waitlist has entries."
 msgstr "Die Teilnehmerart kann nicht geändert werden, solange die Warteliste Einträge hat."
 
+msgid "You can only leave before the tournament starts. Contact an admin to be removed."
+msgstr "Du kannst dich nur vor dem Turnierstart abmelden. Wende dich an einen Admin, um entfernt zu werden."
+
+msgid "This team has submitted scores and cannot be deleted."
+msgstr "Dieses Team hat Ergebnisse eingereicht und kann nicht gelöscht werden."
+
 msgid "The waitlist cannot be switched off while it has entries."
 msgstr "Die Warteliste kann nicht abgeschaltet werden, solange sie Einträge hat."
 
+msgid "Not checked in at the party."
+msgstr "Nicht auf der Party eingecheckt."
+
+msgid "A member of the team is not checked in at the party."
+msgstr "Ein Teammitglied ist nicht auf der Party eingecheckt."

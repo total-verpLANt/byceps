@@ -297,9 +297,10 @@ def test_onsite_only_in_everyone_mode_judges_the_user_alone(make_player):
 
 def test_orga_overrides_window_and_onsite(make_player, admin_user):
     past = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1)
-    tournament = _tournament(onsite_only=True, closes=past)
+    tournament = _tournament(onsite_only=True)
     first, second = make_player(), make_player()
     ids = [_join(tournament, u).id for u in (first, second)]
+    _set_end(tournament, past)
     _set_status(tournament, S.REGISTRATION_CLOSED)
 
     args = (tournament.id, [str(i) for i in ids], True, admin_user.id)

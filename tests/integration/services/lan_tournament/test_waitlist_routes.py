@@ -1184,6 +1184,16 @@ def test_site_waitlist_warns_a_user_without_enough_coins(
             'The user was substituted out and may still return.',
             'Der Nutzer wurde ausgewechselt und kann noch zurückkehren.',
         ),
+        (
+            'Not checked in at the party.',
+            'Not checked in at the party.',
+            'Nicht auf der Party eingecheckt.',
+        ),
+        (
+            'A member of the team is not checked in at the party.',
+            'A member of the team is not checked in at the party.',
+            'Ein Teammitglied ist nicht auf der Party eingecheckt.',
+        ),
     ],
 )
 @pytest.mark.usefixtures('sent_mails')

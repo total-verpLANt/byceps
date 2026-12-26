@@ -1181,6 +1181,14 @@ def parse_submitted_contestant_scores(
     return Ok(scores)
 
 
+def player_may_leave(tournament: Tournament) -> bool:
+    """Tell if players may sign off: until the tournament starts."""
+    return tournament.tournament_status in (
+        TournamentStatus.REGISTRATION_OPEN,
+        TournamentStatus.REGISTRATION_CLOSED,
+    )
+
+
 def ffa_phase(tournament: Tournament) -> int | None:
     """Return the phase that runs free-for-all lobbies, or `None`."""
     if tournament.game_format == GameFormat.FREE_FOR_ALL:

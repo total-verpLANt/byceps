@@ -403,11 +403,6 @@ def _refuse_coins(world, monkeypatch):
     return world.user('captain')
 
 
-def _refuse_full(world, monkeypatch):
-    _fill_places(world)
-    return world.user('captain')
-
-
 # fmt: off
 @pytest.mark.parametrize(
     ('arrange', 'message'),
@@ -417,7 +412,6 @@ def _refuse_full(world, monkeypatch):
         (_refuse_onsite,          NOT_ON_SITE_ERROR),
         (_refuse_substituted_out, SUBSTITUTED_OUT_ERROR),
         (_refuse_coins,           'Not enough free coins.'),
-        (_refuse_full,            'Tournament is full.'),
     ],
 )
 # fmt: on
@@ -458,7 +452,6 @@ def _wrong_code(world, monkeypatch):
         (_refuse_onsite,          'sesame', NOT_ON_SITE_ERROR),
         (_refuse_substituted_out, 'sesame', SUBSTITUTED_OUT_ERROR),
         (_refuse_coins,           'sesame', 'Not enough free coins.'),
-        (_refuse_full,            'sesame', 'Tournament is full.'),
     ],
 )
 # fmt: on
@@ -521,7 +514,7 @@ def test_join_signals_are_sent_once_and_after_the_commit(make_world):
     assert seen == [('joined', True), ('member', True)]
 
 
-def test_joiner_cannot_overtake_the_queue(make_world):
+def test_old_single_entry_holds_no_place_for_a_joiner(make_world):
     world = make_world()
     team = _create(world, world.user('founder')).unwrap()[0]
     queued = _queue_player(world)
@@ -531,16 +524,15 @@ def test_joiner_cannot_overtake_the_queue(make_world):
 
     result = teams.join_team_by_user(team.id, player.id)
 
-    assert result.unwrap_err() == 'Tournament is full.'
-    assert _participant(world, player) is None
-    assert _participant(world, queued) is not None
+    assert result.is_ok(), result.unwrap_err()
+    assert _participant(world, player).team_id == team.id
 
 
-def test_promoted_joiner_goes_on_as_registered(make_world):
+def test_old_single_entry_closes_on_join(make_world):
     world = make_world(max_players=1)
     team = _create(world, world.user('founder')).unwrap()[0]
     player = _queue_player(world)
-    # The promotion takes the last place; the join needs none.
+    # An old single entry never moves up, also with a free place.
     _set_max_players(world, 2)
 
     with _capture(signals.participant_joined) as joined:
@@ -554,7 +546,7 @@ def test_promoted_joiner_goes_on_as_registered(make_world):
     closed = tournament_waitlist_repository.find_latest_closed_entry_by_user(
         world.tournament_id, player.id
     )
-    assert closed.close_reason == WaitlistCloseReason.PROMOTED
+    assert closed.close_reason == WaitlistCloseReason.JOINED
 
 
 def test_signals_are_sent_once_and_after_the_commit(make_world):
@@ -980,7 +972,7 @@ def _register_without_team(world, user):
 
 @pytest.mark.parametrize('queued', [False, True])
 @pytest.mark.parametrize('waitlist_enabled', [True, False])
-def test_team_page_without_a_free_player_place(
+def test_team_page_ignores_a_stored_player_limit(
     any_site_app,
     site_tournament,
     make_player,
@@ -1004,8 +996,8 @@ def test_team_page_without_a_free_player_place(
     waitlist_join = f'action="{waitlist_url}"'
 
     page = _get(app, team_url, player)
-    assert join not in page
-    assert page.count(FULL) == 1
+    assert join in page
+    assert FULL not in page
     assert waitlist_join not in page
     assert 'Join waitlist' not in page
 
@@ -1190,7 +1182,10 @@ def test_full_tournament_keeps_one_main_button(
     assert _create(world, make_player()).is_ok()
     _fill_places(world)
 
-    assert _buttons(app, world, make_player()) == [('find', True)]
+    assert _buttons(app, world, make_player()) == [
+        ('found', True),
+        ('find', False),
+    ]
 
 
 @pytest.mark.parametrize('coins', [10, 2])

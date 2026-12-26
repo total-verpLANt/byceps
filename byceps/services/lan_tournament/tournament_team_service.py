@@ -45,6 +45,7 @@ from .tournament_participant_service import (
     _close_team_search_flush,
     _close_team_substitutions_flush,
     _create_or_reactivate_participant,
+    _delete_emptied_team_flush,
     _dispatch_roster_invitations_after_signals,
     _lock_roster_matches_flush,
     _operation_time_of,
@@ -1043,6 +1044,16 @@ def delete_team(
     tournament = tournament_repository.get_tournament(
         team.tournament_id, fresh=True
     )
+    deleted_scores = tournament_repository.delete_submissions_for_team_flush(
+        team_id
+    )
+    if deleted_scores and tournament.tournament_status in (
+        TournamentStatus.ONGOING,
+        TournamentStatus.PAUSED,
+        TournamentStatus.COMPLETED,
+        TournamentStatus.CANCELLED,
+    ):
+        return Err('This team has submitted scores and cannot be deleted.')
     changed_at = _operation_time_of(tournament)
     before = _coin_snapshot_flush(tournament)
     waiting = _is_waiting(team_id)
@@ -1498,9 +1509,12 @@ def leave_team(
     remaining_members = tournament_repository.get_participants_for_team(team_id)
     emptied = len(remaining_members) == 0
     if emptied:
-        _remove_team_contestants_flush(team_id, affected)
         _clear_team_winner_flush(team)
-        tournament_repository.delete_team_flush(team_id)
+        _delete_emptied_team_flush(
+            participant.tournament_id,
+            team_id,
+            initiator_id=participant.user_id,
+        )
 
     refreshed = _refresh_roster_matches_flush(affected, occurred_at=now)
     if refreshed.is_err():
@@ -1804,6 +1818,19 @@ def remove_team_member(
                 team_id, affected, changed_at=changed_at
             )
             _clear_team_winner_flush(team)
+            _close_team_substitutions_flush(
+                team.tournament_id,
+                team_id,
+                now=now,
+                initiator_id=initiator_id,
+            )
+            if tournament.tournament_status in (
+                TournamentStatus.REGISTRATION_OPEN,
+                TournamentStatus.REGISTRATION_CLOSED,
+            ):
+                tournament_repository.delete_submissions_for_team_flush(
+                    team_id
+                )
             tournament_repository.delete_team_flush(team_id)
 
         timed = _reconcile_roster_timing_flush(team.tournament_id, changed_at)

@@ -3872,6 +3872,14 @@ def get_official_submissions_for_tournament(
     return [_db_score_submission_to_score_submission(s) for s in db_subs]
 
 
+def delete_submissions_for_team_flush(team_id: TournamentTeamID) -> int:
+    """Delete the score submissions of a team, return how many."""
+    result = db.session.execute(
+        delete(DbScoreSubmission).filter_by(team_id=team_id)
+    )
+    return result.rowcount
+
+
 def delete_submissions_for_tournament(
     tournament_id: TournamentID, *, commit: bool = True
 ) -> None:

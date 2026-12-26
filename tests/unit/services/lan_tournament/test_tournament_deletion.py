@@ -547,6 +547,7 @@ def test_delete_team_removes_references_before_deletion(
         created_at=datetime(2025, 6, 15, 14, 0, 0),
     )
     mock_repository.find_team.return_value = mock_team
+    mock_repository.delete_submissions_for_team_flush.return_value = 0
     mock_repository.get_team_for_update.return_value = mock_team
     mock_repository.get_tournament.return_value = _tournament_with_winning_team(mock_team)
     mock_repository.get_tournament_for_update.return_value = mock_repository.get_tournament.return_value
@@ -571,6 +572,7 @@ def test_delete_team_removes_references_before_deletion(
         call.get_team_for_update(team_id),
         # The owner reads the tournament once for its operation time.
         call.get_tournament(tournament_id, fresh=True),
+        call.delete_submissions_for_team_flush(team_id),
         # Registration is open: the members (none here) are signed off.
         call.get_participants_for_team(team_id),
         call.remove_team_from_participants_flush(team_id),
@@ -875,7 +877,20 @@ def test_leave_team_auto_delete_clears_winner_reference(
         [],
     ]
 
-    tournament_team_service.leave_team(participant_id)
+    # The team deletion itself lives in the participant service.
+    prefix = (
+        'byceps.services.lan_tournament.tournament_participant_service'
+        '.tournament_repository'
+    )
+    names = (
+        'remove_team_from_participants_flush',
+        'delete_submissions_for_team_flush',
+        'delete_team_flush',
+    )
+    with patch.multiple(
+        prefix, **{name: getattr(mock_repository, name) for name in names}
+    ):
+        tournament_team_service.leave_team(participant_id)
 
     method_names = [c[0] for c in mock_repository.method_calls]
 

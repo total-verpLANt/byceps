@@ -232,6 +232,7 @@ class _World:
             p for p in self.everyone if p.id in set(ids)
         ]
         repo.get_participant_count.return_value = 2
+        repo.delete_submissions_for_team_flush.return_value = 0
         repo.update_participant_flush.side_effect = self._update_participant
         repo.delete_participants_by_ids.side_effect = self._delete_participants
         repo.remove_team_from_participants_flush.side_effect = lambda tid: (

@@ -298,9 +298,9 @@ OPERATIONS = {
         cleanup=[
             'repo.get_tournament_for_update', 'repo.get_team_for_update',
             'repo.delete_participants_by_ids',
+            'repo.clear_winner_for_tournament',
             'repo.remove_team_from_contestants_flush', 'audit',
-            'repo.clear_winner_for_tournament', 'repo.delete_team_flush',
-            'refresh',
+            'repo.delete_team_flush', 'refresh',
         ],
         signals=[
             'signals.team_member_left.send', 'signals.participant_left.send',

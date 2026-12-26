@@ -170,6 +170,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     qualification_strings,
     playoff_board,
     playoff_release_open,
+    player_may_leave,
     generation_flash,
     seeding_audit_context,
     start_gate,
@@ -1364,7 +1365,7 @@ def view(tournament_id):
     can_leave = (
         g.user.authenticated
         and current_user_participant is not None
-        and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
+        and player_may_leave(tournament)
     )
 
     current_user_waitlist_position = (
@@ -2162,7 +2163,7 @@ def view_team(team_id):
     can_leave_team = (
         g.user.authenticated
         and is_team_member
-        and tournament.tournament_status == TournamentStatus.REGISTRATION_OPEN
+        and player_may_leave(tournament)
     )
 
     # Resolve user names for team members
@@ -2315,8 +2316,12 @@ def leave_team(team_id):
 
     _require_team_tournament(tournament)
 
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
-        flash_error(gettext('Registration is not open.'))
+    if not player_may_leave(tournament):
+        flash_error(
+            gettext(
+                'Cannot leave team after tournament has started or completed.'
+            )
+        )
         return redirect_to('.view_team', team_id=team_id)
 
     # Find current user's participant record.

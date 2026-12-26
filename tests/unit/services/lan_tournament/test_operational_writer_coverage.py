@@ -224,6 +224,7 @@ WRITER_KINDS = {
     # Leaderboard submissions and the audit purge touch no match.
     'unrelated': {
         'create_score_submission', 'delete_submissions_for_tournament',
+        'delete_submissions_for_team_flush',
         'delete_log_entries_older_than',
     },
 }

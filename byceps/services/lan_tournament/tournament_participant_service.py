@@ -25,6 +25,7 @@ from . import (
     tournament_match_service,
     tournament_operational_service,
     tournament_repository,
+    tournament_request_domain_service,
     tournament_schedule_domain_service as schedule_domain,
     tournament_substitute_repository,
     tournament_team_search_repository,
@@ -361,22 +362,35 @@ def is_registration_open(tournament: Tournament) -> bool:
     )
 
 
+def must_be_on_site_now(tournament: Tournament) -> bool:
+    """Tell if a new player has to be on site already.
+
+    While the players can still check in, the check-in enforces the rule
+    instead.
+    """
+    if not tournament.details.onsite_only:
+        return False
+
+    closes_at = tournament.details.checkin_closes_at
+    return not schedule_domain.has_checkin(tournament) or (
+        closes_at is not None
+        and tournament_request_domain_service.normalize_datetime_to_utc(
+            closes_at
+        )
+        <= datetime.now(UTC)
+    )
+
+
 def check_onsite_signup(
     tournament: Tournament, user_id: UserID
 ) -> Result[None, str]:
-    """Refuse a user who is not on site, if sign-up is for those only.
-
-    With a tournament check-in, the check-in enforces the rule instead.
-    """
+    """Refuse a user who is not on site, if sign-up is for those only."""
     # Function-local: the check-in service imports this module.
     from . import tournament_checkin_service
 
-    if not tournament.details.onsite_only or schedule_domain.has_checkin(
+    if must_be_on_site_now(
         tournament
-    ):
-        return Ok(None)
-
-    if tournament_checkin_service.get_missing_on_site(
+    ) and tournament_checkin_service.get_missing_on_site(
         tournament.party_id, [user_id]
     ):
         return Err(tournament_checkin_service.NOT_ON_SITE_ERROR)
@@ -398,6 +412,10 @@ def needs_team_to_sign_up(tournament: Tournament) -> bool:
 
 def check_player_place(tournament: Tournament) -> Result[None, str]:
     """Check that there is a free place for one more participant."""
+    # A team tournament limits teams; a stored `max_players` does not count.
+    if needs_team_to_sign_up(tournament):
+        return Ok(None)
+
     count_result = tournament_domain_service.validate_participant_count(
         tournament,
         tournament_repository.get_participant_count(tournament.id),
@@ -406,10 +424,8 @@ def check_player_place(tournament: Tournament) -> Result[None, str]:
         return Err(count_result.unwrap_err())
 
     # With the automatic off, a free place stays reserved for the queue.
-    # Old single entries hold no place in a team tournament.
     if (
-        not needs_team_to_sign_up(tournament)
-        and not tournament.details.waitlist_auto_promote
+        not tournament.details.waitlist_auto_promote
         and any(
             entry.team_id is None
             for entry in tournament_waitlist_repository.get_open_entries(
@@ -605,7 +621,7 @@ def admin_add_participant(
     if held.is_err():
         return Err(held.unwrap_err())
 
-    if not is_replacement:
+    if not is_team_tournament:
         current_count = tournament_repository.get_participant_count(
             tournament_id
         )
@@ -848,10 +864,13 @@ def leave_tournament(
         return Err('Participant does not belong to this tournament.')
 
     tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
-    if tournament.tournament_status != TournamentStatus.REGISTRATION_OPEN:
+    if tournament.tournament_status not in (
+        TournamentStatus.REGISTRATION_OPEN,
+        TournamentStatus.REGISTRATION_CLOSED,
+    ):
         tournament_repository.rollback_session()
         return Err(
-            'You can only leave during the registration period. '
+            'You can only leave before the tournament starts. '
             'Contact an admin to be removed.'
         )
 
@@ -974,6 +993,7 @@ def _delete_emptied_team_flush(
         now=datetime.now(UTC),
         initiator_id=initiator_id,
     )
+    tournament_repository.delete_submissions_for_team_flush(team_id)
     tournament_repository.delete_team_flush(team_id)
 
 

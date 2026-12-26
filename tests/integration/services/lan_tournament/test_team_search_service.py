@@ -272,7 +272,7 @@ def test_accept_registers_an_unregistered_player(make_world):
     assert [e.participant_id for e in joined] == [participant.id]
 
 
-def test_accept_cannot_overtake_the_queue(make_world):
+def test_old_single_entry_holds_no_place_for_accept(make_world):
     world = make_world()
     team = _team(world)
     player = _listed(world)
@@ -289,9 +289,8 @@ def test_accept_cannot_overtake_the_queue(make_world):
 
     result = _accept(world, invitation, player)
 
-    assert result.unwrap_err() == 'Tournament is full.'
-    assert _participant(world, player) is None
-    assert _participant(world, queued) is not None
+    assert result.is_ok(), result.unwrap_err()
+    assert _participant(world, player).team_id == team.team.id
 
 
 def test_accept_of_a_registered_player(make_world):

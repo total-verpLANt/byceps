@@ -211,7 +211,7 @@ def test_open_registration_ignores_matches(make_player):
     _ok(_join(tournament, make_player()))
 
 
-def test_leaving_stays_limited_to_open_registration(make_player):
+def test_late_joiner_can_leave_again(make_player):
     tournament = _tournament()
     user = make_player()
     participant, _ = _ok(_join(tournament, user))
@@ -220,8 +220,8 @@ def test_leaving_stays_limited_to_open_registration(make_player):
         tournament.id, participant.id
     )
 
-    assert result.is_err()
-    assert _row(tournament, user) is not None
+    _ok(result)
+    assert _row(tournament, user) is None
 
 
 def test_full_tournament_uses_the_waitlist(make_player):
