@@ -19943,3 +19943,33 @@ msgstr "Nicht auf der Party eingecheckt."
 
 msgid "A member of the team is not checked in at the party."
 msgstr "Ein Teammitglied ist nicht auf der Party eingecheckt."
+
+msgid "Score entry not found."
+msgstr "Ergebniseintrag nicht gefunden."
+
+msgid "This score entry is already void."
+msgstr "Dieser Ergebniseintrag ist bereits ungültig."
+
+msgid "Score entry voided"
+msgstr "Ergebniseintrag annulliert"
+
+msgid "The score entry has been voided."
+msgstr "Der Ergebniseintrag wurde annulliert."
+
+msgid "Score entries"
+msgstr "Ergebniseinträge"
+
+msgid "Submitted at"
+msgstr "Eingetragen am"
+
+msgid "Submitted by"
+msgstr "Eingetragen von"
+
+msgid "Void"
+msgstr "Ungültig"
+
+msgid "Void entry"
+msgstr "Eintrag annullieren"
+
+msgid "Counts"
+msgstr "Zählt"

@@ -135,6 +135,7 @@ def _patched_highscore_view():
         patch(f'{_V}.tournament_participant_service') as mock_participant_svc,
         patch(f'{_V}.tournament_team_service') as mock_team_svc,
         patch(f'{_V}.user_service') as mock_user_svc,
+        patch(f'{_V}.score_entries_context', return_value={}),
         patch(f'{_V}._get_tournament_or_404') as mock_get_tournament,
     ):
         mock_party_svc.get_party.return_value = _make_party()

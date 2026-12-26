@@ -51,4 +51,8 @@
   {% endif %}
 
   {% include 'site/lan_tournament/_highscore_body.html' %}
+
+  {%- if score_entries is defined %}
+  {% include 'site/lan_tournament/_score_entries.html' %}
+  {%- endif %}
 {%- endblock %}

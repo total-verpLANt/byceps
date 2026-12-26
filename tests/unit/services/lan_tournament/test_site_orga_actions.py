@@ -662,6 +662,7 @@ def test_scoped_orga_cannot_trigger_random_defwin():
         'orga_qualification_draft_create',
         'orga_leaderboard_close',
         'orga_leaderboard_reopen',
+        'orga_highscore_submission_void',
         'orga_advance_ffa_round',
         'orga_generate_ffa_grand_final',
         'orga_prioritize_waitlist_entry',

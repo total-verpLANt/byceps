@@ -114,6 +114,9 @@ from byceps.services.lan_tournament import (
 from byceps.services.lan_tournament.tournament_edit_conflict import (
     EditConflict,
 )
+from byceps.services.lan_tournament.models.score_submission import (
+    ScoreSubmissionID,
+)
 from byceps.services.lan_tournament.models.coin import CoinMovementKind
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
@@ -256,6 +259,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     playoff_board,
     playoff_release_open,
     generation_flash,
+    score_entries_context,
     seeding_audit_context,
     start_gate,
     substitution_reason,
@@ -8850,7 +8854,33 @@ def highscore(tournament_id):
         'participants_by_id': participants_by_id,
         'teams_by_id': teams_by_id,
         'active_tab': 'highscore',
+        **score_entries_context(tournament),
     }
+
+
+@blueprint.post(
+    '/tournaments/<tournament_id>/highscore/submissions/<submission_id>/void'
+)
+@permission_required('lan_tournament.administrate')
+def highscore_submission_void(tournament_id, submission_id):
+    """Void a single highscore entry."""
+    tournament = _get_tournament_or_404(tournament_id)
+    parsed_submission_id = _parse_uuid(submission_id)
+    if parsed_submission_id is None:
+        abort(404)
+
+    match tournament_score_service.void_score_submission(
+        tournament.id,
+        ScoreSubmissionID(parsed_submission_id),
+        initiator_id=g.user.id,
+        reason=request.form.get('reason', ''),
+    ):
+        case Ok(_):
+            flash_success(gettext('The score entry has been voided.'))
+        case Err(error_message):
+            flash_error(gettext(error_message))
+
+    return redirect_to('.highscore', tournament_id=tournament.id)
 
 
 @blueprint.post('/tournaments/<tournament_id>/highscore/submit')

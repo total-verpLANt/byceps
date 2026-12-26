@@ -73,6 +73,9 @@ from byceps.services.lan_tournament.blueprints.readiness_csrf import (
     validate_readiness_csrf_token,
 )
 from byceps.services.lan_tournament.dashboard_config import DEFAULT_PAGE_SIZE
+from byceps.services.lan_tournament.models.score_submission import (
+    ScoreSubmissionID,
+)
 from byceps.services.lan_tournament.models.match_readiness import (
     derive_match_readiness,
     real_contestants,
@@ -172,6 +175,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     playoff_release_open,
     player_may_leave,
     generation_flash,
+    score_entries_context,
     seeding_audit_context,
     start_gate,
     substitution_reason,
@@ -4688,6 +4692,34 @@ def orga_leaderboard_reopen(tournament_id):
     )
 
 
+@blueprint.post(
+    '/orga/tournaments/<tournament_id>'
+    '/highscore/submissions/<submission_id>/void'
+)
+@login_required
+@scoped_orga_required
+def orga_highscore_submission_void(tournament_id, submission_id):
+    """Void a single highscore entry."""
+    tournament = _get_tournament_or_404(tournament_id)
+    try:
+        parsed_submission_id = uuid.UUID(submission_id)
+    except ValueError:
+        abort(404)
+
+    match tournament_score_service.void_score_submission(
+        tournament.id,
+        ScoreSubmissionID(parsed_submission_id),
+        initiator_id=g.user.id,
+        reason=request.form.get('reason', ''),
+    ):
+        case Ok(_):
+            flash_success(gettext('The score entry has been voided.'))
+        case Err(error_message):
+            flash_error(gettext(error_message))
+
+    return redirect_to('.highscore', tournament_id=tournament.id)
+
+
 @blueprint.post('/orga/tournaments/<tournament_id>/advance_ffa_round')
 @login_required
 @scoped_orga_required
@@ -5469,6 +5501,11 @@ def highscore(tournament_id, erroneous_form=None):
         and tournament_score_service.can_submit_score(tournament, g.user.id),
         'active_tab': 'highscore',
         'form': form,
+        **(
+            score_entries_context(tournament)
+            if may_administrate_tournament(g.user, tournament.id)
+            else {}
+        ),
     }
 
 

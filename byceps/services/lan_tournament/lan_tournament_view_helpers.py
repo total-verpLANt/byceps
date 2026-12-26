@@ -3781,6 +3781,7 @@ _SEEDING_EVENT_LABELS: dict[str, Callable[[], str]] = {
         'Qualification reopened'
     ),
     'qualification-tie-withdrawn': lambda: gettext('Decision withdrawn'),
+    'score-submission-voided': lambda: gettext('Score entry voided'),
     'playoffs-released': lambda: gettext('Playoffs released'),
     'playoffs-unreleased': lambda: gettext('Release undone'),
     'playoffs-shortfall': lambda: gettext('Released with fewer qualifiers'),
@@ -3989,6 +3990,22 @@ def _qualification_event_details(
             )
     elif event_type == 'qualification-leaderboard-closed':
         parts.append(gettext('Leaderboard'))
+    return ' \u00b7 '.join(parts)
+
+
+def _void_score_event_details(
+    data: Mapping[str, Any], names: Mapping[str, str]
+) -> str:
+    parts: list[str] = []
+    who = data.get('contestant_id')
+    if isinstance(who, str):
+        parts.append(names.get(who, who))
+    score = data.get('score')
+    if _is_count(score):
+        parts.append(f"{gettext('Score')}: {score}")
+    reason = _audit_reason(data)
+    if reason is not None:
+        parts.append(f"{gettext('Reason')}: {reason}")
     return ' \u00b7 '.join(parts)
 
 
@@ -4501,6 +4518,8 @@ def _seeding_event_details(
         return _qualification_event_details(
             event_type, data, names or {}, release_code
         )
+    if event_type == 'score-submission-voided':
+        return _void_score_event_details(data, names or {})
     if event_type.startswith('participant-'):
         return _participant_event_details(event_type, data, users_by_id or {})
     if event_type.startswith('team-'):
@@ -4572,6 +4591,7 @@ SEEDING_LOG_PREFIXES = (
     'playoffs-',
     'tournament-restarted',
     'scheduled-action-run',
+    'score-submission-',
 )
 _ROSTER_LOG_PREFIXES = (
     'participant-',
@@ -4606,6 +4626,33 @@ def seeding_audit_context(
     return {
         'audit_rows': seeding_audit_rows(entries, users, names),
         'audit_limit': SEEDING_AUDIT_LIMIT if truncated else None,
+    }
+
+
+def score_entries_context(tournament: Tournament) -> dict[str, Any]:
+    """Return every highscore entry and the log of the voided ones."""
+    entries = tournament_score_service.get_submissions(tournament.id)
+    log_entries = tournament_log_service.get_recent_entries_for_tournament(
+        tournament.id, ('score-submission-',), limit=SEEDING_AUDIT_LIMIT
+    )
+    users = user_service.get_users_indexed_by_id(
+        {e.submitted_by for e in entries if e.submitted_by}
+        | {e.initiator_id for e in log_entries if e.initiator_id}
+    )
+    names = contestant_names(tournament.id)
+    return {
+        'score_entries': [
+            {
+                'submission': entry,
+                'contestant': names.get(
+                    str(entry.participant_id or entry.team_id), ''
+                ),
+                'submitter': users.get(entry.submitted_by),
+            }
+            for entry in entries
+        ],
+        'score_log_rows': seeding_audit_rows(log_entries, users, names),
+        'may_void': tournament_score_service.can_void_scores(tournament),
     }
 
 

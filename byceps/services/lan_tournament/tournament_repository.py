@@ -87,7 +87,7 @@ from .models.tournament_match_to_contestant import (
     TournamentMatchToContestantID,
 )
 from .models.score_ordering import ScoreOrdering
-from .models.score_submission import ScoreSubmission
+from .models.score_submission import ScoreSubmission, ScoreSubmissionID
 from .models.contestant_status import ContestantStatus
 from .models.game_format import GameFormat
 from .models.elimination_mode import EliminationMode
@@ -3870,6 +3870,42 @@ def get_official_submissions_for_tournament(
         .all()
     )
     return [_db_score_submission_to_score_submission(s) for s in db_subs]
+
+
+def get_submissions_for_tournament(
+    tournament_id: TournamentID,
+) -> list[ScoreSubmission]:
+    """Return all score submissions of a tournament, newest first."""
+    db_subs = db.session.scalars(
+        select(DbScoreSubmission)
+        .filter_by(tournament_id=tournament_id)
+        .order_by(
+            DbScoreSubmission.submitted_at.desc(), DbScoreSubmission.id.desc()
+        )
+    ).all()
+    return [_db_score_submission_to_score_submission(s) for s in db_subs]
+
+
+def find_score_submission(
+    submission_id: ScoreSubmissionID,
+) -> ScoreSubmission | None:
+    """Return the score submission as the database holds it now."""
+    db_sub = db.session.get(
+        DbScoreSubmission, submission_id, populate_existing=True
+    )
+    if db_sub is None:
+        return None
+    return _db_score_submission_to_score_submission(db_sub)
+
+
+def void_score_submission_flush(submission_id: ScoreSubmissionID) -> None:
+    """Mark a score submission as not official (flush only)."""
+    db.session.execute(
+        update(DbScoreSubmission)
+        .filter_by(id=submission_id)
+        .values(is_official=False)
+    )
+    db.session.flush()
 
 
 def delete_submissions_for_team_flush(team_id: TournamentTeamID) -> int:

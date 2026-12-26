@@ -225,6 +225,7 @@ WRITER_KINDS = {
     'unrelated': {
         'create_score_submission', 'delete_submissions_for_tournament',
         'delete_submissions_for_team_flush',
+        'void_score_submission_flush',
         'delete_log_entries_older_than',
     },
 }
@@ -410,6 +411,7 @@ NO_TIMING = {
     ('tournament_orga_service.py', 'revoke_orga'): 'orga assignment',
     ('tournament_score_service.py', 'close_leaderboard'): 'leaderboard, no match',
     ('tournament_score_service.py', 'reopen_leaderboard'): 'leaderboard, no match',
+    ('tournament_score_service.py', 'void_score_submission'): 'leaderboard, no match',
     (COORDINATION, 'set_match_pin'): 'annotation: no clock, no last change, no episode',
     (COORDINATION, '_acknowledge'): 'annotation: no clock, no last change, no occupancy',
     ('tournament_dashboard_settings_service.py', 'set_party_thresholds'): 'thresholds recolour; episodes and acknowledgements stay',

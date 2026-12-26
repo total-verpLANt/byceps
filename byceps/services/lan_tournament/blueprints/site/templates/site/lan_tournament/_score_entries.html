@@ -1,0 +1,49 @@
+<section class="lt-score-entries">
+<h2>{{ _('Score entries') }}</h2>
+{%- if score_entries %}
+<div style="overflow-x: auto;">
+  <table class="itemlist is-vcentered is-wide">
+    <thead>
+      <tr>
+        <th>{{ _('Contestant') }}</th>
+        <th class="number">{{ _('Score') }}</th>
+        <th>{{ _('Submitted at') }}</th>
+        <th>{{ _('Submitted by') }}</th>
+        <th>{{ _('Status') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for row in score_entries %}
+      {%- set entry = row.submission %}
+      <tr data-score-entry>
+        <td class="lt-score-entries__who">{{ row.contestant }}</td>
+        <td class="number">{{ entry.score }}</td>
+        <td>{{ entry.submitted_at|dateformat }}, {{ entry.submitted_at|timeformat('short') }}</td>
+        <td>{% if row.submitter %}{{ row.submitter.screen_name }}{% endif %}</td>
+        <td class="lt-score-entries__state">
+          {%- if not entry.is_official %}
+          {{ render_tag(_('Void'), class='color-danger') }}
+          {%- elif may_void %}
+          <form action="{{ url_for('.orga_highscore_submission_void', tournament_id=tournament.id, submission_id=entry.id) }}" method="post">
+            <input type="text" name="reason" class="form-control" maxlength="500" required placeholder="{{ _('Reason') }}" aria-label="{{ _('Reason') }}">
+            <button type="submit" class="button is-compact color-danger">{{ _('Void entry') }}</button>
+          </form>
+          {%- else %}{{ _('Counts') }}{% endif %}
+        </td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+{%- else %}
+<p>{{ _('No scores submitted yet.') }}</p>
+{%- endif %}
+{%- if score_log_rows %}
+<h3>{{ _('Audit log') }}</h3>
+<ul>
+  {%- for row in score_log_rows %}
+  <li>{{ row.occurred_at|dateformat }}, {{ row.occurred_at|timeformat('short') }} · {{ row.who or _('System') }} · {{ row.label }} · {{ row.details }}</li>
+  {%- endfor %}
+</ul>
+{%- endif %}
+</section>

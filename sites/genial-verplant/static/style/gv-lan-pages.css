@@ -379,7 +379,7 @@ body.gv-bp-lan_tournament .gv-band .gv-band-title {
   margin: 8px 0 16px;
 }
 
-:where(.gv-bp-lan_tournament) .gv-copy .gv-titlerow h2 {
+:where(.gv-bp-lan_tournament) .gv-copy :is(.gv-titlerow, .lt-score-entries) h2 {
   min-width: 0;
   margin: 0;
   font-family: var(--gv-heading);
@@ -389,6 +389,10 @@ body.gv-bp-lan_tournament .gv-band .gv-band-title {
   line-height: 1.16;
   text-transform: uppercase;
   overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .lt-score-entries > h2 {
+  margin: 8px 0 16px;
 }
 
 :where(.gv-bp-lan_tournament) .gv-copy .gv-titlerow .gv-btn {
@@ -692,7 +696,7 @@ body.gv-bp-lan_tournament .gv-band .gv-band-title {
     gap: 10px;
   }
 
-  :where(.gv-bp-lan_tournament) .gv-copy .gv-titlerow h2 {
+  :where(.gv-bp-lan_tournament) .gv-copy :is(.gv-titlerow, .lt-score-entries) h2 {
     font-size: 24px;
   }
 

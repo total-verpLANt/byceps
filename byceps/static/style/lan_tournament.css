@@ -3383,3 +3383,52 @@ a.lt-hover-name-link:hover {
 .lt-orga-checkin__entry .button-row {
   margin-left: auto;
 }
+
+
+/* highscore entries of the orga */
+
+.lt-score-entries form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lt-score-entries input[name="reason"] {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .lt-score-entries thead {
+    display: none;
+  }
+
+  .lt-score-entries :is(table.itemlist, tbody) {
+    display: block;
+  }
+
+  .lt-score-entries tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--lt-line, rgba(194, 211, 255, 0.28));
+  }
+
+  .lt-score-entries table.itemlist > tbody > tr > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .lt-score-entries :is(.lt-score-entries__who, .number) {
+    font-weight: 700;
+  }
+
+  .lt-score-entries .lt-score-entries__state {
+    grid-column: 1 / -1;
+  }
+}

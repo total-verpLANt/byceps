@@ -43,6 +43,8 @@ SCORES_FINAL_ERROR = (
     'The tournament has ended. Scores can only be changed after it is reopened.'
 )
 TEAM_WAITING_ERROR = 'A team on the waitlist cannot submit a score.'
+SUBMISSION_NOT_FOUND_ERROR = 'Score entry not found.'
+SUBMISSION_ALREADY_VOID_ERROR = 'This score entry is already void.'
 
 CLOSE_NOT_ONGOING_ERROR = (
     'The leaderboard can only be closed while the tournament is ongoing.'
@@ -83,6 +85,11 @@ def _write_refusal(tournament: Tournament) -> str | None:
     if _scores_locked(tournament):
         return SCORES_LOCKED_ERROR
     return None
+
+
+def can_void_scores(tournament: Tournament) -> bool:
+    """Return whether single score entries may still be voided."""
+    return _write_refusal(tournament) is None
 
 
 def _is_waiting(team_id: TournamentTeamID) -> bool:
@@ -216,6 +223,73 @@ def submit_score_by_participant(
         submitted_by=initiator_id,
         note=note,
     )
+
+
+def get_submissions(tournament_id: TournamentID) -> list[ScoreSubmission]:
+    """Return all score entries, void ones included, newest first."""
+    return tournament_repository.get_submissions_for_tournament(tournament_id)
+
+
+def void_score_submission(
+    tournament_id: TournamentID,
+    submission_id: ScoreSubmissionID,
+    *,
+    initiator_id: UserID,
+    reason: str,
+) -> Result[None, str]:
+    """Stop a single score entry from counting. The entry is kept.
+
+    On `Err`, the session is rolled back. Operational exceptions also roll
+    back before propagating to the caller.
+    """
+    from byceps.services.lan_tournament import tournament_qualification_service
+
+    validated = tournament_qualification_service.validate_reason(reason)
+    if validated.is_err():
+        tournament_repository.rollback_session()
+        return Err(validated.unwrap_err())
+
+    try:
+        tournament = _lock(tournament_id)
+        if tournament.game_format != GameFormat.HIGHSCORE:
+            refusal = 'Tournament mode must be HIGHSCORE to view leaderboard.'
+        else:
+            refusal = _write_refusal(tournament)
+
+        submission = None
+        if refusal is None:
+            submission = tournament_repository.find_score_submission(
+                submission_id
+            )
+            if submission is None or submission.tournament_id != tournament_id:
+                refusal = SUBMISSION_NOT_FOUND_ERROR
+            elif not submission.is_official:
+                refusal = SUBMISSION_ALREADY_VOID_ERROR
+
+        if refusal is not None:
+            tournament_repository.rollback_session()
+            return Err(refusal)
+
+        tournament_repository.void_score_submission_flush(submission_id)
+        tournament_log_service.create_log_entry(
+            'score-submission-voided',
+            tournament_id,
+            initiator_id,
+            data={
+                'submission_id': str(submission.id),
+                'contestant_id': str(
+                    submission.participant_id or submission.team_id
+                ),
+                'score': submission.score,
+                'reason': validated.unwrap(),
+            },
+            commit=False,
+        )
+        tournament_repository.commit_session()
+    except Exception:
+        tournament_repository.rollback_session()
+        raise
+    return Ok(None)
 
 
 def get_leaderboard(
