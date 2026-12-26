@@ -1,0 +1,8 @@
+{#- A news preview picture, or the owl. `image` is a `NewsImage` or none. gv-site.js adds `is-poster`, `is-fallback` and `is-textonly`. -#}
+{%- macro photo(image, lazy=True) %}
+{%- set gv_fallback = url_for_site_file('images/news-eule.webp') %}
+{%- set gv_real = image and image.url_path %}
+<figure class="gv-news-photo{% if not gv_real %} is-fallback{% endif %}">
+  <img src="{{ image.url_path if gv_real else gv_fallback }}" alt="{{ (image.alt_text or '') if gv_real else '' }}" data-news-fallback="{{ gv_fallback }}"{% if lazy %} loading="lazy"{% endif %} decoding="async">
+</figure>
+{%- endmacro %}

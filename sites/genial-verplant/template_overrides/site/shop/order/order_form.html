@@ -1,0 +1,153 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/subnav.html' import render_subnav_for_menu_id %}
+{% from 'layout/_gv_ticket.html' import card %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% set current_page = 'shop_order' %}
+{% set page_title = pgettext('verb', 'Order') %}
+
+{% block subnav %}
+  {%- if subnav_menu_id|default %}
+{{ render_subnav_for_menu_id(subnav_menu_id, current_page) }}
+  {%- endif %}
+{% endblock %}
+
+{% block body %}
+
+  <h1 class="title">{{ page_title }}</h1>
+
+{{ render_snippet('shop_order_intro', ignore_if_unknown=True)|safe }}
+
+  {%- if collections %}
+    {%- set sale = get_ticket_sale() if get_ticket_sale is defined else none %}
+    {%- set gv_open = sale and sale.state.name == 'open' %}
+    {%- if gv_open %}
+      {%- set gv_same = (g.party.starts_at.year, g.party.starts_at.month) == (g.party.ends_at.year, g.party.ends_at.month) %}
+      {%- set gv_dates = g.party.starts_at|dateformat('d.' if gv_same else 'd. MMMM') ~ ' – ' ~ g.party.ends_at|dateformat('d. MMMM yyyy') %}
+    {%- endif %}
+  {#- Mirrors get_current_user_locale, so the script formats like moneyformat. #}
+  {%- set gv_locale = (g.user.locale.language if g.user.locale|default(none) else request.accept_languages.best_match(g.locales|default([])|map(attribute='language')|list)) or config['LOCALE'] %}
+  <form action="{{ url_for('.order') }}" method="post" class="gv-split gv-shop disable-submit-button-on-submit" data-gv-shop="order" data-gv-locale="{{ gv_locale }}">
+
+    <div>
+      <section data-gv-step="quantity" data-gv-title="Tickets bestellen" tabindex="-1">
+    {%- if gv_open %}
+        {{ card(g.party, gv_dates) }}
+    {%- endif %}
+
+    {%- for collection in collections %}
+      {%- if collection.items %}
+        {%- if collection.title %}
+        <h2 class="gv-shop-collection">{{ collection.title }}</h2>
+        {%- endif %}
+        {%- for item in collection.items %}
+          {%- set product = item.product %}
+          {%- set is_available = product.quantity > 0 %}
+          {%- set is_ticket = product.type_.name in ['ticket', 'ticket_bundle'] %}
+        <div class="gv-shop-row{% if not is_available %} gv-shop-row--off{% endif %}"
+             data-gv-product="{{ product.id }}" data-gv-name="{{ product.name }}"
+             data-gv-cents="{{ (product.price.amount * 100)|int }}"
+             data-gv-tax="{{ product.tax_rate }}" data-gv-tax-label="{{ product.tax_rate|tax_rate_as_percentage }}"
+             {%- if is_ticket and g.party %} data-gv-note="{{ g.party.title }}"{% endif %}
+             {%- if item.has_fixed_quantity %} data-gv-fixed="{{ item.fixed_quantity }}"{% endif %}>
+          {%- with images = images_by_product_id.get(product.id) %}
+            {%- if images %}
+          <img class="gv-shop-image" src="{{ images[0].url_preview }}" alt="">
+            {%- endif %}
+          {%- endwith %}
+          <div class="gv-shop-name">
+            <h3>{{ product.name }}</h3>
+            <small>{{ product.price|moneyformat }} pro {{ 'Person' if product.type_.name == 'ticket' else 'Stück' }} · inkl. {{ product.tax_rate|tax_rate_as_percentage }} MwSt.</small>
+          {%- if not is_available %}
+            <em>{{ _('currently not available') }}</em>
+          {%- endif %}
+          </div>
+          {%- if item.has_fixed_quantity %}
+          <b class="gv-shop-fixed">{{ item.fixed_quantity }} ×</b>
+          {%- else %}
+            {%- set field = form.get_field_for_product(product) %}
+            {%- if is_available %}
+          <div class="gv-qty">
+            <button type="button" class="gv-qty-minus" data-gv-minus aria-label="Weniger" hidden></button>
+            {{ field(**{'aria-label': 'Anzahl ' ~ product.name, 'data-gv-quantity': ''}) }}
+            <button type="button" class="gv-qty-plus" data-gv-plus aria-label="Mehr" hidden></button>
+          </div>
+            {%- else %}
+          {{ field(hidden=true) }}
+            {%- endif %}
+            {%- if field.errors %}
+          <div class="invalid gv-shop-error">
+              {%- from 'macros/forms.html' import form_field_errors %}
+              {{ form_field_errors(field) }}
+          </div>
+            {%- endif %}
+          {%- endif %}
+        </div>
+        {%- endfor %}
+      {%- endif %}
+    {%- endfor %}
+
+    {%- if gv_open %}
+        <ul class="gv-shop-features">
+          <li>{{ icon('check') }} Eigener Sitzplatz</li>
+          <li>{{ icon('check') }} Frühstück Sa &amp; So</li>
+          <li>{{ icon('check') }} Ab 18 Jahren</li>
+        </ul>
+        <div class="gv-note">
+          {{ icon('info') }}
+          <span><b>Nur zu Besuch?</b> 3 € Eintritt direkt vor Ort.</span>
+          <a class="gv-info" href="/event-infos">Event-Infos</a>
+        </div>
+    {%- endif %}
+      </section>
+
+      <section data-gv-step="address" data-gv-title="Rechnungsadresse" tabindex="-1">
+{% include 'site/shop/order/_order_form_orderer.html' %}
+        <button type="button" class="gv-quick" data-gv-to="quantity" hidden>{{ icon('back') }} Menge ändern</button>
+      </section>
+
+      <section data-gv-step="check" data-gv-title="Bestellung prüfen" tabindex="-1" hidden>
+        <h2>Rechnungsadresse</h2>
+        <p class="gv-shop-address" data-gv-address></p>
+        <button type="button" class="gv-quick" data-gv-to="address" hidden>Adresse ändern</button>
+    {%- if gv_open %}
+        <h2 class="gv-shop-details">Ticketdetails</h2>
+        {{ card(g.party, gv_dates) }}
+    {%- endif %}
+        <button type="button" class="gv-line" data-gv-to="quantity" hidden>
+          <span><b>Menge ändern</b><small data-gv-items></small></span>
+          {{ icon('arrow') }}
+        </button>
+      </section>
+    </div>
+
+    <section class="gv-paper">
+      <div data-gv-summary hidden>
+        <h2>Deine Bestellung</h2>
+        <div data-gv-lines></div>
+        <div class="gv-cart-total"><b>Gesamt</b><strong data-gv-total></strong></div>
+        <div class="gv-cart-taxes" data-gv-taxes></div>
+      </div>
+      <template data-gv-line-template>
+        <div class="gv-pair gv-cart-line">
+          <span><span data-gv-line-name></span><small data-gv-line-note></small></span>
+          <b data-gv-line-sum></b>
+        </div>
+      </template>
+      <template data-gv-tax-template><p></p></template>
+      <p class="gv-shop-terms">Es gelten unsere <a href="/agb">AGB</a>.</p>
+      <button type="button" class="gv-btn gv-primary" data-gv-next="address" data-gv-for-step="quantity" hidden>Weiter zur Adresse {{ icon('arrow') }}</button>
+      <button type="button" class="gv-btn gv-primary" data-gv-next="check" data-gv-for-step="address" hidden>Bestellung prüfen {{ icon('arrow') }}</button>
+      <button type="submit" class="gv-btn gv-primary" data-gv-for-step="check">Jetzt kostenpflichtig bestellen</button>
+    </section>
+  </form>
+  {%- else %}
+  <p>{{ _('No products are available at this time.') }}</p>
+  {%- endif %}
+
+{%- endblock %}
+
+{% block scripts %}
+  {%- if collections %}
+<script src="{{ url_for_site_file('behavior/gv-shop.js') }}"></script>
+  {%- endif %}
+{% endblock %}

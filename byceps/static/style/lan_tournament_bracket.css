@@ -513,6 +513,23 @@
   max-height: 2.3em;
 }
 
+/* The bracket clips its cards; the script shows a copy outside of it. */
+#bracket-app .lt-hover-card {
+  display: none;
+}
+
+.lt-hover-card.lt-hover-card--floating {
+  visibility: visible;
+  opacity: 1;
+  position: fixed;
+  bottom: auto;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
 .lt-score-pill {
   flex: 0 0 auto;
   display: inline-flex;

@@ -1,0 +1,71 @@
+{% from 'site/lan_tournament/_overview_icons.html' import render_overview_icon %}
+  {# Tournament facts #}
+  {%- if tournament.start_time or tournament.game_format or tournament.contestant_type or orgas %}
+  <div class="ov-facts block">
+    {%- if tournament.start_time %}
+    <div class="ov-fact">
+      {{ render_overview_icon('calendar') }}
+      <div>
+        <span class="ov-label">{{ _('Start') }}</span>
+        <p>{{ tournament.start_time|dateformat('EEEE') }}, {{ tournament.start_time|timeformat('short') }}</p>
+      </div>
+    </div>
+    {%- endif %}
+
+    {%- if tournament.game_format %}
+    <div class="ov-fact">
+      {{ render_overview_icon('gamepad') }}
+      <div>
+        <span class="ov-label">{{ _('Mode') }}</span>
+        <p>{{ tournament.game_format.label }}</p>
+        {%- if tournament.elimination_mode %}
+        <small>{{ elimination_mode_label }}</small>
+        {%- endif %}
+      </div>
+    </div>
+    {%- endif %}
+
+    {%- if tournament.contestant_type %}
+    <div class="ov-fact">
+      {{ render_overview_icon('person') }}
+      <div>
+        <span class="ov-label">{{ _('Type') }}</span>
+        <p>{{ tournament.contestant_type.name|title }}</p>
+      </div>
+    </div>
+    {%- endif %}
+
+    {%- if orgas %}
+    <div class="ov-fact">
+      {{ render_overview_icon('award') }}
+      <div>
+        <span class="ov-label">{{ _('Organizers') }}</span>
+        <p>
+          {%- for orga in orgas %}
+          {{ orga.user.screen_name }}
+          {%- if orga.duties %} <em>({{ orga.duties }})</em>{% endif %}
+          {%- if not loop.last %}<br>{% endif %}
+          {%- endfor %}
+        </p>
+      </div>
+    </div>
+    {%- endif %}
+  </div>
+  {%- endif %}
+
+  {%- if tournament.description or tournament.ruleset %}
+  <div class="ov-txt">
+    {%- if tournament.description %}
+    <section>
+      <span class="ov-label ov-label--accent">{{ render_overview_icon('info') }}{{ _('Description') }}</span>
+      <p class="text-pre-wrap">{{ tournament.description }}</p>
+    </section>
+    {%- endif %}
+    {%- if tournament.ruleset %}
+    <section>
+      <span class="ov-label ov-label--accent">{{ render_overview_icon('document') }}{{ _('Ruleset') }}</span>
+      <p class="text-pre-wrap">{{ tournament.ruleset }}</p>
+    </section>
+    {%- endif %}
+  </div>
+  {%- endif %}

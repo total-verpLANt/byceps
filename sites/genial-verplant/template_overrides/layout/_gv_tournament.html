@@ -1,0 +1,28 @@
+{%- macro badge(id, name) -%}
+<span class="gv-badge" data-tone="{{ (id|string)[-1]|int(base=16) % 8 }}" aria-hidden="true">{{ (name|trim)[:1]|upper }}</span>
+{%- endmacro %}
+
+
+{%- macro stamp(tournament) -%}
+{%- set gv_states = {
+  'DRAFT': (_('In preparation'), 'draft'),
+  'REGISTRATION_OPEN': (_('Registration open'), 'open'),
+  'REGISTRATION_CLOSED': (_('Registration closed'), 'closed'),
+  'ONGOING': (_('Ongoing'), 'ongoing'),
+  'PAUSED': (_('Paused'), 'paused'),
+  'COMPLETED': (_('Completed'), 'completed'),
+  'CANCELLED': (_('Cancelled'), 'cancelled'),
+} -%}
+{%- set gv_state = gv_states[tournament.tournament_status.name if tournament.tournament_status else 'DRAFT'] -%}
+<span class="gv-state gv-state--{{ gv_state[1] }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-state-{{ gv_state[1] }}"/></svg><b>{{ gv_state[0] }}</b></span>
+{%- endmacro %}
+
+
+{%- macro mode_label(tournament) -%}
+{%- set gv_format = tournament.game_format.name if tournament.game_format|default(none) else '' %}
+{%- set gv_mode = tournament.elimination_mode.name if tournament.elimination_mode|default(none) else '' %}
+{%- if gv_format == 'HIGHSCORE' %}{{ _('Highscore') }}
+{%- elif gv_format == 'FREE_FOR_ALL' %}{{ _('Free for all') }}
+{%- else %}{{ {'SINGLE_ELIMINATION': _('Single knockout'), 'DOUBLE_ELIMINATION': _('Double knockout'), 'ROUND_ROBIN': _('Everyone plays everyone')}.get(gv_mode, '') }}
+{%- endif -%}
+{%- endmacro %}

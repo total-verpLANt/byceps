@@ -1,0 +1,79 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/pagination.html' import render_pagination_nav %}
+{% from 'macros/subnav.html' import render_subnav_for_menu_id %}
+{% set current_page = 'board' %}
+{% set page_title = [_('Board'), category.title] %}
+{% from 'layout/_gv_icons.html' import icon %}
+
+{% set gv_band_action %}
+  {%- if g.user.has_permission('board_topic.create') %}
+<a class="gv-btn gv-primary" href="{{ url_for('board.topic_create_form', category_id=category.id) }}">{{ icon('plus') }} Neues Thema</a>
+  {%- elif g.user.authenticated %}
+<span class="gv-btn is-disabled">{{ icon('plus') }} Neues Thema</span>
+  {%- else %}
+<details class="gv-new-topic">
+  <summary class="gv-btn gv-primary">{{ icon('plus') }} Neues Thema</summary>
+  <div class="gv-new-topic-menu">
+    <p>{{ _('You have to be <a href="%(url)s">logged in</a> to be able to create topics.', url=url_for('authn_login.log_in_form')) }}</p>
+  </div>
+</details>
+  {%- endif %}
+{%- endset %}
+
+{% block subnav %}
+  {%- if subnav_menu_id|default %}
+{{ render_subnav_for_menu_id(subnav_menu_id, current_page) }}
+  {%- endif %}
+{% endblock %}
+
+{% block body %}
+
+  {#- The area column links back to the forum; without it a breadcrumb does. #}
+  {%- if not get_nav_menu_items('board') %}
+  <nav class="breadcrumbs">
+    <ol>
+      <li><a href="{{ url_for('.category_index') }}">{{ _('Board') }}</a></li>
+    </ol>
+  </nav>
+  {%- endif %}
+
+  <h1 class="title">{{ category.title }}</h1>
+  {%- if category.description %}
+  <p class="gv-forum-purpose">{{ category.description }}</p>
+  {%- endif %}
+
+  {%- if topics.items %}
+  {%- set show_creator = true %}
+  <ul class="gv-forum-list gv-forum-topics">
+    {%- for topic in topics.items %}
+{% include 'site/board/_topic_row.html' %}
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  {%- set category_key = (category.slug ~ ' ' ~ category.title)|lower %}
+  <div class="main-body-box">
+    {%- if ('team' in category_key and 'such' in category_key) or 'mitspieler' in category_key %}
+    <p>Du suchst noch jemanden fürs Team? Schreib dazu, welches Spiel ihr spielt und wie viele Plätze frei sind.</p>
+    {%- else %}
+    <p class="dimmed">{{ _('No topics exist in this category.') }}</p>
+    {%- endif %}
+  </div>
+  {%- endif %}
+
+{{ render_pagination_nav(topics, 'board.category_view', {'slug': category.slug}) }}
+
+  {%- if g.user.authenticated and topics.items and (topics.pages > 1 or topics.items|selectattr('contains_unseen_postings')|list) %}
+  <div class="button-row is-right-aligned">
+    <button class="button" href="{{ url_for('.mark_all_topics_in_category_as_viewed', category_id=category.id) }}" data-action="mark-all-topics-in-category-as-viewed">{{ _('Mark all topics in this category as unread') }}</button>
+  </div>
+  {%- endif %}
+
+{%- endblock %}
+
+{% block scripts %}
+    <script>
+      onDomReady(() => {
+        confirmed_post_on_click('[data-action="mark-all-topics-in-category-as-viewed"]', '{{ _('Mark all topics in this category as unread?') }}');
+      });
+    </script>
+{%- endblock %}

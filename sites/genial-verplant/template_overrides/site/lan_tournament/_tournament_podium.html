@@ -1,0 +1,18 @@
+{#- genial-verplant podium of a finished tournament -#}
+{%- if tournament.tournament_status and tournament.tournament_status.name == 'COMPLETED' and winner_name %}
+<section class="gv-prizes" aria-label="Siegerehrung">
+  <div class="gv-podium">
+    {%- for gv_place, gv_medal, gv_rank, gv_name in [
+      (2, '🥈', '2. Platz', runner_up_name),
+      (1, '🥇', 'Turniersieger', winner_name),
+      (3, '🥉', '3. Platz', bronze_name),
+    ] %}
+    <div class="gv-medal gv-medal--{{ gv_place }}{% if not gv_name %} gv-medal--vacant{% endif %}">
+      <span class="gv-medal-icon" aria-hidden="true">{{ gv_medal }}</span>
+      <span class="gv-medal-rank">{{ gv_rank }}</span>
+      <strong>{{ gv_name or '–' }}</strong>
+    </div>
+    {%- endfor %}
+  </div>
+</section>
+{%- endif %}

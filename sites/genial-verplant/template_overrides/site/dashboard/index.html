@@ -1,0 +1,264 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% from 'layout/_gv_sale.html' import action as gv_action %}
+{% from 'layout/_gv_ticket.html' import card, facts %}
+{% from 'layout/_gv_data.html' import gv_data %}
+{% from 'macros/board.html' import render_flag_new %}
+{% from 'macros/seating.html' import render_seat_link %}
+{% set current_page = 'dashboard' %}
+{% set page_title = 'Mein Bereich' %}
+
+{% block body %}
+
+  <h1 class="title">{{ page_title }}</h1>
+
+{%- set sale = get_ticket_sale() if get_ticket_sale is defined else none %}
+{%- set over = sale and sale.phase.name == 'over' %}
+{%- set own_tasks = find_own_lan_tasks() if find_own_lan_tasks is defined else [] %}
+
+{#- Open tasks come first, except while the party runs or is over: then the matches lead. #}
+{%- set ns = namespace(own=[], tasks=[], userless=[], seatless=[]) %}
+
+{%- for task in own_tasks %}
+  {%- set own = task.match %}
+  {%- if own %}
+    {%- if own.opponent_name %}
+      {%- set match_title = (own.own_name or '') ~ ' gegen ' ~ own.opponent_name %}
+    {%- elif own.opponent_count > 1 %}
+      {%- set match_title = (own.own_name or '') ~ ' gegen ' ~ own.opponent_count ~ ' Gegner' %}
+    {%- else %}
+      {%- set match_title = 'Deine Partie ist offen' %}
+    {%- endif %}
+    {%- set ns.own = ns.own + [{
+      'title': match_title,
+      'meta': task.tournament.name,
+      'href': url_for('lan_tournament.view_match', match_id=own.match.id),
+      'label': 'Zum Match',
+    }] %}
+  {%- else %}
+    {%- set ns.own = ns.own + [{
+      'title': 'Highscore',
+      'meta': task.tournament.name,
+      'href': url_for('lan_tournament.highscore', tournament_id=task.tournament.id),
+      'label': 'Ergebnis einreichen',
+    }] %}
+  {%- endif %}
+{%- endfor %}
+
+{%- for order in open_orders %}
+  {%- set ns.tasks = ns.tasks + [{
+    'title': 'Bestellung ' ~ order.order_number ~ ' ist offen',
+    'meta': order.total_amount|moneyformat,
+    'href': url_for('shop_orders.view', order_id=order.id),
+    'label': 'Bestellung ansehen',
+  }] %}
+{%- endfor %}
+
+{%- if sale and sale.state.name == 'open' and sale.phase.name == 'before' and not sale.has_ticket and not sale.open_order_id %}
+  {%- set ns.tasks = ns.tasks + [{
+    'title': 'Du hast noch kein Ticket.',
+    'meta': sale.price|moneyformat,
+    'href': url_for('shop_order.order_form'),
+    'label': 'Ticket kaufen',
+    'buy': true,
+  }] %}
+{%- endif %}
+
+{%- set own_tickets = get_own_and_managed_tickets() if get_own_and_managed_tickets is defined else [] %}
+
+{#- Core rules of the my-tickets page: only the user manager appoints, only the seat manager seats. #}
+{%- if g.party and not over %}
+  {%- for ticket in own_tickets %}
+    {%- if g.party.ticket_management_enabled and not ticket.used_by_id and not ticket.user_checked_in and ticket.is_user_managed_by(g.user.id) %}
+      {%- set ns.userless = ns.userless + [ticket] %}
+    {%- endif %}
+    {%- if g.party.seat_management_enabled and not ticket.occupied_seat and ticket.is_seat_managed_by(g.user.id) %}
+      {%- set ns.seatless = ns.seatless + [ticket] %}
+    {%- endif %}
+  {%- endfor %}
+{%- endif %}
+
+{%- if ns.userless %}
+  {%- set ns.tasks = ns.tasks + [{
+    'title': 'Ein Ticket hat noch keinen Nutzer.' if ns.userless|length == 1 else 'Tickets haben noch keinen Nutzer.',
+    'meta': 'Ticket ' ~ ns.userless[0].code if ns.userless|length == 1 else ns.userless|length ~ ' Tickets ohne Nutzer',
+    'href': url_for('ticketing.index_mine', _anchor='ticket-' ~ ns.userless[0].id),
+    'label': 'Nutzer zuordnen',
+  }] %}
+{%- endif %}
+
+{%- if ns.seatless %}
+  {%- set ns.tasks = ns.tasks + [{
+    'title': 'Ein Ticket hat noch keinen Sitzplatz.' if ns.seatless|length == 1 else 'Tickets haben noch keinen Sitzplatz.',
+    'meta': 'Ticket ' ~ ns.seatless[0].code if ns.seatless|length == 1 else ns.seatless|length ~ ' Tickets ohne Sitzplatz',
+    'href': url_for('ticketing.index_mine', _anchor='ticket-' ~ ns.seatless[0].id),
+    'label': 'Platz wählen',
+  }] %}
+{%- endif %}
+
+{%- set chair_ticket_ids = get_pending_chair_ticket_ids() if get_pending_chair_ticket_ids is defined else [] %}
+{%- if chair_ticket_ids and not over %}
+  {%- set ns.tasks = ns.tasks + [{
+    'title': 'Stuhlabfrage offen',
+    'meta': chair_ticket_ids|length ~ ' Tickets' if chair_ticket_ids|length > 1 else 'Noch keine Angabe',
+    'href': url_for('ticketing.index_mine', _anchor='ticket-' ~ chair_ticket_ids[0]),
+    'label': 'Stuhl wählen',
+  }] %}
+{%- endif %}
+
+{#- From the doors on, the phase link follows the open matches and replaces the priority action of the rest. #}
+{%- set in_phase = sale and sale.phase.name != 'before' %}
+{%- if in_phase %}
+  {%- set lead, rest = ns.own, ns.tasks %}
+{%- else %}
+  {%- set lead, rest = ns.tasks + ns.own, [] %}
+{%- endif %}
+
+{%- if g.party %}
+  {%- set same_month = (g.party.starts_at.year, g.party.starts_at.month) == (g.party.ends_at.year, g.party.ends_at.month) %}
+  {%- set dates = g.party.starts_at|dateformat('d.' if same_month else 'd. MMMM') ~ ' – ' ~ g.party.ends_at|dateformat('d. MMMM yyyy') %}
+{%- endif %}
+{%- set ticket = tickets[0] if tickets else none %}
+{%- set managed_only = not ticket and sale and sale.has_ticket %}
+{#- Without a ticket the offer to buy one takes the place of the card. #}
+{%- set buy = lead[0] if lead and not ticket and lead[0].buy is defined else none %}
+{%- set todo = lead[1:] if buy else lead %}
+{%- set left_action = not ticket and not managed_only and not todo and not rest %}
+
+  <div class="gv-split gv-dash">
+    <section class="gv-dash-ticket">
+{%- if ticket %}
+      {{ card(g.party, dates) }}
+      {{ facts(ticket, ticket.used_by.screen_name if ticket.used_by else none) }}
+      {{ manage_row('Stuhlauswahl noch offen' if ticket.id in chair_ticket_ids and not over else 'Ticket ' ~ ticket.code) }}
+{%- elif managed_only %}
+      <h2>Deine Tickets</h2>
+      <p>Du besitzt oder verwaltest Tickets, nutzt selbst aber keins davon.</p>
+      {{ manage_row('Meine Tickets') }}
+{%- elif buy %}
+      {{ priority(buy) }}
+{%- else %}
+      <h2>Du hast noch kein Ticket</h2>
+      <p>Sobald dir ein Ticket zugeordnet ist, findest du hier deinen Sitzplatz und die Stuhlauswahl.</p>
+  {%- if left_action %}
+      <p class="gv-actionRow">{{ gv_action(sale) }}</p>
+  {%- endif %}
+{%- endif %}
+    </section>
+
+    <section class="gv-paper">
+{%- if todo %}
+      {{ priority(todo[0]) }}
+      {%- if todo|length > 1 %}{{ rows(todo[1:]) }}{% endif %}
+{%- endif %}
+
+{%- if in_phase %}
+  {%- if lead %}
+      <a class="gv-btn" href="{{ '/lan' if sale.phase.name == 'running' else '/galleries/' }}">{{ 'Auf der LAN' if sale.phase.name == 'running' else 'Zur Galerie' }}</a>
+  {%- elif not left_action %}
+      {{ gv_action(sale) }}
+  {%- endif %}
+  {%- if rest %}{{ rows(rest) }}{% endif %}
+{%- endif %}
+
+{%- if not todo and not rest %}
+      <h2>Dein Wochenende</h2>
+      {{ weekend_row('/event-infos', 'Event-Infos', dates ~ ' · ' ~ gv_data.venue if g.party else 'Alles zur LAN') }}
+      {{ weekend_row('/anfahrt', 'Anfahrtsskizze', 'Einbahnstraße und Parkplätze') }}
+  {%- if board_topics is not none %}
+      {{ weekend_row(url_for('board.category_index'), 'Forum', 'Mitspieler finden') }}
+  {%- endif %}
+      {{ weekend_row('/tickets-info', 'Ticketinfos', 'Alles rund ums Ticket') }}
+  {%- if not buy %}
+      <small>Gerade ist nichts offen.</small>
+  {%- endif %}
+{%- endif %}
+    </section>
+  </div>
+
+{%- if board_topics %}
+  <section class="gv-dash-section">
+    <h2><a href="{{ url_for('board.category_index') }}">Aus dem Forum</a></h2>
+    <ul class="gv-dash-list">
+      {%- for topic in board_topics[:2] %}
+      <li>
+        <a class="gv-line" href="{{ url_for('board.topic_view', topic_id=topic.id) }}">
+          <span><b{% if topic.hidden %} class="dimmed"{% endif %}>
+            {%- if topic.contains_unseen_postings %}{{ render_flag_new() }} {% endif %}{{ topic.title }}</b>
+          <small>{{ topic.category.title }}</small></span>
+          {{ icon('arrow') }}
+        </a>
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+{%- endif %}
+
+{%- if news_headlines %}
+  <section class="gv-dash-section">
+    <h2><a href="{{ url_for('news.index') }}">{{ _('News') }}</a></h2>
+    <ul class="gv-dash-list">
+      {%- for headline in news_headlines[:3] %}
+      <li><a class="gv-line" href="{{ url_for('news.view', slug=headline.slug) }}"><span><b>{{ headline.title }}</b></span> {{ icon('arrow') }}</a></li>
+      {%- endfor %}
+    </ul>
+  </section>
+{%- endif %}
+
+{%- if tickets and tickets|length > 1 %}
+  <section class="gv-dash-section">
+    <h2><a href="{{ url_for('ticketing.index_mine') }}">Weitere Tickets</a></h2>
+    <ul class="gv-dash-list">
+      {%- for other in tickets[1:] %}
+      <li>
+        <div class="gv-line">
+          <span><b>Ticket {{ other.code }}</b>
+          <small>
+            {%- if other.occupied_seat %}{{ render_seat_link(other.occupied_seat) }}{% else %}Noch kein Sitzplatz{% endif %}
+            {%- if other.user_checked_in %}, {{ _('checked in') }}{% endif %}
+          </small></span>
+        </div>
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+{%- endif %}
+
+{%- if guest_servers is not none %}
+  <p class="gv-dash-section"><a href="{{ url_for('guest_server.index') }}">{{ _('Guest Servers') }}</a></p>
+{%- endif %}
+
+{%- endblock %}
+
+
+{% macro priority(task) %}
+  <aside class="gv-prompt" aria-label="Nächste Aufgabe">
+    <p><strong>{{ task.title }}</strong><span>{{ task.meta }}</span></p>
+    <a class="gv-btn gv-primary" href="{{ task.href }}">{{ task.label }} {{ icon('arrow') }}</a>
+  </aside>
+{%- endmacro %}
+
+{% macro rows(tasks) %}
+  <ul class="gv-todo" aria-label="Weitere offene Aufgaben">
+    {%- for task in tasks %}
+    <li>
+      <span><strong>{{ task.title }}</strong> <small>{{ task.meta }}</small></span>
+      <a href="{{ task.href }}">{{ task.label }} {{ icon('arrow') }}</a>
+    </li>
+    {%- endfor %}
+  </ul>
+{%- endmacro %}
+
+{% macro manage_row(hint) %}
+  <a class="gv-line" href="{{ url_for('ticketing.index_mine') }}">
+    <span><b>Ticket verwalten</b><small>{{ hint }}</small></span>
+    {{ icon('arrow') }}
+  </a>
+{%- endmacro %}
+
+{% macro weekend_row(href, title, text) %}
+  <a class="gv-line" href="{{ href }}">
+    <span><b>{{ title }}</b><small>{{ text }}</small></span>
+    {{ icon('arrow') }}
+  </a>
+{%- endmacro %}

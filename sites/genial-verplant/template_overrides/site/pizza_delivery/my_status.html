@@ -1,0 +1,56 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% from 'site/pizza_delivery/_pizza_macros.html' import claim_form, len_class, stamp with context %}
+{%- set current_page = 'pizza_delivery' %}
+{%- set page_title = _('My Pizza Delivery Status') %}
+
+{% block body %}
+<h1 class="title">{{ _('My pickup slip') }}</h1>
+
+<p class="gv-standfirst">{{ _('Follow your pizza numbers here. Once one is called, you will see it here, on the board and in your inbox.') }}</p>
+<p class="gv-pz-meta">
+  <span>{{ _('As of %(time)s', time=now|timeformat('HH:mm')) }}</span>
+  <a class="gv-quick" href="{{ url_for('.board') }}">{{ icon('back') }} {{ _('Back to Board') }}</a>
+</p>
+
+{%- if not entries %}
+<div class="gv-pz-status gv-pz-status--empty">
+  {{ claim_form(form_error, form_value, 'lead') }}
+</div>
+{%- else %}
+<div class="gv-pz-status">
+  <section>
+    <div class="gv-pz-section-head">
+      <h2>{{ _('Your numbers') }}</h2>
+      <span>{{ ngettext('%(count)s number followed', '%(count)s numbers followed', entries|length, count=entries|length) }}</span>
+    </div>
+    <ul class="gv-pz-slips">
+      {%- for entry in entries %}
+      {%- set is_ready = entry.status == 'delivered' %}
+      <li>
+        <article class="gv-pz-card gv-pz-slip gv-pz-slip--{{ 'ready' if is_ready else 'wait' }} {{ len_class(entry.number) }}">
+          <p class="gv-pz-label">{{ _('Pickup slip · %(party)s', party=party.title) }}</p>
+          <p class="gv-pz-slip-number">{{ entry.number }}</p>
+          {#- A claim time is not stored; for a waiting entry the last change is the claim. #}
+          {%- if not is_ready %}
+          <p class="gv-pz-fine">{{ _('Following since %(time)s', time=entry.updated_at|timeformat('HH:mm')) }}</p>
+          {%- endif %}
+          {{ stamp('ready' if is_ready else 'wait') }}
+          <p>
+            {%- if is_ready -%}
+            {{ _('Called at %(time)s. Please pick it up at the food counter.', time=(entry.delivered_at or entry.updated_at)|timeformat('HH:mm')) }}
+            {%- else -%}
+            {{ _('Not called yet. We will let you know.') }}
+            {%- endif -%}
+          </p>
+        </article>
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+  <aside>
+    {{ claim_form(form_error, form_value) }}
+  </aside>
+</div>
+{%- endif %}
+{%- endblock %}

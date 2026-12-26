@@ -1,0 +1,7 @@
+{% from 'macros/icons.html' import render_icon %}
+{%- if mode == 'create' and has_ticket is defined and not has_ticket %}
+<div class="notification color-warning">{{ render_icon('warning') }}
+  <strong>{{ _('Ticket required') }}</strong><br>
+  {{ _('You need a ticket for this party to propose a tournament.') }}
+</div>
+{%- endif %}

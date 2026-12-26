@@ -1,0 +1,22 @@
+  {%- if tournament.tournament_status and tournament.tournament_status.name == 'COMPLETED' and winner_name %}
+  {%- set is_ffa = ffa_phase is defined and ffa_phase is not none %}
+  <div class="ffa-match-box">
+    <div class="podium">
+      <div class="podium__card podium__card--2nd">
+        <span class="podium__medal">🥈</span>
+        <span class="podium__rank">{{ _('2nd Place') if is_ffa else _('Runner-up') }}</span>
+        <span class="podium__name">{{ runner_up_name or '–' }}</span>
+      </div>
+      <div class="podium__card podium__card--1st">
+        <span class="podium__medal">🥇</span>
+        <span class="podium__rank">{{ _('Champion') }}</span>
+        <span class="podium__name">{{ winner_name }}</span>
+      </div>
+      <div class="podium__card podium__card--3rd{{ ' podium__card--empty' if not bronze_name }}">
+        <span class="podium__medal">🥉</span>
+        <span class="podium__rank">{{ _('3rd Place') }}</span>
+        <span class="podium__name">{{ bronze_name or '–' }}</span>
+      </div>
+    </div>
+  </div>
+  {%- endif %}

@@ -1,0 +1,288 @@
+/* Order pages; markup in site/shop/order. */
+
+[data-gv-subpage] .gv-shop [hidden] {
+  display: none !important;
+}
+
+[data-gv-subpage] .gv-shop [data-gv-step]:not([hidden]) ~ [data-gv-step] {
+  margin-top: 40px;
+}
+
+[data-gv-subpage] .gv-shop [data-gv-step]:focus {
+  outline: 0;
+}
+
+
+/* product rows */
+
+[data-gv-subpage] .gv-shop h2.gv-shop-collection {
+  margin: 26px 0 0;
+}
+
+[data-gv-subpage] .gv-shop-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-shop-image {
+  flex: none;
+  width: 64px;
+  height: auto;
+  border-radius: var(--gv-radius);
+}
+
+[data-gv-subpage] .gv-shop-name {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-shop-name h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-shop-name :is(small, em) {
+  display: block;
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+}
+
+[data-gv-subpage] .gv-shop-row--off h3 {
+  color: var(--gv-sub);
+}
+
+[data-gv-subpage] .gv-shop-error {
+  flex-basis: 100%;
+}
+
+
+/* stepper: the select or number field stays, the buttons need the script */
+
+[data-gv-subpage] .gv-qty {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+}
+
+[data-gv-subpage] .gv-qty :is(select, input) {
+  box-sizing: border-box;
+  width: 5rem;
+  min-height: 42px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+[data-gv-subpage] .gv-qty:has(button:not([hidden])) :is(select, input) {
+  width: 3.25rem;
+  padding: 0;
+  appearance: none;
+  text-align-last: center;
+}
+
+[data-gv-subpage] .gv-qty:has(button:not([hidden])) input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+[data-gv-subpage] .gv-qty button {
+  position: relative;
+  width: 43px;
+  padding: 0;
+  background: var(--gv-panel);
+  border: 0;
+  color: var(--gv-ink);
+  cursor: pointer;
+}
+
+[data-gv-subpage] .gv-qty button::before,
+[data-gv-subpage] .gv-qty-plus::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1px);
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 2px;
+  background: currentcolor;
+}
+
+[data-gv-subpage] .gv-qty-plus::after {
+  rotate: 90deg;
+}
+
+[data-gv-subpage] .gv-qty button:hover {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-qty button:disabled {
+  color: var(--gv-line-ui);
+  cursor: default;
+}
+
+[data-gv-subpage] .gv-qty :is(button, select, input):focus-visible {
+  outline-offset: -3px;
+}
+
+
+/* what the ticket holds */
+
+[data-gv-subpage] .gv-shop-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 0;
+  padding: 20px 0;
+  font-size: 0.95rem;
+  list-style: none;
+}
+
+[data-gv-subpage] .gv-shop-features li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-shop-features .gv-i {
+  color: var(--gv-orange-hi);
+}
+
+
+/* billing address: the core partial, stacked */
+
+[data-gv-subpage] .gv-shop .main-body-box {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+[data-gv-subpage] .gv-shop .row {
+  display: block;
+}
+
+[data-gv-subpage] .gv-shop .form-control-block {
+  margin: 0 0 16px;
+}
+
+[data-gv-subpage] .gv-shop .form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+}
+
+[data-gv-subpage] .gv-shop .main-body-box input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 47px;
+  background: var(--gv-panel);
+}
+
+[data-gv-subpage] .gv-shop-address {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-shop h2.gv-shop-details {
+  margin-top: 32px;
+}
+
+[data-gv-subpage] .gv-shop button.gv-line {
+  margin-top: 4px;
+  background: none;
+  border-width: 0 0 1px;
+  cursor: pointer;
+  font: inherit;
+}
+
+[data-gv-subpage] .gv-shop button.gv-line:hover {
+  color: var(--gv-orange);
+}
+
+
+/* order panel */
+
+[data-gv-subpage] .gv-cart-line {
+  border-bottom: 1px dashed var(--gv-line-ui);
+}
+
+[data-gv-subpage] .gv-cart-line > span {
+  color: var(--gv-ink);
+}
+
+[data-gv-subpage] .gv-cart-line small {
+  display: block;
+  color: var(--gv-sub);
+}
+
+[data-gv-subpage] .gv-cart-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin: 22px 0 14px;
+}
+
+[data-gv-subpage] .gv-cart-total strong {
+  font-family: var(--gv-heading);
+  font-size: 2.1rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+[data-gv-subpage] .gv-cart-taxes {
+  color: var(--gv-sub);
+  font-size: 0.82rem;
+}
+
+[data-gv-subpage] .gv-cart-taxes p {
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-shop-hint {
+  margin: 14px 0 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+[data-gv-subpage] .gv-shop-hint:empty {
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-shop-terms {
+  margin: 14px 0 0;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+[data-gv-subpage] .gv-shop .gv-paper > .gv-btn {
+  margin-top: 14px;
+  padding: 8px 12px;
+  white-space: normal;
+  text-align: center;
+}
+
+
+@media (max-width: 880px) {
+  [data-gv-subpage] .gv-shop-name h3 {
+    font-size: 1.125rem;
+  }
+
+  [data-gv-subpage] .gv-shop-features {
+    display: grid;
+  }
+
+  [data-gv-subpage] .gv-shop .gv-note > .gv-i {
+    display: none;
+  }
+}

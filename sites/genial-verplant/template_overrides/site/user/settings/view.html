@@ -1,0 +1,191 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/user.html' import render_user_avatar %}
+{% set current_page = 'user' %}
+{% set page_title = _('Settings') %}
+
+{%- macro toggle(label) -%}
+<span class="gv-mini"><span class="gv-edit-show">{{ label }}</span><span class="gv-edit-hide">Abbrechen</span></span>
+{%- endmacro %}
+
+{%- macro row(label, value, edit='Ändern') -%}
+<summary>
+  <span class="gv-fill"><small>{{ label }}</small><b>{{ value }}</b></span>
+  {{ toggle(edit) }}
+</summary>
+{%- endmacro %}
+
+{%- macro password(name, label, autocomplete='current-password') -%}
+<label>{{ label }}<input type="password" name="{{ name }}" autocomplete="{{ autocomplete }}" required></label>
+{%- endmacro %}
+
+{%- macro text(name, label, value, type='text', maxlength=none, minlength=none, required=false, autocomplete=none) -%}
+<label>{{ label }}{% if required %} *{% endif %}<input type="{{ type }}" name="{{ name }}" value="{{ value or '' }}"
+  {%- if maxlength %} maxlength="{{ maxlength }}"{% endif %}
+  {%- if minlength %} minlength="{{ minlength }}"{% endif %}
+  {%- if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}
+  {%- if required %} required{% endif %}></label>
+{%- endmacro %}
+
+{% block body %}
+
+  <div class="gv-split gv-settings">
+    <div>
+
+      <section class="gv-part" id="konto">
+        <h2>{{ _('Account') }}</h2>
+
+        <div class="gv-setava">
+          {{ render_user_avatar(user, size=96, orga=is_orga) }}
+          <div class="gv-fill">
+            <h3>{{ user.screen_name }}</h3>
+            <small>Profilbild und Benutzername sind öffentlich.</small>
+          </div>
+          <div class="gv-setava-tools">
+            <details class="gv-edit" name="gv-edit">
+              <summary>{{ toggle('Bild wählen') }}</summary>
+              <form class="gv-compose" action="{{ url_for('user_avatar.update') }}" method="post" enctype="multipart/form-data">
+                <h3>{{ _('Upload avatar image') }}</h3>
+                <label>Bild auswählen<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label>
+                <small>JPEG, PNG oder WebP · bis 512 × 512 Pixel und 150 KB. Ein nicht quadratisches Bild wird beschnitten.</small>
+                <button type="submit" class="gv-btn gv-primary">{{ _('Upload') }}</button>
+              </form>
+            </details>
+            {%- if user.avatar_url %}
+            <a class="gv-mini" href="{{ url_for('user_avatar.delete', _method='DELETE') }}" data-action="avatar-delete">{{ _('Remove') }}</a>
+            {%- endif %}
+          </div>
+        </div>
+
+        <details class="gv-edit gv-pref" name="gv-edit">
+          {{ row(_('Username'), user.screen_name) }}
+          <form class="gv-compose" action="{{ url_for('user_settings.change_screen_name') }}" method="post">
+            <h3>{{ _('Change username') }}</h3>
+            {{ text('screen_name', _('New username'), user.screen_name, maxlength=24, minlength=3, required=true, autocomplete='username') }}
+            {{ password('password', _('Current password')) }}
+            <button type="submit" class="gv-btn gv-primary">{{ _('Change') }}</button>
+          </form>
+        </details>
+
+        <details class="gv-edit gv-pref" name="gv-edit">
+          {{ row(_('Email address'), email_address if email_address else 'Keine Angabe') }}
+          <form class="gv-compose" action="{{ url_for('user_settings.change_email_address') }}" method="post">
+            <h3>{{ _('Change email address') }}</h3>
+            {{ text('new_email_address', _('New email address'), '', type='email', maxlength=120, minlength=6, required=true, autocomplete='email') }}
+            {{ password('password', _('Current password')) }}
+            <small>Du bekommst einen Bestätigungslink an die neue Adresse. Erst danach gilt sie.</small>
+            <button type="submit" class="gv-btn gv-primary">{{ _('Change') }}</button>
+          </form>
+        </details>
+
+        <details class="gv-edit gv-pref" name="gv-edit">
+          {{ row(_('Password'), '••••••••••') }}
+          <form class="gv-compose" action="{{ url_for('authn_password.update') }}" method="post">
+            <h3>{{ _('Change password') }}</h3>
+            {{ password('old_password', _('Current password')) }}
+            {{ password('new_password', _('New password'), 'new-password') }}
+            {{ password('new_password_confirmation', _('New password (confirmation)'), 'new-password') }}
+            <button type="submit" class="gv-btn gv-primary">{{ _('Change') }}</button>
+          </form>
+        </details>
+
+        <details class="gv-edit gv-pref" name="gv-edit">
+          {{ row(_('Preferred language'), g.user.locale.get_display_name(g.user.locale) if g.user.locale else 'Keine Präferenz') }}
+          <div class="gv-compose gv-tools">
+            {%- for locale in g.locales %}
+            <a class="gv-mini" href="{{ url_for('user_settings.update_locale', locale=locale.language) }}" data-action="locale-update">{{ locale.get_display_name(g.user.locale) }}</a>
+            {%- endfor %}
+            <a class="gv-mini" href="{{ url_for('user_settings.update_locale') }}" data-action="locale-update">Keine Präferenz</a>
+          </div>
+        </details>
+      </section>
+
+      <section class="gv-part" id="daten">
+        <h2>{{ _('Personal Data') }}</h2>
+
+        {%- set place = [detail.postal_code, detail.city]|select|join(' ') %}
+        {%- set address = [detail.street, place, detail.country]|select|join(', ') %}
+        <div class="gv-pair"><span>{{ _('Name') }}</span><b>{{ detail.full_name or 'Keine Angabe' }}</b></div>
+        <div class="gv-pair"><span>{{ _('Date of birth') }}</span><b>{{ detail.date_of_birth|dateformat if detail.date_of_birth else 'Keine Angabe' }}</b></div>
+        <div class="gv-pair"><span>{{ _('Address') }}</span><b>{{ address or 'Keine Angabe' }}</b></div>
+        <div class="gv-pair"><span>{{ _('Phone number') }}</span><b>{{ detail.phone_number or 'Keine Angabe' }}</b></div>
+
+        <details class="gv-edit gv-edit-data" name="gv-edit">
+          <summary>{{ toggle('Daten bearbeiten') }}</summary>
+          <form class="gv-compose" action="{{ url_for('user_settings.details_update') }}" method="post">
+            <h3>{{ _('Change personal data') }}</h3>
+            <div class="gv-twos">
+              {{ text('first_name', _('First name'), detail.first_name, maxlength=40, minlength=2, required=true, autocomplete='given-name') }}
+              {{ text('last_name', _('Last name'), detail.last_name, maxlength=80, minlength=2, required=true, autocomplete='family-name') }}
+              {{ text('date_of_birth', _('Date of birth'), detail.date_of_birth.isoformat() if detail.date_of_birth else '', type='date', autocomplete='bday') }}
+              {{ text('street', _('Street'), detail.street, maxlength=40, autocomplete='street-address') }}
+              {{ text('postal_code', _('Postal code'), detail.postal_code, maxlength=6, autocomplete='postal-code') }}
+              {{ text('city', _('City'), detail.city, maxlength=40, autocomplete='address-level2') }}
+              {{ text('country', _('Country'), detail.country, maxlength=60, autocomplete='country-name') }}
+              {{ text('phone_number', _('Phone number'), detail.phone_number, type='tel', maxlength=20, autocomplete='tel') }}
+            </div>
+            <small>* Pflichtfeld</small>
+            <button type="submit" class="gv-btn gv-primary">{{ _('Save') }}</button>
+          </form>
+        </details>
+      </section>
+
+      {%- if newsletter_offered and not g.site.is_intranet %}
+      <section class="gv-part" id="newsletter">
+        <h2>{{ _('Newsletter') }}</h2>
+        <div class="gv-pref gv-pref-row">
+          <span class="gv-fill"><small>Abonnement</small><b>{{ 'Abonniert' if subscribed_to_newsletter else 'Nicht abonniert' }}</b></span>
+          {%- if subscribed_to_newsletter %}
+          <a class="gv-mini" href="{{ url_for('newsletter.unsubscribe', list_id=newsletter_list.id) }}" data-action="newsletter-unsubscribe">Abbestellen</a>
+          {%- else %}
+          <a class="gv-mini" href="{{ url_for('newsletter.subscribe', list_id=newsletter_list.id) }}" data-action="newsletter-subscribe">Abonnieren</a>
+          {%- endif %}
+        </div>
+      </section>
+      {%- endif %}
+
+      <section class="gv-part" id="verknuepft">
+        <h2>Verknüpfte Konten</h2>
+        <div class="gv-pref gv-pref-row">
+          {%- if discord_account %}
+          <span class="gv-fill"><small>Discord</small><b>Verbunden als {{ discord_account.external_name }}</b></span>
+          <a class="gv-mini" href="{{ url_for('connected_external_accounts_discord.remove') }}" data-action="discord-remove">Trennen</a>
+          {%- else %}
+          <span class="gv-fill"><small>Discord</small><b>Nicht verbunden</b></span>
+          <a class="gv-mini" href="{{ url_for('connected_external_accounts_discord.connect') }}">Verbinden</a>
+          {%- endif %}
+        </div>
+      </section>
+
+    </div>
+
+    <section class="gv-paper">
+      <h2>Dein Profil</h2>
+      <p>So sehen andere Eulen deinen Auftritt im Forum.</p>
+      <div class="gv-who">
+        {{ render_user_avatar(user, size=48, orga=is_orga) }}
+        <b>{{ user.screen_name }}</b>
+      </div>
+      <a class="gv-btn gv-primary" href="{{ url_for('user_profile.view', user_id=user.id) }}">Profil ansehen <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
+    </section>
+  </div>
+
+{%- endblock %}
+
+{% block scripts %}
+    <script>
+      onDomReady(() => {
+        // avatar
+        confirmed_delete_on_click_then_reload('[data-action="avatar-delete"]', '{{ _('Remove avatar image?') }}');
+
+        // locale
+        post_on_click_then_reload('[data-action="locale-update"]');
+
+        // newsletter
+        post_on_click_then_reload('[data-action="newsletter-subscribe"]');
+        confirmed_delete_on_click_then_reload('[data-action="newsletter-unsubscribe"]', '{{ _('Unsubscribe from newsletter?') }}');
+
+        // connected external accounts
+        confirmed_delete_on_click_then_reload('[data-action="discord-remove"]', 'Verbindung mit Discord-Account entfernen?');
+      });
+    </script>
+{% endblock %}

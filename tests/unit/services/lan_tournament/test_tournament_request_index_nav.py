@@ -58,6 +58,16 @@ def _make_env(templates: dict[str, str]) -> Environment:
             'byceps/services/lan_tournament/blueprints/site/templates'
             '/site/lan_tournament/_overview_nav.html'
         ).read_text(),
+        'site/lan_tournament/_tournament_card.html': pathlib.Path(
+            'byceps/services/lan_tournament/blueprints/site/templates'
+            '/site/lan_tournament/_tournament_card.html'
+        ).read_text(),
+        'macros/icons.html': '{% macro render_icon(name) %}{% endmacro %}',
+        'macros/misc.html': (
+            '{% macro render_tag(label, class="") %}'
+            '<span class="tag {{ class }}">{{ label }}</span>'
+            '{% endmacro %}'
+        ),
         'lan_tournament/_category_empty.html': pathlib.Path(
             'byceps/services/core/blueprints/common/templates'
             '/lan_tournament/_category_empty.html'

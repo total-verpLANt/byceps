@@ -18,7 +18,7 @@ from tests.helpers import generate_uuid
 
 _TEMPLATE = pathlib.Path(
     'byceps/services/lan_tournament/blueprints/site/templates'
-    '/site/lan_tournament/view.html'
+    '/site/lan_tournament/_tournament_facts.html'
 )
 
 

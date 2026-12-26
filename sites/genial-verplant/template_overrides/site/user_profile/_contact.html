@@ -1,0 +1,15 @@
+{%- from 'macros/icons.html' import render_icon %}
+
+
+<div class="block">
+  {%- if g.user.authenticated and g.user.id == user.id %}
+  <h2 class="title">Nur für dich</h2>
+
+  <p>Persönliche Daten und Passwort sind privat. Du änderst sie in den Einstellungen.</p>
+  <div class="button-row"><a class="button" href="{{ url_for('user_settings.view') }}">Zu den Einstellungen</a></div>
+  {%- elif not g.site.is_intranet %}
+  <h2 class="title">{{ _('Contact') }}</h2>
+
+  <div class="button-row"><a class="button" href="{{ url_for('user_message.create_form', recipient_id=user.id) }}">{{ render_icon('email') }} <span>{{ _('Send message') }}</span></a></div>
+  {%- endif %}
+</div>

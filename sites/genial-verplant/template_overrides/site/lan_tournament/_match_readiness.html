@@ -1,0 +1,132 @@
+{#- Same context, conditions and forms as the module partial; only the
+    layout differs. The score hero stands above this panel. #}
+{%- if not is_ffa %}
+{% include 'site/lan_tournament/_gv_match_hero.html' %}
+{%- endif %}
+{%- set ready_sides = readiness.ready_sides | map(attribute='value') | list %}
+{%- set can_change = readiness_controls_enabled and readiness.mutation_available
+                    and tournament.tournament_status.name == 'ONGOING' %}
+{%- set state = '' %}
+{%- if not readiness.outcome and readiness.supports_readiness %}
+  {%- if readiness.assignment_complete and not readiness_contestants_by_side %}
+    {%- set state = 'none' %}
+  {%- else %}
+    {%- set state = {'not_yet_occupied': 'wait', 'open': 'none', 'partially_ready': 'part', 'both_ready': 'both'}[readiness.status.value] %}
+  {%- endif %}
+{%- endif %}
+{%- set finished = readiness.outcome is not none %}
+{%- set dead = has_bracket|default(false) and not match.confirmed_by and not open_slot_labels|default([])
+    and not contestants|selectattr('team_id')|list and not contestants|selectattr('participant_id')|list %}
+{%- if dead %}{% set state = '' %}{% endif %}
+{#- One side of the user's own: its button sits beside the stamp. #}
+{%- set single = can_change and readiness_sides|length == 1 and not is_orga %}
+{%- macro side_form(declared_side) %}
+  {%- set side = declared_side.value %}
+  {%- set side_ready_at = readiness.ready_at_a if side == 'a' else readiness.ready_at_b %}
+  {%- set form = revoke_form if side_ready_at else claim_form %}
+  {%- set form_id = 'readiness-' ~ match.id ~ '-' ~ side %}
+      <form method="post" class="{{ 'readiness-revoke-form' if side_ready_at else 'readiness-claim-form' }}"
+            aria-label="{{ _('Side A') if side == 'a' else _('Side B') }}"
+            action="{{ url_for('.revoke_ready' if side_ready_at else '.claim_ready', match_id=match.id) }}">
+        {{ form.side(value=side, id=form_id ~ '-side') }}
+        {{ form.csrf_token(id=form_id ~ '-csrf') }}
+        {{ form.expected_pairing_generation(id=form_id ~ '-generation') }}
+        {{ form.expected_readiness_revision(id=form_id ~ '-revision') }}
+        {%- if side_ready_at %}
+        <button type="submit" class="button secondary readiness-btn">
+          {{- _('Not ready (on behalf of this side)') if is_orga else 'Bereitschaft zurückziehen' }}</button>
+        {%- else %}
+        <button type="submit" class="button readiness-btn readiness-btn--claim">
+          {{- _('Ready (on behalf of this side)') if is_orga else 'Bereit melden' }}</button>
+        {%- endif %}
+      </form>
+{%- endmacro %}
+
+{%- set since = [] %}
+{%- if state != 'wait' %}
+  {%- for label, timestamp, kind in [
+      (_('Originally occupied since'), readiness.original_occupied_since, 'original'),
+      (_('Current pairing since'), readiness.pairing_started_at, 'pairing')] %}
+    {%- if timestamp %}{% set _none = since.append((label, timestamp, kind)) %}{% endif %}
+  {%- endfor %}
+{%- endif %}
+
+{%- if readiness.supports_readiness %}
+<section class="readiness-card gv-ready" aria-labelledby="readiness-title-{{ match.id }}"
+     data-match-id="{{ match.id }}"
+     data-readiness-status="{{ readiness.display_status }}"
+     data-original-occupied-since="{{ readiness.original_occupied_since.isoformat() if readiness.original_occupied_since else '' }}"
+     data-pairing-started-at="{{ readiness.pairing_started_at.isoformat() if readiness.pairing_started_at else '' }}"
+     data-side-a-ready-at="{{ readiness.ready_at_a.isoformat() if readiness.ready_at_a else '' }}"
+     data-side-b-ready-at="{{ readiness.ready_at_b.isoformat() if readiness.ready_at_b else '' }}">
+  <h2 id="readiness-title-{{ match.id }}" class="title readiness-card__title">Spielbereitschaft</h2>
+
+  {%- if state %}
+  <div class="gv-ready-row">
+    <span class="readiness-state readiness-state--{{ state }}">
+      {%- if state == 'wait' %}{{ _('Waiting for opponent') }}
+      {%- elif state == 'none' %}{{ _('Not ready') }}
+      {%- elif state == 'part' %}{{ _('Partially ready') }}
+      {%- else %}{{ _('Both ready') }}
+      {%- endif -%}
+    </span>
+    {%- if single %}{% for declared_side in readiness_sides if declared_side in readiness_contestants_by_side|default({}) %}{{ side_form(declared_side) }}{% endfor %}{% endif %}
+  </div>
+  {%- endif %}
+
+  {%- if readiness_contestants_by_side and not finished %}
+  <ul class="readiness-sides">
+    {%- for declared_side in readiness_contestants_by_side | sort(attribute='value') %}
+    {%- set c = readiness_contestants_by_side[declared_side] %}
+    {%- set side = declared_side.value %}
+    {%- set side_ready_at = readiness.ready_at_a if side == 'a' else readiness.ready_at_b %}
+    {%- set team = teams_by_id.get(c.team_id) if c.team_id else none %}
+    {%- set participant = participants_by_id.get(c.participant_id) if c.participant_id else none %}
+    <li class="readiness-side{{ ' readiness-side--ready' if side_ready_at else '' }}" data-side="{{ side }}">
+      <span class="readiness-side__name">{{ team.name if team else participant.screen_name if participant else (c.team_id or c.participant_id)|string }}</span>
+      <span class="readiness-side__state">{{ _('Ready') if side_ready_at else _('Not ready') }}</span>
+      {%- if can_change and not single and declared_side in readiness_sides %}
+      {{- side_form(declared_side) }}
+      {%- endif %}
+    </li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+
+  {%- if tournament.tournament_status.name == 'PAUSED' %}
+  <p class="readiness-hint">{{ _('Tournament paused; readiness is read-only.') }}</p>
+  {%- elif tournament.tournament_status.name == 'COMPLETED' %}
+  <p class="readiness-hint">Turnier abgeschlossen. Die Spielbereitschaft kann nicht mehr geändert werden.</p>
+  {%- elif tournament.tournament_status.name == 'CANCELLED' %}
+  <p class="readiness-hint">Turnier abgesagt. Die Spielbereitschaft kann nicht mehr geändert werden.</p>
+  {%- elif dead %}
+  <p class="readiness-hint">Diese Partie entfällt.</p>
+  {%- elif finished %}
+  <p class="readiness-hint">{{ _('This match is finished; readiness is read-only.') }}</p>
+  {%- elif readiness.assignment_complete and not readiness_contestants_by_side %}
+  <p class="readiness-hint">{{ _('Current pairing is unavailable; readiness is read-only.') }}</p>
+  {%- endif %}
+
+  {%- set hint = readiness.supports_readiness and not finished and not dead and state != 'wait' %}
+  {%- if hint or since or readiness.ready_at_a or readiness.ready_at_b %}
+  <details class="gv-more">
+    <summary>Details zur Bereitschaft</summary>
+    {%- if hint %}
+    <p class="readiness-hint">{{ _('Assignment does not indicate physical presence or that play has started.') }}</p>
+    {%- endif %}
+    {%- for label, timestamp, kind in since %}
+    <p class="readiness-occupied-since" data-occupancy-kind="{{ kind }}">
+      {{ label }}: <time class="readiness-timestamp" datetime="{{ timestamp.isoformat() }}">{{ timestamp|dateformat }}, {{ timestamp|timeformat('short') }}</time>
+    </p>
+    {%- endfor %}
+    {%- for side_label, ready_at in [(_('Side A'), readiness.ready_at_a), (_('Side B'), readiness.ready_at_b)] %}
+    {%- if ready_at %}
+    <p class="readiness-side__since">{{ side_label }} · {{ _('Ready since') }}:
+      <time class="readiness-timestamp" datetime="{{ ready_at.isoformat() }}">{{ ready_at|dateformat }}, {{ ready_at|timeformat('short') }}</time>
+    </p>
+    {%- endif %}
+    {%- endfor %}
+  </details>
+  {%- endif %}
+</section>
+{%- endif %}

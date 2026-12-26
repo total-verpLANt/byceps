@@ -170,6 +170,7 @@ def render_readiness(request, monkeypatch):
         monkeypatch.setattr(views, 'build_contestant_name_lookups', lambda *a: (teams, people))
         monkeypatch.setattr(views, 'build_hover_lookups', lambda *a: ({}, {}))
         monkeypatch.setattr(views.tournament_participant_service, 'get_seat_links_for_users', lambda *a: {})
+        monkeypatch.setattr(views, '_match_position_context', lambda *a: {})
         monkeypatch.setattr(views, 'may_administrate_tournament', lambda *a: False)
         monkeypatch.setattr(views, 'get_permissions_for_user', lambda _: {'lan_tournament.administrate'} if role == 'global_orga' else set())
         monkeypatch.setattr(views.tournament_orga_service, 'is_orga_for_tournament', lambda *a: role in {'scoped_orga', 'member_orga'})

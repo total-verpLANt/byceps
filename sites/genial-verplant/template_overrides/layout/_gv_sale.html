@@ -1,0 +1,48 @@
+{%- from 'layout/_gv_data.html' import gv_data %}
+{%- from 'layout/_gv_icons.html' import icon %}
+
+{#- `sale` is the result of `get_ticket_sale()` or none. The first match wins; `summary` keeps the same order. -#}
+{%- macro action(sale, on_tickets_page=false) %}
+  {%- if sale and sale.phase.name == 'running' %}
+<a class="gv-btn gv-primary" href="/lan">Auf der LAN</a>
+  {%- elif sale and sale.phase.name == 'over' %}
+<a class="gv-btn gv-primary" href="/galleries/">Zur Galerie</a>
+  {%- elif sale and sale.open_order_id %}
+<a class="gv-btn gv-primary" href="{{ url_for('shop_orders.view', order_id=sale.open_order_id) }}">Offene Bestellung ansehen</a>
+  {%- elif sale and sale.has_ticket %}
+<a class="gv-btn gv-primary" href="{{ url_for('ticketing.index_mine') }}">{{ icon('ticket') }} Meine Tickets</a>
+  {%- elif sale and sale.state.name == 'open' %}
+<a class="gv-btn gv-primary" href="{{ url_for('shop_order.order_form') }}">{{ icon('ticket') }} Ticket kaufen</a>
+  {%- elif not on_tickets_page %}
+<a class="gv-btn gv-primary" href="/tickets-info">{{ icon('ticket') }} Ticketinfos</a>
+    {%- if (not sale or sale.state.name in ['none', 'closed']) and g is defined and g.party %}
+<button type="button" class="gv-btn" data-gv-ics data-location="{{ gv_data.venue }}, {{ gv_data.address }}">{{ icon('calendar') }} Termin speichern</button>
+    {%- endif %}
+  {%- endif %}
+{%- endmacro %}
+
+{%- macro summary(sale) %}
+  {%- if sale and sale.phase.name == 'before' and not sale.open_order_id and not sale.has_ticket %}
+    {%- if sale.state.name == 'open' %}
+<strong>{{ sale.price|moneyformat }}</strong>
+    {%- elif sale.state.name == 'announced' %}
+      {%- set minute = sale.starts_at|datetimeformat('mm') %}
+<strong>Verkaufsstart am {{ sale.starts_at|datetimeformat('d. MMMM yyyy') }} um {{ sale.starts_at|datetimeformat('H') }}{% if minute != '00' %}:{{ minute }}{% endif %} Uhr</strong> <span>Preis: {{ sale.price|moneyformat }}</span>
+    {%- elif sale.state.name == 'sold_out' %}
+<strong>Ausverkauft</strong>
+    {%- endif %}
+  {%- endif %}
+{%- endmacro %}
+
+{%- macro panel(sale) %}
+  {%- set line = summary(sale)|trim %}
+  {%- set button = action(sale, on_tickets_page=true)|trim %}
+  {%- if line or button %}
+<aside class="gv-prompt" aria-label="Ticketverkauf">
+    {%- if line %}
+  <p>{{ line }}</p>
+    {%- endif %}
+  {{ button }}
+</aside>
+  {%- endif %}
+{%- endmacro %}

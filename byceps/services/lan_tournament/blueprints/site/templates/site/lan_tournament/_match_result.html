@@ -1,0 +1,82 @@
+{% from 'macros/lan_tournament.html' import render_hover_name %}
+{% from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
+{# ── Standard 1v1 Display ──────────────────────────────────── #}
+{%- if match.confirmed_by and contestants|length == 2 %}
+{# Confirmed 1v1 -- Variant C: side-by-side, winner glows #}
+{%- set c1 = contestants[0] %}
+{%- set c2 = contestants[1] %}
+{%- set s1 = c1.score if c1.score is not none else 0 %}
+{%- set s2 = c2.score if c2.score is not none else 0 %}
+{%- set winner_score = [s1, s2]|max %}
+<div class='ffa-match-box'>
+  <div class="match-result-1v1">
+    <div class="match-result-1v1__card {{ 'match-result-1v1__card--winner' if s1 == winner_score and s1 != s2 else 'match-result-1v1__card--loser' if s1 != winner_score else '' }}">
+      {%- if s1 == winner_score and s1 != s2 %}
+      <span class="podium__medal" style="font-size:1.8rem;position:relative;z-index:1">🥇</span>
+      <span class="podium__rank" style="position:relative;z-index:1">{{ _('Winner') }}</span>
+      {%- elif s1 == s2 %}
+      <span class="podium__medal" style="font-size:1.8rem">🤝</span>
+      <span class="podium__rank">{{ _('Draw') }}</span>
+      {%- else %}
+      <span class="podium__medal" style="font-size:1.8rem">🎮</span>
+      <span class="podium__rank">{{ _('Defeated') }}</span>
+      {%- endif %}
+      <span class="podium__name" style="position:relative;z-index:1">
+        {{ render_contestant_name(c1) }}
+      </span>
+      <span class="podium__score">{{ c1.score if c1.score is not none else '–' }}</span>
+    </div>
+    <span class="match-result-1v1__vs">vs</span>
+    <div class="match-result-1v1__card {{ 'match-result-1v1__card--winner' if s2 == winner_score and s1 != s2 else 'match-result-1v1__card--loser' if s2 != winner_score else '' }}">
+      {%- if s2 == winner_score and s1 != s2 %}
+      <span class="podium__medal" style="font-size:1.8rem;position:relative;z-index:1">🥇</span>
+      <span class="podium__rank" style="position:relative;z-index:1">{{ _('Winner') }}</span>
+      {%- elif s1 == s2 %}
+      <span class="podium__medal" style="font-size:1.8rem">🤝</span>
+      <span class="podium__rank">{{ _('Draw') }}</span>
+      {%- else %}
+      <span class="podium__medal" style="font-size:1.8rem">🎮</span>
+      <span class="podium__rank">{{ _('Defeated') }}</span>
+      {%- endif %}
+      <span class="podium__name" style="position:relative;z-index:1">
+        {{ render_contestant_name(c2) }}
+      </span>
+      <span class="podium__score">{{ c2.score if c2.score is not none else '–' }}</span>
+    </div>
+  </div>
+</div>
+{%- else %}
+{# Pending 1v1 -- unchanged existing grid #}
+<div class='contestants-box'>
+  {%- for contestant in contestants %}
+  <div class='contestant'>
+    <div class='contestant-name'>
+      {%- if contestant.team_id %}
+        {%- set _team = teams_by_id.get(contestant.team_id) -%}
+        {%- if _team -%}
+          {{ _('Team') }}<br>{{ render_hover_name(_team.name, team_id=_team.id, team_members_by_team_id=team_members_by_team_id) }}
+        {%- else -%}
+          {{ contestant.team_id|string }}
+        {%- endif -%}
+      {%- elif contestant.participant_id %}
+        {%- set _user = participants_by_id.get(contestant.participant_id) -%}
+        {%- if _user -%}
+          {{ render_hover_name(_user.screen_name, user_id=_user.id, user_deleted=_user.deleted, seats_by_user_id=seats_by_user_id) }}
+          {{- render_seat_badge(seat_links_by_user_id.get(_user.id)) -}}
+        {%- else -%}
+          {{ contestant.participant_id|string }}
+        {%- endif -%}
+      {%- else %}
+        {{ _('defwin') }}
+      {%- endif %}
+    </div>
+    <div class='contestant-score'>
+      {{ contestant.score if contestant.score is not none else '–' }}
+    </div>
+  </div>
+  {%- if not loop.last %}
+  <div class='vs-divider'>vs</div>
+  {%- endif %}
+  {%- endfor %}
+</div>
+{%- endif %}

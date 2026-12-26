@@ -1,0 +1,51 @@
+{%- from 'macros/misc.html' import render_notification, render_tag %}
+{%- from 'layout/_gv_news.html' import photo as gv_news_photo %}
+
+{#- `items` is set on the list only; the article page has just `item`. #}
+{%- if items is defined %}
+<a class="gv-news-row" href="{{ url_for('news.view', slug=item.slug) }}">
+  {{- gv_news_photo(item.featured_image) }}
+  <div>
+    {%- if item.published %}
+    <time datetime="{{ item.published_at.isoformat() ~ 'Z' }}">{{ item.published_at|datetimeformat('EEEE, d. MMMM yyyy') }}</time>
+    {%- else %}
+    {{ render_tag(_('Draft')) }}
+    {%- endif %}
+    <h2>{{ item.title }}</h2>
+  </div>
+  <svg aria-hidden="true" class="gv-i"><use href="#gv-i-arrow"/></svg>
+</a>
+{%- else %}
+<p class="gv-news-back"><a href="{{ url_for('news.index') }}"><svg aria-hidden="true" class="gv-i"><use href="#gv-i-back"/></svg> Alle News</a></p>
+<article class="news-item gv-news-article">
+  <h1 class="title">{{ item.title }}</h1>
+  <footer class="meta">
+    {%- if item.published %}
+    <time datetime="{{ item.published_at.isoformat() ~ 'Z' }}">{{ item.published_at|datetimeformat('EEEE, d. MMMM yyyy') }}</time>
+    {%- else %}
+    {{ render_tag(_('Draft')) }}
+    {%- endif %}
+  </footer>
+  {%- set gv_image = item.featured_image %}
+  {%- if gv_image %}
+  <figure class="gv-news-featured">
+    <img src="{{ gv_image.url_path }}" alt="{{ gv_image.alt_text or '' }}">
+    {%- if gv_image.caption or gv_image.attribution %}
+    <figcaption>
+      {%- if gv_image.caption %}<span>{{ gv_image.caption }}</span>{% endif %}
+      {%- if gv_image.attribution %}<small>{{ _('Image credit') }}: {{ gv_image.attribution }}</small>{% endif %}
+    </figcaption>
+    {%- endif %}
+  </figure>
+  {%- endif %}
+  <div class="body">
+{%- if item.body_html.is_ok() %}
+  {%- with body_html = item.body_html.unwrap() %}
+{{ body_html|safe }}
+  {%- endwith %}
+{%- else %}
+{{ render_notification(_('An error has occurred while rendering the news.'), category='danger', icon='warning') }}
+{%- endif %}
+  </div>
+</article>
+{%- endif %}

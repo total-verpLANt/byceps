@@ -1,0 +1,102 @@
+{% extends 'layout/base.html' %}
+{% from 'macros/icons.html' import render_icon %}
+{% from 'macros/misc.html' import render_notification %}
+{% from 'macros/pagination.html' import render_pagination_nav %}
+{% from 'macros/subnav.html' import render_subnav_for_menu_id %}
+{% from 'layout/_gv_icons.html' import icon as gv_icon %}
+{% set current_page = 'board' %}
+{% set page_title = [_('Board'), topic.title] %}
+
+{% block subnav %}
+  {%- if subnav_menu_id|default %}
+{{ render_subnav_for_menu_id(subnav_menu_id, current_page) }}
+  {%- endif %}
+{% endblock %}
+
+{% block body %}
+
+  {%- set current_user_may_reply_generally = g.user.has_permission('board_posting.create') %}
+  {%- set current_user_may_reply = current_user_may_reply_generally and not topic.locked and (not topic.posting_limited_to_moderators or g.user.has_permission('board.announce')) %}
+  <div class="gv-topic">
+
+  <p class="gv-topic-back"><a href="{{ url_for('.category_view', slug=topic.category.slug) }}">{{ gv_icon('back') }} {{ topic.category.title }}</a></p>
+  <h1 class="title"><a href="{{ url_for('.topic_view', topic_id=topic.id) }}">{{ topic.title }}</a></h1>
+
+  <div class="gv-topic-meta">
+    <span>{{ topic.category.title }} · {{ topic.created_at|dateformat }}</span>
+    {%- if current_user_may_reply %}
+    <a class="gv-mini gv-topic-jump" href="#gv-reply">{{ _('Reply') }} {{ gv_icon('arrow') }}</a>
+    {%- endif %}
+    {%- if g.user.has_any_permission('board.hide', 'board_topic.lock', 'board_topic.move', 'board_topic.pin') %}
+    <a class="gv-mini" href="{{ url_for('.topic_moderate_form', topic_id=topic.id) }}" title="{{ _('Moderate topic') }}">{{ _('Moderate') }}</a>
+    {%- endif %}
+  </div>
+
+  {%- if topic.hidden %}
+{{ render_notification(_('This topic is hidden.'), category='info', icon='hidden') }}
+  {%- endif %}
+
+{{ render_pagination_nav(postings, 'board.topic_view', {'topic_id': topic.id}) }}
+
+  <div class="user-comments">
+
+  {%- for posting in postings.items %}
+{% include 'site/board/_posting_view.html' %}
+  {%- endfor %}
+
+  {%- if topic.posting_limited_to_moderators %}
+    {%- call render_event_row('announce') %}
+      {{ _('This topic is meant for announcements. Only <strong>moderators</strong> are allowed to add posts to it.') }}
+    {%- endcall %}
+  {%- endif %}
+
+  {%- if topic.locked %}
+    {%- call render_event_row('lock') %}
+      {{ _('This topic is <strong>locked</strong>. No more posts can be added.') }}
+    {%- endcall %}
+  {%- endif %}
+
+  </div>
+
+  <div id="gv-reply" class="gv-topic-reply">
+  {%- if not current_user_may_reply_generally %}
+  <p class="gv-topic-hint">{{ _('You have to be <a href="%(url)s">logged in</a> to be able to reply.', url=url_for('authn_login.log_in_form')) }}</p>
+  {%- elif not current_user_may_reply %}
+  <div class="button-row">
+    <span class="button is-disabled">{{ render_icon('reply') }} <span>{{ _('Reply') }}</span></span>
+  </div>
+  {%- elif is_last_page %}
+{% include 'site/board/_posting_inline_create_form.html' %}
+  {%- else %}
+  <div class="button-row">
+    <a class="button color-primary" href="{{ url_for('.posting_create_form', topic_id=topic.id) }}">{{ render_icon('reply') }} <span>{{ _('Reply') }}</span></a>
+  </div>
+  {%- endif %}
+  <p class="gv-topic-list"><a href="{{ url_for('.category_view', slug=topic.category.slug) }}">Zurück zur Liste</a></p>
+  </div>
+
+{{ render_pagination_nav(postings, 'board.topic_view', {'topic_id': topic.id}) }}
+
+  </div>
+
+{%- endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='behavior/board.js') }}"></script>
+{%- endblock %}
+
+{% macro render_event_row(icon, timestamp=None) -%}
+  <div class="event-row">
+    <div class="event-column">
+      <span class="event-icon-container">{{ render_icon(icon) }}</span>
+    </div>
+    <div class="event-column">
+      <span class="event-description">{{ caller() }}</span>
+    </div>
+    {%- if timestamp %}
+    <div class="event-column">
+      <span class="event-timestamp">{{ timestamp|dateformat }}, {{ timestamp|timeformat('short') }}</span>
+    </div>
+    {%- endif %}
+  </div>
+{%- endmacro %}

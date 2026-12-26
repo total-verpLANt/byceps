@@ -1,0 +1,59 @@
+{#- Ticket card, holder facts and posting marks of the subpages (gv-ticket.css).
+    `dates` arrives formatted: filters are not available to every importer. #}
+{%- from 'layout/_gv_data.html' import gv_data %}
+{%- from 'layout/_gv_icons.html' import icon %}
+
+{%- macro card(party, dates, label='Wochenendticket') %}
+{%- set name, mark, number = party.title.rpartition('#') %}
+<div class="gv-admit">
+  <div class="gv-admit-poster">
+    <span class="gv-admit-label">{{ label }}</span>
+    <div class="gv-admit-title">
+      {%- if mark %}{{ name.rstrip() }}{% if name.strip() %}&nbsp;{% endif %}<span>#{{ number }}</span>
+      {%- else %}{{ party.title }}{% endif %}</div>
+    <div class="gv-admit-meta">{{ icon('calendar') }} {{ dates }}</div>
+    <div class="gv-admit-meta">{{ icon('pin') }} {{ gv_data.venue }}</div>
+  </div>
+  <div class="gv-admit-stub" aria-hidden="true">
+    <img src="{{ url_for_site_file('images/owl.png') }}" width="39" height="39" alt="">
+    <i></i>
+  </div>
+</div>
+{%- endmacro %}
+
+{%- macro facts(ticket, user_name) %}
+<dl class="gv-admit-facts">
+  <div>
+    <dt>Teilnehmer</dt>
+    <dd>{{ user_name or 'Noch niemand' }}</dd>
+  </div>
+  <div>
+    <dt>Sitzplatz</dt>
+    <dd>
+      {%- if ticket.occupied_seat %}
+        {%- from 'macros/seating.html' import render_seat_link %}{{ render_seat_link(ticket.occupied_seat) }}
+      {%- else %}Noch kein Platz{% endif %}</dd>
+  </div>
+  <div>
+    <dt>Ticketstatus</dt>
+    <dd class="gv-admit-status">
+      {%- if ticket.user_checked_in %}Eingecheckt
+      {%- elif ticket.order_number %}Bezahlt
+      {%- else %}Gültig{% endif %}</dd>
+  </div>
+</dl>
+{%- endmacro %}
+
+{%- macro marks(is_orga, party_title) %}
+{%- if is_orga or party_title %}
+<span class="gv-marks">
+  {%- if is_orga %}
+  <span class="gv-mark gv-mark--orga">Orga</span>
+  {%- endif %}
+  {%- if party_title %}
+  {%- set name, mark, number = party_title.rpartition('#') %}
+  <span class="gv-mark gv-mark--ticket" title="Nutzt ein Ticket für {{ party_title }}">{{ icon('ticket') }} Ticket {{ '#' ~ number if mark else party_title }}</span>
+  {%- endif %}
+</span>
+{%- endif %}
+{%- endmacro %}

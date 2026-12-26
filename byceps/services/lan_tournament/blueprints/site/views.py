@@ -15,6 +15,7 @@ from flask_babel import gettext, to_user_timezone, to_utc
 
 from byceps.services.lan_tournament import (
     dashboard_view_helpers,
+    match_feeder_labels,
     tournament_dashboard_coordination_service,
     tournament_dashboard_service,
     tournament_dashboard_settings_service,
@@ -222,7 +223,29 @@ def _overview_navigation():
                 g.party.id, g.user.id
             )
         )
-    return {'has_orga_assignments': has_assignments}
+    return {
+        'has_orga_assignments': has_assignments,
+        'find_own_match': _find_own_match,
+    }
+
+
+def _find_own_match(tournament_id=None):
+    """Return the open match of the current user, only if a template asks."""
+    if not g.user.authenticated or not g.party:
+        return None
+    return tournament_personal_service.get_own_match(
+        g.party.id, g.user.id, g.user.screen_name, tournament_id
+    )
+
+
+@blueprint.app_template_global('find_own_lan_tasks')
+def _find_own_tasks():
+    """Return the current tasks of the user, for pages outside this module."""
+    if not g.user.authenticated or not g.party:
+        return []
+    return tournament_personal_service.get_own_tasks(
+        g.party.id, g.user.id, g.user.screen_name
+    )
 
 
 @blueprint.get('/')
@@ -256,6 +279,14 @@ def index():
     participant_counts = tournament_service.get_participant_counts_for_tournaments(tournament_ids)
     team_counts = tournament_team_service.get_team_counts_for_tournaments(tournament_ids)
 
+    own_entries = (
+        tournament_personal_service.get_own_entry_names(
+            party.id, g.user.id, g.user.screen_name
+        )
+        if g.user.authenticated
+        else {}
+    )
+
     return {
         'overview_mode': 'all',
         'category_filter': category,
@@ -266,6 +297,10 @@ def index():
         'tournament_groups': group_tournaments_by_category(visible_tournaments),
         'participant_counts': participant_counts,
         'team_counts': team_counts,
+        'own_entries_by_tournament_id': own_entries,
+        'winner_names_by_tournament_id': tournament_service.get_winner_display_names(
+            visible_tournaments
+        ),
     }
 
 
@@ -280,6 +315,12 @@ def my_tournaments():
         party.id, g.user.id
     )
     context['total_count'] = len(context['entries'])
+    own_entries = tournament_personal_service.entry_names(
+        [e.participant for e in context['entries']],
+        context['teams_by_id'],
+        g.user.screen_name,
+    )
+    tournament_ids = [e.tournament.id for e in context['entries']]
     categories = available_categories(
         [e.tournament for e in context['entries']]
     )
@@ -298,6 +339,16 @@ def my_tournaments():
         'categories': categories,
         'category_filter_args': {},
         'match_label': build_match_label,
+        'own_entries_by_tournament_id': own_entries,
+        'winner_names_by_tournament_id': tournament_service.get_winner_display_names(
+            [e.tournament for e in context['entries']]
+        ),
+        'participant_counts': tournament_service.get_participant_counts_for_tournaments(
+            tournament_ids
+        ),
+        'team_counts': tournament_team_service.get_team_counts_for_tournaments(
+            tournament_ids
+        ),
     }
 
 
@@ -435,6 +486,13 @@ def view(tournament_id):
         tournament.id
     )
 
+    # Orga seats are shown to logged-in users only, as on the overview.
+    orga_seats_by_user_id = (
+        build_seat_lookup({o.user.id for o in orgas}, tournament.party_id)
+        if orgas and g.user.authenticated
+        else {}
+    )
+
     return {
         'tournament': tournament,
         'participants': participants,
@@ -467,6 +525,8 @@ def view(tournament_id):
             else None
         ),
         'orgas': orgas,
+        'orga_seats_by_user_id': orga_seats_by_user_id,
+        'final_match_id': _final_match_id(tournament),
         'ffa_phase': ffa_phase(tournament),
         'elimination_mode_label': (
             request_mode_label(tournament.elimination_mode)
@@ -476,6 +536,42 @@ def view(tournament_id):
         'dashboard_back_link': _dashboard_back_link(tournament),
         'active_tab': 'overview',
     }
+
+
+def _is_bracket_match(tournament, match) -> bool:
+    """Return `True` if the match belongs to a SE/DE bracket."""
+    return tournament_domain_service.elimination_mode_for_phase(
+        tournament, match.phase
+    ) in (
+        EliminationMode.SINGLE_ELIMINATION,
+        EliminationMode.DOUBLE_ELIMINATION,
+    ) and (
+        tournament_domain_service.game_format_for_phase(tournament, match.phase)
+        != GameFormat.FREE_FOR_ALL
+    )
+
+
+def _final_match_id(tournament):
+    """Return the ID of the match that decided a completed bracket."""
+    if tournament.tournament_status != TournamentStatus.COMPLETED:
+        return None
+
+    finals = [
+        match
+        for match in tournament_match_service.get_matches_for_tournament_ordered(
+            tournament.id
+        )
+        if _is_bracket_match(tournament, match)
+        and match.confirmed_by is not None
+        and tournament_match_service.is_deciding_match(match, tournament)
+    ]
+    if not finals:
+        return None
+
+    return max(
+        finals,
+        key=lambda m: (m.bracket == Bracket.GRAND_FINAL, m.round or 0),
+    ).id
 
 
 def _dashboard_back_link(tournament, match=None):
@@ -601,10 +697,24 @@ def teams(tournament_id):
         tournament.id
     )
 
+    own_team_id = None
+    if g.user.authenticated:
+        own_team_id = next(
+            (
+                p.team_id
+                for p in tournament_participant_service.get_participants_for_tournament(
+                    tournament.id
+                )
+                if p.user_id == g.user.id
+            ),
+            None,
+        )
+
     return {
         'tournament': tournament,
         'teams': teams,
         'member_counts': member_counts,
+        'own_team_id': own_team_id,
         'active_tab': 'teams',
     }
 
@@ -744,12 +854,20 @@ def view_team(team_id):
         and _is_captain_management_allowed(tournament)
     )
 
+    is_own_team_bracket = is_team_member and any(
+        _is_bracket_match(tournament, match)
+        for match in tournament_match_service.get_matches_for_tournament_ordered(
+            tournament.id
+        )
+    )
+
     return {
         'tournament': tournament,
         'team': team,
         'team_members': team_members,
         'current_user_participant': current_user_participant,
         'is_team_member': is_team_member,
+        'is_own_team_bracket': is_own_team_bracket,
         'is_captain': is_captain,
         'can_manage_team': can_manage_team,
         'can_join_team': can_join_team,
@@ -1213,6 +1331,11 @@ def matches(tournament_id):
         abort(404)
 
     match_data, readiness_by_match_id = _site_match_projections(tournament)
+    # Feeders may be rows the filter removes.
+    all_matches = [entry['match'] for entry in match_data]
+    contestants_by_match = {
+        entry['match'].id: entry['contestants'] for entry in match_data
+    }
 
     # Fetch participants once, share across both helpers.
     participants = (
@@ -1258,10 +1381,30 @@ def matches(tournament_id):
         participants=participants,
     )
 
+    open_slot_labels = {
+        match_id: labels
+        for match_id, labels in match_feeder_labels.open_slot_labels(
+            all_matches,
+            contestants_by_match,
+            lambda m: build_site_match_list_label(m, tournament=tournament),
+        ).items()
+        if match_id in match_labels
+    }
+    unplayed_match_ids = (
+        match_feeder_labels.unplayed_match_ids(
+            all_matches, contestants_by_match
+        )
+        & selected_ids
+        if _is_over(tournament)
+        else set()
+    )
+
     return {
         'tournament': tournament,
         'match_data': match_data,
         'match_labels': match_labels,
+        'open_slot_labels': open_slot_labels,
+        'unplayed_match_ids': unplayed_match_ids,
         'only': only,
         'match_quantities': match_quantities,
         'match_filter_options': filter_options,
@@ -1273,6 +1416,142 @@ def matches(tournament_id):
         'current_user_participant': current_user_participant,
         'active_tab': 'matches',
     }
+
+
+def _match_position_context(
+    tournament,
+    match,
+    contestants,
+    participants_by_id,
+    seats_by_user_id,
+    team_members_by_team_id,
+) -> dict:
+    """Return where the match sits, who plays it and what follows."""
+    open_slot_labels, is_unplayed = _open_match_context(
+        tournament, match, contestants
+    )
+    has_bracket = _is_bracket_match(tournament, match)
+    own_entrant_id = (
+        _own_entrant_id(
+            tournament_participant_service.get_participants_for_tournament(
+                tournament.id
+            )
+        )
+        if g.user.authenticated
+        else None
+    )
+    return {
+        'own_entrant_id': own_entrant_id,
+        'match_long_label': build_site_match_list_label(
+            match, tournament=tournament
+        ),
+        'open_slot_labels': open_slot_labels,
+        'is_unplayed': is_unplayed,
+        'has_bracket': has_bracket,
+        'next_match_labels': _next_match_labels(
+            tournament, match, has_bracket
+        ),
+        'lineups': _lineups(
+            contestants,
+            participants_by_id,
+            seats_by_user_id,
+            team_members_by_team_id,
+        ),
+    }
+
+
+def _own_entrant_id(participants) -> str | None:
+    """Return the team or participant ID the current user plays as."""
+    return next(
+        (
+            str(p.team_id or p.id)
+            for p in participants
+            if p.user_id == g.user.id
+        ),
+        None,
+    )
+
+
+def _is_over(tournament) -> bool:
+    return tournament.tournament_status in (
+        TournamentStatus.COMPLETED,
+        TournamentStatus.CANCELLED,
+    )
+
+
+def _open_match_context(tournament, match, contestants):
+    """Return the open-slot labels of the match, and if it stays unplayed."""
+    if match.confirmed_by is not None:
+        return [], False
+
+    # With both entrants present, nothing is open and it is no bye.
+    if sum(1 for c in contestants if c.team_id or c.participant_id) >= 2:
+        return [], _is_over(tournament)
+
+    matches = sorted(
+        tournament_match_service.get_matches_for_tournament_ordered(
+            tournament.id
+        ),
+        key=lambda m: match_display_sort_key(m, tournament=tournament),
+    )
+    contestants_by_match = (
+        tournament_match_service.get_contestants_for_tournament(tournament.id)
+    )
+    labels = match_feeder_labels.open_slot_labels(
+        matches,
+        contestants_by_match,
+        lambda m: build_site_match_list_label(m, tournament=tournament),
+    ).get(str(match.id), [])
+    is_unplayed = _is_over(
+        tournament
+    ) and match.id in match_feeder_labels.unplayed_match_ids(
+        matches, contestants_by_match
+    )
+    return labels, is_unplayed
+
+
+def _next_match_labels(tournament, match, has_bracket) -> dict:
+    """Name the matches the winner and the loser go on to."""
+    next_ids = {
+        'winner': match.next_match_id if has_bracket else None,
+        'loser': match.loser_next_match_id if has_bracket else None,
+    }
+    wanted = [match_id for match_id in next_ids.values() if match_id]
+    found = (
+        {m.id: m for m in tournament_match_service.get_matches_by_ids(wanted)}
+        if wanted
+        else {}
+    )
+    return {
+        outcome: (
+            build_site_match_list_label(
+                found[match_id], tournament=tournament
+            )
+            if match_id in found
+            else None
+        )
+        for outcome, match_id in next_ids.items()
+    }
+
+
+def _lineups(
+    contestants, participants_by_id, seats_by_user_id, team_members_by_team_id
+) -> dict:
+    """Return the players of each side as `(screen name, seat)` rows."""
+    lineups = {}
+    for contestant in contestants:
+        if contestant.team_id:
+            lineups[contestant.id] = team_members_by_team_id.get(
+                contestant.team_id, []
+            )
+        elif user := participants_by_id.get(contestant.participant_id):
+            lineups[contestant.id] = [
+                (
+                    user.screen_name or gettext('Unknown'),
+                    seats_by_user_id.get(user.id),
+                )
+            ]
+    return lineups
 
 
 @blueprint.get('/matches/<match_id>')
@@ -1334,19 +1613,21 @@ def view_match(match_id):
 
     may_administrate = may_administrate_tournament(g.user, tournament.id)
 
-    # Comment auth: tournament orgas in any status, match contestants
-    # during ONGOING. get_user_match_role() returns contestant=None for
-    # confirmed matches, so resolve separately with match_confirmed=False.
-    is_contestant = False
-    if (
-        g.user.authenticated
-        and tournament.tournament_status == TournamentStatus.ONGOING
-    ):
-        comment_role = tournament_match_service.get_user_match_role(
+    # get_user_match_role() returns contestant=None for confirmed matches,
+    # so resolve the user's own side separately with match_confirmed=False.
+    own_contestant = current_user_contestant
+    if g.user.authenticated and match.confirmed_by is not None:
+        own_contestant = tournament_match_service.get_user_match_role(
             match.tournament_id, g.user.id, contestants,
             match_confirmed=False,
-        )
-        is_contestant = comment_role.contestant is not None
+        ).contestant
+
+    # Comment auth: tournament orgas in any status, match contestants
+    # during ONGOING.
+    is_contestant = (
+        own_contestant is not None
+        and tournament.tournament_status == TournamentStatus.ONGOING
+    )
     current_user_can_comment = may_administrate or is_contestant
     comment_form = MatchCommentForm() if current_user_can_comment else None
 
@@ -1473,6 +1754,7 @@ def view_match(match_id):
         'team_members_by_team_id': team_members_by_team_id,
         'comment_users_by_id': comment_users_by_id,
         'current_user_contestant': current_user_contestant,
+        'own_contestant': own_contestant,
         'current_user_is_loser': current_user_is_loser,
         'current_user_can_confirm': current_user_can_confirm,
         'current_user_can_submit': current_user_can_submit,
@@ -1500,6 +1782,14 @@ def view_match(match_id):
         'revoke_form': MatchReadyRevokeForm(data=form_data),
         'dashboard_back_link': _dashboard_back_link(tournament, match),
         'active_tab': 'matches',
+        **_match_position_context(
+            tournament,
+            match,
+            contestants,
+            participants_by_id,
+            seats_by_user_id,
+            team_members_by_team_id,
+        ),
     }
 
 
@@ -2523,6 +2813,8 @@ def bracket(tournament_id):
         participants=participants,
     )
 
+    own_entrant_id = _own_entrant_id(participants)
+
     # Tag matches that have pending feeders so the noscript template
     # can distinguish them from true structural defwins (bye matches).
     feed_counts = compute_feed_counts(match_data)
@@ -2659,6 +2951,8 @@ def bracket(tournament_id):
         'standings': standings,
         'ffa_standings': ffa_standings,
         'bracket_json': bracket_json,
+        'own_entrant_id': own_entrant_id,
+        'entrants': _bracket_entrants(tournament, participants),
         'readiness_by_match_id': readiness_by_match_id,
         'teams_by_id': teams_by_id,
         'participants_by_id': participants_by_id,
@@ -2682,6 +2976,38 @@ def bracket(tournament_id):
         ),
         'js_strings': qualification_js_strings(),
     }
+
+
+def _bracket_entrants(tournament, participants) -> list[dict]:
+    """Return all entrants in sign-up order; only solo entrants have a seat."""
+    contestant_type = tournament_domain_service.derive_contestant_type(
+        tournament.contestant_type,
+        tournament.max_players_in_team,
+        tournament.min_players_in_team,
+    )
+    if contestant_type == ContestantType.TEAM:
+        return [
+            {'id': str(team.id), 'name': team.name, 'seat': None}
+            for team in tournament_team_service.get_teams_for_tournament(
+                tournament.id
+            )
+        ]
+
+    if not participants:
+        return []
+
+    user_ids = {p.user_id for p in participants}
+    users_by_id = user_service.get_users_indexed_by_id(user_ids)
+    seats_by_user_id = build_seat_lookup(user_ids, tournament.party_id)
+    return [
+        {
+            'id': str(p.id),
+            'name': user.screen_name or gettext('Unknown'),
+            'seat': seats_by_user_id.get(p.user_id),
+        }
+        for p in participants
+        if (user := users_by_id.get(p.user_id))
+    ]
 
 
 def _contestant_names_of(contestants, teams_by_id, participants_by_id):

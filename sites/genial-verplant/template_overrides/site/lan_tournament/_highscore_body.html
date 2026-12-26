@@ -1,0 +1,71 @@
+{#- genial-verplant highscore: ranking and own result side by side -#}
+{%- from 'layout/_gv_tournament.html' import stamp as gv_stamp %}
+{%- from 'site/lan_tournament/_gv_rows.html' import contestant_name as gv_name %}
+{%- set gv_higher = tournament.score_ordering and tournament.score_ordering.name == 'HIGHER_IS_BETTER' %}
+{%- set gv_own = namespace(rank=none, entry=none) %}
+{%- if not rankings and g.user.authenticated %}
+  {%- for entry in leaderboard if entry.participant_id and gv_own.rank is none %}
+    {%- set gv_user = participants_by_id.get(entry.participant_id) %}
+    {%- if gv_user and gv_user.id == g.user.id %}
+      {%- set gv_own.entry = entry %}
+      {%- for other in leaderboard %}{% if other.id == entry.id %}{% set gv_own.rank = loop.index %}{% endif %}{% endfor %}
+    {%- endif %}
+  {%- endfor %}
+{%- endif %}
+{%- if not rankings %}
+<div class="gv-titlerow">
+  <h2>{{ _('Highscore') }}</h2>
+  {{ gv_stamp(tournament) }}
+</div>
+{%- endif %}
+<div class="gv-st-split">
+  <div class="gv-st-main">
+    {%- if rankings %}
+      {%- include 'site/lan_tournament/_group_tables.html' %}
+      {%- if playoff_lobby_rounds %}{{ render_playoff_lobbies(playoff_lobby_rounds) }}{% endif %}
+    {%- else %}
+    <section class="gv-panel">
+      <h3 class="gv-panel-title">Rangliste</h3>
+      {%- if tournament.score_ordering %}
+      <p class="gv-muted">{{ _('Higher score is better') if gv_higher else _('Lower score is better') }}</p>
+      {%- endif %}
+      {%- if leaderboard %}
+      <ol class="gv-st-list">
+        {%- for entry in leaderboard %}
+        <li class="gv-st-row">
+          <em class="gv-st-rank">{{ loop.index }}</em>
+          <span class="gv-st-name">
+            {%- if entry.team_id %}{{ gv_name(entry.team_id, entry.team_id|string, teams_by_id, {}) }}
+            {%- else %}{{ gv_name(entry.participant_id, entry.participant_id|string, {}, participants_by_id) }}{% endif -%}
+          </span>
+          <span class="gv-st-meta">{{ entry.submitted_at|dateformat }}</span>
+          <b class="gv-st-value">{{ entry.score }}</b>
+        </li>
+        {%- endfor %}
+      </ol>
+      {%- else %}
+      <p class="dimmed">{{ _('No scores submitted yet.') }}</p>
+      {%- endif %}
+    </section>
+    {%- endif %}
+  </div>
+
+  <section class="gv-panel score-submit">
+    <h3 class="gv-panel-title">Dein Ergebnis</h3>
+    {%- if gv_own.entry %}
+    <p>Platz {{ gv_own.rank }} mit <b>{{ gv_own.entry.score }}</b></p>
+    {%- endif %}
+    {%- if can_submit %}
+    <form method='post' action='{{ url_for('.highscore_submit', tournament_id=tournament.id) }}'>
+      <div class="main-body-box">
+        {{ form_field(form.score, min=0, max=999999999) }}
+        {{ form_field(form.note, maxlength=200) }}
+      </div>
+      {{ form_buttons(_('Submit Score')) }}
+    </form>
+    {%- else %}
+    <p class="gv-muted">Du kannst gerade kein Ergebnis einreichen.</p>
+    <a class="gv-btn" href="{{ url_for('.view', tournament_id=tournament.id) }}">Zum Turnier</a>
+    {%- endif %}
+  </section>
+</div>

@@ -1,0 +1,535 @@
+/* Seating plan, tickets, orders and dashboard. */
+
+:root {
+  --gv-seat-free: #464744;
+}
+
+
+/* prompt */
+
+.gv-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 0 0 24px;
+  padding: 18px 20px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-left: 3px solid var(--gv-orange);
+  border-radius: var(--gv-radius);
+}
+
+.gv-copy .gv-prompt p {
+  margin: 0;
+}
+
+.gv-prompt strong {
+  display: block;
+  color: var(--gv-ink);
+  font-size: 1.12rem;
+}
+
+.gv-prompt a.gv-btn:hover {
+  color: var(--gv-on-orange);
+}
+
+
+/* hall plan */
+
+:where(.gv-bp-seating) .gv-copy {
+  max-width: none;
+}
+
+.gv-hall {
+  container-type: inline-size;
+}
+
+.gv-hall-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: clamp(24px, 4%, 64px);
+  align-items: start;
+}
+
+.gv-hall-info,
+.gv-hall-plan {
+  min-width: 0;
+}
+
+.gv-hall-info > * {
+  margin: 0 0 22px;
+}
+
+.gv-hall-info .gv-prompt {
+  margin-bottom: 22px;
+}
+
+.gv-lookup label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.gv-lookup > div {
+  display: flex;
+  gap: 9px;
+}
+
+.gv-lookup input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+}
+
+.gv-lookup .button,
+.gv-lookup .gv-btn {
+  flex: none;
+  min-width: 48px;
+}
+
+.gv-copy .gv-lookup .gv-btn {
+  min-height: 48px;
+}
+
+.gv-copy .gv-together p {
+  margin: 0 0 17px;
+}
+
+.gv-copy .gv-lookup p {
+  margin: 10px 0 0;
+  color: var(--gv-ink);
+  overflow-wrap: anywhere;
+}
+
+.gv-copy .gv-lookup p:empty {
+  margin: 0;
+}
+
+.gv-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.gv-zoom .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.gv-zoom-level {
+  min-width: 4.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-pan {
+  max-height: 85svh;
+  overflow: auto;
+  padding: 16px;
+  overscroll-behavior-x: contain;
+  background: var(--gv-paper);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+}
+
+.gv-pan {
+  display: flex;
+}
+
+.gv-pan.gv-fitted {
+  overflow: hidden;
+}
+
+.gv-pan .area {
+  flex: none;
+  margin: auto;
+}
+
+/* On wide layouts the zoom buttons get their own column in the frame. */
+@container (min-width: 721px) {
+  .gv-hall-plan {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    background: var(--gv-paper);
+    border: 1px solid var(--gv-line);
+    border-radius: var(--gv-radius);
+  }
+
+  .gv-pan {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+  }
+
+  .gv-zoom {
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 12px 0 0;
+  }
+
+  .gv-zoom .button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .gv-zoom [data-gv-zoom='fit'] {
+    font-size: 0.8rem;
+  }
+
+  .gv-zoom-level {
+    font-size: 0.85rem;
+  }
+}
+
+@container (max-width: 720px) {
+  .gv-hall-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* seats */
+
+.seat {
+  background-color: var(--gv-seat-free);
+  box-shadow: 0 0 0 1px var(--gv-line-ui);
+  border-radius: 2px;
+}
+
+.seat-with-tooltip:hover .seat {
+  background-color: var(--gv-ink);
+}
+
+.seat-with-tooltip:not([data-label='None'])::after {
+  content: attr(data-label);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.seat-with-tooltip:has(.seat--occupied, .seat--managed, .seat--managed-current)::after,
+.seat-with-tooltip:is(:hover, :target, .gv-found)::after {
+  color: #10100f;
+}
+
+.seat--occupied {
+  background-color: var(--gv-orange);
+  box-shadow: 0 0 0 1px var(--gv-orange-hi);
+}
+
+.seat--managed {
+  background-color: var(--gv-info);
+  box-shadow: 0 0 0 1px var(--gv-info);
+}
+
+.seat--managed-current,
+.seat-with-tooltip:target .seat,
+.seat-with-tooltip.gv-found .seat {
+  background-color: var(--gv-ink) !important;
+}
+
+.seat-with-tooltip:target .seat,
+.seat-with-tooltip.gv-found .seat {
+  outline: 3px solid var(--gv-focus);
+  outline-offset: 2px;
+}
+
+.seat-with-tooltip:hover,
+.seat-with-tooltip.gv-found {
+  z-index: 2;
+}
+
+.seat-tooltip {
+  --bg-color: var(--gv-raise);
+  color: var(--gv-ink);
+  border-color: var(--gv-line-ui);
+  box-shadow: 0 12px 24px rgb(0 0 0 / 40%);
+  font-size: 0.85rem;
+  pointer-events: none;
+  zoom: calc(1 / var(--gv-zoom, 1));
+}
+
+.seat-with-tooltip.gv-below .seat-tooltip {
+  top: 2rem;
+  bottom: auto;
+}
+
+.seat-with-tooltip.gv-left .seat-tooltip {
+  right: -0.5rem;
+  left: auto;
+}
+
+.seat-tooltip .dimmed {
+  color: var(--gv-sub);
+}
+
+.seats-legend {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.seats-legend li {
+  gap: 9px;
+}
+
+.seats-legend .seat {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+
+/* managed tickets */
+
+.ticket-selector.button {
+  justify-content: space-between;
+  padding: 4px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.ticket,
+.ticket:hover {
+  border-color: transparent;
+  border-left-color: var(--gv-info);
+}
+
+.ticket:hover {
+  background: var(--gv-panel);
+}
+
+.ticket.ticket--current {
+  border-left-color: var(--gv-orange);
+}
+
+.gv-hall-tickets .ticket {
+  flex-direction: column;
+}
+
+.gv-hall-tickets .ticket > span {
+  width: auto;
+  margin: 0;
+  padding: 2px 0 0;
+}
+
+
+/* ticket cards */
+
+.ticket-grid {
+  margin: 0;
+}
+
+.ticket-grid > li {
+  width: 100%;
+  padding: 0 0 18px;
+  scroll-margin-top: 24px;
+}
+
+.ticket-grid > li:target .ticket-card {
+  border-color: var(--gv-orange);
+}
+
+.ticket-card {
+  width: 100%;
+  min-width: 0;
+}
+
+.ticket-card-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-code {
+  color: var(--gv-orange);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.ticket-icon {
+  color: var(--gv-sub);
+}
+
+@media (min-width: 641px) and (max-width: 980px) {
+  .ticket-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ticket-card .ticket-card-cell {
+    width: auto;
+    justify-content: flex-start;
+  }
+
+  .ticket-card .ticket-card-cell:nth-child(2n + 1) {
+    border-left-width: 0;
+  }
+
+  .ticket-card .ticket-card-cell:nth-child(n + 3) {
+    border-top-width: 1px;
+  }
+}
+
+
+/* orders */
+
+.gv-copy .product-image {
+  background-color: var(--gv-raise);
+  border-radius: var(--gv-radius);
+  max-width: 100%;
+}
+
+:where(.gv-bp-shop_order, .gv-bp-shop_orders) .gv-copy td .form-control {
+  width: 6em;
+  min-width: 4.5em;
+}
+
+:where(.gv-bp-shop_orders) .gv-copy .main-body-box {
+  overflow-wrap: anywhere;
+}
+
+:where(.gv-bp-shop_order, .gv-bp-shop_orders) .gv-copy :is(th, td).number {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+:where(.gv-bp-shop_orders) .gv-copy .row--space-between {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+
+/* dashboard */
+
+[data-gv-subpage] .gv-dash-ticket > p {
+  color: var(--gv-lead);
+}
+
+[data-gv-subpage] .gv-dash-ticket .gv-line b {
+  color: inherit;
+}
+
+/* The task sits bare in the cream panel or in the place of the card. */
+[data-gv-subpage] .gv-dash .gv-prompt {
+  display: block;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+[data-gv-subpage] .gv-dash .gv-prompt p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-dash .gv-prompt strong {
+  margin-bottom: 14px;
+  color: var(--gv-ink);
+  font-family: var(--gv-heading);
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+[data-gv-subpage] .gv-dash .gv-paper .gv-btn {
+  box-sizing: border-box;
+  justify-content: center;
+  width: 100%;
+  margin-top: 24px;
+}
+
+[data-gv-subpage] .gv-dash .gv-paper .gv-btn:not(.gv-primary) {
+  background: none;
+}
+
+[data-gv-subpage] .gv-dash .gv-paper .gv-btn:not(.gv-primary):hover {
+  border-color: var(--gv-ink);
+}
+
+[data-gv-subpage] .gv-dash-ticket .gv-prompt .gv-btn {
+  margin-top: 24px;
+}
+
+.gv-todo,
+.gv-dash-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-todo {
+  margin-top: 20px;
+  border-top: 1px dashed var(--gv-line);
+}
+
+.gv-todo li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: 1px dashed var(--gv-line);
+}
+
+.gv-todo li > span {
+  min-width: 0;
+}
+
+.gv-copy .gv-todo a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gv-todo small {
+  display: block;
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+}
+
+.gv-copy .gv-dash-section {
+  max-width: none;
+}
+
+.gv-dash-section {
+  margin: 32px 0 0;
+}
+
+[data-gv-subpage] .gv-dash-section h2 {
+  margin: 0 0 6px;
+  font-family: var(--gv-heading);
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+[data-gv-subpage] .gv-dash-section h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+
+/* profile */
+
+.gv-chairs a {
+  color: var(--gv-orange);
+}

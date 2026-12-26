@@ -129,7 +129,7 @@
   {% endif %}
 
   {% if phase_view == 1 %}
-    {{ render_group_standings(rankings) }}
+    {% include 'site/lan_tournament/_group_tables.html' %}
     {% if waiting_reason == 'release' %}
       {{ render_playoffs_waiting(waiting_reason) }}
     {% endif %}
@@ -137,13 +137,13 @@
     {{ render_playoffs_waiting(waiting_reason) }}
   {% elif phase_view == 2 and playoff_lobby_rounds %}
     {{ render_playoff_lobbies(playoff_lobby_rounds) }}
-    {{ render_ffa_standings(ffa_standings, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id) }}
+    {% include 'site/lan_tournament/_ffa_standings_block.html' %}
   {% elif phase_view == 2 and not bracket_json %}
     <p class='dimmed'>{{ _('No matches have been created yet.') }}</p>
   {% elif tournament.game_format and tournament.game_format.name == 'FREE_FOR_ALL' and not phase_view %}
-    {{ render_ffa_standings(ffa_standings, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id) }}
+    {% include 'site/lan_tournament/_ffa_standings_block.html' %}
   {% elif tournament.elimination_mode and tournament.elimination_mode.name == 'ROUND_ROBIN' and not phase_view %}
-    {{ render_round_robin_standings(standings, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id) }}
+    {% include 'site/lan_tournament/_rr_standings.html' %}
   {% else %}
     {# Client-side rendered bracket — responsive at all viewport sizes.
        The JS renderer (lan_tournament_bracket.js) handles mobile dimensions
@@ -160,7 +160,7 @@
     {%- if origin_seen.any %}
     <p class='dimmed lt-origin-legend' data-lt-origin-legend>{{ _('The code before a name shows where the player qualified from: group letter and place, for example C2 = group C, place 2.') }}</p>
     {%- endif %}
-    <div id='bracket-app'>
+    <div id='bracket-app'{% if own_entrant_id|default(none) %} data-own-entrant='{{ own_entrant_id }}'{% endif %}>
       {% if not phase_view %}
       <noscript>
         {# Fallback: server-rendered bracket if JS disabled #}
@@ -183,14 +183,7 @@
     {% endif %}
   {% endif %}
 
-  {{ render_readiness_index(match_data, readiness_by_match_id, phase_view) }}
-
-  <div class='bracket-cta'>
-    <a href='{{ url_for('.matches', tournament_id=tournament.id) }}'
-       class='button'>
-      {{ _('View Matches List') }}
-    </a>
-  </div>
+  {% include 'site/lan_tournament/_bracket_footer.html' %}
 
 {%- endblock %}
 

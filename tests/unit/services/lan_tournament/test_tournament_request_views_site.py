@@ -488,6 +488,7 @@ def test_request_visibility_excludes_requests_from_site_index(app):
         patch(f'{_V}.tournament_service') as mock_tournament_svc,
         patch(f'{_V}.tournament_team_service') as mock_team_svc,
         patch(f'{_V}._get_current_party_or_404') as mock_get_party,
+        patch(f'{_V}.g', **{'user.authenticated': False}),
     ):
         mock_get_party.return_value = _make_party()
         mock_tournament_svc.get_tournaments_for_party.return_value = []
@@ -506,6 +507,8 @@ def test_request_visibility_excludes_requests_from_site_index(app):
             'tournament_groups',
             'participant_counts',
             'team_counts',
+            'own_entries_by_tournament_id',
+            'winner_names_by_tournament_id',
         }
         assert mock_request_svc.method_calls == []
 

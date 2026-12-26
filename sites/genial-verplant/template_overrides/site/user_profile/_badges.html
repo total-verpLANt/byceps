@@ -1,0 +1,18 @@
+{%- if badges_with_awarding_quantity %}
+<ul class="gv-awards">
+  {%- for badge, quantity in badges_with_awarding_quantity|items|sort(attribute='0.label') %}
+  <li class="gv-award">
+    <img src="{{ badge.image_url_path }}" width="35" height="38" alt="">
+    <div>
+      <b><a href="{{ url_for('user_badge.view', slug=badge.slug) }}">{{ badge.label }}</a></b>
+      {%- if quantity > 1 %} <span class="gv-award-count">&times;{{ quantity }}</span>{% endif %}
+      {%- if badge.description %}
+      <div class="gv-award-text">{{ badge.description|safe }}</div>
+      {%- endif %}
+    </div>
+  </li>
+  {%- endfor %}
+</ul>
+{%- else %}
+<p class="gv-awards-none">Noch keine Abzeichen.</p>
+{%- endif %}

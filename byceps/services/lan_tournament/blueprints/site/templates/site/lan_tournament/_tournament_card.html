@@ -1,0 +1,55 @@
+{% from 'macros/icons.html' import render_icon %}
+{% from 'macros/misc.html' import render_tag %}
+<div class="tournament-card">
+  <div class="tournament-icon">
+    {%- if tournament.image_url %}
+      <div class="tournament-media">
+        <img src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
+      </div>
+    {%- else %}
+      {{ render_icon('trophy') }}
+    {%- endif %}
+  </div>
+  <div class="tournament-info">
+    <a href="{{ url_for('.view', tournament_id=tournament.id) }}" class="disguised">
+      <div class="tournament-name">{{ tournament.name }}</div>
+      {%- if tournament.game %}
+      <div class="tournament-game">{{ tournament.game }}</div>
+      {%- endif %}
+    </a>
+    {%- if tournament.tournament_status %}
+      {%- if tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
+        {{ render_tag(_('Registration open'), class='color-info') }}
+      {%- elif tournament.tournament_status.name == 'REGISTRATION_CLOSED' %}
+        {{ render_tag(_('Registration closed'), class='color-warning') }}
+      {%- elif tournament.tournament_status.name == 'ONGOING' %}
+        {{ render_tag(_('Ongoing'), class='color-success') }}
+      {%- elif tournament.tournament_status.name == 'PAUSED' %}
+        {{ render_tag(_('Paused'), class='color-warning') }}
+      {%- elif tournament.tournament_status.name == 'COMPLETED' %}
+        {{ render_tag(_('Completed'), class='color-success') }}
+      {%- elif tournament.tournament_status.name == 'CANCELLED' %}
+        {{ render_tag(_('Cancelled'), class='color-danger') }}
+      {%- endif %}
+    {%- endif %}
+  </div>
+  <div class="tournament-meta">
+    {%- if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
+    <div class="tournament-participants">
+      {{ team_counts.get(tournament.id, 0) }}{% if tournament.max_teams %}/{{ tournament.max_teams }}{% endif %} {{ _('Teams') }}
+      {%- if tournament.max_players %}
+        · {{ participant_counts.get(tournament.id, 0) }}/{{ tournament.max_players }} {{ _('Players') }}
+      {%- endif %}
+    </div>
+    {%- elif tournament.max_players %}
+    <div class="tournament-participants">
+      {{ participant_counts.get(tournament.id, 0) }} / {{ tournament.max_players }}
+    </div>
+    {%- endif %}
+    {%- if tournament.start_time %}
+    <div class="tournament-start">
+      {{ tournament.start_time|dateformat }}, {{ tournament.start_time|timeformat('short') }}
+    </div>
+    {%- endif %}
+  </div>
+</div>

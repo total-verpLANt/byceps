@@ -1,0 +1,84 @@
+{#- genial-verplant: the own tournament requests as panel rows -#}
+<div class="gv-titlerow gv-req">
+  <h2>Meine Vorschläge</h2>
+  <a class="gv-btn gv-primary" href="{{ url_for('.propose_form') }}">Turnier vorschlagen</a>
+</div>
+{%- if not requests %}
+<div class="gv-panel">
+  <p>{{ _('You have not proposed any tournaments for this party yet.') }}</p>
+</div>
+{%- else %}
+<ul class="gv-requests">
+  {%- for r in live_requests %}
+  {%- set tournament = tournaments_by_request_id.get(r.id) %}
+  <li class="gv-panel gv-request">
+    <div class="gv-request-info">
+      {%- if tournament %}
+      <span class="gv-stamp gv-stamp--ok">{{ _('Tournament created') }}</span>
+      <h3>{{ tournament.name }}</h3>
+      <p class="gv-muted">{{ '#%04d'|format(r.number) }} · {{ _('In the program') }}
+        {%- if tournament.id in draft_tournament_ids %} · {{ _('In preparation') }}{% endif %}
+        {%- if tournament.max_players %} · {{ _('Registered %(count)s of %(max)s', count=participant_counts.get(tournament.id, 0), max=tournament.max_players) }}{% endif %}</p>
+      {%- elif r.tournament_deleted %}
+      <span class="gv-stamp">{{ _('Tournament deleted') }}</span>
+      <h3>{{ r.name }}</h3>
+      <p class="gv-muted">{{ '#%04d'|format(r.number) }} · {{ _('The tournament created from your request has been deleted.') }}</p>
+      {%- else %}
+      <span class="gv-stamp gv-stamp--ok">{{ _('Tournament created') }}</span>
+      <h3>{{ r.name }}</h3>
+      {%- endif %}
+    </div>
+    <div class="gv-request-actions">
+      {%- if tournament and tournament.id not in draft_tournament_ids %}
+      <a class="gv-btn" href="{{ url_for('.view', tournament_id=tournament.id) }}">Turnier ansehen</a>
+      {%- endif %}
+      <a class="gv-btn" href="{{ url_for('.update_request_form', request_id=r.id) }}">Ansehen</a>
+    </div>
+  </li>
+  {%- endfor %}
+  {%- for r in open_requests %}
+  <li class="gv-panel gv-request">
+    <div class="gv-request-info">
+      {%- if r.status.value == 'submitted' %}
+      <span class="gv-stamp gv-stamp--accent">{{ _('Submitted') }}</span>
+      {%- else %}
+      <span class="gv-stamp gv-stamp--ok">{{ _('Accepted') }}</span>
+      {%- endif %}
+      <h3><a href="{{ url_for('.update_request_form', request_id=r.id) }}">{{ r.name }}</a></h3>
+      <p class="gv-muted">{{ r.game }} · {{ r.game_format.label }} · {{ r.preferred_start_time|dateformat }} {{ r.preferred_start_time|timeformat('short') }}</p>
+      <p class="gv-muted gv-request-steps">{{ '#%04d'|format(r.number) }} · {{ _('Decided') }}{% if r.status.value == 'submitted' %}: –{% endif %} · {{ _('In program') }}: –</p>
+    </div>
+    <div class="gv-request-actions">
+      {%- if r.is_editable %}
+      <a class="gv-btn" href="{{ url_for('.update_request_form', request_id=r.id) }}">{{ _('Edit') }}</a>
+      <form method="post" action="{{ url_for('.withdraw_request', request_id=r.id) }}" onsubmit='return confirm({{ _("This will withdraw the request. Continue?")|tojson }});'>
+        <button type="submit" class="gv-btn">Zurückziehen</button>
+      </form>
+      {%- else %}
+      <a class="gv-btn" href="{{ url_for('.update_request_form', request_id=r.id) }}">Ansehen</a>
+      {%- endif %}
+    </div>
+  </li>
+  {%- endfor %}
+  {%- for r in archived_requests %}
+  <li class="gv-panel gv-request">
+    <div class="gv-request-info">
+      {%- if r.status.value == 'rejected' %}
+      <span class="gv-stamp gv-stamp--err">{{ _('Rejected') }}</span>
+      {%- else %}
+      <span class="gv-stamp">{{ _('Withdrawn') }}</span>
+      {%- endif %}
+      <h3>{{ r.name }}</h3>
+      <p class="gv-muted">{{ '#%04d'|format(r.number) }} · {{ _('Archive') }}</p>
+      {%- if r.status.value == 'rejected' and r.rejection_reason %}
+      <p class="gv-muted">{{ r.rejection_reason }}</p>
+      {%- endif %}
+    </div>
+    <div class="gv-request-actions">
+      <a class="gv-btn" href="{{ url_for('.update_request_form', request_id=r.id) }}">Ansehen</a>
+    </div>
+  </li>
+  {%- endfor %}
+</ul>
+<p class="gv-muted">{{ _('Open') }}: {{ status_counts.get('submitted', 0) }} · {{ _('Accepted') }}: {{ status_counts.get('accepted', 0) }} · {{ _('Tournament created') }}: {{ status_counts.get('tournament_created', 0) }} · {{ _('Rejected') }}: {{ status_counts.get('rejected', 0) }} · {{ _('Withdrawn') }}: {{ status_counts.get('withdrawn', 0) }}</p>
+{%- endif %}

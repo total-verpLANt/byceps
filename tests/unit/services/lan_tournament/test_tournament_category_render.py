@@ -40,6 +40,7 @@ def _public_context(tournaments, query=''):
     with (
         Flask(__name__).test_request_context('/?' + query),
         patch.object(views, '_get_current_party_or_404'),
+        patch.object(views, 'g', **{'user.authenticated': False}),
         patch.object(views, 'tournament_service') as service,
         patch.object(views, 'tournament_team_service') as teams,
     ):

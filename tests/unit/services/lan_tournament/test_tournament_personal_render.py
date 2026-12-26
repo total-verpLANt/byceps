@@ -39,6 +39,9 @@ def render():
             'site/lan_tournament/_personal_contacts.html': (
                 directory / '_personal_contacts.html'
             ).read_text(),
+            'site/lan_tournament/_personal_groups.html': (
+                directory / '_personal_groups.html'
+            ).read_text(),
             'macros/misc.html': Path(
                 'byceps/services/core/blueprints/common/templates/macros/misc.html'
             ).read_text(),

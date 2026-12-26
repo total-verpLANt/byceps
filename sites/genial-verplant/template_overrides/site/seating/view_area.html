@@ -1,0 +1,121 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% from 'layout/_gv_meter.html' import meter %}
+{% from 'macros/seating.html' import render_area %}
+{% from 'macros/subnav.html' import render_subnav_for_menu_id %}
+{% set current_page = 'seating' %}
+{% set page_title = [_('Seat management') if manage_mode else _('Seating plan'), area.title] %}
+
+{% block head %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='style/seating.css') }}">
+    <link rel="stylesheet" href="{{ url_for_site_file('style/seating.css') }}">
+{%- endblock %}
+
+{% block subnav %}
+  {%- if subnav_menu_id|default %}
+{{ render_subnav_for_menu_id(subnav_menu_id, current_page) }}
+  {%- endif %}
+{% endblock %}
+
+{% block body %}
+
+  {%- if manage_mode %}
+  <nav class="breadcrumbs">
+    <ol>
+      <li><a href="{{ url_for('.view_area', slug=area.slug) }}">{{ _('Seating plan') }}</a></li>
+    </ol>
+  </nav>
+  {%- endif %}
+  <h1 class="title">{{ _('Seat management') if manage_mode else _('Seating plan') }} – {{ area.title }}</h1>
+
+  <div class="gv-hall">
+    <div class="gv-hall-grid">
+
+      <div class="gv-hall-info">
+{{ meter(seat_utilization.occupied, seat_utilization.total, 'Plätze belegt', rest=('Kein Platz frei', '%d Platz frei', '%d Plätze frei')) }}
+
+        {%- if g.user.authenticated and seat_management_enabled %}
+        <p class="gv-hall-manage">
+          {%- if manage_mode %}
+          <a class="button" href="{{ url_for('.view_area', slug=area.slug) }}">{{ _('Leave seat management') }}</a>
+          {%- else %}
+          <a class="button" href="{{ url_for('.manage_seats_in_area', slug=area.slug) }}">{{ _('Manage seats') }}</a>
+          {%- endif %}
+        </p>
+        {%- endif %}
+
+        {%- if g.user.authenticated and seat_management_enabled and manage_mode %}
+        <div class="gv-hall-tickets">
+{% include 'site/seating/_ticket_selector.html' %}
+        </div>
+        {%- endif %}
+
+        <form class="gv-lookup" id="gv-seat-search" role="search" hidden>
+          <label for="gv-seat-query">Platz suchen</label>
+          <div>
+            <input type="search" id="gv-seat-query" class="form-control" autocomplete="off">
+            <button type="submit" class="gv-btn gv-primary">Finden</button>
+          </div>
+          <p id="gv-seat-result" role="status"></p>
+        </form>
+
+        <form action="{{ url_for('attendance.attendees') }}" class="gv-lookup">
+          <label for="gv-member-query">Teilnehmer suchen</label>
+          <div>
+            <input type="search" id="gv-member-query" name="search_term" placeholder="{{ _('Username') }}" class="form-control">
+            <button type="submit" class="button" title="{{ _('Search') }}">{{ icon('user') }}<span class="gv-sr">{{ _('Search') }}</span></button>
+          </div>
+        </form>
+
+        {%- set chair_ticket_id = find_first_unanswered_chair_ticket_id() if find_first_unanswered_chair_ticket_id is defined else none %}
+        {%- if chair_ticket_id %}
+        <aside class="gv-prompt" aria-label="{{ _('Chair information') }}">
+          <p><strong>{{ _('Chair information') }}</strong><span>{{ _('Not specified yet') }}</span></p>
+          <a class="gv-btn gv-primary" href="{{ url_for('ticketing.index_mine', _anchor='ticket-' ~ chair_ticket_id) }}">{{ icon('chair') }} {{ _('Make selection') }}</a>
+        </aside>
+        {%- endif %}
+
+{% include 'site/seating/_legend.html' %}
+
+        {%- if not manage_mode %}
+        <details class="gv-together">
+          <summary>Zusammensitzen</summary>
+          <p>Sobald die Platzwahl freigeschaltet ist, braucht jeder ein zugeordnetes, bezahltes Ticket. Sprecht vorher eine Reihe ab.</p>
+        </details>
+        {%- if g.user.authenticated %}
+        <a class="gv-quick" href="{{ url_for('ticketing.index_mine') }}">Zur Ticketübersicht {{ icon('next') }}</a>
+        {%- endif %}
+        {%- endif %}
+      </div>
+
+      <div class="gv-hall-plan">
+        <div class="gv-zoom" role="group" aria-label="Zoom" hidden>
+          <button type="button" class="button is-compact" data-gv-zoom="out" aria-label="Verkleinern">&ndash;</button>
+          <output class="gv-zoom-level" aria-live="polite">100 %</output>
+          <button type="button" class="button is-compact" data-gv-zoom="in" aria-label="Vergrößern">+</button>
+          <button type="button" class="button is-compact" data-gv-zoom="fit">Anpassen</button>
+        </div>
+        <div class="gv-pan" tabindex="0" role="region" aria-label="{{ _('Seating plan') }}: {{ area.title }}">
+{{ render_area(area, seats) }}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+{%- endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='behavior/seating.js') }}"></script>
+    <script>
+      onDomReady(() => {
+        {%- if g.user.authenticated and seat_management_enabled and manage_mode %}
+        const selected_ticket_id = {% if selected_ticket_id|default %}'{{ selected_ticket_id }}'{% else %}null{% endif %};
+        init_seat_management(selected_ticket_id);
+        {%- endif %}
+
+        init_seat_tooltips();
+      });
+    </script>
+    <script src="{{ url_for_site_file('behavior/gv-seating.js') }}"></script>
+{%- endblock %}

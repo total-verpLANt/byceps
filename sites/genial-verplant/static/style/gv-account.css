@@ -1,0 +1,303 @@
+/* Account pages: settings, tickets and orders. */
+
+
+/* my tickets */
+
+.gv-tickets,
+.gv-orders {
+  list-style: none;
+  margin: 24px 0;
+  padding: 0;
+}
+
+.gv-ticket + .gv-ticket {
+  border-top: 1px solid var(--gv-line);
+  margin-top: 42px;
+  padding-top: 42px;
+}
+
+[data-gv-subpage] .gv-ticket-code {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-ticket-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 16px 0 0;
+}
+
+[data-gv-subpage] .gv-ticket-manage {
+  border-bottom: 1px solid var(--gv-line);
+  margin-top: 18px;
+}
+
+.gv-ticket-rows {
+  margin: 12px 0 0;
+}
+
+.gv-ticket-rows > div {
+  border-top: 1px solid var(--gv-line);
+  display: grid;
+  gap: 4px 20px;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  padding: 10px 0;
+}
+
+.gv-ticket-rows dt {
+  color: var(--gv-sub);
+  font-weight: 600;
+}
+
+.gv-ticket-rows dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gv-ticket-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+}
+
+.gv-ticket-line > span {
+  min-width: 0;
+}
+
+/* actions keep to the right edge, so that their menus open inwards */
+.gv-ticket-line > .button,
+.gv-ticket-line > .dropdown {
+  margin-left: auto;
+}
+
+.gv-ticket-sub {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  margin-top: 8px;
+}
+
+/* core keeps avatar and name on one line, which long names outgrow */
+.gv-ticket .nowrap,
+.gv-ticket .button,
+.gv-ticket .dropdown-item {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.gv-ticket-warning {
+  border-left: 3px solid var(--gv-warn);
+  padding-left: 12px;
+}
+
+
+/* chair picker, on the cream panel */
+
+[data-gv-subpage] .gv-chair fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+[data-gv-subpage] .gv-chair-option {
+  cursor: pointer;
+  display: block;
+  margin: 6px 0 11px;
+  position: relative;
+}
+
+[data-gv-subpage] .gv-chair-option input {
+  height: 1px;
+  opacity: 0;
+  position: absolute;
+  width: 1px;
+}
+
+[data-gv-subpage] .gv-chair-option > span {
+  align-items: center;
+  background: color-mix(in srgb, white 70%, var(--gv-cream));
+  border: 1px solid var(--gv-line);
+  border-radius: 6px;
+  display: flex;
+  gap: 12px;
+  min-height: 84px;
+  padding: 12px;
+}
+
+[data-gv-subpage] .gv-chair-option > span > .gv-i {
+  flex: none;
+  height: 40px;
+  width: 37px;
+}
+
+[data-gv-subpage] .gv-chair-option > span > span {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-chair-option b,
+[data-gv-subpage] .gv-chair-option small {
+  display: block;
+  line-height: 1.35;
+}
+
+[data-gv-subpage] .gv-chair-option small {
+  color: var(--gv-sub);
+  font-size: 0.82rem;
+  margin-top: 3px;
+}
+
+[data-gv-subpage] .gv-chair-option i {
+  border: 1px solid var(--gv-line-ui);
+  border-radius: 50%;
+  display: grid;
+  flex: none;
+  height: 21px;
+  place-items: center;
+  width: 21px;
+}
+
+[data-gv-subpage] .gv-chair-option i .gv-i {
+  color: var(--gv-orange);
+  height: 16px;
+  visibility: hidden;
+  width: 16px;
+}
+
+[data-gv-subpage] .gv-chair-option:hover > span {
+  border-color: var(--gv-line-ui);
+}
+
+[data-gv-subpage] .gv-chair-option input:checked + span {
+  background: color-mix(in srgb, var(--gv-orange) 34%, white);
+  border-color: var(--gv-cream-ink);
+  box-shadow: inset 0 0 0 1px var(--gv-cream-ink);
+}
+
+[data-gv-subpage] .gv-chair-option input:checked + span i {
+  background: var(--gv-cream-ink);
+  border-color: var(--gv-cream-ink);
+}
+
+[data-gv-subpage] .gv-chair-option input:checked + span i .gv-i {
+  visibility: visible;
+}
+
+[data-gv-subpage] .gv-chair-option input:focus-visible + span {
+  outline: 3px solid var(--gv-cream-focus);
+  outline-offset: 3px;
+}
+
+[data-gv-subpage] .gv-chair .gv-btn {
+  box-sizing: border-box;
+  margin-top: 10px;
+  width: 100%;
+}
+
+[data-gv-subpage] .gv-chair .gv-btn:disabled {
+  background: color-mix(in srgb, var(--gv-cream-ink) 11%, var(--gv-cream));
+  border-color: transparent;
+  color: var(--gv-sub);
+  cursor: default;
+}
+
+[data-gv-subpage] .gv-chair-status {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 12px 0 0;
+  text-align: center;
+}
+
+[data-gv-subpage] .gv-chair-reset {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  font-size: 0.875rem;
+  margin: 8px auto 0;
+  min-height: 32px;
+  text-decoration: underline;
+}
+
+
+/* orders */
+
+.gv-orders li {
+  border-top: 1px solid var(--gv-line);
+  display: grid;
+  gap: 4px 20px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 12px 0;
+}
+
+.gv-orders li:last-child {
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-orders--open li {
+  border-left: 3px solid var(--gv-warn);
+  padding-left: 12px;
+}
+
+.gv-order-number {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.gv-order-date {
+  color: var(--gv-sub);
+  grid-row: 2;
+}
+
+.gv-order-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.gv-order-state {
+  text-align: right;
+}
+
+/* cancellation choices carry an inline max-content width */
+.gv-bp-shop_orders .main-body-box > div[style] {
+  width: auto !important;
+}
+
+.gv-bp-shop_orders .main-body-box > div[style] .button {
+  white-space: normal;
+}
+
+
+@media (max-width: 560px) {
+  [data-gv-subpage] .gv-chair-option > span {
+    gap: 9px;
+    min-height: 72px;
+    padding: 10px;
+  }
+
+  [data-gv-subpage] .gv-chair-option > span > .gv-i {
+    width: 30px;
+  }
+
+  .gv-ticket-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gv-orders li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .gv-order-state {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

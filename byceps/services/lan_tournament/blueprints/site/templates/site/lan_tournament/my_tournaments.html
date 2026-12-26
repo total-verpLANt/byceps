@@ -11,6 +11,9 @@
 {% block body %}
 <div class="personal-tournaments">
   <h1 class="title">{{ page_title }}</h1>
+  {%- if overview_mode == 'personal' %}
+  {% include 'site/lan_tournament/_own_match.html' ignore missing %}
+  {%- endif %}
   {% include 'site/lan_tournament/_personal_overview.html' %}
 </div>
 {%- endblock %}

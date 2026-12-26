@@ -1,0 +1,3 @@
+{%- from 'macros/misc.html' import render_tag %}
+{%- if not tournament.tournament_status or tournament.tournament_status.name == 'DRAFT' %}{{ render_tag(_('In preparation')) }}
+{% else %}{{ render_tag({'REGISTRATION_OPEN': _('Registration open'), 'REGISTRATION_CLOSED': _('Registration closed'), 'ONGOING': _('Ongoing'), 'PAUSED': _('Paused'), 'COMPLETED': _('Completed'), 'CANCELLED': _('Cancelled')}[tournament.tournament_status.name]) }}{% endif %}

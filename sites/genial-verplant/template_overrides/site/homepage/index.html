@@ -1,0 +1,190 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_data.html' import gv_data %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% from 'layout/_gv_meter.html' import meter %}
+{% from 'layout/_gv_news.html' import photo %}
+{% from 'layout/_gv_sale.html' import action, summary %}
+{% set current_page = 'homepage' %}
+{% set page_title = _('Home') %}
+
+{% block body %}
+
+{%- set party = g.party|default(none) %}
+{%- set stats = ticket_sale_stats if ticket_sale_stats is defined and ticket_sale_stats.tickets_max else none %}
+{%- set sale = get_ticket_sale() if get_ticket_sale is defined else none %}
+{%- set show_meter = stats and sale and sale.phase.name == 'before' and sale.state.name in ['open', 'sold_out'] %}
+{%- set party_name = party.title if party else 'genial verpLANt' %}
+{%- set number = party.title.rsplit('#', 1)[1]|trim if party and '#' in party.title else '' %}
+{%- if party %}
+  {%- set same_month = (party.starts_at.year, party.starts_at.month) == (party.ends_at.year, party.ends_at.month) %}
+  {%- set date_range = party.starts_at|datetimeformat('d.' if same_month else 'd. MMMM') ~ '–' ~ party.ends_at|datetimeformat('d. MMMM yyyy') %}
+{%- endif %}
+
+<section class="gv-hero" aria-label="{{ party_name }}">
+  <div class="gv-photo" aria-hidden="true">
+    {%- for slide in gv_data.hero %}
+    {#- Only the first photo loads with the page; the script fetches the others on demand. #}
+    {%- set gv_lazy = '' if loop.first else 'data-gv-' %}
+    {%- set gv_file = 'images/' ~ slide.base %}
+    <picture>
+      <source media="(max-width: 770px)" {{ gv_lazy }}srcset="{{ url_for_site_file(gv_file ~ '-mobile.webp') }}">
+      <img {{ gv_lazy }}srcset="{{ url_for_site_file(gv_file ~ '-1280.webp') }} 1280w, {{ url_for_site_file(gv_file ~ '-1920.webp') }} 1920w" sizes="83vw" {{ gv_lazy }}src="{{ url_for_site_file(gv_file ~ '-1920.webp') }}" alt="" data-gv-caption="{{ slide.alt }}"
+        {%- if loop.first %} class="gv-show" fetchpriority="high"{% endif %}>
+    </picture>
+    {%- endfor %}
+  </div>
+  <div class="gv-wrap gv-front">
+    <div class="gv-type">
+      <h1 class="gv-hero-title" aria-label="{{ party_name }}"><span>Genial</span><span>verpLANt</span>
+        {%- if number.isdigit() %}<span class="gv-issue" aria-hidden="true">{{ number }}</span>{% endif %}</h1>
+      <svg class="gv-print" aria-hidden="true"><rect width="100%" height="100%" filter="url(#gv-grain)"/></svg>
+    </div>
+
+    <div class="gv-meta">
+      {%- if party %}
+      <a href="/zeitplan">{{ icon('calendar') }}{{ date_range }}</a>
+      <span></span>
+      {%- endif %}
+      <a href="/anfahrt">{{ icon('pin') }}{{ gv_data.venue }}</a>
+    </div>
+    {%- set sale_line = summary(sale)|trim %}
+    {%- if sale_line %}
+    <p class="gv-hero-sale">
+      {%- if sale.state.name == 'open' %}<span class="gv-live" aria-hidden="true"></span>{% endif %}
+      {{ sale_line }}</p>
+    {%- endif %}
+    <div class="gv-actions">
+      {{ action(sale) }}
+      <a class="gv-btn" href="/zeitplan">{{ icon('plan') }} Zeitplan</a>
+    </div>
+
+    <div class="gv-arrows" role="group" aria-label="Fotos vergangener LAN-Partys" hidden>
+      <div class="gv-num" aria-hidden="true"><span class="gv-current">01</span><div class="gv-track"><b></b></div><em>{{ '%02d'|format(gv_data.hero|length) }}</em></div>
+      <button type="button" class="gv-switch gv-prev" aria-label="Voriges Foto">{{ icon('back') }}</button>
+      <button type="button" class="gv-switch gv-next" aria-label="Nächstes Foto">{{ icon('next') }}</button>
+      <span class="gv-caption gv-sr" aria-live="polite"></span>
+    </div>
+  </div>
+</section>
+
+<section class="gv-ribbon" aria-label="Fotos aus dem LAN-Archiv">
+  <div class="gv-window">
+    <div class="gv-reel">
+      <div class="gv-run">
+        {%- for shot in gv_data.album %}
+        <button type="button" data-scene="{{ loop.index0 }}" aria-haspopup="dialog" data-gv-src="{{ url_for_site_file(shot.file) }}" data-gv-alt="{{ shot.alt }}" data-gv-note="{{ shot.note }}" data-gv-event="{{ shot.event }}">{{ icon(shot.icon) }}<span>{{ shot.topic }}</span></button>
+        {%- endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<dialog class="gv-album" id="gv-album" aria-labelledby="gv-album-topic">
+  <button type="button" class="gv-switch gv-close" aria-label="Schließen">{{ icon('close') }}</button>
+  <div class="gv-frame"><img class="gv-shot" alt=""></div>
+  <div class="gv-legend">
+    <div class="gv-row">
+      <div><span class="gv-eyebrow" hidden></span><h2 id="gv-album-topic"></h2></div>
+      <div class="gv-albumButtons">
+        <button type="button" class="gv-switch gv-earlier" aria-label="Voriges Archivfoto">{{ icon('back') }}</button>
+        <button type="button" class="gv-switch gv-later" aria-label="Nächstes Archivfoto">{{ icon('next') }}</button>
+      </div>
+    </div>
+    <p class="gv-note" aria-live="polite"></p>
+    <a class="gv-quick" href="/galleries/">Zur Galerie</a>
+  </div>
+</dialog>
+
+{%- if show_meter or party %}
+<section class="gv-status" aria-label="Tickets und Einlass">
+  <div class="gv-wrap gv-split{% if not (show_meter and party) %} gv-single{% endif %}">
+    {%- if show_meter %}
+    {{ meter(stats.tickets_sold, stats.tickets_max, 'Tickets vergeben', separator='von') }}
+    {%- endif %}
+    {%- if party %}
+    {%- set over = sale and sale.phase.name == 'over' %}
+    <div class="gv-time">
+      <div class="gv-row gv-time-head">
+        <span class="gv-until">{{ party.title if over else 'Einlass' }}</span>
+        <a class="gv-times" href="/zeitplan">{{ party.starts_at|datetimeformat("EE HH:mm 'Uhr'")|replace(':00 Uhr', ' Uhr') }} – {{ party.ends_at|datetimeformat("EE HH:mm 'Uhr'")|replace(':00 Uhr', ' Uhr') }}</a>
+      </div>
+      <div class="gv-count{% if over %} gv-done{% endif %}"{% if not over %} role="timer"{% endif %} data-starts="{{ party.starts_at.isoformat() ~ 'Z' }}" data-ends="{{ party.ends_at.isoformat() ~ 'Z' }}"
+        {%- if sale and sale.phase.name == 'before' and sale.state.name == 'announced' and not sale.has_ticket and not sale.open_order_id %} data-sale-starts="{{ sale.starts_at.isoformat() ~ 'Z' }}"{% endif %} data-gv-title="{{ party.title }}">
+        {%- if over %}
+        <a class="gv-finish" href="/galleries/">Zum Fotoarchiv</a>
+        {%- else %}
+        <p class="gv-count-date">{{ date_range }}</p>
+        {%- endif %}
+      </div>
+    </div>
+    {%- endif %}
+  </div>
+</section>
+{%- endif %}
+
+{%- set snippet = render_snippet('homepage', ignore_if_unknown=True) %}
+{%- if snippet %}
+<div class="gv-wrap gv-copy gv-homesnippet">{{ snippet|safe }}</div>
+{%- endif %}
+
+{%- if news_teasers %}
+{%- set teasers = news_teasers[:3] %}
+<section class="gv-wrap gv-section gv-news" aria-labelledby="gv-latest">
+  <div class="gv-section-title"><h2 id="gv-latest">Neues aus Brake</h2><a class="gv-info" href="{{ url_for('news.index') }}">{{ _('All news') }}</a></div>
+  <div class="gv-stories{% if teasers|length == 1 %} gv-one{% endif %}">
+    {%- for teaser in teasers %}
+      {%- if loop.index == 2 %}
+    <div class="gv-side">
+      {%- endif %}
+    <a class="{{ 'gv-lead' if loop.first else 'gv-mini' }} gv-newslink" href="{{ url_for('news.view', slug=teaser.slug) }}">
+      {{ photo(teaser.featured_image) }}
+      <div>
+        {%- if teaser.published_at %}<time datetime="{{ teaser.published_at.isoformat() ~ 'Z' }}">{{ teaser.published_at|datetimeformat('d. MMMM yyyy') }}</time>{% endif %}
+        <h3>{{ teaser.title }}</h3>
+      </div>
+    </a>
+      {%- if loop.last and not loop.first %}
+    </div>
+      {%- endif %}
+    {%- endfor %}
+  </div>
+</section>
+{%- endif %}
+
+<section class="gv-faq" aria-labelledby="gv-first">
+  <div class="gv-wrap gv-section gv-guide">
+    <div class="gv-intro">
+      <img class="gv-sticker" src="{{ url_for_site_file('images/owl.png') }}" alt="" width="140" height="140" loading="lazy">
+      <h2 id="gv-first">Deine erste LAN?</h2>
+      <p>Rechner im Auto, Stromkabel noch unterm Schreibtisch? Hake beim Packen ab, was schon im Auto liegt.</p>
+      <div class="gv-actionRow">
+        <a href="/erste-lan" class="gv-btn">Erste Schritte</a>
+        <a href="/packliste" class="gv-btn">{{ icon('plan') }} Packliste öffnen</a>
+      </div>
+    </div>
+    <div>
+      {%- for entry in gv_data.faq %}
+      <details>
+        <summary>{{ entry.question }}</summary>
+        <p>{{ entry.answer }}
+          {%- for link in entry.links %}
+            {%- if not link.get('needs_seating') or (has_seating_plan is defined and has_seating_plan()) %} <a href="{{ link.href }}">{{ link.label }}</a>{% endif %}
+          {%- endfor %}</p>
+      </details>
+      {%- endfor %}
+      <p class="gv-youth">Unter 18? Die Gaming Night ist für 12- bis 15-Jährige. <a href="/gn">Zur Gaming Night</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="gv-wrap gv-section gv-partners" aria-labelledby="gv-partner-title">
+  <div class="gv-section-title"><h2 id="gv-partner-title">Unsere Partner</h2></div>
+  <div class="gv-logos">
+    {%- for partner in gv_data.partners %}
+    {%- set small = url_for_site_file('partners/' ~ partner.base ~ '_167.webp') %}
+    <a href="{{ partner.href }}"><img width="167" height="70" loading="lazy" src="{{ small }}" srcset="{{ small }} 1x, {{ url_for_site_file('partners/' ~ partner.base ~ '_334.webp') }} 2x" alt="{{ partner.name }}"></a>
+    {%- endfor %}
+  </div>
+</section>
+
+{%- endblock %}

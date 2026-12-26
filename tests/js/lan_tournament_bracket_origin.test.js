@@ -111,3 +111,20 @@ test('a placeholder keeps its plain title despite an origin title', () => {
   );
   assert.match(html, /<span class="lt-team-text" title="TBD">/);
 });
+
+test('a hover card stands above its row, inside the viewport', () => {
+  const place = load()._ltHoverCardPosition;
+  const card = { width: 120, height: 100 };
+  const viewport = { width: 390, height: 800 };
+  const at = (row) => JSON.parse(JSON.stringify(place(row, card, viewport)));
+
+  assert.deepStrictEqual(
+    at({ left: 40, top: 300, bottom: 330 }), { left: 40, top: 194 }
+  );
+  assert.deepStrictEqual(
+    at({ left: 40, top: 60, bottom: 90 }), { left: 40, top: 96 }
+  );
+  assert.deepStrictEqual(
+    at({ left: 350, top: 300, bottom: 330 }), { left: 262, top: 194 }
+  );
+});

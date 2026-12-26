@@ -144,11 +144,23 @@ def _datetimeformat_stub(dt, fmt=None, **kwargs):
     return f'[{fmt}] {dt.strftime("%Y-%m-%d %H:%M")}'
 
 
+def _request_partials() -> dict[str, str]:
+    """Return the included partials without their macro imports."""
+    return {
+        f'site/lan_tournament/{path.name}': ''.join(
+            line
+            for line in path.read_text().splitlines(keepends=True)
+            if not line.startswith('{% from ')
+        )
+        for path in _BASE_PROPOSE_TEMPLATE.parent.glob('_request_*.html')
+    }
+
+
 def _make_env(templates: dict[str, str]) -> Environment:
     e = Environment(
         undefined=StrictUndefined,
         autoescape=True,
-        loader=DictLoader(templates),
+        loader=DictLoader(_request_partials() | templates),
     )
     e.globals['_'] = lambda s, **kw: s % kw if kw else s
     e.globals['ngettext'] = lambda s, p, n, **kw: (

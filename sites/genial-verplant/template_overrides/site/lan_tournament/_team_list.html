@@ -1,0 +1,27 @@
+{#- genial-verplant team cards -#}
+{% from 'layout/_gv_tournament.html' import badge %}
+<div class="gv-titlerow">
+  <h2>{{ _('Teams') }}</h2>
+  {%- if g.user.authenticated and tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
+  <a class="gv-btn gv-primary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Create team') }}</a>
+  {%- endif %}
+</div>
+{%- if teams %}
+<ul class="gv-teams">
+  {%- for team in teams %}
+  <li class="gv-team-card">
+    <div class="gv-team-head">
+      {{ badge(team.id, team.name) }}
+      <h3>{{ team.name }}</h3>
+      {%- if team.tag %}
+      <span class="gv-team-tag">[{{ team.tag }}]</span>
+      {%- endif %}
+    </div>
+    <p>{{ member_counts.get(team.id, 0) }}{% if tournament.max_players_in_team %} / {{ tournament.max_players_in_team }}{% endif %} Spieler{% if own_team_id|default(none) == team.id %} · Dein Team{% endif %}</p>
+    <a class="gv-btn" href="{{ url_for('.view_team', team_id=team.id) }}">Team ansehen <svg aria-hidden="true" class="gv-i"><use href="#gv-i-next"/></svg></a>
+  </li>
+  {%- endfor %}
+</ul>
+{%- else %}
+<p class="dimmed">{{ _('No teams have been created yet.') }}</p>
+{%- endif %}

@@ -1,0 +1,25 @@
+{%- from 'layout/_gv_data.html' import gv_data %}
+    <footer class="gv-foot">
+      <div class="gv-wrap">
+        <div class="gv-row">
+          <a class="gv-brand" href="/"><img src="{{ url_for_site_file('images/owl.png') }}" width="44" height="44" alt=""><span>total verp<b>LAN</b>t e.V.</span></a>
+          <nav aria-label="Verein und Community">
+            <a href="/verein">Verein</a>
+            <a href="/gn">Gaming Night</a>
+            <a href="/galleries/">Galerie</a>
+            {%- for entry in gv_data.social %}
+            <a href="{{ entry.href }}">{{ entry.name }}</a>
+            {%- endfor %}
+          </nav>
+        </div>
+        <div class="gv-row">
+          <span>&copy;{% if now is defined %} {{ now.year }}{% endif %} total verpLANt e.V.</span>
+          <nav aria-label="Service">
+            <a href="mailto:{{ gv_data.email }}">Kontakt</a>
+            {%- for entry in gv_data.legal %}
+            <a href="{{ entry.href }}">{{ entry.label }}</a>
+            {%- endfor %}
+          </nav>
+        </div>
+      </div>
+    </footer>

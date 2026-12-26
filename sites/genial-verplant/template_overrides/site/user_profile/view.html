@@ -1,0 +1,61 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% from 'layout/_gv_ticket.html' import marks %}
+{% set current_page = 'user_profile.view' %}
+{% set page_title = [user.screen_name, _('Users')] %}
+
+{% block body %}
+{%- set own = g.user.authenticated and g.user.id == user.id %}
+
+  <div class="gv-split gv-profile">
+    <div class="gv-profile-main">
+
+      <div class="gv-who">
+        <img class="gv-who-avatar" src="{{ user.avatar_url }}" width="96" height="96" alt="{{ _('Avatar of %(screen_name)s', screen_name=user.screen_name) }}">
+        <div>
+          {#- The shell turns this into h2.gv-page-title in place. #}
+          <h1 class="title">{{ user.screen_name }}</h1>
+          {{ marks(orga_teams|length > 0, g.party.title if current_party_tickets else none) }}
+          {%- if orga_teams %}
+          <p class="gv-who-teams">{{ orga_teams|map(attribute='title')|join(', ') }}</p>
+          {%- endif %}
+        </div>
+      </div>
+
+      {%- if own %}
+      <a class="gv-profile-edit" href="{{ url_for('user_settings.view') }}">Profil bearbeiten</a>
+      {%- endif %}
+
+      <section class="gv-badges">
+        <h2>{{ 'Meine Abzeichen' if own else 'Abzeichen' }}</h2>
+{% include 'site/user_profile/_badges.html' %}
+      </section>
+
+      {%- if current_party_tickets %}
+      <section class="gv-profile-seats">
+{% include 'site/user_profile/_current_party_attendance.html' %}
+      </section>
+      {%- endif %}
+
+      <section class="gv-attended">
+{% include 'site/user_profile/_attended_parties.html' %}
+      </section>
+    </div>
+
+    {%- if own %}
+    <aside class="gv-paper gv-private">
+      <h2>Nur für dich</h2>
+      {%- if g.party %}
+      <a class="gv-line" href="{{ url_for('ticketing.index_mine') }}"><span><b>Meine Tickets</b><small>Sitzplatz und Stuhlauswahl</small></span>{{ icon('arrow') }}</a>
+      {%- endif %}
+      <a class="gv-line" href="{{ url_for('shop_orders.index') }}"><span><b>Bestellungen</b><small>Käufe und Zahlungen</small></span>{{ icon('arrow') }}</a>
+      <a class="gv-line" href="{{ url_for('user_settings.view') }}"><span><b>Zu den Einstellungen</b><small>Persönliche Daten und Passwort sind privat.</small></span>{{ icon('arrow') }}</a>
+    </aside>
+    {%- elif not g.site.is_intranet %}
+    <aside class="gv-paper gv-contact">
+{% include 'site/user_profile/_contact.html' %}
+    </aside>
+    {%- endif %}
+  </div>
+
+{%- endblock %}

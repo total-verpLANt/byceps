@@ -118,6 +118,7 @@ def collaborators(*, status=TournamentStatus.ONGOING):
     )
     with (
         patch(f'{_V}.tournament_match_service') as matches,
+        patch(f'{_V}._match_position_context', return_value={}),
         patch(f'{_V}.tournament_readiness_service') as service,
         patch(f'{_V}.tournament_repository') as repo,
         patch(
@@ -380,6 +381,7 @@ def test_native_get_context_performs_no_database_writes(app):
             patch(f'{_V}.build_hover_lookups', return_value=({}, {})),
             patch(f'{_V}.user_service'),
             patch(f'{_V}.may_administrate_tournament', return_value=False),
+            patch(f'{_V}._match_position_context', return_value={}),
             patch(f'{_V}.get_permissions_for_user', return_value=set()),
             patch(f'{_V}.tournament_orga_service.is_orga_for_tournament', return_value=False),
             patch(f'{_V}.tournament_readiness_authorization_service.get_user_readiness_sides', return_value=Ok(frozenset())),
@@ -463,6 +465,7 @@ def test_readiness_side_map_uses_verified_logical_pair_without_score_reordering(
             patch(f'{_V}.build_hover_lookups', return_value=({}, {})),
             patch(f'{_V}.user_service'),
             patch(f'{_V}.may_administrate_tournament', return_value=False),
+            patch(f'{_V}._match_position_context', return_value={}),
             patch(f'{_V}.get_permissions_for_user', return_value=set()),
             patch(f'{_V}.tournament_orga_service.is_orga_for_tournament', return_value=False),
             patch(f'{_V}.tournament_readiness_authorization_service.get_user_readiness_sides', return_value=Ok(frozenset({MatchSide.A}))) as authority,
@@ -582,6 +585,7 @@ def test_context_capability_never_overrides_lifecycle_format_or_fresh_pair(app, 
             patch(f'{_V}.build_hover_lookups', return_value=({}, {})),
             patch(f'{_V}.user_service'),
             patch(f'{_V}.may_administrate_tournament', return_value=False),
+            patch(f'{_V}._match_position_context', return_value={}),
             patch(f'{_V}.get_permissions_for_user', return_value=set()),
             patch(f'{_V}.tournament_orga_service.is_orga_for_tournament', return_value=False),
             patch(f'{_V}.tournament_readiness_authorization_service.get_user_readiness_sides', return_value=Ok(frozenset(MatchSide))) as authority,

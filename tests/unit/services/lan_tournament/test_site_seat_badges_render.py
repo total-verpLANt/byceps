@@ -52,6 +52,20 @@ def make_env():
                 'site/lan_tournament/_seat_badge.html': (
                     SITE_TEMPLATES / 'site/lan_tournament/_seat_badge.html'
                 ).read_text(),
+                'site/lan_tournament/_tournament_facts.html': (
+                    SITE_TEMPLATES
+                    / 'site/lan_tournament/_tournament_facts.html'
+                ).read_text(),
+                'site/lan_tournament/_participation.html': (
+                    SITE_TEMPLATES / 'site/lan_tournament/_participation.html'
+                ).read_text(),
+                **{
+                    f'site/lan_tournament/_tournament_{name}.html': (
+                        SITE_TEMPLATES
+                        / f'site/lan_tournament/_tournament_{name}.html'
+                    ).read_text()
+                    for name in ('head', 'podium', 'players')
+                },
                 'macros/seating.html': (
                     SEATING_MACROS / 'seating.html'
                 ).read_text(),

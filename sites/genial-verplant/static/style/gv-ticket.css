@@ -1,0 +1,240 @@
+/* Ticket card, holder facts and posting marks; markup in layout/_gv_ticket.html. */
+
+
+/* card */
+
+[data-gv-subpage] .gv-admit {
+  --gv-stub: 85px;
+  display: flex;
+  min-height: 231px;
+  overflow: hidden;
+  border-radius: 8px;
+  color: var(--gv-ink);
+  mask-image:
+    radial-gradient(circle at calc(100% - var(--gv-stub)) 0, transparent 9px, black 10px),
+    radial-gradient(circle at calc(100% - var(--gv-stub)) 100%, transparent 9px, black 10px);
+  mask-composite: intersect;
+}
+
+[data-gv-subpage] .gv-admit-poster {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 32px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--gv-base) 87%, transparent), transparent 112%),
+    linear-gradient(0deg, color-mix(in srgb, var(--gv-base) 62%, transparent), transparent 80%),
+    var(--gv-panel) url("../images/hero-1-1280.webp") center / cover;
+}
+
+[data-gv-subpage] .gv-admit-label {
+  padding: 4px 10px;
+  background: var(--gv-orange);
+  color: var(--gv-on-orange);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+[data-gv-subpage] .gv-admit-title {
+  max-width: 100%;
+  margin: 14px 0 18px;
+  font-family: var(--gv-heading);
+  font-size: clamp(27px, 3.8vw, 52px);
+  line-height: 1.12;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-admit-title span {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-admit-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 0.9375rem;
+}
+
+[data-gv-subpage] .gv-admit-meta .gv-i {
+  width: 17px;
+  height: 17px;
+}
+
+[data-gv-subpage] .gv-admit-stub {
+  display: grid;
+  grid-template-rows: 40px 1fr;
+  flex: none;
+  place-items: center;
+  gap: 10px;
+  width: var(--gv-stub);
+  padding: 18px 0;
+  background: var(--gv-orange);
+  border-left: 2px dashed color-mix(in srgb, var(--gv-orange) 44%, var(--gv-on-orange));
+}
+
+[data-gv-subpage] .gv-admit-stub img {
+  width: 39px;
+  height: auto;
+}
+
+[data-gv-subpage] .gv-admit-stub i {
+  width: 40px;
+  height: 100%;
+  background: repeating-linear-gradient(var(--gv-on-orange) 0 3px, transparent 3px 6px, var(--gv-on-orange) 6px 7px, transparent 7px 10px, var(--gv-on-orange) 10px 15px, transparent 15px 17px, var(--gv-on-orange) 17px 19px, transparent 19px 21px);
+}
+
+
+/* holder facts */
+
+[data-gv-subpage] .gv-admit-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-admit-facts > div {
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-admit-facts dt {
+  color: var(--gv-sub);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+[data-gv-subpage] .gv-admit-facts dd {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-admit-facts dd a {
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-admit-facts dd a:hover {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-admit-facts .gv-admit-status {
+  color: var(--gv-ok);
+}
+
+
+/* marks behind a name */
+
+[data-gv-subpage] .gv-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-gv-subpage] .gv-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 21px;
+}
+
+[data-gv-subpage] .gv-mark--orga {
+  background: var(--gv-orange-hi);
+  border-color: var(--gv-orange-hi);
+  color: var(--gv-on-orange);
+}
+
+[data-gv-subpage] .gv-mark--ticket {
+  border-color: color-mix(in srgb, var(--gv-ok) 32%, var(--gv-base));
+  color: var(--gv-ok);
+}
+
+[data-gv-subpage] .gv-mark .gv-i {
+  width: 15px;
+  height: 15px;
+  transform: rotate(-10deg);
+}
+
+
+@media (max-width: 880px) {
+  [data-gv-subpage] .gv-admit {
+    min-height: 190px;
+  }
+
+  [data-gv-subpage] .gv-admit-poster {
+    padding: 22px;
+  }
+
+  [data-gv-subpage] .gv-admit-facts dd {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-gv-subpage] .gv-marks {
+    gap: 5px;
+  }
+
+  [data-gv-subpage] .gv-mark {
+    padding: 0 5px;
+    font-size: 0.75rem;
+    line-height: 19px;
+  }
+}
+
+@media (max-width: 550px) {
+  [data-gv-subpage] .gv-admit {
+    --gv-stub: 44px;
+    mask-image: none;
+  }
+
+  [data-gv-subpage] .gv-admit-poster {
+    padding: 18px 12px;
+  }
+
+  [data-gv-subpage] .gv-admit-title {
+    font-size: 27px;
+  }
+
+  [data-gv-subpage] .gv-admit-meta {
+    font-size: 0.75rem;
+  }
+
+  [data-gv-subpage] .gv-admit-stub {
+    grid-template-rows: 30px 1fr;
+  }
+
+  [data-gv-subpage] .gv-admit-stub :is(img, i) {
+    width: 24px;
+  }
+}
+
+
+/* On paper all text is black, so the photo would hide it. */
+@media print {
+  [data-gv-subpage] .gv-admit {
+    border: 1px solid;
+    mask-image: none;
+  }
+
+  [data-gv-subpage] .gv-admit-poster {
+    background: none;
+  }
+}

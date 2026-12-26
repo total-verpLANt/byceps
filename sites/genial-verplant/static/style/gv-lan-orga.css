@@ -1,0 +1,323 @@
+/* Orga surfaces of lan_tournament: dashboard, seeding board, qualification,
+   match orga panel and tournament proposal form. */
+
+
+/* dashboard */
+
+.lt-dashboard.is-site {
+  --gv-state-pin: #c8b0ff;
+  --gv-state-rev: #ff97c6;
+
+  --ltd-r: var(--gv-radius);
+  --ltd-shadow: none;
+
+  --ltd-bg: var(--gv-base);
+  --ltd-surf: var(--gv-panel);
+  --ltd-surf-2: var(--gv-raise);
+  --ltd-field: var(--gv-header);
+  --ltd-stale: var(--gv-paper);
+  --ltd-ink: var(--gv-ink);
+  --ltd-soft: var(--gv-lead);
+  --ltd-mute: var(--gv-sub);
+  --ltd-line: var(--gv-line);
+  --ltd-line-s: var(--gv-line-ui);
+  --ltd-link: var(--gv-orange);
+  --ltd-focus: var(--gv-focus);
+  --ltd-acc: var(--gv-orange);
+  --ltd-btn: var(--gv-panel);
+  --ltd-btn-h: var(--gv-panel);
+  --ltd-pri: var(--gv-orange);
+  --ltd-pri-ink: var(--gv-on-orange);
+
+  --ltd-g-bg: var(--color-success-light);
+  --ltd-g-ink: var(--gv-ok);
+  --ltd-y-bg: var(--color-warning-light);
+  --ltd-y-ink: var(--gv-warn);
+  --ltd-r-bg: var(--color-danger-light);
+  --ltd-r-ink: var(--gv-err);
+
+  --ltd-ready: var(--gv-info);
+  --ltd-pin: var(--gv-state-pin);
+  --ltd-conf: color-mix(in srgb, var(--gv-orange) 55%, var(--gv-ink));
+  --ltd-conf-bg: color-mix(in srgb, var(--gv-orange) 16%, var(--gv-panel));
+  --ltd-rev: var(--gv-state-rev);
+  --ltd-info: var(--gv-info);
+  --ltd-info-bg: var(--color-info-light);
+  --ltd-err: var(--gv-err);
+  --ltd-err-bg: var(--color-danger-light);
+  --ltd-ok: var(--gv-ok);
+  --ltd-ok-bg: var(--color-success-light);
+  --ltd-warn-ink: var(--gv-warn);
+
+  --ltd-head: var(--gv-heading);
+  --ltd-hw: 400;
+  --ltd-h2: 28px;
+  --ltd-h3: 19px;
+
+  max-width: none;
+}
+
+.gv-copy .lt-dashboard.is-site :is(.ltd-count h2, .ltd-main h3, .ltd-empty h2, .ltd-banh) {
+  font-family: var(--gv-heading);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.gv-copy .lt-dashboard.is-site .ltd-btn {
+  border-color: var(--gv-line);
+  border-radius: var(--gv-radius);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.gv-copy .lt-dashboard.is-site .ltd-btn:not(.pri, .is-cur, [disabled], [aria-disabled="true"]):hover {
+  border-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+.gv-copy .lt-dashboard.is-site :is(.ltd-sig, .ltd-rd) {
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+}
+
+
+/* seeding board and qualification */
+
+.lt-seed-site {
+  --ls-ink: var(--gv-ink);
+  --ls-soft: var(--gv-lead);
+  --ls-mute: var(--gv-sub);
+  --ls-paper: var(--gv-panel);
+  --ls-lite: var(--gv-raise);
+  --ls-solid: var(--gv-base);
+  --ls-fill: color-mix(in srgb, var(--gv-orange) 18%, var(--gv-panel));
+  --ls-accent: var(--gv-orange);
+  --ls-ok: var(--gv-ok);
+  --ls-info: var(--gv-info);
+  --ls-warn: var(--gv-warn);
+  --ls-err: var(--gv-err);
+  --ls-display: var(--gv-body);
+  --ls-body: var(--gv-body);
+  --ls-mono: var(--gv-body);
+}
+
+.lt-seed-site .lt-seed-code,
+.lt-seed-site .lt-seed-inp.lt-seed-mono,
+.lt-seed-site .lt-seed-dl code {
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+/* notice heads are paragraphs and must not take the prose measure */
+.gv-copy .lt-seed-site .lt-seed-nth {
+  max-width: none;
+}
+
+.lt-seed-site .lt-seed-panel {
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  box-shadow: none;
+}
+
+.lt-seed-site .lt-seed-ph {
+  background: transparent;
+  color: var(--gv-ink);
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-copy .lt-seed-site :is(.lt-seed-ph h3, .lt-seed-p2h h2, .lt-seed-p2h h3, .lt-qual-cardh h3, .lt-seed-boardh, .lt-seed-tgtl b, .lt-seed-dlg h3) {
+  font-family: var(--gv-heading);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.gv-copy .lt-seed-site :is(.lt-seed-p2h h2, .lt-seed-tgtl b) {
+  font-size: 28px;
+}
+
+.gv-copy .lt-seed-site :is(.lt-seed-tag, .lt-seed-pill, .lt-seed-tabst) {
+  border-width: 1px;
+  border-radius: 3px;
+  font-family: var(--gv-body);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+}
+
+.gv-copy .lt-seed-site :is(.lt-seed-nt, .lt-seed-inp) {
+  border-radius: var(--gv-radius);
+}
+
+.lt-seed-site .lt-seed-dlg {
+  border-color: var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--gv-header) 70%, transparent);
+}
+
+.lt-seed-site .lt-seed-ov {
+  background: color-mix(in srgb, var(--gv-header) 80%, transparent);
+}
+
+.lt-seed-site .lt-seed-hintbar {
+  background: var(--gv-orange);
+  color: var(--gv-on-orange);
+  box-shadow: none;
+}
+
+.lt-seed-site .lt-seed-hintbar .button {
+  border-color: var(--gv-on-orange);
+}
+
+.lt-seed-site .lt-seed-chip,
+.lt-seed-site .lt-seed-tchip,
+.lt-seed-site .lt-seed-obi {
+  border-color: var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+}
+
+.lt-seed-site .lt-seed-chip.is-over,
+.lt-seed-site .lt-seed-tchip.is-over,
+.lt-seed-site .lt-seed-tier.is-over {
+  outline: 2px solid var(--gv-orange);
+  outline-offset: 2px;
+}
+
+/* a disabled action must not look like the primary one */
+.gv-copy .lt-seed-site .button[disabled] {
+  background-color: transparent;
+  border-color: var(--gv-line-ui);
+  color: var(--gv-sub);
+}
+
+/* dashed vs. solid keeps the two states apart without relying on hue */
+.lt-seed-site .lt-seed-match.is-same {
+  border-style: dashed;
+}
+
+.lt-seed-site .lt-seed-col.is-warn {
+  outline-style: dashed;
+}
+
+.lt-seed-site .lt-seed-col.is-inv {
+  outline-style: solid;
+}
+
+.gv-copy .lt-seed-site summary {
+  min-height: 44px;
+  padding-block: 8px;
+}
+
+.gv-copy .lt-seed-site summary::after {
+  font-size: 1.25rem;
+}
+
+.lt-seed-site .lt-qual-card {
+  margin-bottom: 28px;
+}
+
+.lt-seed-site .lt-qual-cut td {
+  border-top: 2px dashed var(--gv-orange);
+  color: var(--gv-sub);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding-block: 4px;
+  text-transform: uppercase;
+}
+
+
+/* orga panel on tournament and match pages */
+
+.lt-orga-panel {
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+}
+
+.gv-copy .lt-orga-panel h2.title {
+  font-family: var(--gv-heading);
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+/* this notice is not inside the seeding root, so the module paints it light */
+.lt-orga-panel .lt-seed-nt {
+  background: var(--color-info-light);
+  border: 1px solid var(--gv-info);
+  border-radius: var(--gv-radius);
+  color: var(--gv-ink);
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.lt-orga-panel .lt-seed-nt .lt-seed-nth i {
+  background: var(--gv-info);
+  color: var(--gv-base);
+}
+
+
+/* tournament proposal form */
+
+.lt-dark .gv-copy .request-section h2 {
+  color: var(--gv-ink);
+  font-family: var(--gv-heading);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.lt-dark .seg-option.is-selected,
+.lt-dark .seg-option:has(input:checked) {
+  background: var(--gv-orange);
+  color: var(--gv-on-orange);
+}
+
+.lt-dark .opt.is-selected,
+.lt-dark .opt:has(input:checked) {
+  border-color: var(--gv-orange);
+  background: color-mix(in srgb, var(--gv-orange) 14%, var(--gv-panel));
+}
+
+.lt-dark .seg-option:has(input:focus-visible),
+.lt-dark .opt:has(input:focus-visible) {
+  outline: 3px solid var(--gv-focus);
+  outline-offset: 2px;
+}
+
+.lt-dark .opt input {
+  accent-color: var(--gv-orange);
+}
+
+
+/* buttons of the board, the qualification and the orga panel */
+
+.gv-copy :is(.lt-seed-site, .lt-orga-panel) .button {
+  border-radius: var(--gv-radius);
+  font-size: 14px;
+  min-height: 38px;
+}
+
+.gv-copy :is(.lt-seed-site, .lt-orga-panel) .button:not([class*="color-"], [disabled], .lt-seed-hintbar .button) {
+  background-color: var(--gv-panel);
+  border-color: var(--gv-line);
+}
+
+.gv-copy :is(.lt-seed-site, .lt-orga-panel) .button:not([class*="color-"], [disabled], .lt-seed-hintbar .button):is(:hover, :focus-visible) {
+  border-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+@media (max-width: 680px) {
+  .gv-copy :is(.lt-seed-site, .lt-orga-panel) .button {
+    min-height: 40px;
+  }
+}

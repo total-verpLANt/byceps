@@ -1,0 +1,33 @@
+{#- Ticket and tournament pages answer 404 on a site without a party. #}
+{%- set gv_has_party = g.party|default(none) %}
+{%- set gv_entries = [
+  ('dashboard', 'Übersicht', url_for('dashboard.index')),
+  ('ticketing', 'Meine Tickets', url_for('ticketing.index_mine')),
+  ('shop_orders', 'Bestellungen', url_for('shop_orders.index')),
+  ('lan_tournament', 'Meine Turniere', url_for('lan_tournament.my_tournaments')),
+  ('user_profile', 'Profil', url_for('user_profile.view', user_id=g.user.id)),
+  ('user_settings', 'Einstellungen', url_for('user_settings.view')),
+] -%}
+{#- Tournament pages keep the rail; the account pages use tabs. #}
+{%- if gv_account == 'lan_tournament' %}
+<nav aria-label="Mein Bereich">
+  <ol class="tabs">
+    {%- for key, label, href in gv_entries if gv_has_party or key not in ['ticketing', 'lan_tournament'] %}
+    <li><a class="tabs-tab{% if key == gv_account %} tabs-tab--current{% endif %}" href="{{ href }}"{% if key == gv_account %} aria-current="page"{% endif %}>{{ label }}</a></li>
+    {%- endfor %}
+  </ol>
+</nav>
+{%- else %}
+<label class="gv-account-switch" hidden>Konto
+  <select data-gv-goto>
+    {%- for key, label, href in gv_entries if gv_has_party or key not in ['ticketing', 'lan_tournament'] %}
+    <option value="{{ href }}"{% if key == gv_account %} selected{% endif %}>{{ label }}</option>
+    {%- endfor %}
+  </select>
+</label>
+<nav class="gv-account-tabs" aria-label="Mein Bereich">
+  {%- for key, label, href in gv_entries if gv_has_party or key not in ['ticketing', 'lan_tournament'] %}
+  <a href="{{ href }}"{% if key == gv_account %} aria-current="page"{% endif %}>{{ label }}</a>
+  {%- endfor %}
+</nav>
+{%- endif %}

@@ -14,8 +14,12 @@ import pytest
 _ROOT = Path(__file__).resolve().parents[4]
 _BLUEPRINTS = _ROOT / 'byceps/services/lan_tournament/blueprints'
 
-_SITE_INDEX = _BLUEPRINTS / 'site/templates/site/lan_tournament/index.html'
-_SITE_VIEW = _BLUEPRINTS / 'site/templates/site/lan_tournament/view.html'
+_SITE_INDEX = (
+    _BLUEPRINTS / 'site/templates/site/lan_tournament/_tournament_card.html'
+)
+_SITE_VIEW = (
+    _BLUEPRINTS / 'site/templates/site/lan_tournament/_tournament_head.html'
+)
 _BOTE_INDEX = (
     _ROOT
     / 'sites/totalverplant-36/template_overrides/site/lan_tournament/index.html'

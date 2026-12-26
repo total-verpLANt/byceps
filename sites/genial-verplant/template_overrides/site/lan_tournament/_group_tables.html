@@ -1,0 +1,56 @@
+{#- genial-verplant group tables and leaderboard ranking -#}
+{%- from 'layout/_gv_tournament.html' import stamp as gv_stamp %}
+{%- from 'site/lan_tournament/_gv_rows.html' import contestant_name as gv_name %}
+{%- if rankings %}
+{%- set is_table = rankings[0].is_table %}
+<div class="gv-titlerow">
+  <h2>{{ 'Gruppenphase' if is_table else 'Rangliste' }}</h2>
+  {{ gv_stamp(tournament) }}
+</div>
+{%- for ranking in rankings %}
+{%- set line = ranking.get('cut') %}
+<section class="gv-panel{% if ranking.has_tie %} is-tie{% endif %}" data-lt-ranking>
+  <div class="gv-panel-head">
+    <h3 class="gv-panel-title">{{ ranking.label if rankings|length > 1 else 'Tabelle' }}</h3>
+    {%- if ranking.open_matches %}
+    <span class="gv-stamp gv-stamp--warn">{{ ngettext('%(n)s match open', '%(n)s matches open', ranking.open_matches, n=ranking.open_matches) }}</span>
+    {%- elif ranking.is_table %}
+    <span class="gv-stamp gv-stamp--ok">{{ _('Results final') }}</span>
+    {%- endif %}
+    {%- if ranking.has_tie %}
+    <span class="gv-stamp gv-stamp--warn">{{ _('Tie') }}</span>
+    {%- endif %}
+  </div>
+  <ol class="gv-st-list">
+    {%- for entry in ranking.entries %}
+    <li class="gv-st-row{% if entry.status == 'tie' %} is-tie{% endif %}">
+      <em class="gv-st-rank">{{ entry.rank_label }}</em>
+      <span class="gv-st-name">{{ entry.name }}
+        <small class="gv-st-sub">{{ entry.status_label }}
+          {%- if entry.decided_by == 'orga' %} · {{ _('Orga decision') }}
+          {%- elif entry.decided_by_label %} · {{ entry.decided_by_label }}{% endif -%}
+        </small>
+      </span>
+      {%- if ranking.is_table %}
+      {%- set stats = entry.stats %}
+      <span class="gv-st-meta">{{ stats.played }} {{ 'Spiel' if stats.played == 1 else 'Spiele' }} · {{ stats.won }}-{{ stats.drawn }}-{{ stats.lost }} · {{ _('For') }} {{ stats.score_for }} · {{ '%+d'|format(stats.diff) if stats.diff else '0' }}</span>
+      <b class="gv-st-value">{{ stats.points }} {{ _('Pts') }}</b>
+      {%- else %}
+      <b class="gv-st-value">{{ entry.value|numberformat if entry.value is not none else '–' }}</b>
+      {%- endif %}
+    </li>
+    {%- if line is not none and loop.index == line %}
+    <li class="gv-st-cut">{{ _('Qualification line') }}</li>
+    {%- endif %}
+    {%- endfor %}
+  </ol>
+  <p class="gv-muted">{{ _('Order on a tie') }}:
+    {% if ranking.is_table -%}
+      {{ _('Points → Head-to-head → Difference → Scored → Orga decision. Never by lot.') }}
+    {%- else -%}
+      {{ _('Value → Orga decision. Never by lot.') }}
+    {%- endif %}
+  </p>
+</section>
+{%- endfor %}
+{%- endif %}

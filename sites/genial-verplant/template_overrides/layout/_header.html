@@ -1,0 +1,62 @@
+{%- from 'layout/_gv_data.html' import gv_data %}
+{%- from 'layout/_gv_icons.html' import icon %}
+{%- from 'macros/user.html' import render_user_screen_name %}
+{%- set gv_community_items = get_nav_menu_items('community') %}
+{%- set gv_tournaments = request is defined and request.blueprint == 'lan_tournament' %}
+{%- set gv_section = get_nav_menu_items_for_menu_id(subnav_menu_id)|map(attribute='target')|list if subnav_menu_id|default else [] %}
+{%- set gv_main_items = get_nav_menu_items('main') %}
+{%- set gv_own_entry = current_page|default(none) and current_page in gv_main_items|map(attribute='current_page_id')|list %}
+{#- A page without an own entry marks only the first main entry of its section. -#}
+{%- set gv_section_entry = none if gv_own_entry else gv_section|select('in', gv_main_items|map(attribute='target')|list)|first|default(none) %}
+{%- macro current(item) %}
+  {%- if current_page and item.current_page_id == current_page %} aria-current="page"
+  {%- elif item.target == gv_section_entry or (gv_tournaments and item.target.rstrip('/') == '/lan-tournaments') %} aria-current="true"
+  {%- endif %}
+{%- endmacro %}
+    <header class="gv-header">
+      <div class="gv-wrap gv-bar">
+        <a class="gv-brand" href="/"><img src="{{ url_for_site_file('images/owl.png') }}" width="53" height="53" alt=""><span>genial verp<b>LAN</b>t</span></a>
+        <nav class="gv-links" id="gv-nav" aria-label="Hauptmenü">
+          {%- for item in gv_main_items %}
+          <a href="{{ item.target }}"{{ current(item) }}>{{ item.label }}</a>
+          {%- endfor %}
+          {%- if gv_community_items %}
+          <div class="gv-drop">
+            <button type="button" aria-expanded="false" aria-controls="gv-community">Community {{ icon('down') }}</button>
+            <div class="gv-fly" id="gv-community" hidden>
+              {%- for item in gv_community_items %}
+              <a href="{{ item.target }}"{% if current_page and item.current_page_id == current_page %} aria-current="page"{% endif %}>{{ item.label }}</a>
+              {%- endfor %}
+            </div>
+          </div>
+          {%- endif %}
+        </nav>
+        <div class="gv-navtools">
+          <a class="gv-social" aria-label="Discord" title="Discord" href="{{ gv_data.discord_url }}">{{ icon('discord') }}</a>
+          {%- if g.user.authenticated %}
+          <div class="gv-drop gv-account">
+            <button type="button" aria-label="Benutzerkonto" aria-expanded="false" aria-controls="gv-account-menu">{{ icon('user') }}<span class="gv-account-name">{{ render_user_screen_name(g.user.as_user()) }}</span>{{ icon('down') }}</button>
+            <div class="gv-fly" id="gv-account-menu" hidden>
+              {%- if g.site.is_intranet %}
+              <span>{{ _('IP address') }}: {{ remote_addr }}</span>
+              {%- endif %}
+              <a href="{{ url_for('dashboard.index') }}">Mein Bereich</a>
+              {%- if g.party|default(none) %}
+              <a href="{{ url_for('ticketing.index_mine') }}">Meine Tickets</a>
+              {%- endif %}
+              <a href="{{ url_for('shop_orders.index') }}">{{ _('Orders') }}</a>
+              {%- if g.party|default(none) %}
+              <a href="{{ url_for('lan_tournament.my_tournaments') }}">Meine Turniere</a>
+              {%- endif %}
+              <a href="{{ url_for('user_profile.view', user_id=g.user.id) }}">{{ _('Profile') }}</a>
+              <a href="{{ url_for('user_settings.view') }}">{{ _('Settings') }}</a>
+              <a href="{{ url_for('authn_login.log_out', _method='POST') }}" data-action="log-out" data-redirect-target="{{ url_for('authn_login.log_in_form') }}">{{ _('Log out') }}</a>
+            </div>
+          </div>
+          {%- else %}
+          <a class="gv-btn gv-login" href="{{ url_for('authn_login.log_in_form') }}">{{ icon('user') }} {{ _('Log in') }}</a>
+          {%- endif %}
+          <button type="button" class="gv-menu" aria-label="Menü öffnen" aria-expanded="false" aria-controls="gv-nav">{{ icon('menu') }}</button>
+        </div>
+      </div>
+    </header>

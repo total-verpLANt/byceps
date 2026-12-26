@@ -1160,7 +1160,7 @@
   font-weight: 700;
   font-size: 1.15em;
   flex: none;
-  white-space: nowrap;
+  max-width: 65%;
 }
 
 .lt-dashboard .ltd-act {

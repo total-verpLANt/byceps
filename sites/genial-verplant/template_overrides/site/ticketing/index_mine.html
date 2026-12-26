@@ -1,0 +1,267 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_sale.html' import action as gv_action %}
+{% from 'layout/_gv_ticket.html' import card, facts %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% from 'macros/icons.html' import render_icon %}
+{% from 'macros/seating.html' import render_seat_link %}
+{% from 'macros/user.html' import render_user_avatar_and_link %}
+{% set current_page = 'ticket' %}
+{% set page_title = 'Meine Tickets' %}
+
+{% block body %}
+
+  <h1 class="title">{{ page_title }}</h1>
+
+{{ render_snippet('ticketing_intro', ignore_if_unknown=True)|safe }}
+
+  {%- if tickets %}
+    {%- if not current_user_uses_any_ticket %}
+  <p class="gv-ticket-warning">{{ _('You currently do not use a ticket.') }}</p>
+    {%- endif %}
+    {%- if tickets|length > 1 or not current_user_uses_any_ticket %}
+  <p>{{ _('These are the tickets for party <strong>%(party_title)s</strong> relevant to (i.e. owned, managed, and/or used by) you.', party_title=party_title) }}</p>
+    {%- endif %}
+{{ render_tickets(tickets) }}
+  {%- else %}
+    {%- set sale = get_ticket_sale() if get_ticket_sale is defined else none %}
+  <div class="gv-split">
+    <section>
+      <h2>Du hast noch kein Ticket</h2>
+      <p>{{ _('You do not own, manage, or use any tickets for party <strong>%(party_title)s</strong>.', party_title=party_title) }}</p>
+      <p>Sobald dir ein Ticket zugeordnet ist, findest du hier deinen Sitzplatz und die Stuhlauswahl.</p>
+      <p class="gv-actionRow">
+        {%- if sale and sale.phase.name != 'before' %}
+        {{ gv_action(sale) }}
+          {%- if sale.open_order_id %}
+        <a class="gv-btn" href="{{ url_for('shop_orders.view', order_id=sale.open_order_id) }}">Offene Bestellung ansehen</a>
+          {%- endif %}
+        {%- elif sale and sale.open_order_id %}
+        <a class="gv-btn gv-primary" href="{{ url_for('shop_orders.view', order_id=sale.open_order_id) }}">Offene Bestellung ansehen</a>
+        {%- elif sale and sale.state.name == 'open' %}
+        <a class="gv-btn gv-primary" href="{{ url_for('shop_order.order_form') }}">Ticket kaufen</a>
+        {%- else %}
+        <a class="gv-btn" href="/tickets-info">Ticketinfos</a>
+        {%- endif %}
+      </p>
+    </section>
+    <div class="gv-paper">
+      <h2>Dein Wochenende</h2>
+      {{ next_line('/event-infos', 'Event-Infos', 'Zeiten, Regeln und Packliste') }}
+      {{ next_line('/anfahrt', 'Anfahrtsskizze', 'Einbahnstraße und Parkplätze') }}
+      {%- if g.site.board_id %}
+      {{ next_line(url_for('board.category_index'), 'Forum', 'Mitspieler finden') }}
+      {%- endif %}
+    </div>
+  </div>
+  {%- endif %}
+
+{%- endblock %}
+
+{% block scripts %}
+    <script>
+      onDomReady(() => {
+        confirmed_delete_on_click_then_reload('[data-action="withdraw-user"]', '{{ _('Use this ticket yourself?') }}');
+        confirmed_delete_on_click_then_reload('[data-action="withdraw-user-manager"]', '{{ _('Take back user management?') }}');
+        confirmed_delete_on_click_then_reload('[data-action="withdraw-seat-manager"]', '{{ _('Take back seat management?') }}');
+        post_on_click_then_reload('[data-action="set-chair-source"]');
+      });
+    </script>
+    <script src="{{ url_for_site_file('behavior/gv-chair.js') }}"></script>
+{% endblock %}
+
+
+{% macro toggle(label) -%}
+  <button type="button" class="dropdown-toggle button button--compact button--outline">{{ label }} {{ render_icon('chevron-down') }}</button>
+{%- endmacro %}
+
+
+{% macro next_line(href, title, text) -%}
+  <a class="gv-line" href="{{ href }}"><span><b>{{ title }}</b><small>{{ text }}</small></span>{{ icon('arrow') }}</a>
+{%- endmacro %}
+
+
+{% macro render_tickets(tickets) -%}
+  {%- set gv_same = (g.party.starts_at.year, g.party.starts_at.month) == (g.party.ends_at.year, g.party.ends_at.month) %}
+  {%- set gv_dates = g.party.starts_at|dateformat('d.' if gv_same else 'd. MMMM') ~ ' – ' ~ g.party.ends_at|dateformat('d. MMMM yyyy') %}
+  <ol class="gv-tickets">
+    {%- for ticket in tickets|sort(attribute='created_at') %}
+      {%- with seat_manager = ticket.get_seat_manager(),
+               user_manager = ticket.get_user_manager()
+       %}
+    <li class="gv-ticket" id="ticket-{{ ticket.id }}">
+      <div class="gv-split">
+        <section>
+          {{- card(g.party, gv_dates) }}
+          {{- facts(ticket, ticket.used_by.screen_name if ticket.used_by else none) }}
+          <p class="gv-ticket-code">Ticketcode <span class="ticket-code">{{ ticket.code }}</span></p>
+          {%- set can_seat = g.party.seat_management_enabled and seat_manager.id == g.user.id %}
+          {%- set can_print = not ticket.user_checked_in and is_user_allowed_to_print_ticket(ticket, g.user.id) %}
+          {%- if can_seat or can_print %}
+          <p class="gv-ticket-links">
+            {%- if can_seat %}
+            <a class="gv-info" href="{{ url_for('seating.manage_seats_in_area', slug=ticket.occupied_seat.area.slug) if ticket.occupied_seat else url_for('seating.index') }}">{{ 'Platz ändern' if ticket.occupied_seat else 'Platz wählen' }}</a>
+            {%- endif %}
+            {%- if can_print %}
+            <a class="gv-info" href="{{ url_for('.view_printable_html', ticket_id=ticket.id) }}">Drucken</a>
+            {%- endif %}
+          </p>
+          {%- endif %}
+          <details class="gv-ticket-manage">
+            <summary>Ticket verwalten</summary>
+      <dl class="gv-ticket-rows">
+        <div>
+          <dt>{{ _('Category') }}</dt>
+          <dd>{{ ticket.category.title }}</dd>
+        </div>
+
+        {%- if ticket.owned_by_id == g.user.id and ticket.order_number %}
+        <div>
+          <dt>{{ _('Order') }}</dt>
+          <dd><a href="{{ url_for('shop_orders.view', order_id=order_ids_by_order_number[ticket.order_number]) }}">{{ ticket.order_number }}</a></dd>
+        </div>
+        {%- endif %}
+
+        <div>
+          <dt>{{ _('Buyer') }}</dt>
+          <dd>{{ render_user_avatar_and_link(ticket.owned_by, size=16) }}</dd>
+        </div>
+
+        <div>
+          <dt>{{ pgettext('ticket', 'User') }}</dt>
+          <dd>
+            <div class="gv-ticket-line">
+              {%- if ticket.used_by %}
+              <span>{{ render_user_avatar_and_link(ticket.used_by, size=16) }}</span>
+              {%- else %}
+              <span class="gv-stamp gv-stamp--info">{{ _('available') }}</span>
+              {%- endif %}
+              {%- if ticket_management_enabled and (user_manager.id == g.user.id) and not ticket.user_checked_in %}
+              <div class="dropdown">
+                {{ toggle('Nutzer ändern') }}
+                <ol class="dropdown-menu dropdown-menu--right">
+                  <li><a class="dropdown-item" href="{{ url_for('.appoint_user_form', ticket_id=ticket.id) }}">{{ render_icon('arrow-right') }} {{ _('Appoint user') }}</a></li>
+                  {%- if ticket.used_by_id != g.user.id %}
+                  <li><a class="dropdown-item" href="{{ url_for('.withdraw_user', ticket_id=ticket.id, _method='DELETE') }}" data-action="withdraw-user">{{ render_icon('arrow-left') }} {{ _('Use yourself') }}</a></li>
+                  {%- endif %}
+                </ol>
+              </div>
+              {%- endif %}
+            </div>
+            <div class="gv-ticket-line gv-ticket-sub">
+              <span>{{ _('Manager') }}: {{ render_user_avatar_and_link(user_manager, size=16) }}</span>
+              {%- if ticket_management_enabled and (ticket.owned_by_id == g.user.id) and not ticket.user_checked_in %}
+              <div class="dropdown">
+                {{ toggle('Verwaltung ändern') }}
+                <ol class="dropdown-menu dropdown-menu--right">
+                  <li><a class="dropdown-item" href="{{ url_for('.appoint_user_manager_form', ticket_id=ticket.id) }}">{{ render_icon('arrow-right') }} {{ _('Transfer user management') }}</a></li>
+                  {%- if user_manager.id != g.user.id %}
+                  <li><a class="dropdown-item" href="{{ url_for('.withdraw_user_manager', ticket_id=ticket.id, _method='DELETE') }}" data-action="withdraw-user-manager">{{ render_icon('arrow-left') }} {{ _('Take back user management') }}</a></li>
+                  {%- endif %}
+                </ol>
+              </div>
+              {%- endif %}
+            </div>
+          </dd>
+        </div>
+
+        <div>
+          <dt>{{ _('Seat') }}</dt>
+          <dd>
+            <div class="gv-ticket-line">
+              {%- if ticket.occupied_seat %}
+              <span>{{ render_seat_link(ticket.occupied_seat) }}</span>
+              {%- else %}
+              <span class="gv-stamp gv-stamp--info">{{ _('no seat') }}</span>
+              {%- endif %}
+            </div>
+            <div class="gv-ticket-line gv-ticket-sub">
+              <span>{{ _('Manager') }}: {{ render_user_avatar_and_link(seat_manager, size=16) }}</span>
+              {%- if ticket_management_enabled and (ticket.owned_by_id == g.user.id) %}
+              <div class="dropdown">
+                {{ toggle('Verwaltung ändern') }}
+                <ol class="dropdown-menu dropdown-menu--right">
+                  <li><a class="dropdown-item" href="{{ url_for('.appoint_seat_manager_form', ticket_id=ticket.id) }}">{{ render_icon('arrow-right') }} {{ _('Transfer seat management') }}</a></li>
+                  {%- if seat_manager.id != g.user.id %}
+                  <li><a class="dropdown-item" href="{{ url_for('.withdraw_seat_manager', ticket_id=ticket.id, _method='DELETE') }}" data-action="withdraw-seat-manager">{{ render_icon('arrow-left') }} {{ _('Take back seat management') }}</a></li>
+                  {%- endif %}
+                </ol>
+              </div>
+              {%- endif %}
+            </div>
+          </dd>
+        </div>
+
+        <div>
+          <dt>{{ _('Chair') }}</dt>
+          <dd>
+            <div class="gv-ticket-line">
+              <span>
+              {%- if ticket.chair_source.name == 'rental' -%}
+                {{ _('rented') }}
+              {%- elif ticket.chair_source.name == 'user' -%}
+                {{ _('user-provided') }}
+              {%- elif ticket.chair_source.name == 'venue' -%}
+                {{ _('venue-provided') }}
+              {%- else -%}
+                {{ _('unknown') }}
+              {%- endif -%}
+              </span>
+              {%- if ticket_management_enabled and can_edit_chair_information is defined and can_edit_chair_information(ticket) %}
+              <div class="dropdown">
+                {{ toggle(_('Make selection') if ticket.chair_source.name == 'unknown' else _('Change selection')) }}
+                <ol class="dropdown-menu dropdown-menu--right">
+                  <li><a class="dropdown-item" href="{{ url_for('ticketing.set_chair_source', ticket_id=ticket.id, chair_source='venue') }}" data-action="set-chair-source">{{ _('venue-provided') }}</a></li>
+                  {%- if is_chair_rental_selection_enabled(ticket.party_id) %}
+                  <li><a class="dropdown-item" href="{{ url_for('ticketing.set_chair_source', ticket_id=ticket.id, chair_source='rental') }}" data-action="set-chair-source">{{ _('rented') }}</a></li>
+                  {%- endif %}
+                  <li><a class="dropdown-item" href="{{ url_for('ticketing.set_chair_source', ticket_id=ticket.id, chair_source='user') }}" data-action="set-chair-source">{{ _('user-provided') }}</a></li>
+                  <li class="dropdown-divider"></li>
+                  <li><a class="dropdown-item" href="{{ url_for('ticketing.set_chair_source', ticket_id=ticket.id, chair_source='unknown') }}" data-action="set-chair-source">{{ _('unknown') }}</a></li>
+                </ol>
+              </div>
+              {%- endif %}
+            </div>
+          </dd>
+        </div>
+      </dl>
+          </details>
+        </section>
+        {%- if ticket_management_enabled and can_edit_chair_information is defined and can_edit_chair_information(ticket) %}
+          {{- chair_picker(ticket) }}
+        {%- endif %}
+      </div>
+    </li>
+      {%- endwith %}
+    {%- endfor %}
+  </ol>
+{%- endmacro %}
+
+
+{% macro chair_picker(ticket) -%}
+  {%- set current = ticket.chair_source.name %}
+  {%- set options = [('user', 'Eigener Stuhl', 'Ich bringe meinen mit.', 'chair-own'), ('venue', 'Stuhl vor Ort', 'Bitte einen Stuhl bereitstellen.', 'chair-venue')] %}
+  {%- if is_chair_rental_selection_enabled(ticket.party_id) %}
+    {%- set options = options + [('rental', 'Mietstuhl', 'Ich miete einen Stuhl.', 'chair')] %}
+  {%- endif %}
+  {%- set saved = {'user': 'Eigener Stuhl', 'venue': 'Stuhl vor Ort', 'rental': 'Mietstuhl'}.get(current) %}
+  <div class="gv-paper">
+    <h2>Dein Stuhl</h2>
+    <p>Was sollen wir für {% if ticket.occupied_seat %}Platz <b>{{ ticket.occupied_seat.label or _('unnamed') }}</b>{% else %}Ticket <b>{{ ticket.code }}</b>{% endif %} einplanen?</p>
+    <form class="gv-chair" data-gv-chair data-current="{{ current }}" autocomplete="off">
+      <fieldset>
+        <legend class="gv-sr">Stuhl</legend>
+        {%- for value, title, text, symbol in options %}
+        <label class="gv-chair-option">
+          <input type="radio" name="chair-{{ ticket.id }}" value="{{ value }}" data-url="{{ url_for('ticketing.set_chair_source', ticket_id=ticket.id, chair_source=value) }}"{% if value == current %} checked{% endif %}>
+          <span>{{ icon(symbol) }}<span><b>{{ title }}</b><small>{{ text }}</small></span><i>{{ icon('check') }}</i></span>
+        </label>
+        {%- endfor %}
+      </fieldset>
+      <button type="submit" class="gv-btn gv-primary" disabled>Auswahl speichern</button>
+      <p class="gv-chair-status" aria-live="polite">{{ 'Gespeichert · ' ~ saved if saved else 'Bitte eine Option auswählen.' }}</p>
+      {%- if current != 'unknown' %}
+      <button type="button" class="gv-chair-reset" data-gv-chair-reset data-url="{{ url_for('ticketing.set_chair_source', ticket_id=ticket.id, chair_source='unknown') }}">Angabe zurücknehmen</button>
+      {%- endif %}
+    </form>
+  </div>
+{%- endmacro %}

@@ -401,7 +401,10 @@ def test_request_commit_failure_rolls_back_category_and_link(
                 created_from_request_id=accepted_request.id,
                 initiator_id=admin.id,
             )
-    assert tournament_service.get_tournaments_for_party(party.id) == before
+    # SQL only orders by position, so ties may change row order.
+    assert {
+        t.id: t for t in tournament_service.get_tournaments_for_party(party.id)
+    } == {t.id: t for t in before}
     request = tournament_request_repository.find_request(accepted_request.id)
     assert request.status is TournamentRequestStatus.accepted
     assert request.created_tournament_id is None

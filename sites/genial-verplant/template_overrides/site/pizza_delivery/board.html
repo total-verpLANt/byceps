@@ -1,0 +1,144 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% from 'site/pizza_delivery/_pizza_macros.html' import and_list, claim_form, len_class, num, stamp with context %}
+{%- set current_page = 'pizza_delivery' %}
+{%- set ready = my_entries|selectattr('status', 'equalto', 'delivered')|list %}
+{%- set waiting = my_entries|rejectattr('status', 'equalto', 'delivered')|list %}
+{%- set mine = ready|map(attribute='number')|list %}
+{%- set refreshing = request.args.get('refresh') != '0' %}
+{%- if ready %}
+  {%- set page_title = [_('Called: %(number)s', number=mine|join(', ')), 'Pizzatafel'] %}
+{%- else %}
+  {%- set page_title = 'Pizzatafel' %}
+{%- endif %}
+
+{% block head %}
+{%- if refreshing %}
+<noscript><meta http-equiv="refresh" content="30"></noscript>
+{%- endif %}
+{%- endblock %}
+
+{% block body %}
+<h1 class="title">Pizzatafel</h1>
+
+<p class="gv-standfirst">{{ _('Called pizza numbers from the canteen. If your number is listed, your pizza is waiting at the food counter.') }}</p>
+<p class="gv-pz-meta">
+  <span>{{ _('As of %(time)s', time=now|timeformat('HH:mm')) }}</span>
+  {%- if refreshing %}
+  <span title="{{ _('This page auto-refreshes every 30 seconds.') }}">{{ _('Refreshes every 30 s') }}</span>
+  <a class="gv-quick" href="{{ url_for('.board', refresh=0) }}">{{ _('Stop refreshing') }}</a>
+  {%- else %}
+  <span>{{ _('Refreshing paused') }}</span>
+  <a class="gv-quick" href="{{ url_for('.board') }}">{{ _('Resume refreshing') }}</a>
+  {%- endif %}
+</p>
+
+{#- reader strip: only ever about the logged-in reader #}
+{%- if not g.user.authenticated %}
+<div class="gv-pz-reader gv-pz-reader--jump">
+  <p><b>{{ _('Waiting for a pizza?') }}</b> {{ _('Log in and enter your pizza number. We will let you know as soon as it is called.') }}</p>
+  <a class="gv-quick" href="{{ url_for('authn_login.log_in_form') }}">{{ _('Log in') }} {{ icon('next') }}</a>
+</div>
+{%- elif not my_entries %}
+<div class="gv-pz-reader gv-pz-reader--jump">
+  <p>{{ _('No delivery linked to your account yet') }}.</p>
+  <a class="gv-quick" href="#gv-pz-claim">{{ _('Enter number') }} {{ icon('down') }}</a>
+</div>
+{%- else %}
+  {%- if ready %}
+<section class="gv-pz-flash" role="status" aria-labelledby="gv-pz-flash-title">
+  <p class="gv-pz-flash-head">
+    <span>{{ _('Ready for pickup') }}</span>
+    <span>{{ _('%(time)s h', time=(ready[0].delivered_at or ready[0].updated_at)|timeformat('HH:mm')) }}</span>
+  </p>
+  <div class="gv-pz-flash-body">
+    <h2 id="gv-pz-flash-title">{% if ready|length > 1 %}{{ _('Your numbers have been called!') }}{% else %}{{ _('Your number has been called!') }}{% endif %}</h2>
+    <ul class="gv-pz-flash-numbers">
+      {%- for entry in ready %}
+      <li>{{ entry.number }}</li>
+      {%- endfor %}
+    </ul>
+    <p>{{ _('Your pizza is waiting at the food counter. Please pick it up.') }}</p>
+  </div>
+</section>
+  {%- endif %}
+  {%- if waiting %}
+<div class="gv-pz-reader">
+  {%- if waiting|length == 1 %}
+  <p>{{ _('%(number)s has not been called yet.', number=num(waiting[0].number)) }} {{ _('You will also get an email.') }}</p>
+  {%- else %}
+  <p>{{ _('Not called yet: %(numbers)s.', numbers=and_list(waiting|map(attribute='number'))) }} {{ _('You will get an email for each.') }}</p>
+  {%- endif %}
+  {{ stamp('wait', true) }}
+  <a class="gv-quick" href="{{ url_for('.my_status') }}">{{ _('My pickup slip') }} {{ icon('next') }}</a>
+</div>
+  {%- endif %}
+{%- endif %}
+
+<div class="gv-pz-board">
+
+  <section class="gv-pz-draw" aria-label="{{ _('Ready for pickup · newest first') }}">
+    <header class="gv-pz-draw-head">
+      <h2>{{ _('Ready for pickup · newest first') }}</h2>
+      <span>{{ ngettext('%(count)s number called', '%(count)s numbers called', entries|length, count=entries|length) }}</span>
+    </header>
+    {%- if not entries %}
+    <div class="gv-pz-empty">
+      <h3>{{ _('No deliveries have been called yet.') }}</h3>
+      <p>{{ _('As soon as the first pizza reaches the counter, its number appears here.') }}</p>
+    </div>
+    {%- else %}
+    {%- set lead = entries[0] %}
+    <div class="gv-pz-lead {{ len_class(lead.number) }}{% if lead.number in mine %} gv-pz-lead--mine{% endif %}">
+      <div>
+        <p class="gv-pz-label">{{ _('Last called') }} · <time>{{ _('%(time)s h', time=(lead.delivered_at or lead.updated_at)|timeformat('HH:mm')) }}</time></p>
+        <p class="gv-pz-lead-number">{{ lead.number }}</p>
+      </div>
+      <div class="gv-pz-tags">
+        {%- if lead.id in fresh_ids %}<span class="gv-pz-stamp gv-pz-stamp--fresh">{{ _('Fresh from the oven') }}</span>{% endif %}
+        {%- if lead.number in mine %}<span class="gv-pz-stamp gv-pz-stamp--mine">{{ _('Your number') }}</span>{% endif %}
+      </div>
+    </div>
+    {%- if entries|length > 1 %}
+    <div class="gv-pz-list-head"><h3>{{ _('Called before') }}</h3><span>frisch = unter 10 Minuten</span></div>
+    <ol class="gv-pz-list">
+      {%- for entry in entries[1:] %}
+      {%- set fresh = entry.id in fresh_ids %}
+      {%- set is_mine = entry.number in mine %}
+      <li class="gv-pz-ticket{% if fresh %} gv-pz-ticket--fresh{% endif %}{% if is_mine %} gv-pz-ticket--mine{% endif %}"><b>{{ entry.number }}</b><time>{{ (entry.delivered_at or entry.updated_at)|timeformat('HH:mm') }}</time>{% if is_mine %}<i>{{ _('Your number') }}</i>{% elif fresh %}<i>{{ _('fresh') }}</i>{% endif %}</li>
+      {%- endfor %}
+    </ol>
+    {%- else %}
+    <p class="gv-pz-note">{{ _('Only this one so far.') }}</p>
+    {%- endif %}
+    {%- if entries|length >= 200 %}
+    <p class="gv-pz-note">Angezeigt werden die 200 neuesten Nummern. Ältere Aufrufe entfallen. Fehlt deine, frag an der Essensausgabe.</p>
+    {%- endif %}
+    {%- endif %}
+  </section>
+
+  <aside class="gv-pz-side" aria-label="{{ _('Follow a number') }}">
+    {%- if not g.user.authenticated %}
+    <div class="gv-pz-card">
+      <h2>{{ _('Follow a number') }}</h2>
+      <p>{{ _('Log in and enter your pizza number. We will let you know as soon as it is called.') }}</p>
+      <a class="gv-btn gv-primary" href="{{ url_for('authn_login.log_in_form') }}">{{ _('Log in') }}</a>
+    </div>
+    {%- else %}
+    <a class="gv-pz-card gv-pz-status-link" href="{{ url_for('.my_status') }}">
+      <span class="gv-pz-label">{{ _('Your status') }}</span>
+      <b>{{ _('My pickup slip') }}</b>
+      <span>{% if my_entries %}{{ ngettext('%(count)s number followed', '%(count)s numbers followed', my_entries|length, count=my_entries|length) }}{% else %}{{ _('No number followed yet') }}{% endif %} {{ icon('next') }}</span>
+    </a>
+    {{ claim_form(mode='side') }}
+    {%- endif %}
+  </aside>
+
+</div>
+{%- endblock %}
+
+{% block scripts %}
+{%- if refreshing %}
+    <script src="{{ url_for_site_file('behavior/gv-pizza.js') }}"></script>
+{%- endif %}
+{%- endblock %}

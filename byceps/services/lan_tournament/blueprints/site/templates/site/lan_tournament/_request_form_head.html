@@ -1,0 +1,17 @@
+  <nav class="breadcrumbs">
+    <ol>
+      <li><a href="{{ url_for('.index') }}">{{ _('Tournaments') }}</a></li>
+      <li><a href="{{ url_for('.my_requests') }}">{{ _('My requests') }}</a></li>
+      {%- if mode != 'create' %}
+      <li>{{ '#%04d'|format(tournament_request.number) }}</li>
+      {%- endif %}
+    </ol>
+  </nav>
+
+  {%- if mode == 'create' %}
+  <h1 class="title">{{ _('Propose a tournament') }}</h1>
+  {%- elif mode == 'edit' %}
+  <h1 class="title">{{ _('Edit request') }} <span class="dimmed">{{ '#%04d'|format(tournament_request.number) }}</span></h1>
+  {%- else %}
+  <h1 class="title">{{ tournament_request.name }} <span class="dimmed">{{ '#%04d'|format(tournament_request.number) }}</span></h1>
+  {%- endif %}

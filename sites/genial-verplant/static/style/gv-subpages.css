@@ -1,0 +1,520 @@
+/* Shell and shared primitives of the subpages. Lane sheets load after this
+   one, so an equally specific rule there wins. */
+
+
+/* column widths */
+
+#gv-content[data-gv-subpage] {
+  --gv-width: 71.25rem;
+}
+
+#gv-content[data-gv-subpage="story"] {
+  --gv-width: 64rem;
+}
+
+#gv-content[data-gv-subpage="legal"] {
+  --gv-width: 49rem;
+}
+
+#gv-content[data-gv-subpage="form"] {
+  --gv-width: 34rem;
+}
+
+#gv-content[data-gv-subpage] :is(.gv-band > .gv-wrap, .gv-notifications, .gv-layout--wide) {
+  max-width: var(--gv-width);
+  margin-inline: auto;
+  min-width: 0;
+}
+
+#gv-content[data-gv-subpage] .gv-layout--wide .gv-copy {
+  max-width: 100%;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+/* beside the area column the text fills its track */
+#gv-content[data-gv-subpage] .gv-layout--board > .gv-copy {
+  width: 100%;
+  margin: 0;
+}
+
+[data-gv-subpage] .gv-prose {
+  max-width: 70ch;
+  margin-inline: auto;
+}
+
+
+/* band */
+
+[data-gv-subpage] .gv-band-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+[data-gv-subpage] .gv-band-head .gv-band-title {
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-band-title {
+  hyphens: auto;
+}
+
+
+/* two columns */
+
+[data-gv-subpage] .gv-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.88fr) minmax(19rem, 1fr);
+  gap: clamp(24px, 3vw, 46px);
+  align-items: start;
+}
+
+[data-gv-subpage] .gv-split > * {
+  min-width: 0;
+}
+
+[data-gv-subpage] :is(.gv-split, .gv-part, .gv-paper) h2,
+[data-gv-subpage] .gv-page-title {
+  margin: 0 0 18px;
+  font-family: var(--gv-heading);
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+
+/* cream panel; it remaps the dark tokens for everything inside */
+
+[data-gv-subpage] .gv-paper {
+  --gv-ink: var(--gv-cream-ink);
+  --gv-lead: var(--gv-cream-ink);
+  --gv-sub: color-mix(in srgb, var(--gv-cream-ink) 68%, var(--gv-cream));
+  --gv-line: color-mix(in srgb, var(--gv-cream-ink) 20%, var(--gv-cream));
+  --gv-line-ui: color-mix(in srgb, var(--gv-cream-ink) 55%, var(--gv-cream));
+  --gv-focus: var(--gv-cream-focus);
+  --link-color: var(--gv-cream-accent);
+  --dimmed-color: var(--gv-sub);
+  padding: clamp(22px, 2.4vw, 34px);
+  background: #f4f1e7;
+  border-radius: 6px;
+  color: var(--gv-cream-ink);
+}
+
+[data-gv-subpage] .gv-paper a:not(.gv-btn):hover {
+  color: var(--gv-cream-accent);
+}
+
+[data-gv-subpage] .gv-paper .gv-btn:not(.gv-primary) {
+  border-color: var(--gv-line-ui);
+  color: var(--gv-cream-ink);
+}
+
+[data-gv-subpage] .gv-paper > .gv-btn {
+  width: 100%;
+  margin-top: 20px;
+}
+
+[data-gv-subpage] .gv-paper > small {
+  display: block;
+  margin-top: 12px;
+  color: var(--gv-sub);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+@media (min-width: 881px) {
+  [data-gv-subpage] .gv-paper {
+    position: sticky;
+    top: 15px;
+  }
+}
+
+
+/* rows */
+
+[data-gv-subpage] .gv-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--gv-line);
+  color: var(--gv-ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+[data-gv-subpage] a.gv-line:hover {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-line > * {
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-line b,
+[data-gv-subpage] .gv-line small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-line small {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+[data-gv-subpage] .gv-line > .gv-i {
+  flex: none;
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-paper .gv-line {
+  border-bottom-style: dashed;
+}
+
+[data-gv-subpage] .gv-paper .gv-line > .gv-i {
+  color: inherit;
+}
+
+[data-gv-subpage] .gv-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gv-line);
+  font-size: 0.95rem;
+}
+
+[data-gv-subpage] .gv-pair > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-pair > span {
+  color: var(--gv-sub);
+}
+
+[data-gv-subpage] .gv-pair > b {
+  text-align: right;
+}
+
+
+/* sections */
+
+[data-gv-subpage] .gv-part {
+  margin-top: 42px;
+  padding-top: 32px;
+  border-top: 1px solid var(--gv-line);
+  scroll-margin-top: 20px;
+}
+
+[data-gv-subpage] .gv-part:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-gv-subpage] .gv-twos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+}
+
+[data-gv-subpage] .gv-twos > .gv-paper {
+  align-self: start;
+}
+
+
+/* small controls */
+
+[data-gv-subpage] .gv-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-gv-subpage] .gv-tools > b {
+  margin-left: auto;
+}
+
+[data-gv-subpage] :is(.gv-mini, .gv-tools button) {
+  min-height: 40px;
+  padding: 7px 16px;
+  background: none;
+  border: 1px solid var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+  color: var(--gv-ink);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+[data-gv-subpage] :is(.gv-mini, .gv-tools button):hover {
+  border-color: var(--gv-ink);
+}
+
+[data-gv-subpage] .gv-tools button[aria-pressed="true"] {
+  background: var(--gv-orange);
+  border-color: var(--gv-orange);
+  color: var(--gv-on-orange);
+}
+
+[data-gv-subpage] .gv-note {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 17px 20px;
+  background: var(--gv-panel);
+  border-radius: var(--gv-radius);
+  font-size: 0.95rem;
+}
+
+[data-gv-subpage] .gv-note > .gv-i {
+  flex: none;
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-note > :is(a, button):last-child {
+  margin-left: auto;
+}
+
+
+/* writing */
+
+[data-gv-subpage] .gv-compose {
+  margin-top: 24px;
+}
+
+[data-gv-subpage] .gv-compose :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="submit"])) {
+  width: 100%;
+  margin: 7px 0 19px;
+  background: var(--gv-panel);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+[data-gv-subpage] .gv-compose textarea {
+  resize: vertical;
+}
+
+[data-gv-subpage] .gv-compose small {
+  display: block;
+  margin-top: 15px;
+  color: var(--gv-sub);
+}
+
+
+/* account tabs, and their select on phones */
+
+[data-gv-subpage] .gv-account-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px clamp(16px, 2.4vw, 36px);
+  margin: 30px 0 32px;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+[data-gv-subpage] .gv-account-tabs > * {
+  padding: 0 0 12px;
+  color: var(--gv-sub);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-account-tabs :is([aria-current="page"], :hover) {
+  color: var(--gv-orange);
+  box-shadow: inset 0 -3px currentColor;
+}
+
+[data-gv-subpage] .gv-account-tabs ~ .gv-copy {
+  padding-top: 0;
+}
+
+[data-gv-subpage] .gv-account-switch {
+  display: none;
+}
+
+@media (max-width: 620px) {
+  [data-gv-subpage] .gv-account-switch:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 22px 0 20px;
+    color: var(--gv-lead);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  [data-gv-subpage] .gv-account-switch select {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    background: var(--gv-panel);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  [data-gv-subpage] .gv-account-switch:not([hidden]) ~ .gv-account-tabs {
+    display: none;
+  }
+}
+
+
+/* forum: area column */
+
+[data-gv-subpage] .gv-layout--board {
+  display: grid;
+  grid-template-columns: clamp(245px, 23vw, 285px) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 60px);
+  align-items: start;
+  padding-top: 30px;
+}
+
+[data-gv-subpage] .gv-layout--board > .gv-copy {
+  padding-top: 0;
+}
+
+[data-gv-subpage] .gv-boardnav {
+  position: sticky;
+  top: 20px;
+  min-width: 0;
+}
+
+[data-gv-subpage] .gv-areas {
+  padding: 12px 12px 18px;
+  background: #f4f1e7;
+  border-radius: 6px;
+  color: var(--gv-cream-ink);
+}
+
+[data-gv-subpage] .gv-areas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 11px 15px;
+}
+
+[data-gv-subpage] .gv-areas-head h2 {
+  margin: 0;
+  font-family: var(--gv-heading);
+  font-size: 1.7rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+[data-gv-subpage] .gv-areas a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 50px;
+  padding: 8px 10px;
+  border-radius: var(--gv-radius);
+  color: var(--gv-cream-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+[data-gv-subpage] .gv-areas a > span:first-of-type {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gv-subpage] .gv-areas a > .gv-i {
+  flex: none;
+}
+
+[data-gv-subpage] .gv-areas a:hover {
+  color: var(--gv-cream-accent);
+}
+
+[data-gv-subpage] .gv-areas a:focus-visible {
+  outline-color: var(--gv-cream-focus);
+}
+
+[data-gv-subpage] .gv-areas a[aria-current="page"] {
+  background: var(--gv-panel);
+  color: var(--gv-ink);
+}
+
+[data-gv-subpage] .gv-areas a[aria-current="page"] > .gv-i {
+  color: var(--gv-orange);
+}
+
+[data-gv-subpage] .gv-areas-new {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-left: auto;
+  background: var(--gv-orange);
+  border-radius: 2px;
+}
+
+[data-gv-subpage] .gv-area-switch {
+  display: none;
+}
+
+
+@media (max-width: 880px) {
+  [data-gv-subpage] .gv-split,
+  [data-gv-subpage] .gv-twos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-gv-subpage] .gv-part {
+    margin-top: 28px;
+    padding-top: 20px;
+  }
+
+  [data-gv-subpage] .gv-note {
+    flex-wrap: wrap;
+  }
+
+  [data-gv-subpage] .gv-note > :is(a, button):last-child {
+    margin-left: 0;
+  }
+
+  [data-gv-subpage] .gv-account-tabs {
+    margin: 22px 0;
+    font-size: 0.9rem;
+  }
+
+  [data-gv-subpage] .gv-layout--board {
+    display: block;
+    padding-top: 18px;
+  }
+
+  [data-gv-subpage] .gv-boardnav {
+    position: static;
+    margin-bottom: 18px;
+  }
+
+  [data-gv-subpage] .gv-area-switch:not([hidden]) {
+    display: block;
+  }
+
+  [data-gv-subpage] .gv-area-switch select {
+    width: 100%;
+    margin: 0;
+    background: #f4f1e7;
+    border: 0;
+    color: var(--gv-cream-ink);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  [data-gv-subpage] .gv-area-switch:not([hidden]) ~ .gv-areas {
+    display: none;
+  }
+}
