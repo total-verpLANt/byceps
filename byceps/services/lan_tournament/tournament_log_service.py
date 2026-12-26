@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 
 from byceps.database import db
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
@@ -89,6 +89,40 @@ def get_recent_entries_for_tournament(
         limit,
         registration_statuses=registration_statuses,
     )
+
+
+def get_captain_invitation_history(
+    tournament_id: TournamentID, captain_id: UserID, user_id: UserID
+) -> tuple[int, bool]:
+    """Return how often the captain invited the player, and whether the
+    player declined one of those teams.
+
+    The audit entries outlive the team and its invitations.
+    """
+    invited_user_id = DbTournamentLogEntry.data['user_id'].astext
+    team_id = DbTournamentLogEntry.data['team_id'].astext
+    invited_team_ids = db.session.scalars(
+        select(team_id).where(
+            DbTournamentLogEntry.tournament_id == tournament_id,
+            DbTournamentLogEntry.event_type == 'team-invitation-sent',
+            DbTournamentLogEntry.initiator_id == captain_id,
+            invited_user_id == str(user_id),
+        )
+    ).all()
+    if not invited_team_ids:
+        return 0, False
+
+    declined = db.session.scalar(
+        select(
+            exists().where(
+                DbTournamentLogEntry.tournament_id == tournament_id,
+                DbTournamentLogEntry.event_type == 'team-invitation-declined',
+                invited_user_id == str(user_id),
+                team_id.in_(invited_team_ids),
+            )
+        )
+    )
+    return len(invited_team_ids), bool(declined)
 
 
 def purge_entries_older_than(occurred_before: datetime) -> Result[int, str]:

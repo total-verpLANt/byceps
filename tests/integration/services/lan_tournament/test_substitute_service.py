@@ -468,8 +468,8 @@ def test_request_awaits_candidate_before_review(world, events):
     after_decline = _approve(w, requested)
     assert after_decline.unwrap_err() == substitutes.SUBSTITUTION_STATUS_ERROR
 
-    again = _ok(_request(w, MEMBER_A1, CANDIDATE))
-    accepted = _ok(_accept(w, again, CANDIDATE))
+    again = _ok(_request(w, MEMBER_A1, THIRD_CANDIDATE))
+    accepted = _ok(_accept(w, again, THIRD_CANDIDATE))
     approved = _ok(_approve(w, accepted))
 
     assert approved.status is ACTIVE
@@ -568,7 +568,7 @@ def test_requester_cancels_request(world, events):
     assert again.unwrap_err() == substitutes.SUBSTITUTION_STATUS_ERROR
     assert late.unwrap_err() == substitutes.SUBSTITUTION_STATUS_ERROR
 
-    own = _ok(_request(w, MEMBER_A1, CANDIDATE, requester=MEMBER_A1))
+    own = _ok(_request(w, MEMBER_A1, THIRD_CANDIDATE, requester=MEMBER_A1))
     by_captain = substitutes.cancel_substitution_request(
         tid, own.id, requester=w.users[CAPTAIN_A]
     )

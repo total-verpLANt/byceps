@@ -62,6 +62,7 @@ from byceps.services.snippet import snippet_service
 from byceps.services.snippet.models import SnippetScope
 from byceps.services.ticketing import ticket_creation_service
 from byceps.services.user import user_service
+from byceps.util.result import Ok
 
 
 @pytest.fixture(scope='module')
@@ -821,7 +822,7 @@ def running_team(tournament, make_ticket_category, make_user, monkeypatch):
 
 
 def test_only_a_request_an_activation_and_a_return_send_mail(
-    running_team, sent
+    running_team, sent, monkeypatch
 ):
     """Drive the real service: a declined, cancelled or rejected request
     and an accepted request that still awaits review send nothing.
@@ -829,6 +830,8 @@ def test_only_a_request_an_activation_and_a_return_send_mail(
     users = running_team.users
     tournament_id = running_team.tournament.id
     service = tournament_substitute_service
+    # This asks one player over and over; the request limits are not at test.
+    monkeypatch.setattr(service, '_check_request_limits', lambda *_: Ok(None))
 
     def request():
         outgoing = tournament_repository.find_participant_by_user(

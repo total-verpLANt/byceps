@@ -432,13 +432,16 @@ def test_decline_cancel_and_reject_close_the_row(world, users):
     w = world()
     tid = w.tournament.id
 
-    declined = _ok(_request(w, users, MEMBER_A1, CANDIDATE))
+    declined = _ok(_request(w, users, MEMBER_A1, OTHER_CANDIDATE))
     stranger = substitutes.decline_substitution(
-        tid, declined.id, candidate=users[OTHER_CANDIDATE], reason=None
+        tid, declined.id, candidate=users[CANDIDATE], reason=None
     )
     declined = _ok(
         substitutes.decline_substitution(
-            tid, declined.id, candidate=users[CANDIDATE], reason=' no time '
+            tid,
+            declined.id,
+            candidate=users[OTHER_CANDIDATE],
+            reason=' no time ',
         )
     )
     cancelled = _ok(_request(w, users, MEMBER_A1, CANDIDATE))

@@ -19911,6 +19911,21 @@ msgstr "Die Teilnehmerart kann nicht geändert werden, solange die Warteliste Ei
 msgid "The tournament was restarted."
 msgstr "Das Turnier wurde neu gestartet."
 
+msgid "This player has declined a substitute request of this team."
+msgstr "Diese Person hat schon eine Ersatzspieler-Anfrage dieses Teams abgelehnt."
+
+msgid "This team cannot ask this player again."
+msgstr "Dieses Team kann diese Person nicht noch einmal anfragen."
+
+msgid "This team cannot send any more substitute requests."
+msgstr "Dieses Team kann keine weiteren Ersatzspieler-Anfragen senden."
+
+msgid "This player has declined one of your invitations."
+msgstr "Diese Person hat schon eine deiner Einladungen abgelehnt."
+
+msgid "You cannot invite this player again."
+msgstr "Du kannst diese Person nicht noch einmal einladen."
+
 msgid "You can only leave before the tournament starts. Contact an admin to be removed."
 msgstr "Du kannst dich nur vor dem Turnierstart abmelden. Wende dich an einen Admin, um entfernt zu werden."
 

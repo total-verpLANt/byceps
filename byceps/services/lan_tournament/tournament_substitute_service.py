@@ -81,6 +81,17 @@ SUBSTITUTION_NOT_FOUND_ERROR = 'Substitution not found.'
 SUBSTITUTION_STATUS_ERROR = (
     'The substitution cannot be changed in its current state.'
 )
+SUBSTITUTE_REQUEST_DECLINED_ERROR = (
+    'This player has declined a substitute request of this team.'
+)
+SUBSTITUTE_REQUEST_REPEATED_ERROR = 'This team cannot ask this player again.'
+SUBSTITUTE_REQUEST_LIMIT_ERROR = (
+    'This team cannot send any more substitute requests.'
+)
+
+# Each request is a mail, so a team cannot send them without end.
+MAX_REQUESTS_PER_CANDIDATE = 2
+MAX_REQUESTS_PER_TEAM = 10
 
 _RUNNING_STATUSES = frozenset(
     {TournamentStatus.ONGOING, TournamentStatus.PAUSED}
@@ -175,6 +186,10 @@ def request_substitute(
 
     if requester.id not in (outgoing.user_id, team.captain_user_id):
         return Err(SUBSTITUTE_NOT_ALLOWED_ERROR)
+
+    limited = _check_request_limits(team.id, candidate_user_id)
+    if limited.is_err():
+        return Err(limited.unwrap_err())
 
     now = datetime.now(UTC)
     offered = _offer_flush(
@@ -859,6 +874,33 @@ def _offer_flush(
         note=note,
     )
     return Ok(substitution)
+
+
+def _check_request_limits(
+    team_id: TournamentTeamID, candidate_user_id: UserID
+) -> Result[None, str]:
+    """Limit the requests of a team, the closed ones included.
+
+    Offers of an admin or orga neither count nor are limited.
+    """
+    requests = [
+        s
+        for s in tournament_substitute_repository.get_substitutions_for_team(
+            team_id
+        )
+        if s.source is SubstitutionSource.REQUEST
+    ]
+    to_candidate = [
+        s for s in requests if s.candidate_user_id == candidate_user_id
+    ]
+    if any(s.status is SubstitutionStatus.DECLINED for s in to_candidate):
+        return Err(SUBSTITUTE_REQUEST_DECLINED_ERROR)
+    if len(to_candidate) >= MAX_REQUESTS_PER_CANDIDATE:
+        return Err(SUBSTITUTE_REQUEST_REPEATED_ERROR)
+    if len(requests) >= MAX_REQUESTS_PER_TEAM:
+        return Err(SUBSTITUTE_REQUEST_LIMIT_ERROR)
+
+    return Ok(None)
 
 
 def _close_open_flush(

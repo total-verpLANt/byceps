@@ -386,6 +386,15 @@ def invite(
     if sent_before >= MAX_INVITATIONS_PER_PLAYER:
         return Err('This team cannot invite this player again.')
 
+    # A new team does not reset what the captain already sent.
+    invited, declined = tournament_log_service.get_captain_invitation_history(
+        tournament.id, captain_id, user_id
+    )
+    if declined:
+        return Err('This player has declined one of your invitations.')
+    if invited >= MAX_INVITATIONS_PER_PLAYER:
+        return Err('You cannot invite this player again.')
+
     open_count = search_repository.count_open_invitations_for_team(team.id)
     if open_count >= MAX_OPEN_INVITATIONS_PER_TEAM:
         return Err('The team has too many open invitations.')
