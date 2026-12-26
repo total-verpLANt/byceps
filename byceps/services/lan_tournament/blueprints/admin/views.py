@@ -382,7 +382,12 @@ def repair_schedule_queue() -> None:
 @blueprint.after_request
 def record_coin_movements(response):
     """Record the coins that a write bound or released."""
-    if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
+    user = getattr(g, 'user', None)
+    if (
+        request.method not in {'GET', 'HEAD', 'OPTIONS'}
+        and user is not None
+        and user.authenticated
+    ):
         tournament_coin_history_service.record_all()
     return response
 

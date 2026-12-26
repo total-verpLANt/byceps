@@ -48,6 +48,20 @@ def record_all() -> None:
         tournament_repository.rollback_session()
 
 
+def record_party(party_id: PartyID) -> None:
+    """Record the movements of one party, if it uses coins.
+
+    Like `record_all`, it discards what is pending and never raises.
+    """
+    try:
+        tournament_repository.rollback_session()
+        if tournament_coin_service.is_enabled(party_id):
+            record_movements(party_id)
+    except Exception:
+        logger.exception('Could not record the coin movements')
+        tournament_repository.rollback_session()
+
+
 def record_movements(party_id: PartyID) -> list[CoinMovement]:
     """Store what changed since the last run, and return it."""
     tournament_coin_repository.lock_settings(party_id)

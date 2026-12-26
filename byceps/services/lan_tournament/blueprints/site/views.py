@@ -273,8 +273,16 @@ def repair_schedule_queue() -> None:
 @blueprint.after_request
 def record_coin_movements(response):
     """Record the coins that a write bound or released."""
-    if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
-        tournament_coin_history_service.record_all()
+    # Core answers a disabled site before it sets the globals.
+    user = getattr(g, 'user', None)
+    party = getattr(g, 'party', None)
+    if (
+        request.method not in {'GET', 'HEAD', 'OPTIONS'}
+        and user is not None
+        and user.authenticated
+        and party
+    ):
+        tournament_coin_history_service.record_party(party.id)
     return response
 
 
