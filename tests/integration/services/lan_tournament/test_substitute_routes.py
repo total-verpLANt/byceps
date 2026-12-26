@@ -1484,10 +1484,11 @@ def test_create_team_is_offered_only_when_it_can_succeed(
     teams_url = f'{SITE}/{tournament.id}/teams'
     create_url = f'{teams_url}/create'
     view_url = f'{SITE}/{tournament.id}'
-    outsider, teamless, captain = (
+    outsider, teamless, captain, ticketless = (
         users[BYSTANDER],
         users[CANDIDATE],
         users[CAPTAIN_A],
+        users[TICKETLESS],
     )
 
     def offered(user):
@@ -1509,19 +1510,17 @@ def test_create_team_is_offered_only_when_it_can_succeed(
             )
             assert added.is_ok(), added.unwrap_err()
 
-        assert not offered(outsider)
+        assert offered(outsider)
+        assert not offered(ticketless)
         assert offered(teamless)
         assert offered(captain)
         assert f'href="{create_url}"' not in _get(app, teams_url)
-        not_registered = 'Join the tournament before you create a team.'
-        refused(outsider, not_registered)
-        response, flashes = _post(app, outsider, create_url, name='Nope')
+        no_ticket = 'You must have a valid ticket for this party to join.'
+        refused(ticketless, no_ticket)
+        response, flashes = _post(app, ticketless, create_url, name='Nope')
         assert response.headers['Location'].endswith(view_url)
         assert [text for _, text in flashes] == [
-            (
-                'Could not create team: The team captain must be a registered'
-                ' participant in this tournament.'
-            )
+            f'Could not create team: {no_ticket}'
         ]
 
         created = team_service.create_team(
@@ -1532,5 +1531,112 @@ def test_create_team_is_offered_only_when_it_can_succeed(
         refused(captain, 'You are already in a team in this tournament.')
         assert not offered(teamless)
         refused(teamless, 'Maximum number of teams reached.')
+        assert not offered(outsider)
+        refused(outsider, 'Maximum number of teams reached.')
+    finally:
+        _purge(tournament.id)
+
+
+@pytest.mark.parametrize('individual_signup', [True, False])
+def test_tournament_page_says_why_no_team_can_be_founded(
+    any_site_app, party, users, coins, individual_signup
+):
+    app = any_site_app
+    result = tournament_service.create_tournament(
+        party.id,
+        f'Coin reason {generate_uuid7()}',
+        contestant_type=ContestantType.TEAM,
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.SINGLE_ELIMINATION,
+        tournament_status=TournamentStatus.REGISTRATION_OPEN,
+        max_teams=4,
+        max_players_in_team=3,
+        details=TournamentDetails(individual_signup=individual_signup),
+    )
+    assert result.is_ok(), result.unwrap_err()
+    tournament, _ = result.unwrap()
+    view_url = f'{SITE}/{tournament.id}'
+    link = f'href="{view_url}/teams/create"'
+    reason = 'Not enough free coins.'
+    outsider = users[BYSTANDER]
+
+    try:
+        _set_cost(SimpleNamespace(tournament=tournament), 3)
+        coins(2)
+        page = _get(app, view_url, outsider)
+        assert link not in page
+        # With the switch on, the disabled "Join" button states it.
+        assert page.count(reason) == 1
+        page = _get(app, view_url, users[TICKETLESS])
+        assert reason not in page
+
+        coins(3)
+        page = _get(app, view_url, outsider)
+        assert link in page
+        assert reason not in page
+
+        # Another refusal does not blame the coins.
+        row = db.session.get(DbTournament, tournament.id)
+        row.details = (row.details or {}) | {'onsite_only': True}
+        db.session.commit()
+        page = _get(app, view_url, outsider)
+        assert link not in page
+        assert reason not in page
+    finally:
+        _purge(tournament.id)
+
+
+@pytest.mark.parametrize('individual_signup', [True, False])
+def test_tournament_page_offers_one_step_team_creation(
+    any_site_app, party, users, individual_signup
+):
+    app = any_site_app
+    result = tournament_service.create_tournament(
+        party.id,
+        f'One step {generate_uuid7()}',
+        contestant_type=ContestantType.TEAM,
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.SINGLE_ELIMINATION,
+        tournament_status=TournamentStatus.REGISTRATION_OPEN,
+        max_teams=1,
+        max_players_in_team=3,
+        details=TournamentDetails(individual_signup=individual_signup),
+    )
+    assert result.is_ok(), result.unwrap_err()
+    tournament, _ = result.unwrap()
+    view_url = f'{SITE}/{tournament.id}'
+    link = f'href="{view_url}/teams/create"'
+    will_wait = 'Your team will be put on the waitlist.'
+    outsider, other = users[BYSTANDER], users[CANDIDATE]
+
+    try:
+        page = _get(app, view_url, outsider)
+        assert page.count(link) == 1
+        assert (f'{view_url}/join' in _forms(page)) is individual_signup
+        assert f'href="{view_url}/teams"' in page or individual_signup
+        assert will_wait not in page
+        assert link not in _get(app, view_url, users[TICKETLESS])
+        assert link not in _get(app, view_url)
+
+        response, flashes = _post(
+            app, outsider, f'{view_url}/teams/create', name='One step'
+        )
+        assert response.status_code == 302
+        assert [category for category, _ in flashes] == ['success']
+        participant = tournament_repository.find_participant_by_user(
+            tournament.id, outsider.id
+        )
+        assert participant.team_id is not None
+
+        # A full tournament takes a waiting team.
+        page = _get(app, view_url, other)
+        assert page.count(link) == 1
+        assert page.count(will_wait) == 1
+
+        closed = tournament_service.change_status(
+            tournament.id, TournamentStatus.REGISTRATION_CLOSED
+        )
+        assert closed.is_ok(), closed.unwrap_err()
+        assert link not in _get(app, view_url, other)
     finally:
         _purge(tournament.id)

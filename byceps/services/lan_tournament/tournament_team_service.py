@@ -52,7 +52,6 @@ from .tournament_participant_service import (
     _refuse_if_substituted_out,
     _stage_participant_log_entry,
     check_new_signup_flush,
-    needs_team_to_sign_up,
 )
 
 
@@ -425,6 +424,27 @@ def _create_team_flush(
     return Ok(team)
 
 
+def _check_player_place(tournament: Tournament) -> Result[None, str]:
+    """Check that there is a free place for one more participant."""
+    count_result = tournament_domain_service.validate_participant_count(
+        tournament,
+        tournament_repository.get_participant_count(tournament.id),
+    )
+    if count_result.is_err():
+        return Err(count_result.unwrap_err())
+
+    # With the automatic off, a free place stays reserved for the queue.
+    if not tournament.details.waitlist_auto_promote and any(
+        entry.team_id is None
+        for entry in tournament_waitlist_repository.get_open_entries(
+            tournament.id
+        )
+    ):
+        return Err('Tournament is full.')
+
+    return Ok(None)
+
+
 def _register_for_team_flush(
     tournament: Tournament, user_id: UserID, *, waits: bool
 ) -> Result[TournamentParticipant, str]:
@@ -439,12 +459,9 @@ def _register_for_team_flush(
     if allowed.is_err():
         return Err(allowed.unwrap_err())
 
-    count_result = tournament_domain_service.validate_participant_count(
-        tournament,
-        tournament_repository.get_participant_count(tournament.id),
-    )
-    if count_result.is_err():
-        return Err(count_result.unwrap_err())
+    place = _check_player_place(tournament)
+    if place.is_err():
+        return Err(place.unwrap_err())
 
     coin_cost_bound = 0
     if not waits:
@@ -477,15 +494,50 @@ def check_team_creation(
         tournament.id, user_id
     )
     if participant is None:
-        if not needs_team_to_sign_up(tournament):
-            return Err('Join the tournament before you create a team.')
-        allowed = check_new_signup_flush(tournament, user_id)
-        if allowed.is_err():
-            return Err(allowed.unwrap_err())
-    elif participant.team_id is not None:
+        return _check_new_captain(tournament, user_id)
+
+    if participant.team_id is not None:
         return Err('You are already in a team in this tournament.')
 
     return _check_team_place(tournament)
+
+
+def _check_new_captain(
+    tournament: Tournament, user_id: UserID
+) -> Result[bool, str]:
+    """Check an unregistered captain in the order `create_team` does."""
+    # Function-local: the coin service imports the match service.
+    from . import tournament_coin_service
+
+    allowed = _check_player_signup(tournament, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
+
+    team_place = _check_team_place(tournament)
+    if team_place.is_err():
+        return Err(team_place.unwrap_err())
+    waits = team_place.unwrap()
+
+    allowed = check_new_signup_flush(tournament, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
+
+    player_place = _check_player_place(tournament)
+    if player_place.is_err():
+        return Err(player_place.unwrap_err())
+
+    # Coins are free while a team waits.
+    if (
+        not waits
+        and tournament_coin_service.is_enabled(tournament.party_id)
+        and tournament_coin_service.lacks_free_coins(
+            tournament,
+            tournament_coin_service.get_balance(tournament.party_id, user_id),
+        )
+    ):
+        return Err(tournament_coin_service.COIN_INSUFFICIENT_ERROR)
+
+    return Ok(waits)
 
 
 def _check_player_signup(
@@ -518,22 +570,15 @@ def create_team(
     """Create a team in a tournament.
 
     `by_player` applies the sign-up rules; orgas are not limited by them.
-    A player's team in a full tournament is put on the waitlist. Without
-    individual sign-up, it also registers an unregistered captain.
+    A player's team in a full tournament is put on the waitlist. It also
+    registers an unregistered captain.
     """
     if by_player:
         from . import tournament_participant_service
 
         tournament_participant_service.run_due_actions(tournament_id)
 
-        # Waiting teams take a free place first. It commits before this
-        # call's own transaction, which would roll it back on an `Err`.
-        if tournament_waitlist_repository.count_open_entries(tournament_id) > 0:
-            from . import tournament_waitlist_service
-
-            tournament_waitlist_service.promote_pending(
-                tournament_id, initiator_id=captain_user_id
-            )
+        promote_queue_first(tournament_id, captain_user_id)
 
     # Use SELECT FOR UPDATE to prevent race conditions
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
@@ -564,11 +609,7 @@ def create_team(
     tag, captain_participant = validated.unwrap()
 
     registered = None
-    if (
-        captain_participant is None
-        and by_player
-        and needs_team_to_sign_up(tournament)
-    ):
+    if captain_participant is None and by_player:
         signup = _register_for_team_flush(
             tournament, captain_user_id, waits=waits
         )
@@ -1158,8 +1199,8 @@ def _join_team_flush(
 ) -> Result[TeamJoin, str]:
     """Put a user on a team (flush only).
 
-    A player who is not registered yet is signed up, if the tournament has
-    no individual sign-up. `invited` skips the join code and nothing else.
+    A player who is not registered yet is signed up. `invited` skips the
+    join code and nothing else.
     `by_player=False` is the orga path, which the sign-up rules don't limit.
 
     The caller holds the tournament lock, has locked the roster with
@@ -1171,7 +1212,7 @@ def _join_team_flush(
             tournament.id, user_id
         )
     if participant is None:
-        if not (by_player and needs_team_to_sign_up(tournament)):
+        if not by_player:
             return Err('You must join the tournament first.')
     elif participant.team_id is not None:
         return Err('Participant is already on a team.')
@@ -1213,6 +1254,20 @@ def _join_team_flush(
     )
 
     return Ok(TeamJoin(updated, registered))
+
+
+def promote_queue_first(tournament_id: TournamentID, user_id: UserID) -> None:
+    """Let the waiting players and teams take free places first.
+
+    Call it before the own transaction, which would roll this back on an
+    `Err`.
+    """
+    if tournament_waitlist_repository.count_open_entries(tournament_id) > 0:
+        from . import tournament_waitlist_service
+
+        tournament_waitlist_service.promote_pending(
+            tournament_id, initiator_id=user_id
+        )
 
 
 def promote_joined_team(
@@ -1312,14 +1367,14 @@ def join_team_by_user(
 ) -> Result[TeamMemberJoinedEvent, str]:
     """Let a player join a team, under the sign-up rules.
 
-    Without individual sign-up, this also registers an unregistered player,
-    in the same transaction.
+    It also registers an unregistered player, in the same transaction.
     """
     from . import tournament_participant_service
 
     unlocked = tournament_repository.find_team(team_id)
     if unlocked is not None:
         tournament_participant_service.run_due_actions(unlocked.tournament_id)
+        promote_queue_first(unlocked.tournament_id, user_id)
 
     team = _find_locked_team(team_id)
     if team is None or team.removed_at is not None:

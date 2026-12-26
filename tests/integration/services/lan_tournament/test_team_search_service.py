@@ -26,6 +26,7 @@ from byceps.services.lan_tournament import (
     tournament_team_search_repository as search_repository,
     tournament_team_search_service as search,
     tournament_team_service as teams,
+    tournament_waitlist_service as waitlist,
 )
 from byceps.services.lan_tournament.dbmodels.tournament import DbTournament
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
@@ -253,6 +254,55 @@ def test_accept_joins_without_code(make_world):
 
     again = _accept(world, invitation, player)
     assert again.unwrap_err() == 'Invitation is no longer open.'
+
+
+def _switch_individual_signup_on(world):
+    """Turn the switch after invitations reached unregistered players."""
+    db_tournament = db.session.get(DbTournament, world.tournament_id)
+    db_tournament.details = db_tournament.details | {'individual_signup': True}
+    db.session.commit()
+
+
+def test_accept_registers_with_individual_signup(make_world):
+    world = make_world()
+    team = _team(world)
+    player = _listed(world)
+    invitation = _invite(world, team, player)
+    _switch_individual_signup_on(world)
+
+    _set_column(world.tournament_id, coin_cost=11)
+    assert _accept(world, invitation, player).is_err()
+    assert _participant(world, player) is None
+    assert _status(invitation) == TeamInvitationStatus.OPEN
+    _set_column(world.tournament_id, coin_cost=COST)
+
+    with _capture(signals.participant_joined) as joined:
+        result = _accept(world, invitation, player)
+
+    assert result.is_ok(), result.unwrap_err()
+    participant = _participant(world, player)
+    assert participant.team_id == team.team.id
+    assert participant.coin_cost_bound == COST
+    assert [e.participant_id for e in joined] == [participant.id]
+
+
+def test_accept_cannot_overtake_the_queue(make_world):
+    world = make_world()
+    team = _team(world)
+    player = _listed(world)
+    invitation = _invite(world, team, player)
+    _switch_individual_signup_on(world)
+    _set_column(world.tournament_id, max_players=1)
+    queued = world.user('queued')
+    assert waitlist.join_waitlist(world.tournament_id, queued.id).is_ok()
+    # One place, freed by a plain column write: the queue takes it first.
+    _set_column(world.tournament_id, max_players=2)
+
+    result = _accept(world, invitation, player)
+
+    assert result.unwrap_err() == 'Tournament is full.'
+    assert _participant(world, player) is None
+    assert _participant(world, queued) is not None
 
 
 def test_accept_of_a_registered_player(make_world):

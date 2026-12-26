@@ -51,6 +51,7 @@ from .tournament_team_service import (
     _join_team_flush,
     _rollback_roster_on_failure,
     promote_joined_team,
+    promote_queue_first,
 )
 
 
@@ -503,6 +504,7 @@ def accept(
         return Err(INVITATION_NOT_FOUND_ERROR)
 
     run_due_actions(unlocked.tournament_id)
+    promote_queue_first(unlocked.tournament_id, user_id)
 
     # A team that is gone took its invitations with it.
     team = _find_locked_team(unlocked.team_id)

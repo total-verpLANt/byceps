@@ -46,6 +46,8 @@ from tests.integration.services.lan_tournament.test_waitlist_routes import (
     tv36_site,
 )
 
+from tests.helpers import log_in_user
+
 
 NOTICE = 'The tournament is full. Your team will be put on the waitlist.'
 WAITLIST_INTRO = 'When a place becomes free, the first team moves up.'
@@ -212,11 +214,17 @@ def test_single_signup_button_hidden_when_off(any_site_app, party, make_player):
     assert f'action="{SITE}/{on.id}/join"' in _get(
         app, f'{SITE}/{on.id}', newcomer
     )
+    # Joining a team signs the user up, with the switch on too.
     response, flashes = _post(app, newcomer, f'{SITE}/teams/{on_team.id}/join')
-    assert flashes == [('danger', 'You must join the tournament first.')]
+    assert [category for category, _ in flashes] == ['success']
+    participant = tournament_repository.find_participant_by_user(
+        on.id, newcomer.id
+    )
+    assert participant.team_id == on_team.id
 
     off = _team_tournament(party, max_teams=4, single=False)
     url = f'{SITE}/{off.id}'
+    newcomer = make_player('Another')
     captain = make_player('Captain')
     created = tournament_team_service.create_team(
         off.id, f'Off{uuid4().hex[:8]}', captain.id, by_player=True
@@ -234,6 +242,33 @@ def test_single_signup_button_hidden_when_off(any_site_app, party, make_player):
         off.id, newcomer.id
     )
     assert participant.team_id == team_id
+
+
+@pytest.mark.parametrize('single', [True, False])
+def test_team_page_offers_the_join_to_the_unregistered(
+    any_site_app, party, make_player, make_user, single
+):
+    app = any_site_app
+    tournament = _team_tournament(party, max_teams=4, single=single)
+    captain = make_player('Captain')
+    created = tournament_team_service.create_team(
+        tournament.id, f'T{uuid4().hex[:8]}', captain.id, by_player=True
+    )
+    assert created.is_ok(), created.unwrap_err()
+    url = f'{SITE}/teams/{created.unwrap()[0].id}'
+    form = f'action="{url}/join"'
+    ticketless = make_user(f'NoTicket{uuid4().hex[:8]}')
+    log_in_user(ticketless.id)
+
+    assert form in _get(app, url, make_player('Newcomer'))
+
+    page = _get(app, url, ticketless)
+    assert form not in page
+    assert 'You need a ticket for this party to take part.' in page
+
+    # The team has two places.
+    _post(app, make_player('Second'), f'{url}/join')
+    assert form not in _get(app, url, make_player('Third'))
 
 
 def test_orga_promotes_entry(any_site_app, party, make_player):

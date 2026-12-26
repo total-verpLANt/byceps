@@ -14,6 +14,9 @@
   <a class="gv-btn gv-primary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Put team on the waitlist') if team_will_wait|default(false) else _('Create team') }}</a>
   {%- endif %}
 </div>
+{%- if create_team_coin_blocked|default(false) %}
+<p class="gv-muted">{{ _('Not enough free coins.') }}</p>
+{%- endif %}
 {%- if can_create_team|default(false) and team_will_wait|default(false) %}
 <div class="gv-note">
   <p>

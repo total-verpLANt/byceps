@@ -15,4 +15,8 @@
   <div class="block">
     <a href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}" class="button color-info">{{ render_icon('add') }} {{ _('Put team on the waitlist') if waits else _('Create team') }}</a>
   </div>
+  {%- elif create_team_coin_blocked|default(false) %}
+  <div class="block">
+    <p class="dimmed">{{ _('Not enough free coins.') }}</p>
+  </div>
   {%- endif %}

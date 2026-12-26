@@ -83,6 +83,9 @@
   {%- elif gv_team_only %}
   <p class="gv-me-seat">Nicht angemeldet</p>
   <p>{{ _('In this tournament you sign up with a team: join a team or create one. This signs you up at the same time.') }}</p>
+  {%- if create_team_coin_blocked|default(false) %}
+  <p class="gv-muted">{{ _('Not enough free coins.') }}</p>
+  {%- endif %}
   {%- if team_will_wait|default(false) %}
   <p>{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
   {%- endif %}
@@ -94,7 +97,15 @@
   </div>
   {%- elif is_team_tournament and gv_open %}
   <p class="gv-me-seat">Finde einen freien Platz oder gründe dein eigenes Team.</p>
-  <div class="gv-panel-actions"><a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a></div>
+  {%- if team_will_wait|default(false) %}
+  <p>{{ _('The tournament is full. Your team will be put on the waitlist.') }}</p>
+  {%- endif %}
+  <div class="gv-panel-actions">
+    {%- if can_create_team|default(false) %}
+    <a class="gv-btn" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ _('Found a team') }}</a>
+    {%- endif %}
+    <a class="gv-btn" href="{{ url_for('.teams', tournament_id=tournament.id) }}">Team finden</a>
+  </div>
   {%- else %}
   <p class="gv-me-seat">Nicht angemeldet</p>
   {%- endif %}

@@ -713,16 +713,19 @@ def _shown_member_counts(tournament) -> dict:
     }
 
 
-def _team_creation_offer(tournament) -> tuple[bool, bool]:
-    """Tell if the user can create a team, and if that team would wait."""
+def _team_creation_offer(tournament) -> tuple[bool, bool, bool]:
+    """Tell if the user can create a team, if that team would wait, and
+    if only a lack of coins prevents it.
+    """
     if not (g.user.authenticated and _registration_open(tournament)):
-        return False, False
+        return False, False, False
 
     check = tournament_team_service.check_team_creation(tournament, g.user.id)
     if check.is_err():
-        return False, False
+        coin_error = tournament_coin_service.COIN_INSUFFICIENT_ERROR
+        return False, False, check.unwrap_err() == coin_error
 
-    return True, check.unwrap()
+    return True, check.unwrap(), False
 
 
 def _lacks_ticket(tournament) -> bool:
@@ -1418,7 +1421,7 @@ def view(tournament_id):
     team_count = 0
     member_counts = {}
     own_team = None
-    can_create_team = team_will_wait = False
+    can_create_team = team_will_wait = create_team_coin_blocked = False
     if is_team_tournament:
         all_teams, teams, waiting_teams = _split_teams(
             tournament.id, waitlist_queue
@@ -1434,7 +1437,9 @@ def view(tournament_id):
                 ),
                 None,
             )
-        can_create_team, team_will_wait = _team_creation_offer(tournament)
+        can_create_team, team_will_wait, create_team_coin_blocked = (
+            _team_creation_offer(tournament)
+        )
 
     ticket_required = (
         current_user_participant is None
@@ -1511,6 +1516,7 @@ def view(tournament_id):
         ),
         'can_create_team': can_create_team,
         'team_will_wait': team_will_wait,
+        'create_team_coin_blocked': create_team_coin_blocked,
         'ticket_required': ticket_required,
         'signup_needs_team': signup_needs_team,
         'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
@@ -1965,7 +1971,9 @@ def teams(tournament_id):
             None,
         )
 
-    can_create_team, team_will_wait = _team_creation_offer(tournament)
+    can_create_team, team_will_wait, create_team_coin_blocked = (
+        _team_creation_offer(tournament)
+    )
     ticket_required = (
         own_team_id is None
         and _registration_open(tournament)
@@ -1981,6 +1989,7 @@ def teams(tournament_id):
         'own_team_id': own_team_id,
         'can_create_team': can_create_team,
         'team_will_wait': team_will_wait,
+        'create_team_coin_blocked': create_team_coin_blocked,
         'next_waitlist_position': len(waiting_teams) + 1,
         'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
         'own_invitations': _own_invitations(tournament),
@@ -2127,11 +2136,8 @@ def view_team(team_id):
     can_join_team = (
         g.user.authenticated
         and (
-            current_user_participant.team_id is None
-            if current_user_participant is not None
-            else tournament_participant_service.needs_team_to_sign_up(
-                tournament
-            )
+            current_user_participant is None
+            or current_user_participant.team_id is None
         )
         and _registration_open(tournament)
         and not team_is_full
@@ -2260,12 +2266,11 @@ def join_team(team_id):
             current_user_participant = p
             break
 
-    if current_user_participant is None:
-        # Without individual sign-up, joining a team signs the user up.
-        if not tournament_participant_service.needs_team_to_sign_up(tournament):
-            flash_error(gettext('You must join the tournament first.'))
-            return redirect_to('.view', tournament_id=tournament.id)
-    elif current_user_participant.team_id is not None:
+    # Joining a team signs an unregistered user up.
+    if (
+        current_user_participant is not None
+        and current_user_participant.team_id is not None
+    ):
         flash_error(gettext('You are already in a team.'))
         return redirect_to('.view_team', team_id=team_id)
 

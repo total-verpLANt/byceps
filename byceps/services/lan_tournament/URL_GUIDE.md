@@ -735,7 +735,7 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **URL**: `/lan-tournaments/<tournament_id>/teams/create`
 - **Method**: POST
 - **Authentication**: Required (`@login_required`)
-- **Description**: Processes team creation. User becomes captain automatically.
+- **Description**: Processes team creation. User becomes captain automatically; an unregistered ticket holder is signed up in the same step.
 - **Form Fields**:
   - `name`: Team name (required)
   - `tag`: Team tag
@@ -754,9 +754,9 @@ The party tab "Dashboard" (right after "Übersicht") links the list. It is shown
 - **URL**: `/lan-tournaments/teams/<team_id>/join`
 - **Method**: POST
 - **Authentication**: Required (`@login_required`)
-- **Description**: Allows a tournament participant to join a team
+- **Description**: Joins a team; an unregistered ticket holder is signed up in the same step
 - **Requirements**:
-  - Must be registered in tournament first; with individual sign-up off, joining also signs the user up
+  - Valid ticket for the party
   - Not already in another team
   - Registration must be open
 - **Form Fields**:

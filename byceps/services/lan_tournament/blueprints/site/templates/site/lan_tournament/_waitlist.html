@@ -17,8 +17,6 @@
     <p class="notification color-warning" data-team-incomplete>{{ _('Your team is incomplete: %(count)s of at least %(minimum)s players. It cannot move up until it is complete. If a place becomes free before that, the next team takes its turn.', count=own_team_size|default(0), minimum=tournament.min_players_in_team) }}</p>
     {%- endif %}
   </div>
-  {%- elif team_will_wait|default(false) %}
-    {#- `_participation.html` says it above its buttons #}
   {%- elif my_waitlist_place %}
   <div class="block lt-waitlist">
     <span class="ov-stamp ov-stamp--info">{{ _('Waitlist') }} #{{ my_waitlist_place }}</span>
@@ -36,6 +34,8 @@
       <button type="submit" class="button color-warning">{{ _('Leave waitlist') }}</button>
     </form>
   </div>
+  {%- elif team_will_wait|default(false) %}
+    {#- `_participation.html` says it above its buttons #}
   {%- elif can_join_waitlist|default(false) %}
   <div class="block lt-waitlist">
     <p class="dimmed">

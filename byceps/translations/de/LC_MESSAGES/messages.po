@@ -19076,9 +19076,6 @@ msgstr "Das Maximum liegt unter der Zahl der angemeldeten Spieler: %(count)s. Ni
 msgid "The maximum is below the number of registered teams: %(count)s. Nobody is removed."
 msgstr "Das Maximum liegt unter der Zahl der angemeldeten Teams: %(count)s. Niemand wird entfernt."
 
-msgid "Join the tournament before you create a team."
-msgstr "Melde dich zuerst zum Turnier an, bevor du ein Team erstellst."
-
 msgid "You are already in a team in this tournament."
 msgstr "Du bist in diesem Turnier schon in einem Team."
 
