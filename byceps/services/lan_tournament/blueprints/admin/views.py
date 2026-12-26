@@ -815,7 +815,9 @@ def _participation_context(tournament: Tournament) -> dict[str, Any]:
         'checked_in_count': sum(e['checked_in'] for e in entries + loose),
         'may_check_in': _may_check_in(tournament),
         'may_delete_team': may_write
-        and g.user.has_permission('lan_tournament.delete'),
+        and g.user.has_permission('lan_tournament.delete')
+        and tournament.tournament_status
+        not in tournament_team_service.TEAM_DELETE_REFUSED_STATUSES,
         'may_add': may_write
         and tournament.tournament_status
         in (
@@ -5253,12 +5255,8 @@ def setup_email_templates_for_party(party_id):
 @blueprint.get('/tournaments/<tournament_id>/teams')
 @permission_required('lan_tournament.view')
 @templated
-def teams_for_tournament(tournament_id, coin_team_id=None):
-    """List teams for that tournament.
-
-    `coin_team_id` names the team whose deletion was refused for its coin
-    overbooking; its box opens with the entered values.
-    """
+def teams_for_tournament(tournament_id):
+    """List teams for that tournament."""
     tournament = _get_tournament_or_404(tournament_id)
 
     if tournament.contestant_type != ContestantType.TEAM:
@@ -5290,12 +5288,6 @@ def teams_for_tournament(tournament_id, coin_team_id=None):
         tournament.id
     )
 
-    coin_stake = None
-    if g.user.has_permission('lan_tournament.administrate'):
-        coin_stake = _coin_stake(
-            tournament, lambda: _delete_team_boxes(tournament, teams)
-        )
-
     captains = user_service.get_users_indexed_by_id(
         {team.captain_user_id for team in teams}
     )
@@ -5309,8 +5301,8 @@ def teams_for_tournament(tournament_id, coin_team_id=None):
         'captain_names': {
             user_id: user.screen_name for user_id, user in captains.items()
         },
-        **_coin_context(coin_stake),
-        'coin_team_id': coin_team_id,
+        'may_delete_teams': tournament.tournament_status
+        not in tournament_team_service.TEAM_DELETE_REFUSED_STATUSES,
     }
 
 
@@ -5961,14 +5953,8 @@ def delete_team(team_id):
         if request.form.get('tournament_id') != str(tournament.id):
             abort(404)
 
-    # The right to delete is no right to overbook coins.
-    may_overbook = g.user.has_permission('lan_tournament.administrate')
-    coin_ack = _coin_ack(tournament.party_id) if may_overbook else _CoinAck()
     match tournament_team_service.delete_team(
-        team.id,
-        initiator_id=g.user.id,
-        ack_coin_overbook=coin_ack.acknowledged,
-        coin_overbook_reason=coin_ack.reason,
+        team.id, initiator_id=g.user.id
     ):
         case Ok(_event):
             flash_success(
@@ -5978,24 +5964,12 @@ def delete_team(team_id):
                 )
             )
         case Err(error_message):
-            if (
-                error_message
-                == tournament_coin_service.COIN_OVERBOOK_ACK_REQUIRED_ERROR
-                and not may_overbook
-            ):
-                error_message = (
-                    tournament_coin_service.COIN_OVERBOOK_ADMIN_REQUIRED_ERROR
-                )
             flash_error(
                 gettext(
                     'Team deletion failed: %(error)s',
                     error=gettext(error_message),
                 )
             )
-            if may_overbook and error_message in _COIN_REFUSALS:
-                return teams_for_tournament(
-                    tournament.id, coin_team_id=str(team.id)
-                )
 
     if from_dialog:
         return _redirect_to_participation(tournament)
@@ -7419,39 +7393,6 @@ _COIN_REFUSALS = frozenset(
 _COIN_REBIND_STATUSES = frozenset(
     {TournamentStatus.ONGOING, TournamentStatus.PAUSED}
 )
-
-
-def _delete_team_boxes(tournament: Tournament, teams) -> dict[str, set]:
-    """Return the opponents each team's deletion can bring back.
-
-    A deleted team loses its side of every match, so an opponent who was
-    out because of a match against it can come back.
-    """
-    if tournament.tournament_status not in _COIN_REBIND_STATUSES:
-        return {}
-
-    out_states = tournament_elimination_service.get_out_states(tournament.id)
-    opponents: dict[str, set[str]] = {}
-    for contestants in tournament_match_service.get_contestants_for_tournament(
-        tournament.id
-    ).values():
-        sides = _match_contestant_ids([contestants])
-        for side in sides:
-            opponents.setdefault(side, set()).update(
-                other
-                for other in sides
-                if other != side
-                and out_states.get(other, OutReason.NOT_OUT)
-                is not OutReason.NOT_OUT
-            )
-
-    participants = _coin_roster(tournament)
-    return {
-        'delete:' + str(team.id): _contestant_user_ids(
-            participants, opponents.get(str(team.id), ())
-        )
-        for team in teams
-    }
 
 
 def _removal_boxes(tournament: Tournament, box: str) -> dict[str, set]:

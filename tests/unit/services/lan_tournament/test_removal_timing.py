@@ -575,7 +575,7 @@ def test_prestart_removal_strips_and_timestamps_entries(build, owner):
         'delete_team',
     ],
 )
-def test_removal_walkover_covers_destination_matches(build, owner):
+def test_removal_walkover_covers_destination_matches(build, monkeypatch, owner):
     solo = owner in (
         'admin_remove_participant',
         'remove_participants_without_tickets',
@@ -583,6 +583,11 @@ def test_removal_walkover_covers_destination_matches(build, owner):
     world = build(status=ONGOING, tracked=True, solo=solo)
     if owner == 'remove_team_member':
         _empty_the_team(world)
+    if owner == 'delete_team':
+        # Only a waiting team can be deleted once the tournament runs.
+        monkeypatch.setattr(
+            tournament_team_service, '_is_waiting', lambda team_id: True
+        )
     if owner == 'delete_team':
         call = _delete_team
         writer = 'repo.remove_team_from_contestants_flush'
@@ -645,7 +650,7 @@ def test_removal_walkover_covers_destination_matches(build, owner):
     ],
 )
 @pytest.mark.parametrize('raises', [False, True], ids=['err', 'raises'])
-def test_a_failing_reconcile_rolls_the_removal_back(build, owner, raises):
+def test_a_failing_reconcile_rolls_the_removal_back(build, monkeypatch, owner, raises):
     solo = owner in (
         'admin_remove_participant',
         'remove_participants_without_tickets',
@@ -653,6 +658,11 @@ def test_a_failing_reconcile_rolls_the_removal_back(build, owner, raises):
     world = build(status=ONGOING, tracked=True, solo=solo)
     if owner == 'remove_team_member':
         _empty_the_team(world)
+    if owner == 'delete_team':
+        # Only a waiting team can be deleted once the tournament runs.
+        monkeypatch.setattr(
+            tournament_team_service, '_is_waiting', lambda team_id: True
+        )
     call = (
         _delete_team
         if owner == 'delete_team'

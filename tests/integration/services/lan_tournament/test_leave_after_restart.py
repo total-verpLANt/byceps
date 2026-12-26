@@ -59,7 +59,6 @@ LEAVE_REFUSED = (
     'You can only leave before the tournament starts. '
     'Contact an admin to be removed.'
 )
-TEAM_HAS_SCORES = 'This team has submitted scores and cannot be deleted.'
 
 
 @pytest.fixture
@@ -334,7 +333,7 @@ def test_delete_team_keeps_scores_of_started_tournament(build, users, status):
 
     result = teams.delete_team(team.id)
 
-    assert result.unwrap_err() == TEAM_HAS_SCORES
+    assert result.unwrap_err() == teams.TEAM_DELETE_STARTED_ERROR
     assert _team_count(tournament.id, team.id) == 1
     assert _score_count(team.id) == 1
 

@@ -1009,6 +1009,8 @@ def test_retired_roster_generation_refuses_previously_reserved_worker_token(worl
     assert reserved.is_ok(), reserved.unwrap_err()
     token = reserved.unwrap().dispatch_token
     repo.commit_session()
+    # Only a waiting team can be deleted once the tournament runs.
+    monkeypatch.setattr(teams, '_is_waiting', lambda team_id: True)
     assert teams.delete_team(world.team_ids[0]).is_ok()
     db.session.remove()
     # The worker builds locally before its final locked validation. Enable the

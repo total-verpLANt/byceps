@@ -749,7 +749,7 @@ def test_losing_the_team_during_registration_signs_off(
         assert _bound_coins(world, captain) == COST
 
 
-@pytest.mark.parametrize('lose', [_orga_removes, _orga_deletes])
+@pytest.mark.parametrize('lose', [_orga_removes])
 @pytest.mark.parametrize(
     'status',
     [

@@ -841,7 +841,7 @@ def test_removal_walkover_of_an_emptied_team_covers_the_destination(
     _assert_demand_is_current(tournament)
 
 
-def test_deleting_a_team_samples_one_operation_time_for_everything(
+def test_deleting_a_team_samples_one_operation_time_for_everything(monkeypatch, 
     worlds, players, admin, clock, start
 ):
     world = worlds.team([[0], [1], [2], [3]])
@@ -855,6 +855,9 @@ def test_deleting_a_team_samples_one_operation_time_for_everything(
     )
     before_stamps = _stamps(tournament)
     mark = len(clock.log)
+
+    # Only a waiting team can be deleted once the tournament runs.
+    monkeypatch.setattr(teams, '_is_waiting', lambda team_id: True)
 
     result = teams.delete_team(world.team_ids[0])
     assert result.is_ok(), result
@@ -915,6 +918,8 @@ def test_a_failing_reconcile_rolls_the_removal_back(
     log_count = log_entries()
 
     if owner == 'delete_team':
+        # Only a waiting team can be deleted once the tournament runs.
+        monkeypatch.setattr(teams, '_is_waiting', lambda team_id: True)
         result = teams.delete_team(world.team_ids[0])
     elif owner == 'remove_team_member':
         result = teams.remove_team_member(

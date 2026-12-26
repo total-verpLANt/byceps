@@ -19974,5 +19974,8 @@ msgstr "Eintrag annullieren"
 msgid "Counts"
 msgstr "Zählt"
 
+msgid "A team cannot be deleted after the tournament has started. Remove its members instead."
+msgstr "Ein Team kann nach dem Start des Turniers nicht gelöscht werden. Entferne stattdessen die Mitglieder."
+
 msgid "Match results can only be changed while the tournament is ongoing or completed."
 msgstr "Ergebnisse können nur geändert werden, während das Turnier läuft oder abgeschlossen ist."

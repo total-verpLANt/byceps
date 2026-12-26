@@ -313,8 +313,10 @@ def test_coin_acknowledgement_still_shown(
         html = response.get_data(as_text=True)
         box, form = 'remove-participant', f'remove-participant-{top}'
     else:
+        # A started tournament deletes no team, so there is no box.
         html = _page(admin_app, administrator, url)
-        box, form = 'delete-1', 'delete-team-'
+        assert 'coin-ack-' not in html
+        return
 
     assert f'id="coin-ack-{box}-title"' in html
     assert f'form="{form}' in html

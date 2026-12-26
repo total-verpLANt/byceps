@@ -1111,69 +1111,15 @@ def _delete_team_world(world, *, coins_on=True, held=False):
     )
 
 
-def _delete_team(world, w, team_id=None, **kwargs):
-    return tournament_team_service.delete_team(
-        team_id or w.winner, initiator_id=world.admin.id, **kwargs
-    )
-
-
-def _delete_team_checks(world, w):
-    def unchanged():
-        assert tournament_repository.find_team(w.winner) is not None
-        assert _scores(w.match) == {w.winner: 2, w.loser: 1}
-        assert _out(w.tournament)[str(w.loser)] is OutReason.BRACKET_LOSS
-        assert _free(world, w.victim) == FREE_BEFORE
-
-    def changed():
-        assert tournament_repository.find_team(w.winner) is None
-        assert _scores(w.match) == {w.loser: 1}
-        assert str(w.loser) not in _out(w.tournament)
-
-    return unchanged, changed
-
-
-def test_delete_team_mid_tournament_out_states(world):
-    w = _delete_team_world(world)
-    assert _out(w.tournament) == {
-        str(w.loser): OutReason.BRACKET_LOSS,
-        str(w.other_loser): OutReason.BRACKET_LOSS,
-    }
-
-    # Deleting the winner leaves the opponent's match without a winner:
-    # the loss is gone, so the opponent is back in and binds coins again.
-    unchanged, changed = _delete_team_checks(world, w)
-    _check_gate(
-        world,
-        w,
-        lambda **kw: _delete_team(world, w, **kw),
-        trigger='delete_team',
-        unchanged=unchanged,
-        changed=changed,
-    )
-
-
-@pytest.mark.parametrize('change', [_delete_team, _correct])
-def test_reinstated_team_leaves_a_substituted_player_alone(world, change):
+def test_reinstated_team_leaves_a_substituted_player_alone(world):
     w = _delete_team_world(world, held=True)
     assert _participant(w.tournament, w.victim).removed_at is not None
 
-    result = change(world, w)
+    result = _correct(world, w)
 
     assert result.is_ok(), result.unwrap_err()
     assert str(w.loser) not in _out(w.tournament)
     assert _free(world, w.victim) == FREE_BEFORE
-
-
-def test_delete_team_without_an_overbooking_needs_no_acknowledgement(world):
-    w = _delete_team_world(world)
-
-    # The other loser spent nothing elsewhere: 5 of 10 are bound again.
-    result = _delete_team(world, w, w.other_winner)
-
-    assert result.is_ok(), result.unwrap_err()
-    assert str(w.other_loser) not in _out(w.tournament)
-    assert _marked(w.tournament) == set()
-    assert _overbook_entries(w.tournament) == []
 
 
 # -------------------------------------------------------------------- #
@@ -1205,11 +1151,6 @@ def _add_member_path(world):
     return lambda: _add_member(world, w)
 
 
-def _delete_team_path(world):
-    w = _delete_team_world(world, coins_on=False)
-    return lambda: _delete_team(world, w)
-
-
 @pytest.mark.parametrize(
     'prepare',
     [
@@ -1218,7 +1159,6 @@ def _delete_team_path(world):
         _unrelease_path,
         _withdraw_path,
         _add_member_path,
-        _delete_team_path,
     ],
 )
 def test_rebind_paths_take_no_coin_lock_while_coins_are_disabled(

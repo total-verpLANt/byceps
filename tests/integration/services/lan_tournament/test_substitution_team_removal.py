@@ -25,6 +25,10 @@ from byceps.services.lan_tournament import (
     tournament_substitute_service as substitutes,
     tournament_team_service as team_service,
 )
+from byceps.services.lan_tournament.dbmodels.tournament import DbTournament
+from byceps.services.lan_tournament.models.tournament_status import (
+    TournamentStatus,
+)
 from byceps.services.lan_tournament.dbmodels.team import DbTournamentTeam
 from byceps.services.lan_tournament.models.substitution import (
     SubstitutionStatus,
@@ -116,6 +120,13 @@ def _closing_entries(w, event_type):
 
 
 def _delete_team(w, team):
+    # Teams can only be deleted before the start.
+    db.session.execute(
+        update(DbTournament)
+        .where(DbTournament.id == w.tournament.id)
+        .values(tournament_status=TournamentStatus.REGISTRATION_CLOSED.name)
+    )
+    db.session.commit()
     return team_service.delete_team(
         team.id, initiator_id=w.users[TICKETLESS].id
     )
@@ -269,29 +280,6 @@ def test_close_team_substitutions_flush_counts_and_skips_finished_rows(world):
     closed = _substitution(w.team_a, open_request.id)
     assert closed.reviewed_by is None
     assert closed.review_reason == REMOVED
-
-
-def test_deleting_a_team_with_a_held_original_needs_no_acknowledgement(
-    coin_world,
-):
-    w = rb._delete_team_world(coin_world, held=True)
-    assert rb._participant(w.tournament, w.victim).removed_at is not None
-    assert rb._free(coin_world, w.victim) == rb.FREE_BEFORE
-
-    deleted = rb._delete_team(coin_world, w, w.loser)
-
-    assert deleted.is_ok(), deleted.unwrap_err()
-    assert rb._marked(w.tournament) == set()
-    assert rb._overbook_entries(w.tournament) == []
-    assert rb._free(coin_world, w.victim) >= rb.FREE_BEFORE
-    (closed,) = [
-        s
-        for s in tournament_substitute_repository.get_substitutions_for_team(
-            w.loser
-        )
-    ]
-    assert closed.status is RETURNED
-    assert closed.return_reason == REMOVED
 
 
 def test_ticket_purge_closes_the_substitution_of_an_emptied_team(

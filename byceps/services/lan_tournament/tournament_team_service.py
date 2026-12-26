@@ -63,6 +63,22 @@ from .tournament_participant_service import (
 log = logging.getLogger(__name__)
 
 
+TEAM_DELETE_STARTED_ERROR = (
+    'A team cannot be deleted after the tournament has started.'
+    ' Remove its members instead.'
+)
+
+# A waiting team can be deleted in these states, too.
+TEAM_DELETE_REFUSED_STATUSES = frozenset(
+    {
+        TournamentStatus.ONGOING,
+        TournamentStatus.PAUSED,
+        TournamentStatus.COMPLETED,
+        TournamentStatus.CANCELLED,
+    }
+)
+
+
 def _rollback_roster_on_failure(operation):
     """The public roster operation owns rollback, commit and later effects."""
 
@@ -1039,8 +1055,6 @@ def delete_team(
     *,
     current_user_id: UserID | None = None,
     initiator_id: UserID | None = None,
-    ack_coin_overbook: bool = False,
-    coin_overbook_reason: str | None = None,
 ) -> Result[TeamDeletedEvent, str]:
     """Delete a team and clean up references.
 
@@ -1048,16 +1062,14 @@ def delete_team(
     calling this function. This function includes business logic validation
     for team captain ownership when current_user_id is provided.
 
+    Refused once the tournament has started, except for a waiting team.
+    Remove the members instead.
+
     CASCADE HANDLING:
     - Participants: signed off while registration is open or closed (and
       always for a waiting team), else their team_id is set to NULL
     - Match contestants: Deletes contestant records referencing this team
     - Tournament winner: Clears winner_team_id if this team is the winner
-
-    In a running tournament the opponents who lost to the team are no
-    longer out, because their match has no winner left. Their coins bind
-    again: that needs `ack_coin_overbook`, a `coin_overbook_reason` and
-    the `initiator_id` when it overbooks someone.
 
     A regular team that goes before the start frees its place for the
     queue.
@@ -1070,10 +1082,17 @@ def delete_team(
     if current_user_id is not None and team.captain_user_id != current_user_id:
         return Err('Only the team captain can delete this team.')
 
-    affected = _lock_roster_matches_flush(team.tournament_id, team_ids=[team_id])
     tournament = tournament_repository.get_tournament(
         team.tournament_id, fresh=True
     )
+    waiting = _is_waiting(team_id)
+    if (
+        not waiting
+        and tournament.tournament_status in TEAM_DELETE_REFUSED_STATUSES
+    ):
+        return Err(TEAM_DELETE_STARTED_ERROR)
+
+    affected = _lock_roster_matches_flush(team.tournament_id, team_ids=[team_id])
     deleted_scores = tournament_repository.delete_submissions_for_team_flush(
         team_id
     )
@@ -1085,8 +1104,6 @@ def delete_team(
     ):
         return Err('This team has submitted scores and cannot be deleted.')
     changed_at = _operation_time_of(tournament)
-    before = _coin_snapshot_flush(tournament)
-    waiting = _is_waiting(team_id)
     signed_off: tuple[TournamentParticipant, ...] = ()
     if _signs_off(tournament, waiting=waiting):
         signed_off = tuple(
@@ -1106,16 +1123,6 @@ def delete_team(
         now=datetime.now(UTC),
         initiator_id=initiator_id,
     )
-    gate = _coin_gate_flush(
-        tournament,
-        before,
-        ack_coin_overbook=ack_coin_overbook,
-        coin_overbook_reason=coin_overbook_reason,
-        initiator_id=initiator_id,
-        trigger='delete_team',
-    )
-    if gate.is_err():
-        return Err(gate.unwrap_err())
     timed = _reconcile_roster_timing_flush(team.tournament_id, changed_at)
     if timed.is_err():
         return Err(timed.unwrap_err())

@@ -1667,12 +1667,15 @@ def test_coin_box_only_where_coins_can_be_bound(
 
     for url in (
         f'{ADMIN}/teams/{team.id}',
-        f'{base}/teams',
         f'{base}/teams/create',
         f'{base}/participants/add',
     ):
         html = _get(admin_app, url, team_admin)
         assert ('name="ack_coin_overbook"' in html) is has_box, url
+
+    # A started tournament deletes no team, so its list has no box.
+    html = _get(admin_app, f'{base}/teams', team_admin)
+    assert 'name="ack_coin_overbook"' not in html
 
 
 def test_free_bindings_are_not_listed(world, admin_app, administrator):
