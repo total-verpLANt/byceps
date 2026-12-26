@@ -1258,10 +1258,12 @@ def test_team_page_says_that_leaving_signs_off(
     team_url = f'{SITE}/teams/{team.id}'
     hint = 'Whoever leaves the team is signed off from the tournament.'
     button = f'action="{team_url}/leave"'
+    question = 'You are its last member: the team is dissolved'
 
     page = _get(app, team_url, member)
     assert button in page
     assert page.count(hint) == 1
+    assert question not in page
 
     page = _get(app, team_url, outsider)
     assert button not in page
@@ -1272,6 +1274,9 @@ def test_team_page_says_that_leaving_signs_off(
     assert response.status_code == 302
     assert response.location.endswith(team_url)
     assert _participant(world, member) is None
+
+    page = _get(app, team_url, captain)
+    assert page.count(question) == 1
 
     # The last member dissolves the team, so its page is gone.
     response, _ = _post(app, captain, f'{team_url}/leave')

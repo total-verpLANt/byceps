@@ -172,7 +172,7 @@
         {%- elif can_leave_team %}
         <div class="button-row is-compact row--wrap block">
           <form action="{{ url_for('.leave_team', team_id=team.id) }}" method="post">
-            <button type="submit" class="button is-compact color-warning">{{ _('Leave team') }}</button>
+            <button type="submit" class="button is-compact color-warning"{% if team_members|length == 1 %} onclick="return confirm('{{ _('Leave the team? You are its last member: the team is dissolved and you are signed off from the tournament.') }}');"{% endif %}>{{ _('Leave team') }}</button>
           </form>
           <span class="dimmed">{{ _('You are a member of this team.') }}</span>
         </div>

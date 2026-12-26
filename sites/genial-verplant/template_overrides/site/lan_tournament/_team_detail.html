@@ -113,7 +113,7 @@
       {%- endif %}
       {%- if can_leave_team and not can_join_team %}
       <form action="{{ url_for('.leave_team', team_id=team.id) }}" method="post">
-        <button type="submit" class="gv-btn">{{ _('Leave team') }}</button>
+        <button type="submit" class="gv-btn"{% if team_members|length == 1 %} onclick="return confirm('{{ _('Leave the team? You are its last member: the team is dissolved and you are signed off from the tournament.') }}');"{% endif %}>{{ _('Leave team') }}</button>
       </form>
       {%- endif %}
     </div>

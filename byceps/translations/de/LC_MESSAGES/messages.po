@@ -19616,6 +19616,9 @@ msgstr "Coins werden erst dann abgezogen."
 msgid "If a member has too few free coins, you keep your place and the next team takes its turn."
 msgstr "Hat ein Mitglied zu wenige freie Coins, bleibt ihr auf eurem Platz und das nächste Team kommt dran."
 
+msgid "Leave the team? You are its last member: the team is dissolved and you are signed off from the tournament."
+msgstr "Team verlassen? Du bist das letzte Mitglied: Das Team wird aufgelöst und du wirst vom Turnier abgemeldet."
+
 msgid "Whoever leaves the team is signed off from the tournament."
 msgstr "Wer das Team verlässt, wird vom Turnier abgemeldet."
 
