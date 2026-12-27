@@ -130,6 +130,8 @@ def _patched_orga_view(
         ),
         patch(f'{_V}.flash_error') as mock_flash_error,
         patch(f'{_V}.flash_success') as mock_flash_success,
+        # A refused correction renders the match page instead of redirecting.
+        patch(f'{_V}.view_match'),
         patch(f'{_V}.redirect_to') as mock_redirect_to,
         patch(f'{_V}.tournament_match_service') as mock_match_svc,
         patch(f'{_V}.tournament_service') as mock_tournament_svc,

@@ -519,11 +519,14 @@ def test_delete_tournament_rolls_back_on_failure(
 
 
 @patch(
+    'byceps.services.lan_tournament.tournament_team_service.tournament_log_service'
+)
+@patch(
     'byceps.services.lan_tournament.tournament_team_service.tournament_repository'
 )
 @patch('byceps.services.lan_tournament.tournament_team_service.signals')
 def test_delete_team_removes_references_before_deletion(
-    mock_signals, mock_repository, roster_lock_reads, invitation_dispatch
+    mock_signals, mock_repository, mock_log_service, roster_lock_reads, invitation_dispatch
 ):
     """Test that delete_team() clears every reference before the team row."""
     from datetime import datetime
@@ -597,11 +600,14 @@ def test_delete_team_removes_references_before_deletion(
 
 
 @patch(
+    'byceps.services.lan_tournament.tournament_team_service.tournament_log_service'
+)
+@patch(
     'byceps.services.lan_tournament.tournament_team_service.tournament_repository'
 )
 @patch('byceps.services.lan_tournament.tournament_team_service.signals')
 def test_delete_team_clears_winner_reference_before_deletion(
-    mock_signals, mock_repository, roster_lock_reads
+    mock_signals, mock_repository, mock_log_service, roster_lock_reads
 ):
     """Test that clear_winner_team_reference() is called before
     delete_team() to avoid FK violations when the team is the winner."""

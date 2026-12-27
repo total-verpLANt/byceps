@@ -378,7 +378,7 @@
             {'value': 'MANUAL', 'label': _('Manual'), 'description': _('Set the order')},
             {'value': 'RATING', 'label': _('By skill rating'), 'description': _('Rule text only. You set the order by hand in the seeding.')},
           ], cols=3, intro=_('Order of the players in the bracket or in the groups.')) }}
-          {%- if is_edit %}
+          {%- if is_edit and g.user.has_permission('lan_tournament.administrate') %}
           <div class="lt-wiz-seedview">
             <a class="button" href="{{ url_for('.seeding', tournament_id=tournament.id) }}" data-wiz-seed-link>{{ lt_icon('users') }} {{ _('View seeding list') }}</a>
             {%- if wizard.get('registrations') is not none %}

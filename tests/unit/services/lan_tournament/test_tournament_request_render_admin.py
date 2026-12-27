@@ -2609,7 +2609,8 @@ def _render_decision(
     tmpl = env.get_template('decision')
     user = SimpleNamespace(
         has_permission=lambda perm: (
-            (can_create and perm == 'lan_tournament.create')
+            perm == 'lan_tournament.view'
+            or (can_create and perm == 'lan_tournament.create')
             or (can_decide and perm == 'lan_tournament.request_decide')
         )
     )

@@ -150,6 +150,7 @@ EVENT_GROUPS: dict[str, EventGroup] = {
         area=lambda: gettext('Teams'),
         event_types=(
             'team-admin-created',
+            'team-deleted',
             'team-invitation-accepted',
             'team-invitation-declined',
             'team-invitation-sent',
@@ -262,6 +263,7 @@ EVENT_LABELS: dict[str, Callable[[], str]] = {
     'match-acknowledged': lambda: gettext('Match acknowledged'),
     'match-lobby-announced': lambda: gettext('Lobby announced'),
     'team-admin-created': lambda: gettext('Team created by an admin'),
+    'team-deleted': lambda: gettext('Team deleted'),
     'coin-settings-changed': lambda: gettext('Coin settings changed'),
     'template-created': lambda: gettext('Template created'),
     'template-deleted': lambda: gettext('Template deleted'),
@@ -732,7 +734,9 @@ def describe(entry: TournamentLogEntry, names: AuditNames) -> AuditRow:
     context = _context(entry, names, match)
 
     said: set[str] = set()
-    if subject is not None:
+    if entry.event_type == 'team-deleted':
+        said.update({'team_id', 'team_name'})
+    elif subject is not None:
         if entry.event_type in _NAME_SUBJECT_EVENTS:
             said.add('name')
         elif entry.event_type in _USER_SUBJECT_EVENTS:
@@ -804,6 +808,9 @@ def _subject(
     if event_type == 'match-dispute-resolved':
         label = _lookup(_RESOLUTION_LABELS, data.get('resolution'))
         return label() if label is not None else None
+
+    if event_type == 'team-deleted':
+        return data.get('team_name') or None
 
     if event_type in _NAME_SUBJECT_EVENTS:
         name = data.get('name')
@@ -933,7 +940,7 @@ def _context(
             missing,
         )
 
-    if entry.event_type in _DISQUALIFICATION_EVENTS:
+    if entry.event_type in (*_DISQUALIFICATION_EVENTS, 'team-deleted'):
         # The subject already names the player or the team.
         return None
 

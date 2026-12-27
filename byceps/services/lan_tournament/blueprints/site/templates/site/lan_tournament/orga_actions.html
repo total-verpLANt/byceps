@@ -499,6 +499,7 @@
 
   {%- else %}
   {# Correct result #}
+  {%- set kept = ruling_panel.correction if ruling_panel is not none else {} %}
   {%- if correction_case and correction_case.value == 'no_downstream' %}
   <div class="notification color-info">{{ render_icon('information') }}
     {{ _('No downstream matches are affected by this correction.') }}
@@ -544,7 +545,7 @@
         <input class="form-control lt-orga-score" type="number" size="6"
                name="corrected_score_{{ _key }}" id="orga_corrected_score_{{ _key }}"
                min="0" max="{{ max_match_score }}"
-               value="{{ contestant.score if not ruled and contestant.score is not none else '' }}">
+               value="{{ kept.get('corrected_score_' ~ _key, contestant.score if not ruled and contestant.score is not none else '') }}">
       </div>
       {%- endfor %}
     </div>
@@ -553,28 +554,30 @@
     {%- else %}
     <p class="dimmed">{{ _('The fields hold the current scores. Change at least one to re-enter the result, or clear them all to only retract it. Submitting the scores unchanged is rejected, because the retraction would still clear any confirmed downstream results.') }}</p>
     {%- endif %}
-    {#- Only for the two cases the service gates on. -#}
+    {#- Only for the two cases the service gates on. A kept tick holds only
+        for the same list of affected matches. -#}
+    {%- set kept_ack = kept.get('ack_critical') and kept.get('ack_match_ids') == ack_match_ids|join(',') %}
     {%- if correction_case and correction_case.value in ('confirmed_downstream', 'bracket_reset_deletion') %}
     <input type="hidden" name="ack_match_ids" value="{{ ack_match_ids|join(',') }}">
     {%- endif %}
     {%- if correction_case and correction_case.value == 'confirmed_downstream' %}
     <div class="form-group lt-orga-ack">
       <label>
-        <input type="checkbox" name="ack_critical" value="y">
+        <input type="checkbox" name="ack_critical" value="y"{% if kept_ack %} checked{% endif %}>
         {{ _('I acknowledge that the confirmed downstream matches listed above will be retracted and their scores cleared.') }}
       </label>
     </div>
     {%- elif correction_case and correction_case.value == 'bracket_reset_deletion' %}
     <div class="form-group lt-orga-ack">
       <label>
-        <input type="checkbox" name="ack_critical" value="y">
+        <input type="checkbox" name="ack_critical" value="y"{% if kept_ack %} checked{% endif %}>
         {{ _('I acknowledge that the bracket-reset match listed above will be deleted, not merely retracted.') }}
       </label>
     </div>
     {%- endif %}
     <div class="form-group">
       <label for="orga_correction_reason">{{ _('Reason') }}</label>
-      <textarea class="form-control" name="reason" id="orga_correction_reason" rows="3" required maxlength="2000"></textarea>
+      <textarea class="form-control" name="reason" id="orga_correction_reason" rows="3" required maxlength="2000">{{ kept.get('reason', '') }}</textarea>
     </div>
     <button type="submit" class="button color-danger">{{ render_icon('warning') }} {{ _('Correct Result') }}</button>
   </form>

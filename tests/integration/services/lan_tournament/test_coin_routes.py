@@ -776,14 +776,12 @@ def test_admin_ack_box_lists_at_stake_bindings(
         data=correction,
         headers=EN,
     )
-    assert response.status_code == 302
-    assert any(ACK_REQUIRED in text for text in _flashes_of(client))
+    assert response.status_code == 200
     assert rb._confirmed(w.match)
     assert rb._marked(w.tournament) == set()
 
     # ... and the page names who is at stake, with their coins.
-    page = client.get(response.headers['Location'], headers=EN)
-    html = page.get_data(as_text=True)
+    html = response.get_data(as_text=True)
     assert _shown(html, ACK_REQUIRED)
     box = _ack_box(html)
     rows = _cells(box)
@@ -960,11 +958,9 @@ def test_orga_route_cannot_acknowledge_overbook(world, generic_app, orga):
         {'ack_coin_conflicts': '1', **FORGED_ACK},
     )
     for extra_fields in forged:
-        response, flashes = _post(
-            generic_app, orga, url, **swapped, **extra_fields
-        )
-        assert response.status_code == 302, extra_fields
-        assert flashes == [('danger', refusal)], extra_fields
+        response, _ = _post(generic_app, orga, url, **swapped, **extra_fields)
+        assert response.status_code == 200, extra_fields
+        assert _shown(response.get_data(as_text=True), refusal), extra_fields
         assert rb._confirmed(w.match)
         assert rb._scores(w.match) == scores
         _nothing_acknowledged(world, w)

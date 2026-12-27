@@ -27,12 +27,16 @@
       <h1 class="title">{{ _('Teams') }} {{ render_extra_in_heading(teams|length) }}</h1>
     </div>
     <div class="button-row is-right-aligned lt-admin-list__actions">
+      {%- if g.user.has_permission('lan_tournament.create') %}
       <a class="button color-primary" href="{{ url_for('.create_team_form', tournament_id=tournament.id) }}">{{ lt_icon('plus') }} <span>{{ _('Create team') }}</span></a>
+      {%- endif %}
     </div>
   </div>
 
   {{ render_admin_subnav(tournament, 'teams') }}
 
+  {%- set may_edit = g.user.has_permission('lan_tournament.update') %}
+  {%- set may_delete = g.user.has_permission('lan_tournament.delete') %}
   <div class="lt-admin-list__list lt-admin-people">
   {%- if teams %}
     <div class="lt-admin-list__bar" data-list-needs-js hidden>
@@ -49,7 +53,9 @@
             <th class="is-date">{{ _('Captain') }}</th>
             <th>{{ _('Players') }}</th>
             <th class="is-status">{{ _('Status') }}</th>
+            {%- if may_edit or may_delete %}
             <th><span class="lt-admin-list__sr">{{ _('Actions') }}</span></th>
+            {%- endif %}
           </tr>
         </thead>
         <tbody>
@@ -84,14 +90,18 @@
               {%- endif %}
             </td>
             <td class="is-status"><span class="tag {{ _status_class }}">{{ _status }}</span></td>
+            {%- if may_edit or may_delete %}
             <td class="is-action">
+              {%- if may_edit %}
               <a href="{{ url_for('.update_team_form', team_id=team.id) }}" class="button" title="{{ _('Edit') }}" aria-label="{{ _('Edit') }}: {{ team.name }}">{{ lt_icon('pencil') }}</a>
-              {%- if may_delete_teams or _position %}
+              {%- endif %}
+              {%- if may_delete and (may_delete_teams or _position) %}
               <form action="{{ url_for('.delete_team', team_id=team.id) }}" method="post" id="delete-team-{{ team.id }}">
                 <button type="submit" class="lt-admin-wait__link" aria-label="{{ _('Delete') }}: {{ team.name }}" onclick="return confirm('{{ _('Delete team? Before the tournament starts, this also signs off its players.') }}');">{{ _('Delete') }}</button>
               </form>
               {%- endif %}
             </td>
+            {%- endif %}
           </tr>
           {%- endfor %}
         </tbody>

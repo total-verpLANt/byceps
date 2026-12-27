@@ -1113,11 +1113,10 @@ def delete_team(
     ):
         return Err('This team has submitted scores and cannot be deleted.')
     changed_at = _operation_time_of(tournament)
+    members = tuple(tournament_repository.get_participants_for_team(team_id))
     signed_off: tuple[TournamentParticipant, ...] = ()
     if _signs_off(tournament, waiting=waiting):
-        signed_off = tuple(
-            tournament_repository.get_participants_for_team(team_id)
-        )
+        signed_off = members
         _sign_off_flush(
             team.tournament_id, signed_off, initiator_id or current_user_id
         )
@@ -1149,6 +1148,18 @@ def delete_team(
             now=datetime.now(UTC),
             initiator_id=initiator_id or current_user_id,
         )
+    # The team row is gone, so the entry keeps the name.
+    tournament_log_service.create_log_entry(
+        'team-deleted',
+        team.tournament_id,
+        initiator_id or current_user_id,
+        data={
+            'team_id': str(team_id),
+            'team_name': team.name,
+            'user_ids': [str(member.user_id) for member in members],
+        },
+        commit=False,
+    )
     tournament_repository.commit_session()
 
     now = datetime.now(UTC)

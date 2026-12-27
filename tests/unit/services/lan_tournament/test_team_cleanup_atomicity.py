@@ -191,6 +191,9 @@ class _World:
         )
         monkeypatch.setattr(tournament_team_service, 'signals', manager.signals)
         monkeypatch.setattr(
+            tournament_team_service, 'tournament_log_service', manager.log
+        )
+        monkeypatch.setattr(
             tournament_team_service,
             '_dispatch_roster_invitations_after_signals',
             dispatch,

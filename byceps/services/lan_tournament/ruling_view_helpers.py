@@ -73,6 +73,7 @@ DRAW_CONFIRMATION_ERROR = 'Please confirm the draw.'
 _DRAFT_KEY = 'lan_tournament_decision_draft'
 _DISPUTE_DRAFT_KEY = 'lan_tournament_dispute_draft'
 _RESOLUTION_DRAFT_KEY = 'lan_tournament_resolution_draft'
+_CORRECTION_DRAFT_KEY = 'lan_tournament_correction_draft'
 
 _REASON_LABELS: dict[RulingReason, Callable[[], str]] = {
     RulingReason.OTHER_TOURNAMENT: lambda: gettext(
@@ -261,6 +262,8 @@ class RulingPanel:
     resolved: ResolvedCard | None = None
     resolution: ResolutionForm | None = None
     lock: LockCard | None = None
+    # The input of a refused result correction.
+    correction: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def is_ruled(self) -> bool:
@@ -376,6 +379,7 @@ def build_ruling_panel(
         resolved=resolved,
         resolution=resolution,
         lock=lock,
+        correction=_take_input(_CORRECTION_DRAFT_KEY, match.id),
     )
 
 
@@ -609,6 +613,13 @@ def keep_resolution_input(
 ) -> None:
     """Keep the orga's decision of a dispute, so a refusal does not lose it."""
     _keep_input(_RESOLUTION_DRAFT_KEY, match_id, form)
+
+
+def keep_correction_input(
+    match_id: TournamentMatchID, form: Mapping[str, str]
+) -> None:
+    """Keep the orga's result correction, so a refusal does not lose it."""
+    _keep_input(_CORRECTION_DRAFT_KEY, match_id, form)
 
 
 def _keep_input(

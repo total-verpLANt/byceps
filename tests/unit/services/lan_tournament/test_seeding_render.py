@@ -617,7 +617,7 @@ def test_bye_audit_entry_names_the_contestant():
     (row,) = helpers.seeding_audit_rows([entry], {}, {'c03': 'Player 03'})
 
     assert row['label'] == 'Bye'
-    assert row['details'] == 'Bye: Player 03 waits in the losers pool, round 0.'
+    assert row['details'] == 'Bye: Player 03 waits in the losers pool, round 1.'
 
 
 def test_invalid_layout_shows_the_match_and_blocks_generating(env):

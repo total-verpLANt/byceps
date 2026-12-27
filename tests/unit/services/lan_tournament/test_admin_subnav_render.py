@@ -23,8 +23,20 @@ _PAGE = (
 )
 
 
+def _viewer(*, may_administrate):
+    return SimpleNamespace(
+        user=SimpleNamespace(
+            has_permission=lambda permission: may_administrate
+        )
+    )
+
+
 @pytest.fixture(scope='module')
 def template():
+    return _make_template(may_administrate=True)
+
+
+def _make_template(*, may_administrate):
     env = Environment(
         undefined=StrictUndefined,
         autoescape=True,
@@ -38,6 +50,7 @@ def template():
         ),
     )
     env.globals['_'] = lambda message: message
+    env.globals['g'] = _viewer(may_administrate=may_administrate)
     env.globals['url_for'] = lambda endpoint, **k: '/' + endpoint.lstrip('.')
     return env.get_template('page')
 
@@ -166,3 +179,13 @@ def test_subnav_hides_qualification_without_playoffs(template):
     )
 
     assert 'Qualification' not in html
+
+
+def test_subnav_hides_admin_tabs_from_viewers():
+    html = _make_template(may_administrate=False).render(
+        tournament=_tournament(), active_tab=''
+    )
+
+    labels = [label for label, _ in _tabs(html)]
+    assert 'Participants' in labels
+    assert not {'Seeding', 'Qualification & release', 'Audit log'} & set(labels)

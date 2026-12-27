@@ -105,7 +105,6 @@ def test_natural_shortfall_notice_and_audit_escape_labels(
         if surface == 'admin'
         else _render_site(site_env, board, name=surface, rows=rows)
     )
-    assert 'Advancement leaves &lt;script&gt;WB&lt;/script&gt;' in html
     assert (
         'Natural shortfall after advancement: &lt;script&gt;WB&lt;/script&gt;'
         in html

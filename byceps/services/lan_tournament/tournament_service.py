@@ -2018,7 +2018,10 @@ def _resolve_bracket_podium(
         # handles bracket-reset scenario).
         gf_matches = [m for m in matches if m.bracket == Bracket.GRAND_FINAL]
         if gf_matches:
-            last_gf = max(gf_matches, key=lambda m: (m.round or 0))
+            # Both grand final games are in round 0.
+            last_gf = max(
+                gf_matches, key=lambda m: (m.round or 0, m.match_order or 0)
+            )
             loser_id = _get_match_loser_contestant_id(last_gf)
             if loser_id is not None:
                 runner_up_name = _resolve_contestant_name(tournament, loser_id)

@@ -273,9 +273,11 @@
       {%- endif %}
       {%- elif tournament_request.status.value == 'tournament_created' and created_tournament %}
       <p class="dimmed">{{ _('Tournament created') }}</p>
+      {%- if g.user.has_permission('lan_tournament.view') %}
       <div class="button-row">
         <a class="button color-success lt-wide" href="{{ url_for('.view', tournament_id=created_tournament.id) }}">{{ created_tournament.name }}</a>
       </div>
+      {%- endif %}
       {%- if proposer_is_orga %}
       <div class="form-caption">{{ _('%(name)s is an orga of this tournament.', name=proposer_name) }}</div>
       {%- endif %}

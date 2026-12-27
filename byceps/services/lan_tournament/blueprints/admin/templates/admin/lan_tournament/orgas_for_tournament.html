@@ -26,7 +26,9 @@
         <th>{{ _('User') }}</th>
         <th>{{ _('Duties') }}</th>
         <th>{{ _('Assigned') }}</th>
+        {%- if g.user.has_permission('lan_tournament.orga_assign') %}
         <th></th>
+        {%- endif %}
       </tr>
     </thead>
     <tbody>
@@ -48,15 +50,15 @@
           {%- endif -%}
         </td>
         <td>{{ orga.assigned_at|dateformat }}</td>
+        {%- if g.user.has_permission('lan_tournament.orga_assign') %}
         <td class="bared">
-          {%- if g.user.has_permission('lan_tournament.orga_assign') %}
           <div class="button-row is-compact is-right-aligned">
             <form action="{{ url_for('.revoke_orga', tournament_id=tournament.id, user_id=orga.user_id) }}" method="post" class="inline">
               <button type="submit" class="button is-compact" title="{{ _('Revoke') }}" onclick="return confirm('{{ _('Revoke this orga assignment?') }}');">{{ render_icon('delete') }}</button>
             </form>
           </div>
-          {%- endif %}
         </td>
+        {%- endif %}
       </tr>
       {%- endfor %}
     </tbody>

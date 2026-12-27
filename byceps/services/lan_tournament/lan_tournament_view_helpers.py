@@ -3749,10 +3749,8 @@ def _start_gate_state(tournament: Tournament) -> StartGate:
 def _undersized_notice(pool: tournament_match_service.UndersizedPool) -> str:
     """Return the board notice with the actual reason for the shortfall."""
     if pool.natural_shortfall:
-        return gettext(
-            'Advancement leaves %(where)s with %(count)s contestants.'
-            ' Lobby sizes: %(sizes)s, below the minimum of %(minimum)s.',
-            where=_pool_phrase(tournament_match_service.ffa_pool_token(pool.pool)),
+        return _advancement_shortfall_notice(
+            tournament_match_service.ffa_pool_token(pool.pool),
             count=pool.count,
             sizes=', '.join(str(size) for size in pool.lobbies),
             minimum=pool.minimum,
@@ -3765,6 +3763,27 @@ def _undersized_notice(pool: tournament_match_service.UndersizedPool) -> str:
         count=pool.count,
         sizes=', '.join(str(size) for size in pool.lobbies),
         minimum=pool.minimum,
+    )
+
+
+def _advancement_shortfall_notice(pool_code: str, **params: Any) -> str:
+    """Say which pool advancement left short, one msgid per pool."""
+    if pool_code == 'WB':
+        return gettext(
+            'Advancement leaves the winners pool with %(count)s contestants.'
+            ' Lobby sizes: %(sizes)s, below the minimum of %(minimum)s.',
+            **params,
+        )
+    if pool_code == 'LB':
+        return gettext(
+            'Advancement leaves the losers pool with %(count)s contestants.'
+            ' Lobby sizes: %(sizes)s, below the minimum of %(minimum)s.',
+            **params,
+        )
+    return gettext(
+        'Advancement leaves this round with %(count)s contestants.'
+        ' Lobby sizes: %(sizes)s, below the minimum of %(minimum)s.',
+        **params,
     )
 
 
@@ -4405,17 +4424,22 @@ def _bye_event_details(
     if not isinstance(who, str):
         return ''
     if data.get('pool') == 'WB':
+        # The entry holds the next round from zero: the last one from one.
         return gettext(
             '%(name)s won the winners bracket, round %(round)s, and waits for the Grand Final.',
             name=names.get(who, who),
             round=data.get('round'),
         )
-    return gettext(
-        'Bye: %(name)s waits in %(where)s, round %(round)s.',
-        name=names.get(who, who),
-        where=_pool_phrase(data.get('pool')),
-        round=data.get('round'),
-    )
+    params = {
+        'name': names.get(who, who),
+        'round': _round_number(data.get('round')),
+    }
+    if data.get('pool') == 'LB':
+        return gettext(
+            'Bye: %(name)s waits in the losers pool, round %(round)s.',
+            **params,
+        )
+    return gettext('Bye: %(name)s waits, round %(round)s.', **params)
 
 
 def _tier_letter(tier: Any) -> str:
@@ -4936,6 +4960,7 @@ def _seeding_event_details(
         return gettext(
             '%(name)s is the lone survivor and wins the tournament, round %(round)s.',
             name=(names or {}).get(who, who),
+            # The next round from zero is the last one from one.
             round=data.get('round'),
         )
     if (
@@ -5013,7 +5038,14 @@ def seeding_audit_context(
         | _disqualification_user_ids(entries)
         | _team_search_user_ids(entries)
     )
-    names = {**names, **_team_search_team_names(tournament_id, entries)}
+    names = {
+        key: gettext('Unknown') if _is_uuid(value) else value
+        for key, value in {
+            **names,
+            **_team_search_team_names(tournament_id, entries),
+        }.items()
+    }
+    names.update(gone_contestant_names(tournament_id, entries, names))
     return {
         'audit_rows': seeding_audit_rows(entries, users, names),
         'audit_limit': SEEDING_AUDIT_LIMIT if truncated else None,
@@ -5031,6 +5063,7 @@ def score_entries_context(tournament: Tournament) -> dict[str, Any]:
         | {e.initiator_id for e in log_entries if e.initiator_id}
     )
     names = contestant_names(tournament.id)
+    names.update(gone_contestant_names(tournament.id, log_entries, names))
     return {
         'score_entries': [
             {

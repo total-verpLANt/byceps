@@ -288,6 +288,9 @@ class _World:
             manager.log,
         )
         monkeypatch.setattr(
+            tournament_team_service, 'tournament_log_service', manager.log
+        )
+        monkeypatch.setattr(
             tournament_participant_service.ticket_service,
             'select_ticket_users_for_party',
             lambda user_ids, party_id: {self.other.user_id},

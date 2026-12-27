@@ -524,7 +524,14 @@ def test_only_the_creation_offers_a_second_save_button_in_the_head(env, ctx):
     assert 'data-wiz-submit-proxy' in create
 
 
-def test_edit_form_counts_the_registrations_beside_the_seeding_list(env, ctx):
+def test_edit_form_counts_the_registrations_beside_the_seeding_list(
+    env, ctx, monkeypatch
+):
+    monkeypatch.setitem(
+        env.globals,
+        'g',
+        render._user_with_permissions({'lan_tournament.administrate'}),
+    )
     out = _render(env, _tournament(), registrations='5 / 8')
 
     row = _section(out, 'data-wiz-seed-link', '</div>')

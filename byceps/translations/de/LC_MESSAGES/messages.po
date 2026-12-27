@@ -21031,3 +21031,21 @@ msgstr "Gelöschter Eintrag"
 
 msgid "Deleted match"
 msgstr "Gelöschte Partie"
+
+msgid "Team deleted"
+msgstr "Team gelöscht"
+
+msgid "Bye: %(name)s waits in the losers pool, round %(round)s."
+msgstr "Freilos: %(name)s wartet im Verlierer-Pool, Runde %(round)s."
+
+msgid "Bye: %(name)s waits, round %(round)s."
+msgstr "Freilos: %(name)s wartet, Runde %(round)s."
+
+msgid "Advancement leaves the winners pool with %(count)s contestants. Lobby sizes: %(sizes)s, below the minimum of %(minimum)s."
+msgstr "Durch das Weiterkommen verbleiben im Gewinner-Pool %(count)s Teilnehmende. Lobbygrößen: %(sizes)s, unter dem Minimum von %(minimum)s."
+
+msgid "Advancement leaves the losers pool with %(count)s contestants. Lobby sizes: %(sizes)s, below the minimum of %(minimum)s."
+msgstr "Durch das Weiterkommen verbleiben im Verlierer-Pool %(count)s Teilnehmende. Lobbygrößen: %(sizes)s, unter dem Minimum von %(minimum)s."
+
+msgid "Advancement leaves this round with %(count)s contestants. Lobby sizes: %(sizes)s, below the minimum of %(minimum)s."
+msgstr "Durch das Weiterkommen verbleiben in dieser Runde %(count)s Teilnehmende. Lobbygrößen: %(sizes)s, unter dem Minimum von %(minimum)s."

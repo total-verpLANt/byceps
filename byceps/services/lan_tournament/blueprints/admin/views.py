@@ -8483,8 +8483,9 @@ def correct_match_result(match_id):
     form = MatchCorrectionForm(request.form)
 
     if not form.validate():
+        ruling_view_helpers.keep_correction_input(match.id, request.form)
         flash_error(gettext('Invalid input.'))
-        return _redirect_to_match(match_id)
+        return view_match(str(match.id))
 
     reason = form.reason.data.strip()
     ack_critical = bool(form.ack_critical.data)
@@ -8504,8 +8505,9 @@ def correct_match_result(match_id):
         allow_all_blank=True,
     )
     if parse_result.is_err():
+        ruling_view_helpers.keep_correction_input(match.id, request.form)
         flash_error(parse_result.unwrap_err())
-        return _redirect_to_match(match_id)
+        return view_match(str(match.id))
 
     corrected_scores = parse_result.unwrap() or None
 
@@ -8531,6 +8533,7 @@ def correct_match_result(match_id):
         case Ok(_):
             flash_success(gettext('Match result has been corrected.'))
         case Err(error_message):
+            ruling_view_helpers.keep_correction_input(match.id, request.form)
             flash_error(
                 gettext(
                     'Error correcting match result: %(error)s Nothing '
@@ -8539,6 +8542,7 @@ def correct_match_result(match_id):
                     error=gettext(error_message),
                 )
             )
+            return view_match(str(match.id))
 
     return _redirect_to_match(match.id)
 

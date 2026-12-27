@@ -161,6 +161,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     group_tournaments_by_category,
     is_walkover_match,
     match_display_sort_key,
+    tournament_status_label,
     match_filter_options,
     match_uses_placements,
     parse_match_ids,
@@ -4175,8 +4176,9 @@ def orga_correct_match_result(match_id):
 
     form = OrgaMatchCorrectionForm(request.form)
     if not form.validate():
+        ruling_view_helpers.keep_correction_input(match.id, request.form)
         flash_error(gettext('Invalid input.'))
-        return _redirect_to_match(match_id)
+        return view_match(str(match.id))
 
     reason = form.reason.data.strip()
     ack_critical = bool(form.ack_critical.data)
@@ -4194,8 +4196,9 @@ def orga_correct_match_result(match_id):
         allow_all_blank=True,
     )
     if parse_result.is_err():
+        ruling_view_helpers.keep_correction_input(match.id, request.form)
         flash_error(parse_result.unwrap_err())
-        return _redirect_to_match(match_id)
+        return view_match(str(match.id))
 
     corrected_scores = parse_result.unwrap() or None
 
@@ -4218,6 +4221,7 @@ def orga_correct_match_result(match_id):
         case Ok(_):
             flash_success(gettext('Match result has been corrected.'))
         case Err(error_message):
+            ruling_view_helpers.keep_correction_input(match.id, request.form)
             flash_error(
                 gettext(
                     'Error correcting match result: %(error)s Nothing '
@@ -4226,6 +4230,7 @@ def orga_correct_match_result(match_id):
                     error=gettext(_orga_coin_error(error_message)),
                 )
             )
+            return view_match(str(match.id))
 
     return _redirect_to_match(match.id)
 
@@ -4340,7 +4345,7 @@ def orga_change_tournament_status(tournament_id, action):
             flash_success(
                 gettext(
                     'Tournament status has been changed to "%(status)s".',
-                    status=new_status.name.replace('_', ' ').title(),
+                    status=tournament_status_label(new_status),
                 )
             )
         case Err(error_message):

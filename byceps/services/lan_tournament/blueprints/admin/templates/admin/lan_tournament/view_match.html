@@ -615,11 +615,14 @@
           onsubmit="return confirm('{{ _('This will retract this result. Any already-confirmed downstream matches will also be retracted and their scores cleared. Continue?') }}');">
       {%- set _needs_ack = correction_case and correction_case.value in
              ('confirmed_downstream', 'bracket_reset_deletion') %}
+      {%- set kept = panel.correction if panel|default(none) is not none else {} %}
       {%- if _needs_ack %}
       <input type='hidden' name='ack_match_ids' value='{{ ack_match_ids|join(",") }}'>
       <div class='lt-correct__consent'>
         <input type='checkbox' name='ack_critical' value='y'
-               id='ack_critical' required>
+               id='ack_critical' required
+               {#- Not if the list of affected matches changed. #}
+               {%- if kept.get('ack_critical') and kept.get('ack_match_ids') == ack_match_ids|join(",") %} checked{% endif %}>
         <label for='ack_critical'>
           {%- if correction_case.value == 'confirmed_downstream' %}
           {{ _('I acknowledge that the confirmed downstream matches listed above will be retracted and their scores cleared.') }}
@@ -648,7 +651,7 @@
                  name='corrected_score_{{ _key }}'
                  id='corrected_score_{{ _key }}' min='0'
                  max='{{ max_match_score }}'
-                 value='{{ contestant.score if not ruled|default(false) and contestant.score is not none else '' }}'>
+                 value='{{ kept.get('corrected_score_' ~ _key, contestant.score if not ruled|default(false) and contestant.score is not none else '') }}'>
         </div>
         {%- endif %}
         {%- endfor %}
@@ -662,7 +665,7 @@
         <label for='correction_reason'>{{ _('Reason') }}</label>
         <textarea class='lt-correct__reason' name='reason'
                   id='correction_reason' rows='3'
-                  required maxlength='2000'></textarea>
+                  required maxlength='2000'>{{ kept.get('reason', '') }}</textarea>
       </div>
       {%- if coin_stake|default(none) is not none %}
       {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}

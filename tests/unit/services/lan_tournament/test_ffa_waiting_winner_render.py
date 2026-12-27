@@ -130,4 +130,4 @@ def test_losers_bye_audit_preserves_existing_details():
     (row,) = helpers.seeding_audit_rows([entry], {}, {'c03': 'Player 03'})
 
     assert row['label'] == 'Bye'
-    assert row['details'] == 'Bye: Player 03 waits in the losers pool, round 1.'
+    assert row['details'] == 'Bye: Player 03 waits in the losers pool, round 2.'
