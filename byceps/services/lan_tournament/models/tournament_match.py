@@ -48,6 +48,7 @@ class TournamentMatch:
     next_match_id: TournamentMatchID | None
     confirmed_by: UserID | None
     created_at: datetime
+    confirmed_at: datetime | None = None
     bracket: Bracket | None = None
     loser_next_match_id: TournamentMatchID | None = None
     phase: int = 1

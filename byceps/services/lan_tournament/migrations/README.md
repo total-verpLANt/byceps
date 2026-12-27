@@ -28,8 +28,11 @@ This approach provides:
 | 034 | `lan_tournament_team_search_posts.team_id` -> `lan_tournament_teams` | `CASCADE` |
 | 034 | `lan_tournament_team_invitations.tournament_id` -> `lan_tournaments` | `CASCADE` |
 | 034 | `lan_tournament_team_invitations.team_id` -> `lan_tournament_teams` | `CASCADE` |
+| 036 | `lan_tournament_match_rulings.tournament_id` -> `lan_tournaments` | `CASCADE` |
+| 036 | `lan_tournament_match_rulings.match_id` -> `lan_tournament_matches` | `CASCADE` |
+| 036 | `lan_tournament_disqualifications.tournament_id` -> `lan_tournaments` | `CASCADE` |
 
-So deleting a tournament or a team also deletes these rows in the database. 028, 029, 030 and 033 add no cascading key.
+So deleting a tournament, a team or a match also deletes these rows in the database. 028, 029, 030 and 033 add no cascading key.
 
 ### Why No CASCADE?
 
@@ -1229,6 +1232,108 @@ delete them, and run the script. You can also leave the column nullable.
 Deployment requires human approval: apply 035 (and any rollback) on the target
 database yourself, after a backup.
 
+### 036_match_rulings.sql
+
+Adds `lan_tournament_match_rulings` (the dispute of a result and the decisions of
+an orga), `lan_tournament_disqualifications`,
+`lan_tournament_load_party_thresholds` and the nullable column
+`lan_tournament_matches.confirmed_at`. There is no backfill: a match that was
+confirmed before 036 keeps `NULL`.
+
+Constraints and indexes, which `dbmodels/` must name the same:
+
+- rulings: `pk_lan_tournament_match_rulings`,
+  `fk_lan_tournament_match_rulings_tournament_id` (cascade),
+  `fk_lan_tournament_match_rulings_match_id` (cascade),
+  `fk_lan_tournament_match_rulings_created_by`,
+  `ck_lan_tournament_match_rulings_kind`,
+  `ck_lan_tournament_match_rulings_resolution`,
+  `uq_lan_tournament_match_rulings_open_dispute`,
+  `uq_lan_tournament_match_rulings_active_decision`,
+  `ix_lan_tournament_match_rulings_tournament_kind_closed`
+- disqualifications: `pk_lan_tournament_disqualifications`,
+  `fk_lan_tournament_disqualifications_tournament_id` (cascade),
+  `fk_lan_tournament_disqualifications_user_id`,
+  `uq_lan_tournament_disqualifications_active`
+- load thresholds: `pk_lan_tournament_load_party_thresholds`,
+  `ck_lan_tournament_load_party_thresholds_yellow_min`,
+  `ck_lan_tournament_load_party_thresholds_order`,
+  `ck_lan_tournament_load_party_thresholds_red_max`
+
+**Deletion rules:**
+
+- Deleting a tournament deletes its rulings and disqualifications in the
+  database.
+- Deleting a match deletes its rulings in the database. A disqualification
+  stays: its `match_id` is a snapshot without a foreign key.
+- The subject of a ruling (`subject_participant_id`, `subject_team_id`,
+  `subject_name`) is a snapshot without a foreign key.
+- The load thresholds have no foreign key to the party.
+
+The script is idempotent. **Apply 036 before the new code is deployed**: without
+`confirmed_at`, every match query of the new code fails. The old code runs on
+the new schema.
+
+**Expected output** after applying, on PostgreSQL 15:
+
+```sql
+SELECT data_type, is_nullable
+FROM information_schema.columns
+WHERE table_name = 'lan_tournament_matches' AND column_name = 'confirmed_at';
+-- timestamp without time zone | YES
+
+SELECT conname, contype
+FROM pg_constraint
+WHERE conrelid IN (
+        'lan_tournament_match_rulings'::regclass,
+        'lan_tournament_disqualifications'::regclass,
+        'lan_tournament_load_party_thresholds'::regclass)
+    AND contype <> 'n'  -- PostgreSQL 18 also lists NOT NULL here
+ORDER BY conname;
+-- ck_lan_tournament_load_party_thresholds_order      | c
+-- ck_lan_tournament_load_party_thresholds_red_max    | c
+-- ck_lan_tournament_load_party_thresholds_yellow_min | c
+-- ck_lan_tournament_match_rulings_kind               | c
+-- ck_lan_tournament_match_rulings_resolution         | c
+-- fk_lan_tournament_disqualifications_tournament_id  | f
+-- fk_lan_tournament_disqualifications_user_id        | f
+-- fk_lan_tournament_match_rulings_created_by         | f
+-- fk_lan_tournament_match_rulings_match_id           | f
+-- fk_lan_tournament_match_rulings_tournament_id      | f
+-- pk_lan_tournament_disqualifications                | p
+-- pk_lan_tournament_load_party_thresholds            | p
+-- pk_lan_tournament_match_rulings                    | p
+
+SELECT indexname
+FROM pg_indexes
+WHERE tablename IN (
+        'lan_tournament_match_rulings',
+        'lan_tournament_disqualifications',
+        'lan_tournament_load_party_thresholds')
+ORDER BY indexname;
+-- ix_lan_tournament_match_rulings_tournament_kind_closed
+-- pk_lan_tournament_disqualifications
+-- pk_lan_tournament_load_party_thresholds
+-- pk_lan_tournament_match_rulings
+-- uq_lan_tournament_disqualifications_active
+-- uq_lan_tournament_match_rulings_active_decision
+-- uq_lan_tournament_match_rulings_open_dispute
+```
+
+**Rollback:** `rollback_036.sql` refuses to run while a dispute is open. It drops
+the three tables and the column, so all rulings, disqualifications, load
+thresholds and confirmation times are lost. The audit log entries stay. The old
+code does not know disqualifications: a disqualified player can join again. Go
+back in this order:
+
+1. In the app, close all open disputes.
+2. Stop the web application and the worker.
+3. Roll back the code.
+4. Run `rollback_036.sql`, then start the web application and the worker.
+
+Deployment requires human approval: apply 036 (and any rollback) on the target
+database yourself, after a backup.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:
@@ -1376,11 +1481,14 @@ WHERE tc.constraint_type = 'FOREIGN KEY'
 ORDER BY tc.table_name, kcu.column_name;
 ```
 
-**Expected** (with all scripts up to 035 applied): `delete_rule` is `NO ACTION` for every row except these.
+**Expected** (with all scripts up to 036 applied): `delete_rule` is `NO ACTION` for every row except these.
 
 | table_name | column_name | foreign_table_name | delete_rule |
 |------------|-------------|--------------------|-------------|
+| `lan_tournament_disqualifications` | `tournament_id` | `lan_tournaments` | `CASCADE` |
 | `lan_tournament_drafts` | `image_id` | `lan_tournament_images` | `SET NULL` |
+| `lan_tournament_match_rulings` | `match_id` | `lan_tournament_matches` | `CASCADE` |
+| `lan_tournament_match_rulings` | `tournament_id` | `lan_tournaments` | `CASCADE` |
 | `lan_tournament_scheduled_actions` | `tournament_id` | `lan_tournaments` | `CASCADE` |
 | `lan_tournament_team_invitations` | `team_id` | `lan_tournament_teams` | `CASCADE` |
 | `lan_tournament_team_invitations` | `tournament_id` | `lan_tournaments` | `CASCADE` |

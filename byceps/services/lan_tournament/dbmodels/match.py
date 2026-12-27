@@ -78,6 +78,7 @@ class DbTournamentMatch(db.Model):
     confirmed_by_user: Mapped[DbUser | None] = relationship(
         DbUser, foreign_keys=[confirmed_by]
     )
+    confirmed_at: Mapped[datetime | None]
     occupied_since: Mapped[datetime | None]
     ready_at_a: Mapped[datetime | None]
     ready_at_b: Mapped[datetime | None]
@@ -129,6 +130,7 @@ class DbTournamentMatch(db.Model):
         bracket: str | None = None,
         loser_next_match_id: TournamentMatchID | None = None,
         confirmed_by: UserID | None = None,
+        confirmed_at: datetime | None = None,
         phase: int = 1,
         seeding_target: str | None = None,
         occupied_since: datetime | None = None,
@@ -154,6 +156,7 @@ class DbTournamentMatch(db.Model):
         self.bracket = bracket
         self.loser_next_match_id = loser_next_match_id
         self.confirmed_by = confirmed_by
+        self.confirmed_at = confirmed_at
         self.phase = phase
         self.seeding_target = seeding_target
         self.occupied_since = occupied_since

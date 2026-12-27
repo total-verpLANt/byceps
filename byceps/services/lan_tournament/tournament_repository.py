@@ -1970,16 +1970,22 @@ def confirm_match(
     *,
     changed_at: datetime | None = None,
 ) -> None:
-    """Set the confirmed_by field on a match."""
+    """Set the confirmed_by field on a match.
+
+    `confirmed_at` is set only when an unconfirmed match gets confirmed.
+    """
     db_match = db.session.get(DbTournamentMatch, match_id)
     if db_match is None:
         raise ValueError(f'Unknown match ID "{match_id}"')
 
+    changed_at = _resolve_changed_at(changed_at)
     _touch_match_if(
         match_id,
         changed_at,
         DbTournamentMatch.confirmed_by.is_distinct_from(confirmed_by),
     )
+    if db_match.confirmed_by is None:
+        db_match.confirmed_at = _naive_utc(changed_at)
     db_match.confirmed_by = confirmed_by
     db.session.flush()
 
@@ -1999,6 +2005,7 @@ def unconfirm_match(
         match_id, changed_at, DbTournamentMatch.confirmed_by.is_not(None)
     )
     db_match.confirmed_by = None
+    db_match.confirmed_at = None
     if reset_readiness:
         clear_match_readiness_flush(match_id, increment_revision=True)
         suppress_match_invitations_flush(match_id, reason='readiness_reset')
@@ -2100,6 +2107,7 @@ def _db_match_to_match(
         round=db_match.round,
         next_match_id=db_match.next_match_id,
         confirmed_by=db_match.confirmed_by,
+        confirmed_at=db_match.confirmed_at,
         created_at=db_match.created_at,
         bracket=_safe_bracket_lookup(db_match.bracket),
         loser_next_match_id=db_match.loser_next_match_id,
