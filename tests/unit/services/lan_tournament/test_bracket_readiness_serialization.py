@@ -88,7 +88,7 @@ def test_canonical_outcome_precedes_readiness(terminal, confirmed, count, status
     rows = [(replace(match, confirmed_by=match.tournament_id if confirmed else None), contestants, pairing)]
     public = _serialize(tournament, rows, readiness_by_match_id=_project(tournament, rows))['matches'][0]['readiness']
     assert public['status'] == status
-    assert public['label'] == f'de:{status.capitalize() if status != "defwin" else "DEFWIN"}'
+    assert public['label'] == f'de:{status.capitalize() if status != "defwin" else "Bye"}'
 
 
 def test_unsupported_ffa_has_no_claim_facts_or_side_labels():

@@ -1,4 +1,8 @@
 {#- genial-verplant toolbar of the tournament lists -#}
+{%- macro gv_dispute_count() %}
+{%- set open_disputes = lan_tournament_open_dispute_count() %}
+{%- if open_disputes %}{% from 'macros/misc.html' import render_tag %} {{ render_tag(open_disputes, class='color-warning') }}{% endif %}
+{%- endmacro %}
 {%- set gv_mode_nav = overview_mode|default('all') %}
 {%- set category_filter_endpoint = '.my_tournaments' if gv_mode_nav == 'personal' else '.supervised_tournaments' if gv_mode_nav == 'supervised' else '.index' %}
 {%- macro gv_links() %}
@@ -16,7 +20,7 @@
   <a class="gv-box" href="{{ url_for('.supervised_tournaments', assignment='mine') }}">{{ _('Tournaments I supervise') }}</a>
     {%- endif %}
     {%- if may_view_orga_dashboard|default(false) %}
-  <a class="gv-box" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}</a>
+  <a class="gv-box" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}{{ gv_dispute_count() }}</a>
     {%- endif %}
   {%- endif %}
 </nav>
@@ -35,7 +39,7 @@
       <a class="button is-outlined" href="{{ url_for('.my_requests') }}">{{ _('My tournament requests') }}</a>
       <a class="button is-outlined" href="{{ url_for('.propose_form') }}">{{ _('Propose a tournament') }}</a>
       {%- if may_view_orga_dashboard|default(false) %}
-      <a class="button color-primary" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}</a>
+      <a class="button color-primary" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}{{ gv_dispute_count() }}</a>
       {%- endif %}
     </div>
   </div>

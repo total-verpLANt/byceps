@@ -5,6 +5,7 @@ tests.unit.services.lan_tournament.test_site_match_list_labels
 
 from datetime import datetime
 import pathlib
+from dataclasses import replace
 import re
 from types import SimpleNamespace
 from uuid import uuid4
@@ -14,6 +15,7 @@ import pytest
 
 from byceps.services.lan_tournament import (
     lan_tournament_view_helpers as view_helpers,
+    tournament_ruling_repository,
 )
 from byceps.services.lan_tournament.blueprints.site import views
 from byceps.services.lan_tournament.models.bracket import Bracket
@@ -23,6 +25,10 @@ from byceps.services.lan_tournament.models.elimination_mode import (
 from byceps.services.lan_tournament.models.game_format import GameFormat
 from byceps.services.lan_tournament.models.tournament_match import (
     TournamentMatch,
+)
+from byceps.services.lan_tournament.ruling_view_helpers import (
+    MatchRef,
+    ResultDisplay,
 )
 from tests.unit.services.lan_tournament.test_readiness_surface_policy import (
     _tournament,
@@ -41,6 +47,15 @@ _MACROS = '''
 {{ match.bracket.value }} R{{ match.round + 1 }} M{{ match.match_order + 1 }}
 {%- endmacro %}
 '''
+
+
+@pytest.fixture(autouse=True)
+def _no_rulings(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'get_public_rulings_for_tournament',
+        lambda tournament_id: {},
+    )
 
 
 def _make_match(
@@ -453,3 +468,386 @@ def test_ffa_lobbies_are_listed_round_by_round_without_groups(render_list):
         'Match 2',
         'Match 1',
     ]
+
+
+# -------------------------------------------------------------------- #
+# ruled, disputed and locked matches
+
+
+_SITE_TEMPLATES = _TEMPLATE.parent
+_GV_TEMPLATES = pathlib.Path(
+    'sites/genial-verplant/template_overrides/site/lan_tournament'
+)
+
+# Technical scores that must not reach a page of a ruled match. They
+# favour the loser, so a template that reads them names the wrong side.
+_LOSER_SCORE, _WINNER_SCORE = 4242, 3131
+
+_STUB_MACROS = (
+    '{% macro render_hover_name(name) %}{{ name }}{{ "" if kwargs }}'
+    '{% endmacro %}'
+)
+
+
+def _display(kind, **kwargs):
+    return ResultDisplay(kind=kind, **kwargs)
+
+
+def _defwin(winner):
+    return _display(
+        'defwin',
+        word='Defwin',
+        long_word='Defwin',
+        status='Pixelhans wins',
+        winner_side=str(winner.participant_id),
+    )
+
+
+def _sides(*, scores=(_LOSER_SCORE, _WINNER_SCORE)):
+    return [
+        SimpleNamespace(
+            id=uuid4(), team_id=None, participant_id=uuid4(), score=score
+        )
+        for score in scores
+    ]
+
+
+def _names(contestants):
+    return {
+        c.participant_id: SimpleNamespace(
+            id=uuid4(), screen_name=name, deleted=False
+        )
+        for c, name in zip(contestants, ('Zockbert', 'Pixelhans'), strict=True)
+    }
+
+
+def _render_partial(path, *, extra_templates=None, globals_=None, **context):
+    env = Environment(
+        undefined=StrictUndefined,
+        autoescape=True,
+        loader=DictLoader(
+            {
+                'partial': path.read_text(),
+                'macros/lan_tournament.html': _STUB_MACROS,
+                **(extra_templates or {}),
+            }
+        ),
+    )
+    env.globals['_'] = lambda s, **kw: s
+    env.globals['url_for'] = lambda endpoint, **kw: endpoint
+    env.globals.update(globals_ or {})
+    return env.get_template('partial').render(**context)
+
+
+def _row(path, contestants, display, *, bucket='finished', outcome='confirmed'):
+    return _render_partial(
+        path,
+        data={
+            'readiness': SimpleNamespace(
+                filter_bucket=bucket,
+                outcome=outcome,
+                supports_readiness=True,
+                ready_sides=(),
+            ),
+            'result': display,
+        },
+        match=SimpleNamespace(id=uuid4()),
+        match_no='match 1',
+        contestants=contestants,
+        participants_by_id=_names(contestants),
+        teams_by_id={},
+        seats_by_user_id={},
+        team_members_by_team_id={},
+    )
+
+
+def _text(html):
+    return ' '.join(re.sub(r'<[^>]+>', ' ', html).split())
+
+
+_ROWS = [
+    _SITE_TEMPLATES / '_match_row.html',
+    _GV_TEMPLATES / '_match_row.html',
+]
+
+
+@pytest.mark.parametrize('path', _ROWS, ids=['module', 'genial-verplant'])
+def test_ruled_row_shows_the_word_and_winner_instead_of_the_score(path):
+    contestants = _sides()
+
+    html = _row(path, contestants, _defwin(contestants[1]))
+
+    assert re.search(r"class='match-score word'>\s*Defwin\s*</div>", html)
+    assert re.search(r"readiness-badge--done'>Pixelhans wins</span>", html)
+    assert 'Confirmed' not in html
+    assert str(_LOSER_SCORE) not in html
+    assert str(_WINNER_SCORE) not in html
+
+
+@pytest.mark.parametrize(
+    ('word', 'css_class'),
+    [('Defwin', 'word'), ('Disqualifiziert', 'word word--long')],
+)
+def test_genial_verplant_row_marks_a_long_word(word, css_class):
+    contestants = _sides()
+    display = replace(_defwin(contestants[1]), word=word)
+
+    html = _row(_GV_TEMPLATES / '_match_row.html', contestants, display)
+
+    assert f"class='match-score {css_class}'>" in html
+
+
+def test_ruled_row_dims_only_the_loser():
+    contestants = _sides()
+
+    html = _row(
+        _GV_TEMPLATES / '_match_row.html',
+        contestants,
+        _defwin(contestants[1]),
+    )
+
+    assert re.search(r"gv-fixture-a match-contestants--lost'>\s*Zockbert", html)
+    assert re.search(r"gv-fixture-b'>\s*Pixelhans", html)
+
+
+@pytest.mark.parametrize('path', _ROWS, ids=['module', 'genial-verplant'])
+def test_disputed_row_keeps_the_score_and_asks_for_a_review(path):
+    contestants = _sides(scores=(13, 9))
+    display = _display('score', status='Review required', disputed=True)
+
+    html = _row(path, contestants, display)
+
+    assert re.search(r"--review'>Review required</span>", html)
+    assert '13' in _text(html) and '9' in _text(html)
+    assert 'Confirmed' not in html
+
+
+@pytest.mark.parametrize('path', _ROWS, ids=['module', 'genial-verplant'])
+def test_locked_row_says_locked_instead_of_its_readiness(path):
+    contestants = _sides(scores=(None, None))
+    display = _display(
+        'none',
+        status='Locked',
+        locked_by=MatchRef(id=uuid4(), label='Round 1, match 1'),
+    )
+
+    html = _row(path, contestants, display, bucket='not_ready', outcome=None)
+
+    assert re.search(r"--lock'>Locked</span>", html)
+    assert 'Not ready' not in html
+
+
+def _result_partial(contestants, display):
+    wrapper = (
+        '{% macro render_contestant_name(c) %}{{ names[c.participant_id]'
+        '.screen_name }}{% endmacro %}{% include "result" %}'
+    )
+    return _render_partial(
+        _SITE_TEMPLATES / '_match_result.html',
+        extra_templates={
+            'wrapper': wrapper,
+            'result': (_SITE_TEMPLATES / '_match_result.html').read_text(),
+            'site/lan_tournament/_seat_badge.html': (
+                '{% macro render_seat_badge(link) %}{% endmacro %}'
+            ),
+            'partial': wrapper,
+        },
+        globals_={'lan_tournament_match_result': lambda *a: display},
+        tournament=None,
+        match=SimpleNamespace(confirmed_by=uuid4()),
+        contestants=contestants,
+        names=_names(contestants),
+    )
+
+
+def test_ruled_result_crowns_the_side_of_the_ruling_without_scores():
+    contestants = _sides()
+
+    html = _result_partial(contestants, _defwin(contestants[1]))
+
+    winner = html.split('match-result-1v1__card--winner')[1]
+    assert 'Pixelhans' in winner and 'Zockbert' not in winner
+    assert 'podium__score' not in html
+    assert str(_LOSER_SCORE) not in html
+    assert str(_WINNER_SCORE) not in html
+    assert re.search(r'match-result-1v1__vs">Defwin</span>', html)
+
+
+def test_disputed_result_keeps_the_score_under_a_review_stamp():
+    display = _display('score', status='Review required', disputed=True)
+
+    html = _result_partial(_sides(scores=(13, 9)), display)
+
+    assert re.search(r"lt-stamp err'>Review required</span>", html)
+    assert html.count('podium__score') == 2
+
+
+def _gv_page(template, contestants, display, **context):
+    return _render_partial(
+        _GV_TEMPLATES / template,
+        extra_templates={
+            'layout/_gv_tournament.html': (
+                '{% macro badge(id, name) %}{% endmacro %}'
+            ),
+            'site/lan_tournament/_seat_badge.html': (
+                '{% macro render_seat_badge(link) %}{% endmacro %}'
+            ),
+        },
+        globals_={
+            'lan_tournament_match_result': lambda *a: display,
+            'lan_tournament_decides_second_place': lambda match: False,
+        },
+        tournament=SimpleNamespace(
+            tournament_status=SimpleNamespace(name='ONGOING'),
+            elimination_mode=None,
+            playoff_elimination_mode=None,
+        ),
+        match=SimpleNamespace(
+            id=uuid4(), confirmed_by=uuid4(), bracket=None, phase=1
+        ),
+        contestants=contestants,
+        participants_by_id=_names(contestants),
+        teams_by_id={},
+        seat_links_by_user_id={},
+        own_contestant=None,
+        readiness=SimpleNamespace(outcome='confirmed'),
+        **context,
+    )
+
+
+def _paragraph(html, css_class):
+    pattern = rf'class="{css_class}">\s*(.*?)\s*</p>'
+    return re.search(pattern, html, re.DOTALL)[1]
+
+
+@pytest.mark.parametrize(
+    'kind,long_word,score',
+    [
+        ('defwin', 'Defwin', 'Defwin'),
+        ('random_defwin', 'Zufalls-Defwin', 'Zufalls-<br>Defwin'),
+        ('disqualification', 'Disqualified', 'Defwin'),
+    ],
+)
+def test_ruled_hero_names_the_ruling_and_the_loser(kind, long_word, score):
+    contestants = _sides()
+    display = _display(
+        kind,
+        long_word=long_word,
+        winner_side=str(contestants[1].participant_id),
+    )
+
+    html = _gv_page('_gv_match_hero.html', contestants, display)
+
+    assert _paragraph(html, 'gv-duel-state') == long_word
+    assert _paragraph(html, 'gv-duel-score word') == score
+    lost = html.split('gv-duel-side--lost')[1].split('gv-duel-score')[0]
+    assert 'Zockbert' in lost
+    assert html.count('gv-duel-side--lost') == 1
+    assert str(_LOSER_SCORE) not in html
+    assert str(_WINNER_SCORE) not in html
+
+
+def test_disputed_hero_is_marked_for_review_and_keeps_the_score():
+    display = _display('score', status='Review required', disputed=True)
+
+    html = _gv_page('_gv_match_hero.html', _sides(scores=(13, 9)), display)
+
+    assert 'class="gv-duel review"' in html
+    assert _paragraph(html, 'gv-duel-state') == 'Review required'
+    assert _paragraph(html, 'gv-duel-score') == '13 : 9'
+
+
+@pytest.mark.parametrize(
+    'display,shown',
+    [
+        (_display('score'), True),
+        (_display('score', disputed=True), False),
+        (_display('defwin'), False),
+    ],
+)
+def test_result_section_leaves_rulings_and_disputes_to_their_card(
+    display, shown
+):
+    html = _gv_page(
+        '_match_result.html',
+        _sides(),
+        display,
+        current_user_can_submit=False,
+    )
+
+    assert ('class="gv-result"' in html) is shown
+
+
+@pytest.mark.parametrize(
+    'score,result_status,shown',
+    [
+        ('Defwin', 'Pixelhans wins', 'Defwin · Pixelhans wins'),
+        ('13:9', 'Review required', '13:9 · Review required'),
+        (None, 'Locked', 'Locked'),
+        ('13:9', None, '13:9 · Confirmed'),
+    ],
+)
+def test_playoff_row_status_follows_the_ruling(score, result_status, shown):
+    wrapper = (
+        '{% from "standings" import render_phase_match_list %}'
+        '{{ render_phase_match_list(rows) }}'
+    )
+    html = _render_partial(
+        _SITE_TEMPLATES / '_standings.html',
+        extra_templates={
+            'partial': wrapper,
+            'standings': (_SITE_TEMPLATES / '_standings.html').read_text(),
+            'site/lan_tournament/_readiness_bracket.html': (
+                '{% macro render_readiness_status(r) %}{% endmacro %}'
+            ),
+        },
+        rows=[
+            {
+                'label': 'Final',
+                'names': ['Pixelhans', 'Zockbert'],
+                'score': score,
+                'result_status': result_status,
+                'status': 'confirmed',
+                'match_id': uuid4(),
+            }
+        ],
+    )
+
+    status = re.search(
+        r"class='lt-ml__status'>\s*(.*?)\s*</span>", html, re.DOTALL
+    )[1]
+    assert status == shown
+
+
+@pytest.mark.parametrize(
+    'locked,state',
+    [(True, 'Gesperrt, Ergebnis wird geprüft'), (False, 'Offen')],
+)
+def test_own_match_names_the_lock(locked, state):
+    match = SimpleNamespace(
+        id=uuid4(), phase=1, bracket=None, round=0, match_order=0
+    )
+    own = SimpleNamespace(
+        tournament=SimpleNamespace(
+            id=uuid4(),
+            name='Test Cup',
+            game_format=None,
+            elimination_mode=None,
+        ),
+        match=match,
+        own_name='Nachteule',
+        opponent_name='Kabelsalat',
+        opponent_count=1,
+    )
+
+    html = _render_partial(
+        _GV_TEMPLATES / '_own_match.html',
+        globals_={
+            'find_own_match': lambda tournament_id: own,
+            'lan_tournament_match_locks': lambda tournament_id: (
+                {match.id: uuid4()} if locked else {}
+            ),
+        },
+    )
+
+    assert f'· {state}</small>' in html

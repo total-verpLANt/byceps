@@ -6,7 +6,7 @@ byceps.services.lan_tournament.models.tournament_dashboard
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import get_args, Literal
+from typing import get_args, Literal, TYPE_CHECKING
 
 from byceps.services.party.models import PartyID
 from byceps.services.user.models import UserID
@@ -22,6 +22,12 @@ from .operational_timing import (
 from .tournament import TournamentID
 from .tournament_category import TournamentCategory
 from .tournament_match import TournamentMatchID
+
+
+if TYPE_CHECKING:
+    from byceps.services.lan_tournament.tournament_dispute_service import (
+        OpenDispute,
+    )
 
 
 DashboardScopeKind = Literal['assigned', 'all']
@@ -304,4 +310,7 @@ class DashboardPage:
     leaderboard_only_tournaments: tuple[DashboardTournamentRef, ...] = ()
     tournament_choices: tuple[DashboardTournamentRef, ...] = ()
     empty_reason: DashboardEmptyReason | None = None
+    # The open disputes of the whole scope, oldest first; filters do not
+    # apply to them.
+    disputes: tuple['OpenDispute', ...] = ()
     query_metrics: tuple[tuple[str, int], ...] = ()

@@ -43,6 +43,16 @@ PARTICIPANT_A = TournamentParticipantID(generate_uuid())
 
 
 @pytest.fixture(autouse=True)
+def undisputed_and_undecided(monkeypatch):
+    """Keep the ruling checks of a correction off the database."""
+    repository = 'byceps.services.lan_tournament.tournament_ruling_repository'
+    monkeypatch.setattr(f'{repository}.find_open_dispute', lambda match_id: None)
+    monkeypatch.setattr(
+        f'{repository}.get_public_rulings_for_matches', lambda match_ids: {}
+    )
+
+
+@pytest.fixture(autouse=True)
 def results_open():
     """Open the status gate; its mocked tournaments carry no status."""
     with patch(
@@ -59,6 +69,17 @@ def coins_disabled():
     with patch(
         'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
         return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def no_open_rulings():
+    """Keep the closing of rulings away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.close_active_rulings_flush',
+        return_value=[],
     ):
         yield
 

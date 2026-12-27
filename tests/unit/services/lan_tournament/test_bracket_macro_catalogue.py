@@ -101,7 +101,7 @@ def _render(call):
 def test_bracket_macro_msgids_have_german_or_are_known_gaps():
     msgids = _macro_msgids()
 
-    assert {'DEFWIN', _DEFWIN_TOOLTIP} <= msgids
+    assert {'Bye', _DEFWIN_TOOLTIP} <= msgids
     missing = {msgid for msgid in msgids if _german(msgid) is None}
     assert sorted(missing - KNOWN_UNTRANSLATED) == []
 
@@ -121,7 +121,7 @@ def test_defwin_badges_use_design_label_and_german_tooltip():
 
     assert spans
     for span in spans:
-        assert "{{ _('DEFWIN') }}" in span
+        assert "{{ _('Bye') }}" in span
         assert f'{{{{ _("{_DEFWIN_TOOLTIP}") }}}}' in span
     assert 'Free Win - Opponent advanced automatically' not in source
     assert 'Free Win' not in source
@@ -136,9 +136,9 @@ def test_defwin_badges_use_design_label_and_german_tooltip():
     'render_simple_de_bracket_list(match_data)',
 ])
 # fmt: on
-def test_rendered_bye_badge_reads_defwin_with_german_tooltip(call):
+def test_rendered_bye_badge_reads_freilos_with_german_tooltip(call):
     html = _render(call)
 
     assert _RENDERED_BADGE.findall(html) == [
-        ('Freilos: rückt ohne Gegner weiter.', 'DEFWIN')
+        ('Freilos: rückt ohne Gegner weiter.', 'Freilos')
     ]

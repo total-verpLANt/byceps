@@ -160,7 +160,7 @@ def test_backend_permission_gate_is_not_broadened(detail, role, backend_view, st
     ({'ready': tuple(MatchSide), 'status': TournamentStatus.COMPLETED}, 'Tournament completed'),
     ({'ready': tuple(MatchSide), 'status': TournamentStatus.CANCELLED}, 'Tournament cancelled'),
     ({'ready': tuple(MatchSide), 'confirmed': True}, 'Confirmed'),
-    ({'assigned': 1, 'confirmed': True}, 'DEFWIN'),
+    ({'assigned': 1, 'confirmed': True}, 'Bye'),
     ({'format_': GameFormat.FREE_FOR_ALL}, 'Readiness is not available'),
     ({'format_': GameFormat.FREE_FOR_ALL, 'confirmed': True}, 'Confirmed'),
     ({'reverse': True, 'ready': (MatchSide.A,)}, 'Partially ready'),
@@ -173,6 +173,7 @@ def test_detail_parity_uses_canonical_projection(detail, state, label):
     projection = result.context['readiness']
     assert f'data-readiness-status="{projection.display_status}"' in result.html
     assert label in result.html
+    assert 'DEFWIN' not in result.html
     for timestamp in (projection.original_occupied_since, projection.pairing_started_at):
         if timestamp:
             assert timestamp.isoformat() in result.html

@@ -25,6 +25,7 @@ from flask_babel import (
 from byceps.services.lan_tournament import (
     dashboard_view_helpers,
     match_feeder_labels,
+    ruling_view_helpers,
     tournament_checkin_service,
     tournament_coin_history_service,
     tournament_coin_service,
@@ -45,6 +46,7 @@ from byceps.services.lan_tournament import (
     tournament_personal_service,
     tournament_request_domain_service,
     tournament_request_service,
+    tournament_ruling_repository,
     tournament_schedule_domain_service,
     tournament_schedule_service,
     tournament_score_service,
@@ -144,6 +146,8 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_match_readiness_projections,
     build_match_label,
     build_round_robin_standings,
+    add_removed_names,
+    order_leaderboard,
     build_site_match_list_label,
     build_seat_lookup,
     compute_feed_counts,
@@ -779,6 +783,7 @@ class _SubstitutionRow:
     reason: str | None
     can_cancel: bool
     short_coins: bool = False
+    return_blocked: bool = False
 
 
 @dataclass(frozen=True)
@@ -832,15 +837,46 @@ def _screen_names(user_ids, known_users=None) -> dict:
 
 
 def _substitution_rows(
-    substitutions, team_names, names, *, viewer_id=None, all_notes=False
+    substitutions,
+    team_names,
+    names,
+    *,
+    viewer_id=None,
+    all_notes=False,
+    disqualified_ids=None,
+    member_ids=None,
 ) -> list[_SubstitutionRow]:
     """Return the substitutions with names and the status stamp.
 
     The note of an admin offer is the orga's reason; only the orga sees it.
     """
+    if disqualified_ids is None:
+        active = [
+            s for s in substitutions if s.status == SubstitutionStatus.ACTIVE
+        ]
+        disqualified_ids = (
+            tournament_ruling_repository.get_disqualified_user_ids(
+                active[0].tournament_id
+            )
+            if active
+            else set()
+        )
+
     rows = []
     for substitution in substitutions:
         status_text, status_tone = _substitution_stamp(substitution.status)
+        # The status stays `ACTIVE` when the substitute leaves the team.
+        if substitution.status == SubstitutionStatus.ACTIVE:
+            if substitution.candidate_user_id in disqualified_ids:
+                status_text = gettext('Substitute disqualified')
+                status_tone = 'danger'
+            elif (
+                member_ids is not None
+                and str(substitution.substitute_participant_id)
+                not in member_ids
+            ):
+                status_text = gettext('Substitute no longer in the team')
+                status_tone = 'danger'
         rows.append(
             _SubstitutionRow(
                 substitution=substitution,
@@ -869,6 +905,10 @@ def _substitution_rows(
                     viewer_id is not None
                     and substitution.requested_by == viewer_id
                     and substitution.status in _SUBSTITUTION_OPEN
+                ),
+                return_blocked=(
+                    substitution.status == SubstitutionStatus.ACTIVE
+                    and substitution.outgoing_user_id in disqualified_ids
                 ),
             )
         )
@@ -963,6 +1003,7 @@ def _get_team_substitutions(
         {team.id: team.name},
         names,
         viewer_id=g.user.id,
+        member_ids={str(member.id) for member in team_members},
     )
 
     options = []
@@ -1044,6 +1085,12 @@ def _get_orga_substitution_panel(
         tournament, [s.candidate_user_id for s in open_rows]
     )
 
+    disqualified_ids = (
+        tournament_ruling_repository.get_disqualified_user_ids(tournament.id)
+        if active_rows
+        else set()
+    )
+
     return _OrgaSubstitutionPanel(
         summary=gettext(
             '%(candidate)s awaiting the candidate, %(review)s awaiting review',
@@ -1061,6 +1108,8 @@ def _get_orga_substitution_panel(
                 {team.id: team.name for team in teams},
                 names,
                 all_notes=True,
+                disqualified_ids=disqualified_ids,
+                member_ids={str(p.id) for p in participants},
             )
         ],
         insert_groups=insert_groups,
@@ -3212,11 +3261,15 @@ def _site_match_projections(tournament):
     readiness_by_match_id = build_match_readiness_projections(
         tournament, matches, contestants_by_match
     )
+    results = ruling_view_helpers.build_result_displays(
+        tournament, matches, contestants_by_match
+    )
     return [
         {
             'match': match,
             'contestants': contestants_by_match.get(match.id, []),
             'readiness': readiness_by_match_id[match.id],
+            'result': results.get(match.id),
         }
         for match in matches
     ], readiness_by_match_id
@@ -3725,11 +3778,15 @@ def view_match(match_id):
     }
 
     dashboard_back_link = _dashboard_back_link(tournament, match)
+    ruling_panel = ruling_view_helpers.build_ruling_panel(
+        match, tournament, g.user, is_orga=may_administrate
+    )
 
     return {
         'tournament': tournament,
         'match': match,
         'match_label': match_label,
+        'ruling_panel': ruling_panel,
         'contestants': contestants,
         'comments': comments,
         'teams_by_id': teams_by_id,
@@ -5271,21 +5328,37 @@ def bracket(tournament_id):
 
     # Round-robin: compute standings table.
     standings = None
+    rr_disqualified_ids: set[str] = set()
     if (
         phase_view is None
         and tournament.elimination_mode == EliminationMode.ROUND_ROBIN
     ):
-        standings = build_round_robin_standings(match_data)
+        rr_disqualified_ids = (
+            tournament_service.get_disqualified_contestant_ids(tournament)
+        )
+        standings = build_round_robin_standings(
+            match_data, disqualified_ids=rr_disqualified_ids
+        )
 
     # FFA: compute cumulative standings with per-round breakdown.
     ffa_standings = None
     if phase_view is None and tournament.game_format == GameFormat.FREE_FOR_ALL:
-        ffa_standings = build_ffa_standings(match_data)
+        ffa_standings = build_ffa_standings(
+            match_data,
+            disqualified_ids=tournament_service.get_disqualified_contestant_ids(
+                tournament
+            ),
+        )
     elif (
         phase_view == 2
         and tournament.playoff_game_format == GameFormat.FREE_FOR_ALL
     ):
-        ffa_standings = build_ffa_standings(playoff_match_data)
+        ffa_standings = build_ffa_standings(
+            playoff_match_data,
+            disqualified_ids=tournament_service.get_disqualified_contestant_ids(
+                tournament
+            ),
+        )
         playoff_lobby_rounds = _playoff_lobby_rounds(
             playoff_match_data, teams_by_id, participants_by_id
         )
@@ -5311,6 +5384,7 @@ def bracket(tournament_id):
         'tournament': tournament,
         'match_data': match_data,
         'standings': standings,
+        'rr_disqualified_ids': rr_disqualified_ids,
         'ffa_standings': ffa_standings,
         'bracket_json': bracket_json,
         'own_entrant_id': own_entrant_id,
@@ -5444,6 +5518,7 @@ def _playoff_match_rows(match_data, labels, teams_by_id, participants_by_id):
         contestants = entry['contestants']
         real = [c for c in contestants if c.team_id or c.participant_id]
         confirmed = match.confirmed_by is not None
+        result = entry.get('result')
         rows.append(
             {
                 'label': labels.get(str(match.id), ''),
@@ -5452,10 +5527,13 @@ def _playoff_match_rows(match_data, labels, teams_by_id, participants_by_id):
                     for c in real
                 ],
                 'score': (
-                    ':'.join(str(c.score) for c in real)
+                    result.word
+                    if result is not None and result.is_ruled
+                    else ':'.join(str(c.score) for c in real)
                     if confirmed and len(real) == 2
                     else None
                 ),
+                'result_status': result.status if result is not None else None,
                 'status': (
                     'confirmed'
                     if confirmed
@@ -5521,6 +5599,15 @@ def highscore(tournament_id, erroneous_form=None):
             if p.user_id in users_by_id and p.removed_at is None
         }
 
+    disqualified_ids = tournament_service.get_disqualified_contestant_ids(
+        tournament
+    )
+    if disqualified_ids:
+        leaderboard = order_leaderboard(leaderboard, disqualified_ids)
+    teams_by_id, participants_by_id = add_removed_names(
+        tournament.id, leaderboard, teams_by_id, participants_by_id
+    )
+
     rankings = None
     playoff_lobby_rounds = []
     if tournament.has_playoffs:
@@ -5547,6 +5634,7 @@ def highscore(tournament_id, erroneous_form=None):
         'party': party,
         'tournament': tournament,
         'leaderboard': leaderboard,
+        'disqualified_ids': disqualified_ids,
         'participants_by_id': participants_by_id,
         'teams_by_id': teams_by_id,
         'rankings': rankings,
@@ -6750,3 +6838,7 @@ def _flash_dashboard_success(action, snapshot) -> None:
             match=f'{row["tournament"]["name"]} · {row["location"]}',
         )
     )
+
+
+# Route modules that register on `blueprint`.
+from . import ruling_views  # noqa: E402, F401

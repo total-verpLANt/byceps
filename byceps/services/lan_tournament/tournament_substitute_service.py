@@ -3,6 +3,7 @@ byceps.services.lan_tournament.tournament_substitute_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, UTC
 from typing import Any
@@ -69,6 +70,9 @@ SUBSTITUTE_ORIGINAL_COINS_ERROR = (
 # The system reason of a substitution closed with its team, shown translated.
 SUBSTITUTE_TEAM_REMOVED_REASON = 'The team was removed.'
 SUBSTITUTE_RESTARTED_REASON = 'The tournament was restarted.'
+SUBSTITUTE_DISQUALIFIED_REASON = (
+    'The candidate was disqualified from this tournament.'
+)
 SUBSTITUTE_TEAM_FULL_ERROR = (
     'The team is full. Remove a member before the original player returns.'
 )
@@ -241,6 +245,12 @@ def accept_substitution(
     if substitution.status != SubstitutionStatus.REQUESTED:
         return Err(SUBSTITUTION_STATUS_ERROR)
 
+    allowed = tournament_participant_service.refuse_disqualified_flush(
+        tournament_id, substitution.candidate_user_id
+    )
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
+
     now = datetime.now(UTC)
     swapped = None
     if substitution.source == SubstitutionSource.ADMIN_DIRECT:
@@ -392,6 +402,12 @@ def approve_substitution(
 
     if substitution.status != SubstitutionStatus.ACCEPTED:
         return Err(SUBSTITUTION_STATUS_ERROR)
+
+    allowed = tournament_participant_service.refuse_disqualified_flush(
+        tournament_id, substitution.candidate_user_id
+    )
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
 
     now = datetime.now(UTC)
     reason = _clean(reason)
@@ -553,6 +569,11 @@ def return_original(
         return Err(SUBSTITUTE_STALE_ERROR)
     if team is None or team.removed_at is not None:
         return Err(SUBSTITUTE_TEAM_ERROR)
+    allowed = tournament_participant_service.refuse_disqualified_flush(
+        tournament_id, original.user_id
+    )
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
     if user_service.find_active_user(original.user_id) is None:
         return Err(SUBSTITUTE_ORIGINAL_INACTIVE_ERROR)
     if not ticket_service.uses_any_ticket_for_party(
@@ -711,6 +732,36 @@ def close_tournament_substitutions_flush(
     )
 
 
+def close_candidate_offers_flush(
+    tournament_id: TournamentID,
+    user_ids: Collection[UserID],
+    *,
+    now: datetime,
+    initiator_id: UserID | None,
+) -> int:
+    """Reject the waiting offers to disqualified candidates (flush only).
+
+    The caller holds the tournament lock and commits.
+    """
+    substitutions = (
+        tournament_substitute_repository.get_substitutions_for_tournament(
+            tournament_id, for_update=True
+        )
+    )
+    return _close_substitutions_flush(
+        tournament_id,
+        [
+            s
+            for s in substitutions
+            if s.candidate_user_id in user_ids
+            and s.status is not SubstitutionStatus.ACTIVE
+        ],
+        reason=SUBSTITUTE_DISQUALIFIED_REASON,
+        now=now,
+        initiator_id=initiator_id,
+    )
+
+
 def _close_substitutions_flush(
     tournament_id: TournamentID,
     substitutions: list[Substitution],
@@ -837,6 +888,12 @@ def _offer_flush(
     )
     if outgoing.id in substitutes:
         return Err(SUBSTITUTE_CHAIN_ERROR)
+
+    allowed = tournament_participant_service.refuse_disqualified_flush(
+        tournament.id, candidate_user_id
+    )
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
 
     eligible = is_eligible_candidate(
         tournament, candidate_user_id, outgoing_team_id=team.id

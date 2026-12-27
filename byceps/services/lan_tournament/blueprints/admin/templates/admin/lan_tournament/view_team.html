@@ -113,7 +113,9 @@
           <th>{{ _('User') }}</th>
           <th>{{ _('Seat') }}</th>
           <th>{{ _('Joined') }}</th>
+          {%- if g.user.has_permission('lan_tournament.administrate') %}
           <th></th>
+          {%- endif %}
         </tr>
       </thead>
       <tbody>
@@ -132,8 +134,8 @@
           </td>
           <td>{{ seats_by_user_id.get(member.user_id, '–') }}</td>
           <td>{{ member.created_at|dateformat }}</td>
+          {%- if g.user.has_permission('lan_tournament.administrate') %}
           <td class="bared">
-            {%- if g.user.has_permission('lan_tournament.administrate') %}
             <div class="button-row is-compact is-right-aligned">
               {%- if member.user_id != team.captain_user_id %}
               <form action="{{ url_for('.admin_remove_team_member', team_id=team.id, user_id=member.user_id) }}" method="post" class="inline" id="remove-member-{{ member.user_id }}">
@@ -141,8 +143,8 @@
               </form>
               {%- endif %}
             </div>
-            {%- endif %}
           </td>
+          {%- endif %}
         </tr>
         {#- The box joins the remove form by its id; it renders after a refusal only. #}
         {%- if coin_member_user_id|default(none) == member.user_id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ member.user_id) is not none %}
@@ -228,7 +230,9 @@
           <th class="column-player">{{ _('Substitute') }}</th>
           <th class="column-status">{{ _('Status') }}</th>
           <th class="column-details">{{ _('Details') }}</th>
+          {%- if can_administrate %}
           <th class="column-actions"></th>
+          {%- endif %}
         </tr>
       </thead>
       <tbody>
@@ -248,6 +252,8 @@
               <span class="tag color-info">{{ _('Awaiting candidate') }}</span>
             {%- elif status == 'ACCEPTED' %}
               <span class="tag color-info">{{ _('Awaiting review') }}</span>
+            {%- elif status == 'ACTIVE' and substitution.substitute_participant_id|string not in member_ids %}
+              <span class="tag color-danger">{{ _('Substitute disqualified') if substitution.candidate_user_id in disqualified_user_ids else _('Substitute no longer in the team') }}</span>
             {%- elif status == 'ACTIVE' %}
               <span class="tag color-success">{{ _('Active') }}</span>
             {%- elif status == 'RETURNED' %}
@@ -292,8 +298,12 @@
             {%- endif %}
             {%- endif %}
           </td>
+          {%- if can_administrate %}
           <td class="column-actions bared">
-            {%- if can_administrate and (status in ('REQUESTED', 'ACCEPTED') or (status == 'ACTIVE' and substitutions_running)) %}
+            {%- set original_banned = status == 'ACTIVE' and substitution.outgoing_user_id in disqualified_user_ids %}
+            {%- if original_banned %}
+            <p class="dimmed">{{ _('The original player is disqualified.') }}</p>
+            {%- elif status in ('REQUESTED', 'ACCEPTED') or (status == 'ACTIVE' and substitutions_running) %}
             <form action="{{ url_for('.admin_return_original' if status == 'ACTIVE' else '.admin_reject_substitution', team_id=team.id, substitution_id=substitution.id) }}" method="post">
               {{ substitution_form.reason(id='substitution-reason-' ~ substitution.id, class='form-control', rows='2', maxlength='2000', placeholder=_('Reason (required to reject)') if status == 'ACCEPTED' else _('Reason (required)'), aria_label=_('Reason')) }}
               <div class="button-row is-compact is-right-aligned">
@@ -308,7 +318,11 @@
               </div>
             </form>
             {%- endif %}
+            {%- if status == 'ACTIVE' and may_disqualify and not original_banned %}
+            <p><a href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id, disqualify=substitution.outgoing_participant_id) }}#disqualify" aria-label="{{ _('Disqualify') }}: {{ substitution_user(substitution.outgoing_user_id) }}">{{ _('Disqualify the original player') }}</a></p>
+            {%- endif %}
           </td>
+          {%- endif %}
         </tr>
         {%- endfor %}
       </tbody>

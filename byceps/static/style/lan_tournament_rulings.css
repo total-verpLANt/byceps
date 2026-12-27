@@ -34,6 +34,8 @@
 .lt-rule .opt small { display: block; color: var(--r-sub); font-size: 13px; line-height: 1.4; margin-top: 2px; }
 .lt-rule .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .lt-rule textarea { width: 100%; min-height: 74px; }
+/* Clear of the focus ring of the field above (3px, offset 4px). */
+.lt-rule textarea + .hint { margin-top: 10px; }
 .lt-rule .scores { display: flex; gap: 16px; flex-wrap: wrap; }
 .lt-rule .scores input { width: 125px; }
 .lt-rule .scores + .lbl, .lt-rule [data-decision] + .lbl { margin-top: 14px; }

@@ -23,8 +23,55 @@
     }
     .lt-admin-wait__actions .lt-admin-wait__promote { grid-column: 1 / -1; }
     .lt-admin-wait > .lt-admin-wait__note { margin-top: 14px; }
+    .lt-admin-dq-open { margin-left: 16px; text-decoration: none; }
+    .lt-admin-list .lt-admin-table td.lt-admin-dq { background: #fafafa; white-space: normal; }
+    .lt-admin-dq .lt-rule { border: 0; margin: 0; padding: 6px 0; }
+    .lt-admin-dq .lt-rule h3 { font-size: 16px; }
+    .lt-admin-dq .lt-rule .foot { margin-top: 10px; }
+    .lt-admin-dq-lift { background: none; border: 0; color: #0066c6; cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
   </style>
 {%- endblock %}
+
+{#- The disqualification form of one player; `benched` is a substituted-out one. #}
+{%- macro disqualify_form(participant, name, team, benched=false) %}
+  <div class="lt-rule" id="disqualify">
+    <h3>{{ _('Disqualify %(name)s', name=name) }}</h3>
+    <form action="{{ url_for('.disqualify_participant', tournament_id=tournament.id, participant_id=participant.id) }}" method="post">
+      <p class="lead">
+      {%- if benched %}{{ _('A substitute plays for them and stays. The original player cannot return, and a new registration for this tournament is blocked.') }}
+      {%- else %}{{ _('Removed from the tournament; open matches go to the opponents. A new registration for this tournament is blocked.') }}{% endif -%}
+    </p>
+      {%- if participant.team_id and team and not benched %}
+      <fieldset>
+        <legend>{{ _('Who is disqualified?') }}</legend>
+        <div class="opts o2">
+          <label class="opt"><input type="radio" name="scope" value="player"{% if disqualify_values.get('scope', 'player') == 'player' %} checked{% endif %}><span><b>{{ name }}</b><small>{{ _('Only this player') }}</small></span></label>
+          <label class="opt"><input type="radio" name="scope" value="team"{% if disqualify_values.get('scope') == 'team' %} checked{% endif %}><span><b>{{ team.name }}</b><small>{{ _('The whole team') }}</small></span></label>
+        </div>
+      </fieldset>
+      {%- endif %}
+      <div class="two">
+        <div>
+          <label class="lbl" for="lt-dq-public">{{ _('Reason of the disqualification (required)') }}</label>
+          <textarea class="form-control" name="public_text" id="lt-dq-public" rows="2" maxlength="500" required aria-describedby="lt-dq-public-hint">{{ disqualify_values.get('public_text', '') }}</textarea>
+        <small class="dimmed" id="lt-dq-public-hint">{{ _('Only visible in the admin area.') }}</small>
+        </div>
+        <div>
+          <label class="lbl" for="lt-dq-note">{{ _('Internal note (optional)') }}</label>
+          <textarea class="form-control" name="internal_note" id="lt-dq-note" rows="2" maxlength="1000">{{ disqualify_values.get('internal_note', '') }}</textarea>
+        </div>
+      </div>
+      {%- if coin_stake|default(none) is not none and coin_stake.get('disqualify:' ~ participant.id) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      {{ ack_coin_overbook(coin_stake, 'disqualify:' ~ participant.id, coin_ack_form|default(none), 'coin-ack-disqualify') }}
+      {%- endif %}
+      <div class="foot">
+        <button type="submit" class="button color-danger">{{ _('Disqualify') }}</button>
+        <a class="button" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ _('Back') }}</a>
+      </div>
+    </form>
+  </div>
+{%- endmacro %}
 
 {% block body %}
 
@@ -42,7 +89,7 @@
       <h1 class="title">{{ _('Participants') }} {{ render_extra_in_heading(participants|length) }}</h1>
     </div>
     <div class="button-row is-right-aligned lt-admin-list__actions">
-      {%- if participants and participants_without_tickets %}
+      {%- if may_administrate and participants and participants_without_tickets %}
       <form action="{{ url_for('.remove_participants_without_tickets', tournament_id=tournament.id) }}" method="post" id="remove-without-tickets">
         {%- if is_team_tournament %}
         <button type="submit" class="button is-warning" onclick="return confirm('{{ _('Remove %(count)s ticketless participants and transfer captain roles?', count=participants_without_tickets|length) }}');">
@@ -56,7 +103,9 @@
       </form>
       {%- endif %}
       {%- if tournament.tournament_status and tournament.tournament_status.name in ('REGISTRATION_OPEN', 'REGISTRATION_CLOSED') %}
+      {%- if may_administrate %}
       <a class="button color-primary" href="{{ url_for('.add_participant_form', tournament_id=tournament.id) }}">{{ lt_icon('plus') }} <span>{{ _('Add participant') }}</span></a>
+      {%- endif %}
       {%- endif %}
     </div>
   </div>
@@ -90,7 +139,9 @@
               {%- if has_checkin|default(false) %}
               <th>{{ _('Check-in') }}</th>
               {%- endif %}
+              {%- if may_administrate %}
               <th><span class="lt-admin-list__sr">{{ _('Actions') }}</span></th>
+              {%- endif %}
             </tr>
           </thead>
           <tbody>
@@ -147,11 +198,16 @@
                 {%- endif %}
               </td>
               {%- endif %}
+              {%- if may_administrate %}
               <td class="is-action">
                 <form action="{{ url_for('.remove_participant', tournament_id=tournament.id, participant_id=participant.id) }}" method="post" id="remove-participant-{{ participant.id }}">
                   <button type="submit" class="lt-admin-wait__link" aria-label="{{ _('Remove') }}: {{ _name }}" onclick="return confirm('{{ _('Remove participant?') }}');">{{ _('Remove') }}</button>
                 </form>
+                {%- if may_disqualify %}
+                <a class="lt-admin-wait__link lt-admin-dq-open" aria-label="{{ _('Disqualify') }}: {{ _name }}" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id, disqualify=participant.id) }}#disqualify">{{ _('Disqualify') }}</a>
+                {%- endif %}
               </td>
+              {%- endif %}
             </tr>
             {#- The box joins the remove form by its id; it renders after a refusal only. #}
             {%- if coin_participant_id|default(none) == participant.id|string and coin_stake|default(none) is not none and coin_stake.get('remove:' ~ participant.id) is not none %}
@@ -159,6 +215,13 @@
             <tr data-list-person="{{ _search }}" data-list-person-extra>
               <td colspan="{{ 5 if has_checkin|default(false) else 4 }}">
                 {{ ack_coin_overbook(coin_stake, 'remove:' ~ participant.id, coin_ack_form|default(none), 'coin-ack-remove-participant', 'remove-participant-' ~ participant.id) }}
+              </td>
+            </tr>
+            {%- endif %}
+            {%- if disqualify_id == participant.id|string %}
+            <tr data-list-person="{{ _search }}" data-list-person-extra>
+              <td class="lt-admin-dq" colspan="{{ 5 if has_checkin|default(false) else 4 }}">
+                {{ disqualify_form(participant, _name, _team) }}
               </td>
             </tr>
             {%- endif %}
@@ -220,6 +283,7 @@
           {%- if _skipped %}
           <p class="lt-admin-wait__skip">{{ _skipped }}</p>
           {%- endif %}
+          {%- if may_administrate %}
           <form action="{{ url_for('.admin_prioritize_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" method="post">
             <label class="form-label" for="waitlist-reason-{{ entry.id }}">{{ _('Reason') }}</label>
             {{ waitlist_form.reason(id='waitlist-reason-' ~ entry.id, class='form-control', rows='1', maxlength='2000') }}
@@ -231,15 +295,80 @@
               <button type="submit" class="button lt-admin-wait__remove" formaction="{{ url_for('.admin_remove_waitlist_entry', tournament_id=tournament.id, entry_id=entry.id) }}" onclick="return confirm('{{ _('Remove this team from the waitlist? It is dissolved and its players are signed off.') if _waiting else _('Remove this entry from the waitlist?') }}');">{{ _('Remove') }}</button>
             </div>
           </form>
+          {%- endif %}
         </li>
         {%- endfor %}
       </ol>
+      {%- if may_administrate %}
       <p class="lt-admin-wait__sub lt-admin-wait__note">{{ _('A reason is only needed to move an entry to the head or to remove it.') }}</p>
+      {%- endif %}
     </aside>
     {%- endif %}
   </div>
 
 </div>
+
+  {%- if disqualify_benched|default(none) %}
+  <section id="substituted-out">
+    <h2>{{ _('Substituted out') }}</h2>
+    <div class="a-box lt-admin-dq">
+      {{ disqualify_form(disqualify_benched.participant, disqualify_benched.name, none, true) }}
+    </div>
+  </section>
+  {%- endif %}
+
+  {%- if disqualifications %}
+  <section id="disqualified">
+    <h2>{{ _('Disqualified') }} <span class="dimmed">{{ disqualifications|length }}</span></h2>
+    <div class="a-box">
+      <div class="lt-table-scroll">
+        <table class="a-tbl">
+          <thead>
+            <tr>
+              <th>{{ _('Player') }}</th>
+              <th>{{ _('Reason') }}</th>
+              <th>{{ _('Decided') }}</th>
+              {%- if may_administrate %}
+              <th><span class="lt-admin-list__sr">{{ _('Actions') }}</span></th>
+              {%- endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {%- for entry in disqualifications %}
+            {%- set _banned = users_by_id.get(entry.user_id) %}
+            {%- set _banned_name = _banned.screen_name if _banned and _banned.screen_name else entry.user_id|string %}
+            {%- set _decider = users_by_id.get(entry.created_by) %}
+            <tr>
+              <td>
+                <b>{{ _banned_name }}</b>
+                {%- if entry.team_name %}<br><small class="dimmed">{{ entry.team_name }}</small>{% endif %}
+              </td>
+              <td>
+                {{ entry.public_text }}
+                {%- if entry.internal_note %}<br><small class="dimmed">{{ _('Internal: %(note)s', note=entry.internal_note) }}</small>{% endif %}
+              </td>
+              <td>
+                {{ _decider.screen_name if _decider and _decider.screen_name else entry.created_by|string }}
+                <br><small class="dimmed">{{ entry.created_at|dateformat }}, {{ entry.created_at|timeformat('short') }}</small>
+              </td>
+              {%- if may_administrate %}
+              <td class="n">
+                <form action="{{ url_for('.lift_disqualification', tournament_id=tournament.id, disqualification_id=entry.id) }}" method="post">
+                  <button type="submit" class="lt-admin-dq-lift" aria-label="{{ _('Lift ban') }}: {{ _banned_name }}">{{ _('Lift ban') }}</button>
+                </form>
+              </td>
+              {%- endif %}
+            </tr>
+            {%- endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {%- if may_administrate %}
+    <p class="dimmed">{{ _('Lifting a disqualification allows a new registration. Results do not change.') }}</p>
+    {%- endif %}
+  </section>
+  {%- endif %}
 {%- endblock %}
 
 {% block scripts %}

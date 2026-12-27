@@ -136,6 +136,38 @@ R{{ r }} M{{ m }}
 {%- endmacro -%}
 
 
+{#- Rulings, disputes and locks; `result` is a `ResultDisplay` or none. #}
+{%- macro _result_stamp(result) -%}
+{%- if result and result.disputed %}
+  <span class='lt-stamp err'>{{ result.status }}</span>
+{%- elif result and result.locked_by %}
+  <span class='lt-stamp warn'>{{ result.status }}</span>
+{%- elif result and result.is_ruled %}
+  <span class='lt-stamp'>{{ result.long_word }}</span>
+{%- endif %}
+{%- endmacro -%}
+
+
+{%- macro _result_class(result) -%}
+{%- if result and result.disputed %} lt-match--disputed
+{%- elif result and result.locked_by %} lt-match--locked
+{%- elif result and result.is_ruled %} lt-match--ruled
+{%- endif -%}
+{%- endmacro -%}
+
+
+{#- A ruled match has no score to show, only a mark for the winner. #}
+{%- macro _side_score(contestant, result) -%}
+{%- if result and result.is_ruled %}
+  {%- if result.winner_side == (contestant.team_id or contestant.participant_id)|string -%}
+    <span class='lt-check'>✓</span>
+  {%- endif %}
+{%- else -%}
+  {{ contestant.score if contestant.score is not none else '–' }}
+{%- endif -%}
+{%- endmacro -%}
+
+
 {%- macro bracket_all_styles(bracket_id='de') -%}
 <style>
 /* --- Hover card --- */
@@ -478,14 +510,16 @@ R{{ r }} M{{ m }}
       {%- set is_last_in_pair = loop.index0 % 2 == 1 %}
       {%- if is_even_index %}<div class='bracket-connector-group' style='position: relative;'>{%- endif %}
       {%- set _match_url = url_for(match_url_endpoint, match_id=match.id) if match_url_endpoint else None %}
+      {%- set result = data.get('result') %}
       <div class='bracket-match'>
         {%- if _match_url %}<a href="{{ _match_url }}" class="bracket-match-link">{%- endif %}
-        <div class='bracket-match-card {% if match.confirmed_by %}confirmed{% endif %} {% if contestants|length == 1 and not data.get('has_pending_feeder') %}defwin{% endif %}'>
+        <div class='bracket-match-card {% if match.confirmed_by %}confirmed{% endif %} {% if contestants|length == 1 and not data.get('has_pending_feeder') %}defwin{% endif %}{{ _result_class(result) }}'>
           <div class='bracket-match-header'>
             {{ render_match_ref(match) }}
-            {%- if contestants|length == 1 and not data.get('has_pending_feeder') %}
+            {{- _result_stamp(result) }}
+            {%- if contestants|length == 1 and not data.get('has_pending_feeder') and not (result and result.is_ruled) %}
               <span class='badge-defwin' title='{{ _("Free win: advances without an opponent.") }}'>
-                {{ _('DEFWIN') }}
+                {{ _('Bye') }}
               </span>
             {%- elif data.get('has_pending_feeder') %}
               <span class='badge-pending' title='{{ _("Waiting for opponent") }}'>
@@ -496,7 +530,9 @@ R{{ r }} M{{ m }}
 
           {%- for contestant in contestants %}
           {%- set is_winner = false %}
-          {%- if match.confirmed_by and contestants|length == 2 %}
+          {%- if result and result.is_ruled %}
+            {%- set is_winner = result.winner_side == (contestant.team_id or contestant.participant_id)|string %}
+          {%- elif match.confirmed_by and contestants|length == 2 %}
             {# Determine winner if match is confirmed #}
             {%- set other_contestant = contestants[1 if loop.index0 == 0 else 0] %}
             {%- if contestant.score is not none and other_contestant.score is not none %}
@@ -525,7 +561,7 @@ R{{ r }} M{{ m }}
               {%- endif %}
             </div>
             <div class='bracket-contestant-score'>
-              {{ contestant.score if contestant.score is not none else '–' }}
+              {{ _side_score(contestant, result) }}
             </div>
           </div>
           {%- endfor %}
@@ -574,16 +610,18 @@ R{{ r }} M{{ m }}
   {%- set match = data.match %}
   {%- set contestants = data.contestants %}
   {%- set _match_url = url_for(match_url_endpoint, match_id=match.id) if match_url_endpoint else None %}
+  {%- set result = data.get('result') %}
   {%- if _match_url %}<a href="{{ _match_url }}" class="bracket-match-link">{%- endif %}
-  <div class='bracket-list-item'>
+  <div class='bracket-list-item{{ _result_class(result) }}'>
     <div class='bracket-list-header'>
       <strong>{{ render_match_ref(match) }}</strong>
+      {{- _result_stamp(result) }}
       {%- if match.confirmed_by %}
         <span style='color: #28a745; margin-left: 0.5rem;'>✓</span>
       {%- endif %}
     </div>
     <div class='bracket-list-matchup'>
-      {%- if contestants|length == 1 and not data.get('has_pending_feeder') %}
+      {%- if contestants|length == 1 and not data.get('has_pending_feeder') and not (result and result.is_ruled) %}
         {# Defwin match #}
         {%- set contestant = contestants[0] %}
         <div style='padding: 0.25rem 0;'>
@@ -605,7 +643,7 @@ R{{ r }} M{{ m }}
             {{ _('defwin') }}
           {%- endif %}
           <strong>{{ contestant.score if contestant.score is not none else '–' }}</strong>
-          <span class='badge-defwin' title='{{ _("Free win: advances without an opponent.") }}'>{{ _('DEFWIN') }}</span>
+          <span class='badge-defwin' title='{{ _("Free win: advances without an opponent.") }}'>{{ _('Bye') }}</span>
         </div>
       {%- elif data.get('has_pending_feeder') and contestants|length == 1 %}
         {# Pending match — waiting on feeder #}
@@ -651,7 +689,7 @@ R{{ r }} M{{ m }}
             {%- else %}
               {{ _('defwin') }}
             {%- endif %}
-            <strong>{{ contestant.score if contestant.score is not none else '–' }}</strong>
+            <strong>{{ _side_score(contestant, result) }}</strong>
           </div>
           {%- if not loop.last %}
           <div style='text-align: center; color: #999;'>vs</div>
@@ -827,15 +865,17 @@ R{{ r }} M{{ m }}
   {%- set match = data.match %}
   {%- set contestants = data.contestants %}
   {%- set _match_url = url_for(match_url_endpoint, match_id=match.id) if match_url_endpoint else None %}
+  {%- set result = data.get('result') %}
   <div class='bracket-match'>
     {%- if _match_url %}<a href="{{ _match_url }}" class="bracket-match-link">{%- endif %}
-    <div class='bracket-match-card {% if match.confirmed_by %}confirmed{% endif %} {% if contestants|length == 1 and not data.get('has_pending_feeder') %}defwin{% endif %}'>
+    <div class='bracket-match-card {% if match.confirmed_by %}confirmed{% endif %} {% if contestants|length == 1 and not data.get('has_pending_feeder') %}defwin{% endif %}{{ _result_class(result) }}'>
       <div class='bracket-match-header'>
         {{ render_match_ref(match) }}
-        {%- if contestants|length == 1 and not data.get('has_pending_feeder') %}
+        {{- _result_stamp(result) }}
+        {%- if contestants|length == 1 and not data.get('has_pending_feeder') and not (result and result.is_ruled) %}
           <span class='badge-defwin'
                 title='{{ _("Free win: advances without an opponent.") }}'>
-            {{ _('DEFWIN') }}
+            {{ _('Bye') }}
           </span>
         {%- elif data.get('has_pending_feeder') %}
           <span class='badge-pending'
@@ -847,7 +887,9 @@ R{{ r }} M{{ m }}
 
       {%- for contestant in contestants %}
       {%- set is_winner = false %}
-      {%- if match.confirmed_by
+      {%- if result and result.is_ruled %}
+        {%- set is_winner = result.winner_side == (contestant.team_id or contestant.participant_id)|string %}
+      {%- elif match.confirmed_by
           and contestants|length == 2 %}
         {%- set other = contestants[
             1 if loop.index0 == 0 else 0
@@ -893,7 +935,7 @@ R{{ r }} M{{ m }}
           {%- endif %}
         </div>
         <div class='bracket-contestant-score'>
-          {{ contestant.score if contestant.score is not none else '–' }}
+          {{ _side_score(contestant, result) }}
         </div>
       </div>
       {%- endfor %}
@@ -995,10 +1037,12 @@ R{{ r }} M{{ m }}
   {%- set match = data.match %}
   {%- set contestants = data.contestants %}
   {%- set _match_url = url_for(match_url_endpoint, match_id=match.id) if match_url_endpoint else None %}
+  {%- set result = data.get('result') %}
   {%- if _match_url %}<a href="{{ _match_url }}" class="bracket-match-link">{%- endif %}
-  <div class='bracket-list-item'>
+  <div class='bracket-list-item{{ _result_class(result) }}'>
     <div class='bracket-list-header'>
       <strong>{{ render_match_ref(match) }}</strong>
+      {{- _result_stamp(result) }}
       {%- if match.confirmed_by %}
         <span style='color: #28a745; margin-left: 0.5rem;'>
           ✓
@@ -1006,7 +1050,7 @@ R{{ r }} M{{ m }}
       {%- endif %}
     </div>
     <div class='bracket-list-matchup'>
-      {%- if contestants|length == 1 and not data.get('has_pending_feeder') %}
+      {%- if contestants|length == 1 and not data.get('has_pending_feeder') and not (result and result.is_ruled) %}
         {%- set contestant = contestants[0] %}
         <div style='padding: 0.25rem 0;'>
           {%- if contestant.team_id %}
@@ -1042,7 +1086,7 @@ R{{ r }} M{{ m }}
           </strong>
           <span class='badge-defwin'
                 title='{{ _("Free win: advances without an opponent.") }}'>
-            {{ _('DEFWIN') }}
+            {{ _('Bye') }}
           </span>
         </div>
       {%- elif data.get('has_pending_feeder') and contestants|length == 1 %}
@@ -1114,7 +1158,7 @@ R{{ r }} M{{ m }}
               {{ _('defwin') }}
             {%- endif %}
             <strong>
-              {{ contestant.score if contestant.score is not none else '–' }}
+              {{ _side_score(contestant, result) }}
             </strong>
           </div>
           {%- if not loop.last %}
@@ -1146,7 +1190,9 @@ R{{ r }} M{{ m }}
 {% macro render_highscore_leaderboard(
     leaderboard, tournament, teams_by_id={},
     participants_by_id={},
-    profile_url_endpoint=None
+    profile_url_endpoint=None,
+    disqualified_ids=(),
+    mark_class='tag color-danger'
 ) %}
 {#
   Renders a highscore leaderboard table.
@@ -1156,6 +1202,7 @@ R{{ r }} M{{ m }}
     tournament: Tournament object
     teams_by_id: dict mapping team ID to TournamentTeam
     participants_by_id: dict mapping participant ID to User
+    disqualified_ids: IDs without a rank, ordered last by the caller
 #}
 
 <style>
@@ -1225,9 +1272,10 @@ R{{ r }} M{{ m }}
   </thead>
   <tbody>
     {%- for entry in leaderboard %}
-    {%- set rank = loop.index %}
+    {%- set out = (entry.team_id or entry.participant_id)|string in disqualified_ids %}
+    {%- set rank = 0 if out else loop.index %}
     <tr class='{% if rank == 1 %}hs-rank-1{% elif rank == 2 %}hs-rank-2{% elif rank == 3 %}hs-rank-3{% endif %}'>
-      <td>{{ rank }}</td>
+      <td>{{ '–' if out else rank }}</td>
       <td>
         {%- if entry.team_id -%}
           {%- set _team = teams_by_id.get(entry.team_id) -%}
@@ -1244,6 +1292,7 @@ R{{ r }} M{{ m }}
             {{ entry.participant_id|string }}
           {%- endif -%}
         {%- endif -%}
+        {%- if out %} {{ _disqualified_mark(mark_class) }}{% endif -%}
       </td>
       <td class='hs-score'>{{ entry.score }}</td>
       <td>{{ entry.submitted_at|dateformat }}</td>
@@ -1265,7 +1314,9 @@ R{{ r }} M{{ m }}
     standings, tournament, teams_by_id={},
     participants_by_id={}, seats_by_user_id={},
     team_members_by_team_id={},
-    profile_url_endpoint=None
+    profile_url_endpoint=None,
+    disqualified_ids=(),
+    mark_class='tag color-danger'
 ) %}
 {#
   Renders a round-robin standings table.
@@ -1294,9 +1345,10 @@ R{{ r }} M{{ m }}
   </thead>
   <tbody>
     {%- for s in standings %}
-    {%- set rank = loop.index %}
+    {%- set out = s.contestant_id in disqualified_ids %}
+    {%- set rank = 0 if out else loop.index %}
     <tr class='{% if rank == 1 %}rr-rank-1{% elif rank == 2 %}rr-rank-2{% elif rank == 3 %}rr-rank-3{% endif %}'>
-      <td>{{ rank }}</td>
+      <td>{{ '–' if out else rank }}</td>
       <td>
         {%- set cid = s.contestant_id -%}
         {%- set ns = namespace(found=false) -%}
@@ -1313,6 +1365,7 @@ R{{ r }} M{{ m }}
         {%- if not ns.found -%}
           {{ cid }}
         {%- endif -%}
+        {%- if out %} {{ _disqualified_mark(mark_class) }}{% endif -%}
       </td>
       <td>{{ s.wins + s.draws + s.losses }}</td>
       <td>{{ s.wins }}</td>
@@ -1346,7 +1399,8 @@ R{{ r }} M{{ m }}
     seats_by_user_id={},
     team_members_by_team_id={},
     profile_url_endpoint=None,
-    show_round_breakdown=True
+    show_round_breakdown=True,
+    disqualified_ids=()
 ) %}
 {#
   Renders an FFA cumulative standings table.
@@ -1357,6 +1411,7 @@ R{{ r }} M{{ m }}
                      (each being a list of (contestant_id, points) tuples)
     teams_by_id: team lookup dict
     participants_by_id: participant lookup dict (participant_id -> User)
+    disqualified_ids: IDs that go last, without a rank
 #}
 
 <table class='rr-standings'>
@@ -1369,12 +1424,14 @@ R{{ r }} M{{ m }}
     </tr>
   </thead>
   <tbody>
-    {%- for cid, total_pts in standings %}
-    {%- set rank = loop.index %}
+    {%- for cid, total_pts in (standings|rejectattr('0', 'in', disqualified_ids)|list) + (standings|selectattr('0', 'in', disqualified_ids)|list) %}
+    {%- set out = cid in disqualified_ids %}
+    {%- set rank = 0 if out else loop.index %}
     <tr class='{% if rank == 1 %}rr-rank-1{% elif rank == 2 %}rr-rank-2{% elif rank == 3 %}rr-rank-3{% endif %}'>
-      <td>{{ rank }}</td>
+      <td>{{ '–' if out else rank }}</td>
       <td style='text-align: left;'>
         {{ _render_ffa_contestant_name(cid, teams_by_id, participants_by_id, seats_by_user_id, team_members_by_team_id, profile_url_endpoint) }}
+        {%- if out %} {{ _disqualified_mark() }}{% endif %}
       </td>
       <td class='rr-pts'>{{ total_pts }}</td>
       <td>
@@ -1418,11 +1475,12 @@ R{{ r }} M{{ m }}
         </tr>
       </thead>
       <tbody>
-        {%- for cid, pts in rs.standings %}
+        {%- for cid, pts in (rs.standings|rejectattr('0', 'in', disqualified_ids)|list) + (rs.standings|selectattr('0', 'in', disqualified_ids)|list) %}
         <tr>
-          <td>{{ loop.index }}</td>
+          <td>{{ '–' if cid in disqualified_ids else loop.index }}</td>
           <td style='text-align: left;'>
             {{ _render_ffa_contestant_name(cid, teams_by_id, participants_by_id, seats_by_user_id, team_members_by_team_id, profile_url_endpoint) }}
+            {%- if cid in disqualified_ids %} {{ _disqualified_mark() }}{% endif %}
           </td>
           <td class='rr-pts'>{{ pts }}</td>
         </tr>
@@ -1434,6 +1492,11 @@ R{{ r }} M{{ m }}
 </details>
 {%- endif %}
 
+{%- endmacro %}
+
+
+{% macro _disqualified_mark(mark_class='tag color-danger') -%}
+<span class='{{ mark_class }}' style='display: block; width: max-content; margin-top: 0.25rem;'>{{ _('Disqualified') }}</span>
 {%- endmacro %}
 
 

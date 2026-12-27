@@ -33,6 +33,7 @@ from byceps.services.party.models import PartyID
 
 from .blueprints.dashboard_csrf import CSRF_INVALID_ERROR, CSRF_INVALID_NOTICE
 from .blueprints.dashboard_forms import MAX_COMMENT_LENGTH, MAX_RETURN_LENGTH
+from .lan_tournament_view_helpers import build_site_match_list_label
 from .models.bracket import Bracket
 from .models.elimination_mode import EliminationMode
 from .models.game_format import GameFormat
@@ -73,6 +74,7 @@ from .tournament_dashboard_coordination_service import (
     DASHBOARD_PIN_CONFLICT_ERROR,
 )
 from .tournament_dashboard_repository import MAX_PAGE_NUMBER
+from .tournament_dispute_service import DisputedSide, OpenDispute
 from .tournament_dashboard_service import (
     DASHBOARD_FORBIDDEN_ERROR,
     DASHBOARD_QUERY_INVALID_ERROR,
@@ -90,6 +92,7 @@ from .tournament_operational_domain_service import normalize_utc
 Surface = Literal['admin', 'site']
 
 ROW_ANCHOR_PREFIX = 'lt-row-'
+DISPUTE_ANCHOR_PREFIX = 'ltd-disp-'
 RETURN_PARAMETER = 'return'
 
 # The query parameters of a list URL, in the order they are written.
@@ -990,6 +993,7 @@ def build_dashboard_context(
         },
         'freshness': _freshness(env),
         'scope': _scope_control(env),
+        'disputes': _disputes(env, page.disputes),
         'tiles': _tiles(env, page),
         'views': _views(env),
         'filters': _filters(env, page, errors, selected_name),
@@ -1074,6 +1078,73 @@ def _scope_control(env: _Env) -> dict[str, object]:
         else [],
         'hidden': [[name, value] for name, value in hidden.items()],
     }
+
+
+def _disputes(
+    env: _Env, disputes: Sequence[OpenDispute]
+) -> dict[str, object] | None:
+    """Return the group of open disputes, or `None` if there is none."""
+    if not disputes:
+        return None
+
+    return {
+        'heading': ngettext(
+            '%(num)s dispute open', '%(num)s disputes open', len(disputes)
+        ),
+        'hint': gettext('Following matches stay locked until an orga decides.'),
+        'action': gettext('Decide'),
+        'entries': [_dispute(dispute, env) for dispute in disputes],
+    }
+
+
+def _dispute(dispute: OpenDispute, env: _Env) -> dict[str, object]:
+    match_id = _uuid_text(dispute.match.id)
+    created_at = normalize_utc(dispute.created_at)
+    age = _microseconds_between(created_at, env.snapshot)
+    label = build_site_match_list_label(
+        dispute.match, tournament=dispute.tournament
+    )
+
+    consequences = [gettext('by %(name)s', name=dispute.disputed_by)]
+    if dispute.holds_release:
+        consequences.append(gettext('holds back the playoff release'))
+    elif dispute.locked_match_count:
+        consequences.append(
+            ngettext(
+                'locks %(num)s match',
+                'locks %(num)s matches',
+                dispute.locked_match_count,
+            )
+        )
+
+    return {
+        'id': f'{DISPUTE_ANCHOR_PREFIX}{match_id}',
+        'age': format_active_duration(age),
+        'since': gettext(
+            'open since %(time)s',
+            time=format_wall_time(created_at, snapshot=env.snapshot),
+        ),
+        'context': f'{dispute.tournament.name} · {label}',
+        'result': _dispute_result(dispute.sides),
+        'reason': dispute.reason,
+        'by': ' · '.join(consequences),
+        'url': _route(
+            env.surface,
+            'match',
+            env.party_id,
+            match_id=match_id,
+            **{RETURN_PARAMETER: env.return_value},
+        ),
+    }
+
+
+def _dispute_result(sides: Sequence[DisputedSide]) -> str:
+    """Return `Name 13 : 9 Name`, the result under dispute."""
+    names = [side.name for side in sides]
+    scores = ' : '.join(
+        '–' if side.score is None else str(side.score) for side in sides
+    )
+    return ' '.join([*names[:1], scores, *names[1:]])
 
 
 def _tier_ranges(settings: DashboardSettings) -> dict[str, str]:

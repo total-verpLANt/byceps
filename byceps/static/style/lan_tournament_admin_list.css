@@ -1475,3 +1475,12 @@
   font-size: 0.875rem;
   opacity: 0.8;
 }
+
+.a-box.lt-admin-dq {
+  padding: 20px;
+}
+
+/* The coin table of the disqualification form scrolls instead of breaking words. */
+.lt-admin-dq .lt-coin-ack {
+  overflow-wrap: normal;
+}

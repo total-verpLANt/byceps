@@ -16,6 +16,7 @@ from . import (
     tournament_qualification_domain_service as qualification_domain,
     tournament_qualification_repository,
     tournament_repository,
+    tournament_ruling_repository,
     tournament_seeding_repository,
 )
 from .events import (
@@ -30,6 +31,7 @@ from .events import (
 )
 from .models.tournament import Tournament, TournamentID
 from .models.bracket import Bracket
+from .models.match_ruling import DisputeResolution, NewRuling, RulingKind
 from .models.tournament_match import (
     CorrectionCase,
     MatchInvitationID,
@@ -280,6 +282,112 @@ def _refuse_phase1_change_after_release(
     ):
         return Err(PHASE1_LOCKED_ERROR)
     return Ok(None)
+
+
+# Keep these static msgids; the views translate them.
+DISPUTE_LOCK_ERROR = 'The result of a previous match is under review.'
+NO_OPEN_DISPUTE_ERROR = 'There is no open dispute for this match.'
+OPEN_DISPUTE_ERROR = 'The result is disputed. Decide the dispute first.'
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewResolution:
+    """How a correction closes the dispute of the match."""
+
+    public_text: str
+
+
+def _refuse_locked_by_dispute(match: TournamentMatch) -> Result[None, str]:
+    """Refuse a result behind a disputed one; the caller holds the lock."""
+    from . import tournament_dispute_service
+
+    locks = tournament_dispute_service.get_locks_for_tournament(
+        match.tournament_id
+    )
+    if match.id in locks:
+        return Err(DISPUTE_LOCK_ERROR)
+    return Ok(None)
+
+
+def _has_open_dispute(
+    tournament_id: TournamentID,
+    *,
+    other_than: TournamentMatchID | None = None,
+) -> bool:
+    """Tell whether a match of the tournament is under review."""
+    disputes = tournament_ruling_repository.get_open_disputes_for_tournament(
+        tournament_id
+    )
+    return any(dispute.match_id != other_than for dispute in disputes)
+
+
+def _is_decided_without_game(match_id: TournamentMatchID) -> bool:
+    """Tell whether the stored score is the technical one of a decision."""
+    rulings = tournament_ruling_repository.get_public_rulings_for_matches(
+        [match_id]
+    ).get(match_id)
+    return rulings is not None and rulings.decision is not None
+
+
+def _get_decision_kinds(
+    match_ids: Iterable[TournamentMatchID],
+) -> dict[str, str]:
+    """Return the kind of the active decision of each decided match."""
+    rulings = tournament_ruling_repository.get_public_rulings_for_matches(
+        list(match_ids)
+    )
+    return {
+        str(match_id): found.decision.kind.value
+        for match_id, found in rulings.items()
+        if found.decision is not None
+    }
+
+
+def _decision_mark(
+    decision_kinds: dict[str, str], match_id: TournamentMatchID
+) -> dict[str, str]:
+    """Return the audit data that marks a score as that of a decision."""
+    kind = decision_kinds.get(str(match_id))
+    return {'decision_kind': kind} if kind else {}
+
+
+def _resolve_dispute_flush(
+    tournament_id: TournamentID,
+    match_id: TournamentMatchID,
+    initiator_id: UserID,
+    resolution: NewResolution,
+    *,
+    previous_scores: dict[str, int | None] | None,
+    corrected_scores: (
+        dict[TournamentParticipantID | TournamentTeamID, int] | None
+    ),
+    decision_kinds: dict[str, str],
+) -> None:
+    """Close the dispute of a corrected result and audit it; flush only."""
+    tournament_ruling_repository.close_active_rulings_flush(
+        match_id,
+        DisputeResolution.CORRECTED,
+        initiator_id,
+        kinds=(RulingKind.DISPUTE,),
+        resolution_text=resolution.public_text,
+    )
+    create_log_entry(
+        'match-dispute-resolved',
+        tournament_id,
+        initiator_id,
+        data={
+            'match_id': str(match_id),
+            'resolution': DisputeResolution.CORRECTED.value,
+            'public_text': resolution.public_text,
+            'previous_scores': previous_scores,
+            'new_scores': {
+                str(key): score
+                for key, score in (corrected_scores or {}).items()
+            },
+            **_decision_mark(decision_kinds, match_id),
+        },
+        commit=False,
+    )
 
 
 def _try_auto_release(
@@ -2960,12 +3068,75 @@ def _stage_confirmation_comment_flush(
     return comment_id
 
 
+def _stage_entered_result_flush(
+    match_id: TournamentMatchID,
+    initiator_id: UserID,
+    scores: dict[TournamentParticipantID | TournamentTeamID, int],
+    comment_text: str | None,
+    confirmed_event: MatchConfirmedEvent,
+    ruling: NewRuling | None,
+    *,
+    changed_at: datetime | None = None,
+) -> None:
+    """Stage the comment, any ruling and the audit entry; flush only."""
+    data: dict[str, Any] = {'match_id': str(match_id)}
+    if comment_text is not None:
+        comment_id = _stage_confirmation_comment_flush(
+            match_id, initiator_id, comment_text, confirmed_event.occurred_at
+        )
+        data['comment_id'] = str(comment_id)
+
+    if ruling is None:
+        data['scores'] = {str(key): score for key, score in scores.items()}
+        create_log_entry(
+            'match-result-entered',
+            confirmed_event.tournament_id,
+            initiator_id,
+            data=data,
+            commit=False,
+        )
+        return
+
+    tournament_ruling_repository.create_ruling_flush(
+        ruling, created_at=changed_at
+    )
+    data.update(_ruling_log_data(ruling, scores))
+    create_log_entry(
+        'match-ruling-created',
+        confirmed_event.tournament_id,
+        initiator_id,
+        data=data,
+        commit=False,
+    )
+
+
+def _ruling_log_data(
+    ruling: NewRuling,
+    scores: dict[TournamentParticipantID | TournamentTeamID, int],
+) -> dict[str, Any]:
+    """Return the audit data of a decision, without the technical scores."""
+    sides = [str(side) for side in scores]
+    data: dict[str, Any] = {
+        'kind': ruling.kind.value,
+        'reason': ruling.reason_code.value if ruling.reason_code else None,
+        'public_text': ruling.public_text,
+        'sides': sides,
+        'winner': str(max(scores, key=scores.__getitem__)),
+    }
+    if ruling.kind is RulingKind.RANDOM_DEFWIN:
+        data['candidates'] = sides
+    if ruling.internal_note is not None:
+        data['internal_note'] = 'present'
+    return data
+
+
 def admin_set_and_confirm_match(
     match_id: TournamentMatchID,
     admin_id: UserID,
     scores: dict[TournamentParticipantID | TournamentTeamID, int],
     *,
     confirmation_comment: str | None = None,
+    ruling: NewRuling | None = None,
 ) -> Result[None, str]:
     """Set all contestant scores and confirm a match atomically.
 
@@ -2974,7 +3145,8 @@ def admin_set_and_confirm_match(
     the match is confirmed in one operation.
 
     A non-``None`` ``confirmation_comment`` must be non-blank; it is
-    stored with the confirmation.
+    stored with the confirmation. A ``ruling`` is stored with it, too,
+    and replaces the result entry of the audit log.
 
     Post-rollback note: when this function returns ``Err``, the
     database session has been rolled back.  Any ORM-managed objects
@@ -3009,21 +3181,14 @@ def admin_set_and_confirm_match(
     ) = result.unwrap()
 
     try:
-        log_data: dict[str, Any] = {
-            'match_id': str(match_id),
-            'scores': {str(key): score for key, score in scores.items()},
-        }
-        if comment_text is not None:
-            comment_id = _stage_confirmation_comment_flush(
-                match_id, admin_id, comment_text, confirmed_event.occurred_at
-            )
-            log_data['comment_id'] = str(comment_id)
-        create_log_entry(
-            'match-result-entered',
-            confirmed_event.tournament_id,
+        _stage_entered_result_flush(
+            match_id,
             admin_id,
-            data=log_data,
-            commit=False,
+            scores,
+            comment_text,
+            confirmed_event,
+            ruling,
+            **_changed(changed_at),
         )
     except Exception:
         tournament_repository.rollback_session()
@@ -3700,6 +3865,10 @@ def _try_auto_complete_tournament(
     if not is_deciding_match(match, tournament):
         return Ok(False)
 
+    # A later match does not crown anyone while a result is under review.
+    if _has_open_dispute(match.tournament_id, other_than=match.id):
+        return Ok(False)
+
     winner_set = tournament_repository.set_tournament_winner(
         match.tournament_id,
         winner_team_id=winner.team_id,
@@ -3896,7 +4065,7 @@ def try_complete_plain_round_robin(
     winner_id = qualification_domain.plain_round_robin_winner(
         standing.ranking
     )
-    if winner_id.is_err():
+    if winner_id.is_err() or _has_open_dispute(tournament.id):
         return Ok(None)
     winner = standing.contestants[winner_id.unwrap()]
 
@@ -3973,6 +4142,8 @@ def _try_complete_settled_bracket(
         )
         if completed_now.is_err():
             return Err(completed_now.unwrap_err())
+        if not completed_now.unwrap():
+            continue
         return Ok(
             TournamentCompletedEvent(
                 occurred_at=datetime.now(UTC),
@@ -4173,6 +4344,10 @@ def _confirm_match_impl(
     # direct POSTs as well.
     if _decided_by_placements(tournament, match):
         return Err(PLACEMENT_FORMAT_CONFIRM_ERROR)
+
+    unlocked = _refuse_locked_by_dispute(match)
+    if unlocked.is_err():
+        return Err(unlocked.unwrap_err())
 
     winner_result = determine_match_winner(contestants)
     if winner_result.is_err():
@@ -4380,6 +4555,18 @@ def _find_walkovers_behind(
         for target_id in targets
         for found in _find_walkovers_behind(target_id, find_match, seen)
     ]
+
+
+def _supersede_rulings_flush(
+    match_id: TournamentMatchID, initiator_id: UserID
+) -> None:
+    """Close the open rulings of a result that no longer stands."""
+    tournament_ruling_repository.close_active_rulings_flush(
+        match_id,
+        DisputeResolution.SUPERSEDED,
+        initiator_id,
+        kinds=tuple(RulingKind),
+    )
 
 
 def _unconfirm_match_impl(
@@ -4656,6 +4843,7 @@ def _unconfirm_match_impl(
             tournament_was_uncompleted = True
 
     _reset_match_readiness_flush(match_id, changed_at=changed_at)
+    _supersede_rulings_flush(match_id, initiator_id)
     # Clear scores to prevent stale data from being re-confirmed.
     tournament_repository.clear_contestant_scores(
         match_id, **_changed(changed_at)
@@ -4684,6 +4872,7 @@ def _unconfirm_match_flush(
         tuple[CorrectionCase, list[TournamentMatchID]] | None
     ) = None,
     changed_at: datetime | None = None,
+    _decision_kinds: dict[str, str] | None = None,
 ) -> Result[
     tuple[
         list[MatchUnconfirmedEvent],
@@ -4729,6 +4918,14 @@ def _unconfirm_match_flush(
         cascaded_retracted_scores = _snapshot_cascade_scores(
             match_id, classification=_classification
         )
+        # Read now, as the retraction supersedes the decisions.
+        if _decision_kinds is None:
+            _decision_kinds = _get_decision_kinds(
+                [
+                    match_id,
+                    *map(_as_match_id, cascaded_retracted_scores),
+                ]
+            )
 
     result = _unconfirm_match_impl(
         match_id, initiator_id, _match=match, **_changed(changed_at),
@@ -4748,6 +4945,14 @@ def _unconfirm_match_flush(
         # FFA results are placements, not scores.
         if retracted_placements:
             data['retracted_placements'] = retracted_placements
+        data.update(_decision_mark(_decision_kinds, match_id))
+        cascaded_kinds = {
+            cascaded_id: _decision_kinds[cascaded_id]
+            for cascaded_id in cascaded_retracted_scores
+            if cascaded_id in _decision_kinds
+        }
+        if cascaded_kinds:
+            data['cascaded_decision_kinds'] = cascaded_kinds
         create_log_entry(
             'match-result-retracted',
             match.tournament_id,
@@ -5181,7 +5386,9 @@ def _plan_in_place_correction(
         return None
     id_to_score = validation.unwrap()
 
-    if all(c.score == id_to_score[c.id] for c in contestants):
+    if all(
+        c.score == id_to_score[c.id] for c in contestants
+    ) and not _is_decided_without_game(match_id):
         # Unchanged scores are refused by the full path.
         return None
 
@@ -5210,6 +5417,7 @@ def _correct_result_in_place(
     reason: str,
     corrected_scores: dict[TournamentParticipantID | TournamentTeamID, int],
     changed_at: datetime | None = None,
+    dispute_resolution: NewResolution | None = None,
 ) -> Result[tuple[CorrectionCase, bool], str]:
     """Write the corrected scores to a match that stays confirmed.
 
@@ -5222,6 +5430,8 @@ def _correct_result_in_place(
     case = CorrectionCase.NO_DOWNSTREAM
 
     try:
+        # Read before the superseding below.
+        decision_kinds = _get_decision_kinds([match.id])
         create_log_entry(
             'match-result-corrected',
             match.tournament_id,
@@ -5237,6 +5447,7 @@ def _correct_result_in_place(
                 'new_scores': {
                     str(key): score for key, score in corrected_scores.items()
                 },
+                **_decision_mark(decision_kinds, match.id),
             },
             commit=False,
         )
@@ -5246,6 +5457,20 @@ def _correct_result_in_place(
         tournament_repository.confirm_match(
             match.id, initiator_id, **_changed(changed_at)
         )
+        if dispute_resolution is not None:
+            # Before the superseding, which would close the dispute too.
+            _resolve_dispute_flush(
+                match.tournament_id,
+                match.id,
+                initiator_id,
+                dispute_resolution,
+                previous_scores=_snapshot_contestant_scores(
+                    match.id, contestants=plan.contestants
+                ),
+                corrected_scores=corrected_scores,
+                decision_kinds=decision_kinds,
+            )
+        _supersede_rulings_flush(match.id, initiator_id)
     except Exception:
         tournament_repository.rollback_session()
         raise
@@ -5300,6 +5525,7 @@ def correct_match_result(
     acknowledged_match_ids: Collection[TournamentMatchID] | None = None,
     ack_coin_overbook: bool = False,
     coin_overbook_reason: str | None = None,
+    dispute_resolution: NewResolution | None = None,
 ) -> Result[tuple[CorrectionCase, bool], str]:
     """Correct a match result, with audit logging.
 
@@ -5316,6 +5542,10 @@ def correct_match_result(
     A correction can put an eliminated contestant back in and bind
     their coins again. It needs `ack_coin_overbook` and a
     `coin_overbook_reason` when that overbooks someone.
+
+    A `dispute_resolution` closes the open dispute of the match as
+    corrected, in the same transaction. Without one, a match with an
+    open dispute is refused.
 
     Return the case and whether corrected scores were applied.
     """
@@ -5356,6 +5586,14 @@ def correct_match_result(
     if locked.is_err():
         tournament_repository.rollback_session()
         return Err(locked.unwrap_err())
+    dispute = tournament_ruling_repository.find_open_dispute(match_id)
+    if dispute_resolution is None and dispute is not None:
+        # From a page older than the dispute; its sender needs an answer.
+        tournament_repository.rollback_session()
+        return Err(OPEN_DISPUTE_ERROR)
+    if dispute_resolution is not None and dispute is None:
+        tournament_repository.rollback_session()
+        return Err(NO_OPEN_DISPUTE_ERROR)
 
     # From here on, every early return must roll back to release the
     # locks.
@@ -5385,6 +5623,7 @@ def correct_match_result(
                 initiator_id,
                 reason=reason,
                 corrected_scores=corrected_scores,
+                dispute_resolution=dispute_resolution,
                 **_changed(changed_at),
             )
 
@@ -5440,10 +5679,15 @@ def correct_match_result(
         id_to_score = validation.unwrap()
 
         # Refuse unchanged scores; the retraction would still cascade.
+        # A real 1:0 may replace the technical one of a decision.
         current_by_row = {c.id: c.score for c in contestants}
-        if id_to_score and all(
-            current_by_row.get(row_id) == score
-            for row_id, score in id_to_score.items()
+        if (
+            id_to_score
+            and all(
+                current_by_row.get(row_id) == score
+                for row_id, score in id_to_score.items()
+            )
+            and not _is_decided_without_game(match_id)
         ):
             tournament_repository.rollback_session()
             return Err(
@@ -5468,12 +5712,25 @@ def correct_match_result(
 
     # Retract, flush only, under the locks taken above.
     try:
+        decision_kinds = _get_decision_kinds([match_id, *affected])
+        if dispute_resolution is not None:
+            # Before the retraction, which would supersede the dispute.
+            _resolve_dispute_flush(
+                tournament_id,
+                match_id,
+                initiator_id,
+                dispute_resolution,
+                previous_scores=previous_scores,
+                corrected_scores=corrected_scores,
+                decision_kinds=decision_kinds,
+            )
         retract_result = _unconfirm_match_flush(
             match_id,
             initiator_id,
             reason=reason,
             # Reuse the classification the acknowledgement gate decided on.
             _classification=classification,
+            _decision_kinds=decision_kinds,
             **_changed(changed_at),
         )
     except Exception:
@@ -5514,6 +5771,7 @@ def correct_match_result(
                         str(key): score
                         for key, score in corrected_scores.items()
                     },
+                    **_decision_mark(decision_kinds, match_id),
                 },
                 commit=False,
             )
@@ -6184,6 +6442,10 @@ def _confirm_ffa_match_impl(
         return Err(locked.unwrap_err())
     if not _decided_by_placements(tournament, match):
         return Err('Placements apply only to free-for-all matches.')
+
+    unlocked = _refuse_locked_by_dispute(match)
+    if unlocked.is_err():
+        return Err(unlocked.unwrap_err())
 
     contestants = tournament_repository.get_contestants_for_match(match.id)
 

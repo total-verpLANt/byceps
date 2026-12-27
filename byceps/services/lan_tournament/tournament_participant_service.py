@@ -26,6 +26,7 @@ from . import (
     tournament_operational_service,
     tournament_repository,
     tournament_request_domain_service,
+    tournament_ruling_repository,
     tournament_schedule_domain_service as schedule_domain,
     tournament_substitute_repository,
     tournament_team_search_repository,
@@ -52,6 +53,7 @@ from .models.waitlist_entry import WaitlistCloseReason
 
 if TYPE_CHECKING:
     from .tournament_personal_repository import ContactSeat
+    from .tournament_waitlist_service import PromotionOutcome
 
 
 log = logging.getLogger(__name__)
@@ -61,6 +63,7 @@ SUBSTITUTED_OUT_ERROR = (
     'This player was substituted out. Return them through the substitution'
     ' first.'
 )
+DISQUALIFIED_ERROR = 'This user is disqualified from this tournament.'
 
 
 def _rollback_roster_on_failure(operation):
@@ -438,10 +441,23 @@ def check_player_place(tournament: Tournament) -> Result[None, str]:
     return Ok(None)
 
 
+def refuse_disqualified_flush(
+    tournament_id: TournamentID, user_id: UserID
+) -> Result[None, str]:
+    """Refuse a disqualified user; call it after the tournament lock."""
+    if tournament_ruling_repository.is_disqualified(tournament_id, user_id):
+        return Err(DISQUALIFIED_ERROR)
+    return Ok(None)
+
+
 def check_new_signup_flush(
     tournament: Tournament, user_id: UserID
 ) -> Result[None, str]:
     """Check that the user may sign up now, under the tournament lock."""
+    allowed = refuse_disqualified_flush(tournament.id, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
+
     if not is_registration_open(tournament):
         return Err('Registration is not open for this tournament.')
 
@@ -590,6 +606,9 @@ def admin_add_participant(
     `ack_coin_overbook` and a reason, and marks the participant.
     """
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
+    allowed = refuse_disqualified_flush(tournament_id, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
 
     is_team_tournament = (
         tournament_domain_service.derive_contestant_type(
@@ -1248,6 +1267,311 @@ def _coin_gate_flush(
     return Ok(None)
 
 
+@dataclass(frozen=True, kw_only=True)
+class _Removal:
+    """A flushed removal and what its commit owner announces."""
+
+    tournament_id: TournamentID
+    occurred_at: datetime
+    team_id: TournamentTeamID | None
+    deleted_team_id: TournamentTeamID | None
+    left_events: tuple[ParticipantLeftEvent, ...]
+    handovers: tuple['_CaptaincyHandover', ...]
+    defwin: tournament_match_service.DefwinResult
+    promotion: 'PromotionOutcome'
+    pending_invitation_ids: tuple[MatchInvitationID, ...]
+
+
+def _remove_participant_flush(
+    tournament_id: TournamentID,
+    participant_id: TournamentParticipantID,
+    *,
+    initiator: User | None,
+    ack_coin_overbook: bool,
+    coin_overbook_reason: str | None,
+    delete_emptied_team: bool = True,
+    tournament: Tournament | None = None,
+    changed_at: datetime | None = None,
+    trigger: str = 'admin_remove_participant',
+) -> Result[_Removal, str]:
+    """Do every step of a removal before the commit.
+
+    The owner rolls back on `Err`. An owner that changed a result first
+    passes the `tournament` it read before that change and the
+    `changed_at` of the change.
+    """
+    from . import tournament_waitlist_service
+
+    if tournament is None:
+        tournament = tournament_repository.get_tournament_for_update(
+            tournament_id
+        )
+    participant = tournament_repository.find_participant_fresh(participant_id)
+    if participant is None:
+        return Err('Participant not found.')
+
+    if participant.tournament_id != tournament_id:
+        return Err('Participant does not belong to this tournament.')
+
+    participant_id = participant.id
+    team_id = participant.team_id  # capture before removal
+
+    affected = _lock_roster_matches_flush(
+        tournament_id,
+        participant_ids=[participant_id],
+        team_ids=[team_id] if team_id else [],
+    )
+    handovers: list[_CaptaincyHandover] = []
+    emptied = False
+    if team_id is not None:
+        # The members were locked above. A removed captain must not keep the
+        # role: the team could not claim Ready and the ex-captain would keep
+        # their kick rights.
+        emptied, handover = _hand_over_captaincy_flush(
+            tournament_repository.get_team(team_id),
+            [participant],
+            tournament_repository.get_participants_for_team(team_id),
+        )
+        if handover is not None:
+            handovers.append(handover)
+
+    # A team that keeps a member stays the same contestant.
+    if changed_at is None and (
+        tournament.contestant_type != ContestantType.TEAM or emptied
+    ):
+        changed_at = _operation_time_of(tournament)
+    now = datetime.now(UTC)
+    initiator_id = initiator.id if initiator is not None else None
+    roster_before = tournament_repository.get_participant_count(tournament_id)
+    before = _coin_snapshot_flush(tournament)
+    defwin, deleted_team_id = _remove_single_participant_bracket_aware(
+        tournament,
+        participant,
+        now,
+        initiator_id=initiator_id,
+        changed_at=changed_at,
+        delete_emptied_team=delete_emptied_team,
+    )
+    if team_id is not None and deleted_team_id is None:
+        _settle_substitutes_flush(tournament, team_id)
+    gate = _coin_gate_flush(
+        tournament,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator_id,
+        trigger=trigger,
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
+    timed = _reconcile_roster_timing_flush(tournament_id, changed_at)
+    if timed.is_err():
+        return Err(timed.unwrap_err())
+    affected.extend(event.match_id for event in defwin.advanced)
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=now)
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    _stage_participant_log_entry(
+        'participant-removed',
+        tournament_id,
+        participant,
+        initiator_id,
+        roster_before=roster_before,
+        roster_after=tournament_repository.get_participant_count(tournament_id),
+    )
+    promotion = tournament_waitlist_service.promote_after_free_slot_flush(
+        tournament, now=now, initiator_id=initiator_id
+    )
+
+    return Ok(
+        _Removal(
+            tournament_id=tournament_id,
+            occurred_at=now,
+            team_id=team_id,
+            deleted_team_id=deleted_team_id,
+            left_events=(
+                ParticipantLeftEvent(
+                    occurred_at=now,
+                    initiator=initiator,
+                    tournament_id=tournament_id,
+                    participant_id=participant_id,
+                ),
+            ),
+            handovers=tuple(handovers),
+            defwin=defwin,
+            promotion=promotion,
+            pending_invitation_ids=pending,
+        )
+    )
+
+
+def _remove_team_flush(
+    tournament: Tournament,
+    team_id: TournamentTeamID,
+    *,
+    initiator: User,
+    ack_coin_overbook: bool,
+    coin_overbook_reason: str | None,
+    changed_at: datetime | None = None,
+    trigger: str,
+) -> Result[_Removal, str]:
+    """Remove a team with all its active members before the commit.
+
+    All members go in one pass, so no walkover can crown one of them.
+    Once the tournament runs, the team row stays. The caller holds the
+    tournament lock, passes a tournament that has not ended and rolls
+    back on `Err`.
+    """
+    from . import tournament_waitlist_service
+
+    members = sorted(
+        tournament_repository.get_participants_for_team(team_id),
+        key=lambda m: (m.created_at, str(m.id)),
+    )
+    member_ids = {m.id for m in members}
+    affected = _lock_roster_matches_flush(
+        tournament.id, participant_ids=member_ids, team_ids=[team_id]
+    )
+
+    if changed_at is None:
+        changed_at = _operation_time_of(tournament)
+    now = datetime.now(UTC)
+    roster = tournament_repository.get_participant_count(tournament.id)
+    before = _coin_snapshot_flush(tournament)
+    defwin = tournament_match_service.DefwinResult([], [], [])
+    if tournament.tournament_status in (
+        TournamentStatus.ONGOING,
+        TournamentStatus.PAUSED,
+    ):
+        tournament_repository.soft_delete_participants_by_ids(member_ids, now)
+        tournament_repository.soft_delete_team_flush(team_id, now)
+        _close_team_substitutions_flush(
+            tournament.id, team_id, now=now, initiator_id=initiator.id
+        )
+        defwin = tournament_match_service.handle_defwin_for_removed_team(
+            tournament.id,
+            team_id,
+            initiator_id=initiator.id,
+            **_changed(changed_at),
+        )
+        tournament_repository.remove_team_from_participants_flush(team_id)
+    else:
+        tournament_repository.delete_participants_by_ids(member_ids)
+        _delete_emptied_team_flush(
+            tournament.id, team_id, initiator_id=initiator.id
+        )
+
+    gate = _coin_gate_flush(
+        tournament,
+        before,
+        ack_coin_overbook=ack_coin_overbook,
+        coin_overbook_reason=coin_overbook_reason,
+        initiator_id=initiator.id,
+        trigger=trigger,
+    )
+    if gate.is_err():
+        return Err(gate.unwrap_err())
+    timed = _reconcile_roster_timing_flush(tournament.id, changed_at)
+    if timed.is_err():
+        return Err(timed.unwrap_err())
+    affected.extend(event.match_id for event in defwin.advanced)
+    refreshed = _refresh_roster_matches_flush(affected, occurred_at=now)
+    if refreshed.is_err():
+        return Err(refreshed.unwrap_err())
+    pending = refreshed.unwrap()
+    for member in members:
+        _stage_participant_log_entry(
+            'participant-removed',
+            tournament.id,
+            member,
+            initiator.id,
+            roster_before=roster,
+            roster_after=roster - 1,
+        )
+        roster -= 1
+    promotion = tournament_waitlist_service.promote_after_free_slot_flush(
+        tournament, now=now, initiator_id=initiator.id
+    )
+
+    return Ok(
+        _Removal(
+            tournament_id=tournament.id,
+            occurred_at=now,
+            team_id=team_id,
+            deleted_team_id=team_id,
+            left_events=tuple(
+                ParticipantLeftEvent(
+                    occurred_at=now,
+                    initiator=initiator,
+                    tournament_id=tournament.id,
+                    participant_id=member.id,
+                )
+                for member in members
+            ),
+            handovers=(),
+            defwin=defwin,
+            promotion=promotion,
+            pending_invitation_ids=pending,
+        )
+    )
+
+
+def _send_removal_signals(removal: _Removal, *, initiator: User | None) -> None:
+    """Announce a removal; call it after the commit only."""
+    from . import tournament_waitlist_service
+
+    tournament_id = removal.tournament_id
+    for advanced in removal.defwin.advanced:
+        signals.contestant_advanced.send(None, event=advanced)
+    for confirmed in removal.defwin.confirmed:
+        signals.match_confirmed.send(None, event=confirmed)
+    for completed in removal.defwin.completed:
+        signals.tournament_completed.send(None, event=completed)
+
+    if removal.team_id is not None:
+        for left_event in removal.left_events:
+            signals.team_member_left.send(
+                None,
+                event=TeamMemberLeftEvent(
+                    occurred_at=removal.occurred_at,
+                    initiator=initiator,
+                    tournament_id=tournament_id,
+                    team_id=removal.team_id,
+                    participant_id=left_event.participant_id,
+                ),
+            )
+
+    _send_captain_transferred(
+        removal.handovers,
+        tournament_id,
+        occurred_at=removal.occurred_at,
+        initiator=initiator,
+    )
+
+    if removal.deleted_team_id is not None:
+        signals.team_deleted.send(
+            None,
+            event=TeamDeletedEvent(
+                occurred_at=removal.occurred_at,
+                initiator=initiator,
+                tournament_id=tournament_id,
+                team_id=removal.deleted_team_id,
+            ),
+        )
+
+    for left_event in removal.left_events:
+        signals.participant_left.send(None, event=left_event)
+    tournament_waitlist_service.dispatch_promotion_signals(
+        tournament_id, removal.promotion, initiator=initiator
+    )
+    _try_auto_release_after_defwin(
+        tournament_id,
+        removal.defwin,
+        initiator.id if initiator is not None else None,
+    )
+
+
 @_rollback_roster_on_failure
 def admin_remove_participant(
     tournament_id: TournamentID,
@@ -1270,137 +1594,25 @@ def admin_remove_participant(
     A team that the removal empties before the start is deleted, unless
     `delete_emptied_team` is false.
     """
-    from . import tournament_waitlist_service
-
-    tournament = tournament_repository.get_tournament_for_update(tournament_id)
-    participant = tournament_repository.find_participant_fresh(participant_id)
-    if participant is None:
-        return Err('Participant not found.')
-
-    if participant.tournament_id != tournament_id:
-        return Err('Participant does not belong to this tournament.')
-
-    participant_id = participant.id
-    team_id = participant.team_id  # capture before removal
-
-    affected = _lock_roster_matches_flush(
-        tournament_id, participant_ids=[participant_id],
-        team_ids=[team_id] if team_id else [],
-    )
-    handovers: list[_CaptaincyHandover] = []
-    emptied = False
-    if team_id is not None:
-        # The members were locked above. A removed captain must not keep the
-        # role: the team could not claim Ready and the ex-captain would keep
-        # their kick rights.
-        emptied, handover = _hand_over_captaincy_flush(
-            tournament_repository.get_team(team_id),
-            [participant],
-            tournament_repository.get_participants_for_team(team_id),
-        )
-        if handover is not None:
-            handovers.append(handover)
-
-    # A team that keeps a member stays the same contestant.
-    changed_at = (
-        _operation_time_of(tournament)
-        if tournament.contestant_type != ContestantType.TEAM or emptied
-        else None
-    )
-    now = datetime.now(UTC)
-    roster_before = tournament_repository.get_participant_count(tournament_id)
-    before = _coin_snapshot_flush(tournament)
-    defwin, deleted_team_id = _remove_single_participant_bracket_aware(
-        tournament, participant, now,
-        initiator_id=initiator.id if initiator is not None else None,
-        changed_at=changed_at,
-        delete_emptied_team=delete_emptied_team,
-    )
-    if team_id is not None and deleted_team_id is None:
-        _settle_substitutes_flush(tournament, team_id)
-    gate = _coin_gate_flush(
-        tournament,
-        before,
+    removed = _remove_participant_flush(
+        tournament_id,
+        participant_id,
+        initiator=initiator,
         ack_coin_overbook=ack_coin_overbook,
         coin_overbook_reason=coin_overbook_reason,
-        initiator_id=initiator.id if initiator is not None else None,
-        trigger='admin_remove_participant',
+        delete_emptied_team=delete_emptied_team,
     )
-    if gate.is_err():
-        return Err(gate.unwrap_err())
-    timed = _reconcile_roster_timing_flush(tournament_id, changed_at)
-    if timed.is_err():
-        return Err(timed.unwrap_err())
-    affected.extend(event.match_id for event in defwin.advanced)
-    refreshed = _refresh_roster_matches_flush(affected, occurred_at=now)
-    if refreshed.is_err():
-        return Err(refreshed.unwrap_err())
-    pending = refreshed.unwrap()
-    _stage_participant_log_entry(
-        'participant-removed',
-        tournament_id,
-        participant,
-        initiator.id if initiator is not None else None,
-        roster_before=roster_before,
-        roster_after=tournament_repository.get_participant_count(tournament_id),
-    )
-    promotion = tournament_waitlist_service.promote_after_free_slot_flush(
-        tournament,
-        now=now,
-        initiator_id=initiator.id if initiator is not None else None,
-    )
+    if removed.is_err():
+        return Err(removed.unwrap_err())
+    removal = removed.unwrap()
     tournament_repository.commit_session()
 
-    left_event = ParticipantLeftEvent(
-        occurred_at=now,
-        initiator=initiator,
-        tournament_id=tournament_id,
-        participant_id=participant_id,
-    )
-    with _dispatch_roster_invitations_after_signals(pending):
-        for event in defwin.advanced:
-            signals.contestant_advanced.send(None, event=event)
-        for event in defwin.confirmed:
-            signals.match_confirmed.send(None, event=event)
-        for event in defwin.completed:
-            signals.tournament_completed.send(None, event=event)
+    with _dispatch_roster_invitations_after_signals(
+        removal.pending_invitation_ids
+    ):
+        _send_removal_signals(removal, initiator=initiator)
 
-        if team_id is not None:
-            signals.team_member_left.send(
-                None,
-                event=TeamMemberLeftEvent(
-                    occurred_at=now,
-                    initiator=initiator,
-                    tournament_id=tournament_id,
-                    team_id=team_id,
-                    participant_id=participant_id,
-                ),
-            )
-
-        _send_captain_transferred(
-            handovers, tournament_id, occurred_at=now, initiator=initiator
-        )
-
-        if deleted_team_id is not None:
-            signals.team_deleted.send(
-                None,
-                event=TeamDeletedEvent(
-                    occurred_at=now,
-                    initiator=initiator,
-                    tournament_id=tournament_id,
-                    team_id=deleted_team_id,
-                ),
-            )
-
-        signals.participant_left.send(None, event=left_event)
-        tournament_waitlist_service.dispatch_promotion_signals(
-            tournament_id, promotion, initiator=initiator
-        )
-        _try_auto_release_after_defwin(
-            tournament_id, defwin, initiator.id if initiator is not None else None,
-        )
-
-    return Ok(left_event)
+    return Ok(removal.left_events[0])
 
 
 @_rollback_roster_on_failure

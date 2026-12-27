@@ -90,6 +90,7 @@ def _make_env(templates: dict[str, str]) -> Environment:
         else '/' + endpoint.lstrip('.')
     )
     e.globals['render_icon'] = lambda *a, **k: ''
+    e.globals['lan_tournament_open_dispute_count'] = lambda: 0
     e.globals['render_tag'] = lambda label, **k: Markup(  # noqa: S704
         f'<span class="tag {k.get("class", "")}">{label}</span>'
     )

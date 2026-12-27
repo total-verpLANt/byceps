@@ -11,9 +11,11 @@ from byceps.services.user import user_service
 from byceps.services.user.models import User, UserID
 
 from . import (
+    ruling_view_helpers,
     tournament_orga_service,
     tournament_personal_repository as repository,
     tournament_repository,
+    tournament_ruling_repository,
     tournament_service,
 )
 from .models.bracket import Bracket
@@ -666,7 +668,39 @@ def get_personal_overview(party_id: PartyID, user_id: UserID) -> dict:
         'orgas_by_tournament': orgas,
         'teams_by_id': teams_by_id,
         'participants_by_id': _users_by_participant_id(opponents, users),
+        'result_by_match_id': _own_result_displays(entries),
     }
+
+
+def _own_result_displays(entries: list[PersonalTournament]) -> dict:
+    """Return how the confirmed own matches are shown, keyed by match ID."""
+    confirmed = [
+        (entry.tournament, entry.confirmed_matches)
+        for entry in entries
+        if entry.confirmed_matches
+    ]
+    if not confirmed:
+        return {}
+
+    # One query for all cards. Locks only concern unconfirmed matches.
+    rulings = tournament_ruling_repository.get_public_rulings_for_tournaments(
+        [tournament.id for tournament, _ in confirmed]
+    )
+    displays = {}
+    for tournament, encounters in confirmed:
+        displays.update(
+            ruling_view_helpers.build_result_displays(
+                tournament,
+                [own.match for own in encounters],
+                {
+                    own.match.id: [own.own_side, *own.opponents]
+                    for own in encounters
+                },
+                locked_by_match_id={},
+                rulings=rulings,
+            )
+        )
+    return displays
 
 
 def get_supervised_overview(

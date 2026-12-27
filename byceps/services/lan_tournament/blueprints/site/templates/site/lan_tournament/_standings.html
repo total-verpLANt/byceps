@@ -17,10 +17,10 @@
 
 
 {% macro render_playoffs_waiting(reason) -%}
-{%- if reason in ('groups', 'leaderboard', 'tie', 'release') %}
+{%- if reason in ('groups', 'leaderboard', 'tie', 'dispute', 'release') %}
 <section class='lt-wait' data-lt-wait='{{ reason }}'>
   <p class='lt-wait__label'>{{ _('Playoffs') }}</p>
-  <h3>{{ _('Playoffs: waiting for release') }}</h3>
+  <h3>{{ _('Playoffs: a result is under review') if reason == 'dispute' else _('Playoffs: waiting for release') }}</h3>
   <p class='lt-wait__reason'>
     {%- if reason == 'groups' -%}
       {{ _('The playoffs begin as soon as all group matches are finished.') }}
@@ -28,6 +28,8 @@
       {{ _('The playoffs begin as soon as the orga closes the qualification.') }}
     {%- elif reason == 'tie' -%}
       {{ _('A tie has to be decided by the orga.') }}
+    {%- elif reason == 'dispute' -%}
+      {{ _('A group result is still being checked. The playoffs can be released after that.') }}
     {%- else -%}
       {{ _('The qualifiers are set. The orga releases the playoffs.') }}
     {%- endif -%}
@@ -166,7 +168,9 @@
       <span class='lt-ml__label'>{{ row.label }}</span>
       <b>{{ row.names|join(' – ') if row.names else '–' }}</b>
       <span class='lt-ml__status'>
-        {%- if row.match_id in readiness_by_match_id -%}
+        {%- if row.get('result_status') -%}
+          {% if row.score %}{{ row.score }} · {% endif %}{{ row.result_status }}
+        {%- elif row.match_id in readiness_by_match_id -%}
           {% if row.score %}{{ row.score }} · {% endif %}{{ render_readiness_status(readiness_by_match_id[row.match_id]) }}
         {%- elif row.status == 'confirmed' -%}
           {% if row.score %}{{ row.score }} · {% endif %}{{ _('Confirmed') }}

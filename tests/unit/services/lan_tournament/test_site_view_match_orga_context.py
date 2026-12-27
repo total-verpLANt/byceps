@@ -11,6 +11,7 @@ from unittest.mock import patch
 from flask import Flask
 import pytest
 
+from byceps.services.lan_tournament import ruling_view_helpers
 from byceps.services.lan_tournament.models.game_format import GameFormat
 from byceps.services.lan_tournament.models.match_readiness import (
     MatchReadiness,
@@ -46,6 +47,15 @@ def app():
     app = Flask(__name__)
     app.config.update(LOCALE='en', SECRET_KEY='unit-test-only')
     return app
+
+
+@pytest.fixture(autouse=True)
+def _no_ruling_panel(monkeypatch):
+    monkeypatch.setattr(
+        ruling_view_helpers,
+        'build_ruling_panel',
+        lambda *args, **kwargs: ruling_view_helpers.RulingPanel(),
+    )
 
 
 def _make_tournament(status, game_format=GameFormat.ONE_V_ONE):

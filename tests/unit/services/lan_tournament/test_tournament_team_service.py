@@ -37,6 +37,16 @@ MOCK_PREFIX = 'byceps.services.lan_tournament.tournament_team_service'
 
 
 @pytest.fixture(autouse=True)
+def no_disqualifications():
+    with patch(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.is_disqualified',
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def team_search():
     with patch(
         'byceps.services.lan_tournament.tournament_participant_service'

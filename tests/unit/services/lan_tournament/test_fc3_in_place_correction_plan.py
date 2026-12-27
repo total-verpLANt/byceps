@@ -38,6 +38,16 @@ PARTICIPANT_A = TournamentParticipantID(generate_uuid())
 PARTICIPANT_B = TournamentParticipantID(generate_uuid())
 
 
+@pytest.fixture(autouse=True)
+def undisputed_and_undecided(monkeypatch):
+    """Keep the ruling checks of a correction off the database."""
+    repository = 'byceps.services.lan_tournament.tournament_ruling_repository'
+    monkeypatch.setattr(f'{repository}.find_open_dispute', lambda match_id: None)
+    monkeypatch.setattr(
+        f'{repository}.get_public_rulings_for_matches', lambda match_ids: {}
+    )
+
+
 def _match(**overrides) -> TournamentMatch:
     fields = dict(
         id=MATCH_ID,

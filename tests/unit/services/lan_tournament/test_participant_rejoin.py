@@ -55,6 +55,16 @@ PARTY_ID = PartyID('lan-2025')
 
 
 @pytest.fixture(autouse=True)
+def no_disqualifications():
+    with patch(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.is_disqualified',
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def no_substitutes():
     with patch(
         'byceps.services.lan_tournament.tournament_team_service.settle_substitutes_flush',

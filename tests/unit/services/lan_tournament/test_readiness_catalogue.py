@@ -115,7 +115,7 @@ _BASELINE_GAPS = (
 # Msgids the extraction has to find. An empty or misdirected extraction would
 # otherwise pass the catalogue test with nothing to check.
 _CANARY_MSGIDS = (
-    'DEFWIN',
+    'Score for %(name)s',
     'I am not ready',
     'Not ready (on behalf of this side)',
     'Open (no readiness)',

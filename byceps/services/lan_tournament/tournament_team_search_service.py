@@ -42,6 +42,7 @@ from .tournament_participant_service import (
     _lock_roster_matches_flush,
     _refresh_roster_matches_flush,
     is_registration_open,
+    refuse_disqualified_flush,
     run_due_actions,
 )
 from .tournament_team_service import (
@@ -250,6 +251,9 @@ def set_player_post(
     is_open = _check_open(tournament)
     if is_open.is_err():
         return Err(is_open.unwrap_err())
+    allowed = refuse_disqualified_flush(tournament_id, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
     if not may_see_search(tournament, user_id):
         return Err('You cannot use the team search of this tournament.')
     participant = tournament_repository.find_participant_by_user(
@@ -345,6 +349,28 @@ def clear_team_post(
     return Ok(None)
 
 
+def close_for_disqualified_flush(
+    tournament_id: TournamentID, user_id: UserID, *, initiator_id: UserID
+) -> None:
+    """Drop the post and close the invitations to a disqualified user.
+
+    Flush only: the caller holds the tournament lock.
+    """
+    if search_repository.delete_player_post_flush(tournament_id, user_id):
+        _stage_log_entry(
+            'team-search-post-cleared',
+            tournament_id,
+            initiator_id,
+            user_id=user_id,
+        )
+    search_repository.close_open_invitations_for_user_flush(
+        tournament_id,
+        user_id,
+        status=TeamInvitationStatus.EXPIRED,
+        closed_at=datetime.now(UTC),
+    )
+
+
 # -------------------------------------------------------------------- #
 # invitations
 
@@ -361,6 +387,9 @@ def invite(
     is_open = _check_open(tournament)
     if is_open.is_err():
         return Err(is_open.unwrap_err())
+    allowed = refuse_disqualified_flush(tournament.id, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
 
     participant = tournament_repository.find_participant_by_user(
         tournament.id, user_id

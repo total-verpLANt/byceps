@@ -11,7 +11,10 @@ from flask_babel import Babel
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 import pytest
 
-from byceps.services.lan_tournament import tournament_match_service
+from byceps.services.lan_tournament import (
+    tournament_match_service,
+    tournament_ruling_repository,
+)
 from byceps.services.lan_tournament.blueprints.site import views
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.elimination_mode import EliminationMode
@@ -24,6 +27,15 @@ from tests.unit.services.lan_tournament.test_site_readiness_filters import site 
 
 
 ROOT = Path(__file__).resolve().parents[4]
+
+
+@pytest.fixture(autouse=True)
+def _no_rulings(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'get_public_rulings_for_tournament',
+        lambda tournament_id: {},
+    )
 
 
 @pytest.fixture(params=['generic', 'totalverplant-36'])
@@ -171,7 +183,7 @@ def test_noscript_outcomes_and_original_fallback_preserved(site, render, mode, o
     fallback = html.split('<noscript>', 1)[1].split('</noscript>', 1)[0]
     assert 'bracket-match-card' in fallback
     status = _statuses(html)[0][1]
-    assert {'paused': 'Both ready', 'defwin': 'DEFWIN'}.get(outcome, outcome.capitalize()) in status
+    assert {'paused': 'Both ready', 'defwin': 'Bye'}.get(outcome, outcome.capitalize()) in status
     if outcome != 'paused':
         assert 'Both ready' not in status and 'Side A ready' not in status
     if outcome in {'confirmed', 'defwin'}:
@@ -333,7 +345,7 @@ def test_site_index_defwin_uses_the_shared_msgid(site, render):
     site.rows = [(match, [replace(c, score=9) for c in contestants], pairing)]
     html = render(site.context('bracket'))
     status = _statuses(html)[0][1]
-    assert 'DEFWIN' in status
+    assert 'Bye' in status
     assert 'Defwin' not in _index(html)
 
 

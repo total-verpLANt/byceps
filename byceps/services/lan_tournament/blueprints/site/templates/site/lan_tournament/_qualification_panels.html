@@ -345,6 +345,10 @@
           {%- endif %}
           <li><span class="lt-seed-ckt">{{ _('Ties needing an orga decision: %(n)s', n=open_blockers|length) }}</span>
             <span class="lt-seed-ckm m-{{ 'err' if open_blockers else 'ok' }}"><i aria-hidden="true">{{ glyph('err' if open_blockers else 'ok') }}</i>{{ _('Blocked') if open_blockers else _('Free') }}</span></li>
+          {%- if q.get('dispute_hold_text') %}
+          <li><span class="lt-seed-ckt">{{ q.dispute_hold_text }}</span>
+            <span class="lt-seed-ckm m-err"><i aria-hidden="true">{{ glyph('err') }}</i>{{ _('Blocked') }}</span></li>
+          {%- endif %}
           <li><span class="lt-seed-ckt">
             {%- if release.mode == 'AUTOMATIC' %}{{ _('Release is automatic: the playoffs are created as soon as nothing blocks them any more.') }}
             {%- else %}{{ _('Release is manual: the orga checks the playoff draft and releases the playoffs.') }}{% endif -%}
@@ -392,7 +396,7 @@
           {%- endif %}
         <p class="lt-seed-why">{{ _('Order the equal seeds to open the release.') }}</p>
         {%- elif release.mode == 'AUTOMATIC' and not release.auto_suspended %}
-        <p class="lt-seed-small">{{ _('No button needed: the system releases the playoffs as soon as both rows above show “Settled” and “Free”.') }}</p>
+        <p class="lt-seed-small">{{ _('No button needed: the system releases the playoffs as soon as nothing blocks them any more.') }}</p>
         {%- else %}
           {%- if release.mode == 'AUTOMATIC' %}
         {% call notice('warn', _('Automatic release suspended. Release the playoffs manually.')) %}{% endcall %}
@@ -416,7 +420,7 @@
         <p class="lt-seed-small">{{ _('The playoff draft is missing. Create it to adjust it and release the playoffs.') }}</p>
           {%- else %}
         <p class="lt-seed-row"><button type="button" class="button" disabled>{{ _('Release playoffs') }}</button></p>
-        <p class="lt-seed-why">{{ _('Needs all group results final and no blocking tie.') }}</p>
+        <p class="lt-seed-why">{{ q.get('dispute_hold_text') or _('Needs all group results final and no blocking tie.') }}</p>
           {%- endif %}
         {%- endif %}
       </section>

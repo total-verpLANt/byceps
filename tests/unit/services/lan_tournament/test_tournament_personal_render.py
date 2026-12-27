@@ -5,6 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from byceps.services.lan_tournament import (
+    lan_tournament_view_helpers as view_helpers,
+)
+from byceps.services.lan_tournament import (
+    tournament_personal_service as personal_service,
+)
 from byceps.services.lan_tournament.models.contestant_status import (
     ContestantStatus,
 )
@@ -12,6 +18,12 @@ from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
 from byceps.services.lan_tournament.models.game_format import GameFormat
+from byceps.services.lan_tournament.models.match_ruling import (
+    PublicMatchRulings,
+    PublicRuling,
+    RulingKind,
+)
+from byceps.services.lan_tournament.ruling_view_helpers import ResultDisplay
 from byceps.services.lan_tournament.tournament_personal_service import (
     PersonalGroup,
     PersonalMatch,
@@ -87,7 +99,7 @@ def render():
         (False, True, 'Match open'),
         (False, False, 'Opponent pending'),
         (True, True, 'Confirmed'),
-        (True, False, 'DEFWIN'),
+        (True, False, 'Bye'),
     ],
 )
 def test_match_state_is_saved_state_and_personal_review_remains_visible(
@@ -113,6 +125,7 @@ def test_match_state_is_saved_state_and_personal_review_remains_visible(
     )
     html = render(entry)
     assert label in html
+    assert 'DEFWIN' not in html
     assert 'personal-match-state--open' not in html
     assert (
         f'personal-match-state--{"confirmed" if confirmed else "notice"}'
@@ -295,3 +308,131 @@ def test_missing_public_orga_omits_contacts_and_empty_footer(
     assert 'No tournament orga assigned' not in html
     assert ('class="personal-footer"' in html) == with_start
     assert ('class="tournament-start"' in html) == with_start
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    'group,kind,word,status',
+    [
+        (PersonalGroup.WAITING,  RulingKind.DEFWIN,           'Defwin',       'Pixelhans wins'),
+        (PersonalGroup.FINISHED, RulingKind.DEFWIN,           'Defwin',       'Pixelhans wins'),
+        # The winner of a disqualification is the other side.
+        (PersonalGroup.FINISHED, RulingKind.DISQUALIFICATION, 'Disqualified', 'Nachteule wins'),
+    ],
+)
+# fmt: on
+def test_ruled_own_match_shows_word_and_winner_instead_of_score(
+    render, monkeypatch, group, kind, word, status
+):
+    t = tournament()
+    p = participant(t)
+    m = match(t, confirmed_by=p.user_id)
+    own = side(m, p, score=4242)
+    entry = PersonalTournament(
+        tournament=t,
+        participant=p,
+        group=group,
+        status=group.value,
+        matches=[PersonalMatch(match=m, own_side=own, opponents=[side(m)])],
+    )
+    ruling = PublicRuling(
+        match_id=m.id,
+        kind=kind,
+        subject_name='Pixelhans',
+        created_at=datetime.now(UTC),
+        created_by=p.user_id,
+        subject_participant_id=entry.matches[0].opponents[0].participant_id,
+    )
+    monkeypatch.setattr(
+        personal_service.tournament_ruling_repository,
+        'get_public_rulings_for_tournaments',
+        lambda tournament_ids: {
+            m.id: PublicMatchRulings(decision=ruling, dispute=None)
+        },
+    )
+    monkeypatch.setattr(
+        personal_service.ruling_view_helpers,
+        'gettext',
+        lambda text, **values: text % values if values else text,
+    )
+
+    monkeypatch.setattr(
+        view_helpers,
+        'build_contestant_name_lookups',
+        lambda tournament_id, contestants: ({}, {}),
+    )
+    monkeypatch.setattr(
+        view_helpers,
+        '_resolve_contestant_name',
+        lambda contestant, teams, users: 'Nachteule',
+    )
+
+    html = render(
+        entry,
+        result_by_match_id=personal_service._own_result_displays([entry]),
+    )
+
+    assert f'<span>{word}</span>' in html
+    assert f'<span>{status}</span>' in html
+    assert '4242' not in html and 'Score:' not in html
+    assert 'DEFWIN' not in html
+
+
+def test_disputed_own_match_keeps_the_score_and_asks_for_a_review(render):
+    t = tournament()
+    p = participant(t)
+    m = match(t, confirmed_by=p.user_id)
+    entry = PersonalTournament(
+        tournament=t,
+        participant=p,
+        group=PersonalGroup.WAITING,
+        status='Waiting',
+        matches=[
+            PersonalMatch(
+                match=m, own_side=side(m, p, score=13), opponents=[side(m)]
+            )
+        ],
+    )
+    display = ResultDisplay(
+        kind='score', status='Review required', disputed=True
+    )
+
+    html = render(entry, result_by_match_id={m.id: display})
+
+    assert 'Score: 13' in html
+    assert '<span class="lt-stamp err">Review required</span>' in html
+
+
+def test_own_results_take_one_rulings_query_for_all_cards(monkeypatch):
+    entries = []
+    for confirmed in [True, True, False]:
+        t = tournament()
+        p = participant(t)
+        m = match(t, confirmed_by=p.user_id if confirmed else None)
+        entries.append(
+            PersonalTournament(
+                tournament=t,
+                participant=p,
+                group=PersonalGroup.WAITING,
+                status='Waiting',
+                matches=[
+                    PersonalMatch(
+                        match=m, own_side=side(m, p), opponents=[side(m)]
+                    )
+                ],
+            )
+        )
+    queried = []
+    monkeypatch.setattr(
+        personal_service.tournament_ruling_repository,
+        'get_public_rulings_for_tournaments',
+        lambda tournament_ids: queried.append(tournament_ids) or {},
+    )
+
+    displays = personal_service._own_result_displays(entries)
+
+    assert queried == [[e.tournament.id for e in entries[:2]]]
+    assert set(displays) == {e.matches[0].match.id for e in entries[:2]}
+    queried.clear()
+    assert personal_service._own_result_displays(entries[2:]) == {}
+    assert queried == []

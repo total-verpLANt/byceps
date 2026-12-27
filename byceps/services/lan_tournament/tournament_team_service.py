@@ -57,6 +57,7 @@ from .tournament_participant_service import (
     _stage_participant_log_entry,
     check_new_signup_flush,
     check_player_place,
+    refuse_disqualified_flush,
 )
 
 
@@ -369,6 +370,10 @@ def _validate_new_team(
     holds the tournament lock and decides what a missing captain means.
     `check_count=False` leaves the places to a caller that may queue.
     """
+    allowed = refuse_disqualified_flush(tournament.id, captain_user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
+
     validation_result = _validate_image_url(image_url)
     if validation_result.is_err():
         return Err(validation_result.unwrap_err())
@@ -750,6 +755,10 @@ def admin_create_team_with_members(
         and len(member_ids) > tournament.max_team_roster
     ):
         return Err('Team is full.')
+    for user_id in member_ids:
+        allowed = refuse_disqualified_flush(tournament_id, user_id)
+        if allowed.is_err():
+            return Err(allowed.unwrap_err())
 
     validated = _validate_new_team(tournament, name, None, None, member_ids[0])
     if validated.is_err():
@@ -1242,6 +1251,10 @@ def _join_team_flush(
     `_lock_roster_matches_flush` (the team, and the participant if there
     is one), refreshes those matches, commits, and sends the signals.
     """
+    allowed = refuse_disqualified_flush(tournament.id, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
+
     if participant is None:
         participant = tournament_repository.find_participant_by_user(
             tournament.id, user_id
@@ -1679,6 +1692,9 @@ def admin_add_member(
     team = _find_locked_team(team_id)
     if team is None or team.removed_at is not None:
         return Err('Unknown team.')
+    allowed = refuse_disqualified_flush(team.tournament_id, user_id)
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
 
     participant = tournament_repository.find_active_participant_by_user(
         team.tournament_id, user_id

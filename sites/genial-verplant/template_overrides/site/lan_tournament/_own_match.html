@@ -21,9 +21,11 @@
 {%- else %}
   {%- set gv_label = _('Round %(round)d, match %(match)d', round=gv_round, match=gv_no) %}
 {%- endif %}
+{%- set gv_locked = lan_tournament_match_locks is defined
+    and gv_match.id in lan_tournament_match_locks(gv_tournament.id) %}
 <aside class="gv-own" aria-label="Deine offene Partie">
   <div class="gv-own-match">
-    <small>{{ gv_tournament.name }} <span aria-hidden="true">/</span> {{ gv_label }} · Offen</small>
+    <small>{{ gv_tournament.name }} <span aria-hidden="true">/</span> {{ gv_label }} · {{ 'Gesperrt, Ergebnis wird geprüft' if gv_locked else 'Offen' }}</small>
     <h2>{{ own.own_name or '' }}
       {%- if own.opponent_name %} <em aria-hidden="true">-:-</em><span class="gv-sr">gegen</span> {{ own.opponent_name }}
       {%- elif own.opponent_count > 1 %} <em>gegen {{ own.opponent_count }} Gegner</em>

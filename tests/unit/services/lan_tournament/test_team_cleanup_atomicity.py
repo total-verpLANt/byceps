@@ -14,6 +14,7 @@ from byceps.services.lan_tournament import (
     tournament_match_service,
     tournament_participant_service,
     tournament_readiness_service,
+    tournament_ruling_repository,
     tournament_substitute_repository,
     tournament_team_service,
     tournament_waitlist_repository,
@@ -344,6 +345,15 @@ OPERATIONS = {
     ),
 }
 # fmt: on
+
+
+@pytest.fixture(autouse=True)
+def no_disqualifications(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'is_disqualified',
+        lambda tournament_id, user_id: False,
+    )
 
 
 @pytest.fixture(autouse=True)

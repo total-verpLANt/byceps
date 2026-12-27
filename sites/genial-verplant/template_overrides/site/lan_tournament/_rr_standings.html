@@ -3,6 +3,17 @@
 {%- set gv_entrants = entrants|default([]) %}
 {%- set gv_ranked = standings|map(attribute='contestant_id')|map('string')|list %}
 {%- set gv_rest = gv_entrants|rejectattr('id', 'in', gv_ranked)|list %}
+{%- set gv_out = rr_disqualified_ids|default([]) %}
+{%- macro gv_row(s, rank) %}
+    {%- set played = s.wins + s.draws + s.losses %}
+    <li class="gv-st-row">
+      <em class="gv-st-rank">{{ rank or '–' }}</em>
+      <span class="gv-st-name">{{ gv_name(s.contestant_id, s.contestant_id, teams_by_id, participants_by_id) }}
+        {%- if not rank %} <span class="gv-stamp gv-stamp--err">{{ _('Disqualified') }}</span>{% endif %}</span>
+      <span class="gv-st-meta">{{ played }} {{ 'Spiel' if played == 1 else 'Spiele' }} · {{ s.wins }}-{{ s.draws }}-{{ s.losses }} · {{ s.score_for }}:{{ s.score_against }} · {{ '%+d'|format(s.score_diff) if s.score_diff else '0' }}</span>
+      <b class="gv-st-value">{{ s.points }} {{ _('Pts') }}</b>
+    </li>
+{%- endmacro %}
 <div class="gv-titlerow">
   <h2>Rangliste</h2>
 </div>
@@ -10,22 +21,19 @@
   <h3 class="gv-panel-title">Tabelle</h3>
   {%- if standings or gv_rest %}
   <ol class="gv-st-list">
-    {%- for s in standings %}
-    {%- set played = s.wins + s.draws + s.losses %}
-    <li class="gv-st-row">
-      <em class="gv-st-rank">{{ loop.index }}</em>
-      <span class="gv-st-name">{{ gv_name(s.contestant_id, s.contestant_id, teams_by_id, participants_by_id) }}</span>
-      <span class="gv-st-meta">{{ played }} {{ 'Spiel' if played == 1 else 'Spiele' }} · {{ s.wins }}-{{ s.draws }}-{{ s.losses }} · {{ s.score_for }}:{{ s.score_against }} · {{ '%+d'|format(s.score_diff) if s.score_diff else '0' }}</span>
-      <b class="gv-st-value">{{ s.points }} {{ _('Pts') }}</b>
-    </li>
+    {%- for s in standings if s.contestant_id not in gv_out %}
+    {{ gv_row(s, loop.index) }}
     {%- endfor %}
     {%- for entrant in gv_rest %}
     <li class="gv-st-row">
-      <em class="gv-st-rank">{{ standings|length + loop.index }}</em>
+      <em class="gv-st-rank">{{ standings|rejectattr('contestant_id', 'in', gv_out)|list|length + loop.index }}</em>
       <span class="gv-st-name">{{ gv_name(entrant.id, entrant.name, teams_by_id, participants_by_id) }}</span>
       <span class="gv-st-meta">0 Spiele · 0-0-0 · 0:0 · 0</span>
       <b class="gv-st-value">0 {{ _('Pts') }}</b>
     </li>
+    {%- endfor %}
+    {%- for s in standings if s.contestant_id in gv_out %}
+    {{ gv_row(s, none) }}
     {%- endfor %}
   </ol>
   {%- else %}

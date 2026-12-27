@@ -22,6 +22,7 @@ from . import (
     tournament_qualification_domain_service as domain,
     tournament_qualification_repository,
     tournament_repository,
+    tournament_ruling_repository,
     tournament_score_service,
     tournament_seeding_service,
 )
@@ -69,6 +70,7 @@ UNRELEASE_REASON_MISSING_ERROR = (
 ERR_CANNOT_UNRELEASE = (
     'The release cannot be taken back: a playoff match already has a result.'
 )
+ERR_DISPUTE_OPEN = 'A disputed group result must be decided before the release.'
 ERR_REMOVED_QUALIFIER = (
     'The playoff draft contains a contestant who is no longer in the'
     ' tournament. Re-seed the playoffs first.'
@@ -126,6 +128,7 @@ class QualificationState:
     configured_qualifier_count: int | None = None
     de_fallback: bool = False
     seeding_ties: tuple[TieBlock, ...] = ()
+    dispute_hold: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -929,6 +932,10 @@ def _release_locked(
         return Err('Tournament not found.')
     if tournament.playoff_released_at is not None:
         return Err(ERR_ALREADY_RELEASED)
+    if tournament_ruling_repository.get_open_disputes_for_tournament(
+        tournament_id
+    ):
+        return Err(ERR_DISPUTE_OPEN)
 
     match _compute_state(tournament):
         case Err(e):
@@ -1487,6 +1494,15 @@ def _groups_state(
     blockers = domain.blocking_ties(rankings)
     open_count = sum(1 for m in phase_one if m.confirmed_by is None)
     ready = bool(phase_one) and open_count == 0 and not blockers
+    # A disputed group result holds the release until an orga decided.
+    dispute_hold = False
+    if ready and tournament.playoff_released_at is None:
+        dispute_hold = bool(
+            tournament_ruling_repository.get_open_disputes_for_tournament(
+                tournament.id
+            )
+        )
+        ready = not dispute_hold
 
     qualifiers = None
     if ready:
@@ -1540,5 +1556,6 @@ def _groups_state(
             de_fallback=qualifiers is not None
             and falls_back_to_single_elimination(tournament, len(qualifiers)),
             seeding_ties=seeding_ties,
+            dispute_hold=dispute_hold,
         )
     )

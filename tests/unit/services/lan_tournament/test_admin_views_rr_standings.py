@@ -41,6 +41,14 @@ _V = 'byceps.services.lan_tournament.blueprints.admin.views'
 # ------------------------------------------------------------------ #
 
 
+@pytest.fixture(autouse=True)
+def _no_disqualifications(monkeypatch):
+    monkeypatch.setattr(
+        f'{_V}.tournament_service.get_disqualified_contestant_ids',
+        lambda tournament: set(),
+    )
+
+
 @pytest.fixture(scope='module')
 def app():
     """Minimal Flask app that provides a request context."""

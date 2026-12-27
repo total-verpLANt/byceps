@@ -19992,11 +19992,29 @@ msgstr "Filter"
 msgid "Bracket generated"
 msgstr "Turnierbaum generiert"
 
+msgid "Dispute decided"
+msgstr "Widerspruch entschieden"
+
 msgid "Match pinned"
 msgstr "Partie angepinnt"
 
 msgid "Tournament paused"
 msgstr "Turnier pausiert"
+
+msgid "Playing in another tournament"
+msgstr "Spielt in einem anderen Turnier"
+
+msgid "Not ready in time"
+msgstr "Nicht rechtzeitig spielbereit"
+
+msgid "Gave up"
+msgstr "Hat aufgegeben"
+
+msgid "Other reason"
+msgstr "Anderer Grund"
+
+msgid "Public text"
+msgstr "Öffentliche Begründung"
 
 msgid "Internal note"
 msgstr "Interne Notiz"
@@ -20010,11 +20028,94 @@ msgstr "Anwenden"
 msgid "Person"
 msgstr "Person"
 
+msgid "Choose a default win or a disqualification."
+msgstr "Wähle Defwin oder Disqualifikation."
+
+msgid "A match can only be decided when it has exactly two sides."
+msgstr "Eine Partie kann nur entschieden werden, wenn sie genau zwei Seiten hat."
+
+msgid "The chosen side does not play in this match."
+msgstr "Die gewählte Seite spielt nicht in dieser Partie."
+
+msgid "A public text is required."
+msgstr "Die öffentliche Begründung ist Pflicht."
+
+msgid "The public text cannot exceed 500 characters."
+msgstr "Die öffentliche Begründung darf höchstens 500 Zeichen lang sein."
+
+msgid "The internal note cannot exceed 1000 characters."
+msgstr "Die interne Notiz darf höchstens 1000 Zeichen lang sein."
+
+msgid "The result of a previous match is under review."
+msgstr "Das Ergebnis einer vorherigen Partie wird geprüft."
+
+msgid "There is no open dispute for this match."
+msgstr "Zu dieser Partie gibt es keinen offenen Widerspruch."
+
+msgid "A disputed group result must be decided before the release."
+msgstr "Vor der Freigabe muss der Widerspruch gegen ein Gruppenergebnis entschieden werden."
+
+msgid "A result can only be disputed while the tournament is ongoing, paused or completed."
+msgstr "Einem Ergebnis kann nur widersprochen werden, solange das Turnier läuft, pausiert oder abgeschlossen ist."
+
+msgid "This result cannot be disputed."
+msgstr "Diesem Ergebnis kann nicht widersprochen werden."
+
+msgid "Only the other side can dispute this result."
+msgstr "Nur die Gegenseite kann diesem Ergebnis widersprechen."
+
+msgid "This result has already been disputed."
+msgstr "Diesem Ergebnis wurde bereits widersprochen."
+
+msgid "The time to dispute this result is over."
+msgstr "Die Zeit für einen Widerspruch ist abgelaufen."
+
+msgid "Please say what is wrong with the result."
+msgstr "Bitte schreib, was am Ergebnis nicht stimmt."
+
+msgid "The reason cannot exceed 500 characters."
+msgstr "Die Begründung darf höchstens 500 Zeichen lang sein."
+
+msgid "Only the disputing side can withdraw the dispute."
+msgstr "Nur die Seite, die widersprochen hat, kann den Widerspruch zurückziehen."
+
+msgid "Please enter the corrected score."
+msgstr "Bitte trage den richtigen Stand ein."
+
+msgid "Please take back the playoff release first."
+msgstr "Bitte nimm zuerst die Playoff-Freigabe zurück."
+
 msgid "Defwin"
 msgstr "Defwin"
 
+msgid "Random defwin"
+msgstr "Zufalls-Defwin"
+
 msgid "Disqualified"
 msgstr "Disqualifiziert"
+
+msgid "Review required"
+msgstr "Prüfung erforderlich"
+
+#, python-format
+msgid "%(name)s wins"
+msgstr "%(name)s gewinnt"
+
+#, python-format
+msgid "%(name)s wins by draw"
+msgstr "%(name)s gewinnt per Los"
+
+msgid "Nobody can be disqualified after the tournament has ended."
+msgstr "Nach dem Ende des Turniers kann niemand mehr disqualifiziert werden."
+
+msgid "Disqualification not found."
+msgstr "Disqualifikation nicht gefunden."
+
+msgid "The disqualification has already been lifted."
+msgstr "Die Disqualifikation wurde bereits aufgehoben."
+
+msgid "This user is disqualified from this tournament."
+msgstr "Diese Person ist von diesem Turnier disqualifiziert."
 
 #, python-format
 msgid "%(num)s of %(total)s is not here yet"
@@ -20071,8 +20172,326 @@ msgstr "%(name)s konnte nicht entfernt werden: %(error)s"
 msgid "Nobody has been removed."
 msgstr "Es wurde niemand entfernt."
 
+msgid "Decide without a game"
+msgstr "Ohne Spiel entscheiden"
+
+msgid "For matches that are not played. The decision applies at once and the winner advances."
+msgstr "Für Partien, die nicht gespielt werden. Die Entscheidung gilt sofort und der Sieger rückt vor."
+
+msgid "One side wins because the other does not play."
+msgstr "Eine Seite gewinnt, weil die andere nicht spielt."
+
 msgid "Disqualification"
 msgstr "Disqualifikation"
+
+msgid "One side is excluded, for this match or the whole tournament."
+msgstr "Eine Seite wird ausgeschlossen, für diese Partie oder das ganze Turnier."
+
+msgid "The server draws the winner."
+msgstr "Der Server lost den Sieger aus."
+
+msgid "Who wins?"
+msgstr "Wer gewinnt?"
+
+msgid "Who is disqualified?"
+msgstr "Wer wird disqualifiziert?"
+
+msgid "Scope of the disqualification"
+msgstr "Umfang"
+
+msgid "Only this match"
+msgstr "Nur diese Partie"
+
+msgid "The other side wins."
+msgstr "Die andere Seite gewinnt."
+
+msgid "In the winners bracket, the disqualified side goes on in the losers bracket."
+msgstr "In der Gewinnerrunde geht es für die disqualifizierte Seite in der Verliererrunde weiter."
+
+msgid "Whole tournament"
+msgstr "Ganzes Turnier"
+
+msgid "Removed, all open matches go to the opponents. A new registration for this tournament is blocked."
+msgstr "Wird entfernt, alle offenen Partien gehen an die Gegner. Eine neue Anmeldung zu diesem Turnier ist gesperrt."
+
+msgid "Reason for the decision"
+msgstr "Grund"
+
+msgid "The public text is then required."
+msgstr "Dann ist die öffentliche Begründung Pflicht."
+
+msgid "Public text (optional)"
+msgstr "Öffentliche Begründung (optional)"
+
+msgid "Public text (required)"
+msgstr "Öffentliche Begründung (Pflicht)"
+
+msgid "Visible to everyone on the match page."
+msgstr "Steht für alle sichtbar auf der Partieseite."
+
+msgid "Internal note (optional)"
+msgstr "Interne Notiz (optional)"
+
+msgid "Only admins and the orgas of this tournament see it."
+msgstr "Sehen nur Admins und die Orgas dieses Turniers."
+
+#, python-format
+msgid "The draw is between %(first)s and %(second)s. It is not repeated and is publicly marked as a random defwin."
+msgstr "Gelost wird zwischen %(first)s und %(second)s. Das Los wird nicht wiederholt und ist öffentlich als Zufalls-Defwin gekennzeichnet."
+
+msgid "Yes, draw now. The result applies at once."
+msgstr "Ja, jetzt auslosen. Das Ergebnis gilt sofort."
+
+msgid "Enter the decision"
+msgstr "Entscheidung eintragen"
+
+#, python-format
+msgid "Enter default win for %(name)s"
+msgstr "Defwin für %(name)s eintragen"
+
+msgid "Draw the winner"
+msgstr "Sieger auslosen"
+
+msgid "Disqualify"
+msgstr "Disqualifizieren"
+
+#, python-format
+msgid "Disqualify %(name)s"
+msgstr "%(name)s disqualifizieren"
+
+#, python-format
+msgid "%(name)s wins by the draw."
+msgstr "%(name)s gewinnt durch das Los."
+
+#, python-format
+msgid "The server drew between %(first)s and %(second)s."
+msgstr "Der Server hat zwischen %(first)s und %(second)s gelost."
+
+#, python-format
+msgid "%(name)s is disqualified from the whole tournament."
+msgstr "%(name)s ist für das ganze Turnier disqualifiziert."
+
+#, python-format
+msgid "%(name)s is disqualified for this match."
+msgstr "%(name)s ist für diese Partie disqualifiziert."
+
+#, python-format
+msgid "%(name)s wins."
+msgstr "%(name)s gewinnt."
+
+#, python-format
+msgid "Reason: %(reason)s."
+msgstr "Grund: %(reason)s."
+
+#, python-format
+msgid "Triggered by %(name)s, %(time)s"
+msgstr "Ausgelöst von %(name)s, %(time)s"
+
+#, python-format
+msgid "Decided by %(name)s, %(time)s"
+msgstr "Entschieden von %(name)s, %(time)s"
+
+msgid "For orgas only:"
+msgstr "Nur für Orgas:"
+
+#, python-format
+msgid "The draw is done. %(name)s wins."
+msgstr "Ausgelost: %(name)s gewinnt."
+
+#, python-format
+msgid "%(name)s has been disqualified from the tournament."
+msgstr "%(name)s wurde vom Turnier disqualifiziert."
+
+msgid "The match has been decided."
+msgstr "Die Partie wurde entschieden."
+
+msgid "This match was decided without a game, so the fields are empty. Enter a result, or leave them empty to only take the decision back."
+msgstr "Diese Partie wurde ohne Spiel entschieden, deshalb sind die Felder leer. Trage ein Ergebnis ein oder lass sie leer, um nur die Entscheidung zurückzunehmen."
+
+#, python-format
+msgid "Error deciding match: %(error)s"
+msgstr "Fehler beim Entscheiden der Partie: %(error)s"
+
+msgid "Please choose a side."
+msgstr "Bitte wähle eine Seite."
+
+msgid "Please confirm the draw."
+msgstr "Bitte bestätige die Auslosung."
+
+msgid "Removed from the tournament; open matches go to the opponents. A new registration for this tournament is blocked."
+msgstr "Wird aus dem Turnier entfernt, offene Partien gehen an die Gegner. Eine neue Anmeldung zu diesem Turnier ist gesperrt."
+
+msgid "Only this player"
+msgstr "Nur diese Person"
+
+msgid "The whole team"
+msgstr "Das ganze Team"
+
+msgid "Lift ban"
+msgstr "Sperre aufheben"
+
+#, python-format
+msgid "Internal: %(note)s"
+msgstr "Intern: %(note)s"
+
+msgid "Lifting a disqualification allows a new registration. Results do not change."
+msgstr "Eine aufgehobene Sperre erlaubt eine neue Anmeldung. Ergebnisse ändern sich dadurch nicht."
+
+#, python-format
+msgid "Could not disqualify: %(error)s"
+msgstr "Disqualifikation nicht möglich: %(error)s"
+
+#, python-format
+msgid "Could not lift the disqualification: %(error)s"
+msgstr "Sperre konnte nicht aufgehoben werden: %(error)s"
+
+msgid "The disqualification has been lifted."
+msgstr "Die Sperre wurde aufgehoben."
+
+msgid "Still locked"
+msgstr "Noch gesperrt"
+
+#, python-format
+msgid "The result of %(match)s is under review. A result can only be entered here once an orga has decided."
+msgstr "Das Ergebnis von %(match)s wird geprüft. Hier kann erst ein Ergebnis eingetragen werden, wenn eine Orga entschieden hat."
+
+msgid "You can already report ready."
+msgstr "Bereit melden könnt ihr euch schon."
+
+#, python-format
+msgid "%(name)s reported %(score)s. The result counts."
+msgstr "%(name)s hat %(score)s gemeldet. Das Ergebnis gilt."
+
+msgid "Dispute the result"
+msgstr "Ergebnis widersprechen"
+
+msgid "What is wrong?"
+msgstr "Was stimmt nicht?"
+
+msgid "An orga checks the result."
+msgstr "Eine Orga prüft das Ergebnis."
+
+msgid "Until then the next matches are locked."
+msgstr "Bis dahin sind die nächsten Partien gesperrt."
+
+msgid "You can dispute a result only once."
+msgstr "Du kannst einem Ergebnis nur einmal widersprechen."
+
+msgid "Send dispute"
+msgstr "Widerspruch senden"
+
+#, python-format
+msgid "Possible until %(time)s."
+msgstr "Möglich bis %(time)s Uhr."
+
+msgid "Possible until one of the next matches has a result."
+msgstr "Möglich, bis eine der nächsten Partien ein Ergebnis hat."
+
+#, python-format
+msgid "You disputed the result, %(time)s."
+msgstr "Du hast dem Ergebnis widersprochen, %(time)s."
+
+#, python-format
+msgid "%(name)s disputed the result, %(time)s."
+msgstr "%(name)s hat dem Ergebnis widersprochen, %(time)s."
+
+#, python-format
+msgid "%(name)s disputes the result. An orga decides."
+msgstr "%(name)s widerspricht dem Ergebnis. Eine Orga entscheidet."
+
+#, python-format
+msgid "“%(reason)s”"
+msgstr "„%(reason)s“"
+
+msgid "An orga decides."
+msgstr "Eine Orga entscheidet."
+
+msgid "Withdraw dispute"
+msgstr "Widerspruch zurückziehen"
+
+msgid "The result was corrected."
+msgstr "Das Ergebnis wurde korrigiert."
+
+msgid "The result was kept."
+msgstr "Das Ergebnis bleibt."
+
+msgid "Decide the dispute"
+msgstr "Widerspruch entscheiden"
+
+#, python-format
+msgid "%(name)s has disputed since %(time)s (%(age)s)."
+msgstr "%(name)s widerspricht seit %(time)s (%(age)s)."
+
+#, python-format
+msgid "Reported by %(name)s: %(score)s."
+msgstr "Gemeldet von %(name)s: %(score)s."
+
+msgid "All playoff matches are locked."
+msgstr "Gesperrt sind alle Playoff-Partien."
+
+#, python-format
+msgid "%(match)s is locked."
+msgstr "Gesperrt ist %(match)s."
+
+#, python-format
+msgid "%(matches)s and %(last)s are locked."
+msgstr "Gesperrt sind %(matches)s und %(last)s."
+
+msgid "The result stays"
+msgstr "Ergebnis bleibt"
+
+#, python-format
+msgid "%(score)s still counts."
+msgstr "%(score)s gilt weiter."
+
+msgid "Correct the result"
+msgstr "Ergebnis korrigieren"
+
+msgid "Enter the right score."
+msgstr "Trage den richtigen Stand ein."
+
+msgid "The text is shown to everyone on the match page."
+msgstr "Steht für alle sichtbar auf der Partieseite."
+
+msgid "Afterwards the dispute is closed and the next matches are open."
+msgstr "Danach ist der Widerspruch geschlossen und die nächsten Partien sind frei."
+
+msgid "Afterwards the dispute is closed."
+msgstr "Danach ist der Widerspruch geschlossen."
+
+msgid "If the correction makes the other side win, the two swap places in the next matches."
+msgstr "Gewinnt durch die Korrektur die andere Seite, tauschen beide in den nächsten Partien den Platz."
+
+msgid "Save decision"
+msgstr "Entscheidung speichern"
+
+msgid "The result has been corrected. The dispute is closed."
+msgstr "Das Ergebnis wurde korrigiert. Der Widerspruch ist geschlossen."
+
+msgid "Please choose a decision."
+msgstr "Bitte wähle eine Entscheidung."
+
+msgid "The result stays. The dispute is closed."
+msgstr "Das Ergebnis bleibt. Der Widerspruch ist geschlossen."
+
+msgid "Your dispute has been sent."
+msgstr "Dein Widerspruch wurde gesendet."
+
+msgid "Your dispute has been withdrawn."
+msgstr "Dein Widerspruch wurde zurückgezogen."
+
+#, python-format
+msgid "Error deciding the dispute: %(error)s"
+msgstr "Fehler beim Entscheiden des Widerspruchs: %(error)s"
+
+#, python-format
+msgid "%(num)s dispute open"
+msgid_plural "%(num)s disputes open"
+msgstr[0] "%(num)s Widerspruch offen"
+msgstr[1] "%(num)s Widersprüche offen"
+
+msgid "Following matches stay locked until an orga decides."
+msgstr "Folgepartien bleiben gesperrt, bis eine Orga entscheidet."
 
 msgid "Decide"
 msgstr "Entscheiden"
@@ -20080,3 +20499,70 @@ msgstr "Entscheiden"
 #, python-format
 msgid "by %(name)s"
 msgstr "von %(name)s"
+
+msgid "holds back the playoff release"
+msgstr "hält die Playoff-Freigabe auf"
+
+#, python-format
+msgid "locks %(num)s match"
+msgid_plural "locks %(num)s matches"
+msgstr[0] "sperrt %(num)s Partie"
+msgstr[1] "sperrt %(num)s Partien"
+
+#, python-format
+msgid "open since %(time)s"
+msgstr "offen seit %(time)s"
+
+msgid "The result is disputed. Decide the dispute first."
+msgstr "Dem Ergebnis wurde widersprochen. Entscheide zuerst über den Widerspruch."
+
+msgid "Playoffs: a result is under review"
+msgstr "Playoffs: Ein Ergebnis wird geprüft"
+
+msgid "A group result is still being checked. The playoffs can be released after that."
+msgstr "Ein Gruppenergebnis wird noch geprüft. Danach können die Playoffs freigegeben werden."
+
+msgid "No button needed: the system releases the playoffs as soon as nothing blocks them any more."
+msgstr "Kein Knopf nötig: Das System gibt die Playoffs frei, sobald nichts mehr blockiert."
+
+msgid "The candidate was disqualified from this tournament."
+msgstr "Die angefragte Person wurde von diesem Turnier disqualifiziert."
+
+msgid "Disqualification lifted"
+msgstr "Disqualifikation aufgehoben"
+
+#, python-format
+msgid "%(num)s dispute is still open."
+msgid_plural "%(num)s disputes are still open."
+msgstr[0] "%(num)s Widerspruch ist noch offen."
+msgstr[1] "%(num)s Widersprüche sind noch offen."
+
+msgid "Complete anyway"
+msgstr "Trotzdem abschließen"
+
+msgid "A dispute is still open. Confirm that you want to complete the tournament anyway."
+msgstr "Es ist noch ein Widerspruch offen. Bestätige, dass du das Turnier trotzdem abschließen willst."
+
+msgid "Reason of the disqualification (required)"
+msgstr "Begründung (Pflicht)"
+
+msgid "Only visible in the admin area."
+msgstr "Der Text ist nur im Adminbereich sichtbar."
+
+msgid "A substitute plays for them and stays. The original player cannot return, and a new registration for this tournament is blocked."
+msgstr "Eine Ersatzperson spielt für diese Person und bleibt. Die ursprüngliche Person kann nicht zurückkehren, und eine neue Anmeldung zu diesem Turnier ist gesperrt."
+
+msgid "Substituted out"
+msgstr "Ausgewechselt"
+
+msgid "Substitute disqualified"
+msgstr "Ersatz disqualifiziert"
+
+msgid "Substitute no longer in the team"
+msgstr "Ersatz nicht mehr im Team"
+
+msgid "The original player is disqualified."
+msgstr "Die ursprüngliche Person ist disqualifiziert."
+
+msgid "Disqualify the original player"
+msgstr "Ursprüngliche Person disqualifizieren"

@@ -19,6 +19,7 @@ TEAM = 'tournament_team_service.py'
 RESTART = 'tournament_restart_service.py'
 WAITLIST = 'tournament_waitlist_service.py'
 SUBSTITUTE = 'tournament_substitute_service.py'
+DISQUALIFICATION = 'tournament_disqualification_service.py'
 COIN = 'tournament_coin_service.py'
 REPOSITORY = 'tournament_repository.py'
 DASHBOARD_REPOSITORY = 'tournament_dashboard_repository.py'
@@ -346,6 +347,7 @@ LIFECYCLE_TEST = ('integration', 'test_operational_lifecycle.py', 'test_preassig
 CORRECTION = ('unit', 'test_result_timing_atomicity.py', 'test_a_correction_invalidates_the_downstream_before_the_retraction')
 RESTART_CLOCK = ('integration', 'test_tournament_restart_service.py', 'test_restart_from_ongoing_freezes_the_clock')
 RESTART_TEAM = ('integration', 'test_create_team_restart.py', 'test_create_team_with_restart_registers_the_captain_and_creates_the_team')
+DISQUALIFY = ('integration', 'test_disqualification_service.py', 'test_from_a_match_samples_one_operation_time')
 
 OWNERS = {
     (MATCH, 'admin_set_and_confirm_match'): Owner(('time', 'reconcile'), (RESULT, RESULT_ATOMIC)),
@@ -364,7 +366,8 @@ OWNERS = {
     (QUALIFICATION, 'try_auto_release'): Owner(('time', 'reconcile'), (PHASE,), site=(SEEDING, '_generate_locked')),
     (QUALIFICATION, 'release_playoffs'): Owner(('time', 'reconcile'), (PHASE,), site=(SEEDING, '_generate_locked'), committer='_finish_release'),
     (QUALIFICATION, 'unrelease_playoffs'): Owner(('time', 'retire', 'reconcile'), (('unit', 'test_phase_timing.py', 'test_unrelease_retains_history_and_removes_live_annotations'),), site=(QUALIFICATION, '_unrelease_locked')),
-    (PARTICIPANT, 'admin_remove_participant'): Owner(('time', 'reconcile'), (REMOVAL,)),
+    (PARTICIPANT, 'admin_remove_participant'): Owner(('time', 'reconcile'), (REMOVAL,), site=(PARTICIPANT, '_remove_participant_flush')),
+    (DISQUALIFICATION, 'disqualify'): Owner(('time', 'reconcile'), (DISQUALIFY, REMOVAL), site=(PARTICIPANT, '_remove_participant_flush')),
     (PARTICIPANT, 'remove_participants_without_tickets'): Owner(('time', 'reconcile'), (REMOVAL,)),
     (TEAM, 'delete_team'): Owner(('time', 'reconcile'), (REMOVAL,)),
     (TEAM, 'remove_team_member'): Owner(('time', 'reconcile'), (REMOVAL,)),
@@ -388,6 +391,7 @@ NO_TIMING = {
     (PARTICIPANT, 'join_tournament'): 'membership only; refused once the tournament started',
     (PARTICIPANT, 'admin_add_participant'): 'membership only',
     (PARTICIPANT, 'leave_tournament'): 'self service, refused once the tournament started',
+    (DISQUALIFICATION, 'lift'): 'lifting a disqualification changes no match and no roster',
     (TEAM, 'create_team'): 'membership only',
     (TEAM, 'join_team'): 'membership only; no match fact changes',
     (TEAM, 'join_team_by_user'): 'membership only; no match fact changes',
@@ -405,6 +409,9 @@ NO_TIMING = {
     ('tournament_team_search_service.py', 'accept'): 'membership only; refused once the tournament started',
     ('tournament_orga_service.py', 'assign_orga'): 'orga assignment',
     ('tournament_orga_service.py', 'revoke_orga'): 'orga assignment',
+    ('tournament_dispute_service.py', 'send_dispute'): 'a dispute is a ruling row; no match fact changes',
+    ('tournament_dispute_service.py', 'withdraw_dispute'): 'closes a ruling row; completion and release run in their own owners',
+    ('tournament_dispute_service.py', 'uphold_result'): 'closes a ruling row; completion and release run in their own owners',
     ('tournament_score_service.py', 'close_leaderboard'): 'leaderboard, no match',
     ('tournament_score_service.py', 'reopen_leaderboard'): 'leaderboard, no match',
     ('tournament_score_service.py', 'void_score_submission'): 'leaderboard, no match',

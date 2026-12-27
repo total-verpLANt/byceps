@@ -784,7 +784,10 @@
         {%- if unfinished_play.playoffs_pending %}
         <p class="lt-start-gate__why">{{ _('The playoffs have not been released yet.') }}</p>
         {%- endif %}
-        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_open_matches" value="1" required> {{ _('Complete anyway, without the open results') }}</label>
+        {%- if unfinished_play.open_dispute_count %}
+        <p class="lt-start-gate__why">{{ ngettext('%(num)s dispute is still open.', '%(num)s disputes are still open.', unfinished_play.open_dispute_count) }}</p>
+        {%- endif %}
+        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_open_matches" value="1" required> {{ _('Complete anyway') if unfinished_play.is_played else _('Complete anyway, without the open results') }}</label>
         {%- endif %}
         <button type="submit" class="button color-success">{{ _('Complete') }}</button>
       </form>

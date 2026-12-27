@@ -243,7 +243,7 @@ function _ltComputeStatus(confirmed, topEntrant, botEntrant) {
   }
   // One real contestant, other is defwin or absent -> auto-advance (DEFWIN)
   if ((topReal && !botReal) || (botReal && !topReal)) {
-    return { key: 'auto', label: _t('statusDefwin', 'DEFWIN') };
+    return { key: 'auto', label: _t('statusBye', 'Bye') };
   }
   if (topReal && botReal) {
     return { key: 'open', label: _t('statusOpen', 'Open') };
@@ -259,9 +259,10 @@ function _ltComputeStatus(confirmed, topEntrant, botEntrant) {
  * @param {Object} botEntrant  Built entrant
  * @param {number|null} topScore
  * @param {number|null} botScore
+ * @param {string|null} [winnerId]  Winner of a ruled match, which has no scores
  * @returns {number|null}  1 = top wins, 2 = bottom wins, null = not decided
  */
-function _ltDetectWinner(confirmed, topEntrant, botEntrant, topScore, botScore) {
+function _ltDetectWinner(confirmed, topEntrant, botEntrant, topScore, botScore, winnerId) {
   var topReal = topEntrant && topEntrant.type === 'player';
   var botReal = botEntrant && botEntrant.type === 'player';
   var topDefwin = topEntrant && topEntrant.type === 'defwin';
@@ -277,6 +278,11 @@ function _ltDetectWinner(confirmed, topEntrant, botEntrant, topScore, botScore) 
   // Only one real contestant present — auto-advance
   if (topReal && !botReal && !botDefwin) return 1;
   if (botReal && !topReal && !topDefwin) return 2;
+
+  if (winnerId) {
+    if (topReal && String(topEntrant.id) === winnerId) return 1;
+    if (botReal && String(botEntrant.id) === winnerId) return 2;
+  }
 
   // Both real, confirmed with scores
   if (confirmed && topReal && botReal) {
@@ -368,6 +374,11 @@ function parseBracketData(json, settings) {
       confirmed: !!m.confirmed,
       // Canonical server facts only; never derive claims from entrants or time.
       readiness: m.readiness || null,
+      // A ruled match has no scores; the server names its winner.
+      ruling: m.ruling || null,
+      winnerId: m.winner_id || null,
+      disputed: !!m.disputed,
+      locked: !!m.locked,
       topResolved: {
         entrant: entrantTop,
         sourceRef: null,
@@ -518,7 +529,7 @@ function parseBracketData(json, settings) {
     // Now classify with accurate entrant types
     var ts = classify.scores[0];
     var bs = classify.scores[1];
-    classify.winnerIndex = _ltDetectWinner(classify.confirmed, topEnt, botEnt, ts, bs);
+    classify.winnerIndex = _ltDetectWinner(classify.confirmed, topEnt, botEnt, ts, bs, classify.winnerId);
     var st = _ltComputeStatus(classify.confirmed, topEnt, botEnt);
     classify.isComplete = st.key === 'done' || st.key === 'auto';
     classify.isAutoAdvanced = st.key === 'auto';
@@ -1069,10 +1080,31 @@ function shouldShowExternalSource(sourceRef, currentBracket) {
 function _ltGetMatchStatusFromMap(ref, matchMap) {
   var m = matchMap[ref];
   if (!m) return { key: 'pending', label: _t('statusPending', 'Pending') };
-  if (m.isAutoAdvanced) return { key: 'auto', label: _t('statusDefwin', 'DEFWIN') };
+  if (m.isAutoAdvanced) return { key: 'auto', label: _t('statusBye', 'Bye') };
   if (m.isComplete) return { key: 'done', label: _t('statusDone', 'Done') };
   if (m.isReadyToPlay) return { key: 'open', label: _t('statusOpen', 'Open') };
   return { key: 'pending', label: _t('statusPending', 'Pending') };
+}
+
+/** Label keys of the rulings, with the English fallback of each. */
+var _LT_RULING_LABELS = {
+  defwin: ['statusDefwin', 'Defwin'],
+  random_defwin: ['statusRandomDefwin', 'Random defwin'],
+  disqualification: ['statusDisqualified', 'Disqualified']
+};
+
+/**
+ * What a card says instead of its state: under review, locked or ruled.
+ * Returns { name, label } or null.
+ */
+function _ltMatchFlag(match) {
+  if (match.disputed) return { name: 'disputed', label: _t('statusDisputed', 'Review required') };
+  if (match.locked) return { name: 'locked', label: _t('statusLocked', 'Locked') };
+  if (Object.prototype.hasOwnProperty.call(_LT_RULING_LABELS, match.ruling)) {
+    var keys = _LT_RULING_LABELS[match.ruling];
+    return { name: 'ruled', label: _t(keys[0], keys[1]) };
+  }
+  return null;
 }
 
 /**
@@ -1090,11 +1122,25 @@ function _ltGetMatchStatusMetaFromMatch(match) {
   if (match.isVoid) return { key: 'void', label: _t('statusVoid', 'Void') };
   if (match.isUnplayed) return { key: 'unplayed', label: _t('statusUnplayed', 'Not played') };
   if (match.isPossibleReset) return { key: 'possible', label: _t('statusIfNeeded', 'If needed') };
-  if (match.isBye) return { key: 'auto', label: _t('statusDefwin', 'DEFWIN') };
-  if (match.isAutoAdvanced) return { key: 'auto', label: _t('statusDefwin', 'DEFWIN') };
-  if (match.isComplete) return { key: 'done', label: _t('statusDone', 'Done') };
-  if (match.isReadyToPlay) return { key: 'open', label: _t('statusOpen', 'Open') };
-  return { key: 'pending', label: _t('statusPending', 'Pending') };
+  if (match.isBye) return { key: 'auto', label: _t('statusBye', 'Bye') };
+  if (match.isAutoAdvanced) return { key: 'auto', label: _t('statusBye', 'Bye') };
+  var status = match.isComplete ? { key: 'done', label: _t('statusDone', 'Done') }
+    : match.isReadyToPlay ? { key: 'open', label: _t('statusOpen', 'Open') }
+    : { key: 'pending', label: _t('statusPending', 'Pending') };
+  var flag = _ltMatchFlag(match);
+  if (flag) status.label = flag.label;
+  // Without a bye text a confirmed bye counts as done, but keeps its name.
+  if (_ltIsConfirmedBye(match)) status.label = _t('statusBye', 'Bye');
+  return status;
+}
+
+/** A confirmed match in which one side had no opponent. */
+function _ltIsConfirmedBye(match) {
+  if (!match.confirmed || !match.topResolved) return false;
+  var top = match.topResolved.entrant.type;
+  var bottom = match.bottomResolved.entrant.type;
+  return (top === 'defwin' && bottom === 'player') ||
+    (top === 'player' && bottom === 'defwin');
 }
 
 /**
@@ -1474,9 +1520,17 @@ function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, place
   if (team.className === 'defwin' && opts.byeText) team.text = opts.byeText;
   var classes = ['lt-team'];
   if (team.className) classes.push(team.className);
-  if (isWinner && team.className !== 'defwin') classes.push('winner');
+  // A ruled match shows a check mark for the winner instead of scores.
+  var ruled = !!opts.ruled && !team.className;
+  if (isWinner && !ruled && team.className !== 'defwin') classes.push('winner');
+  if (ruled && !isWinner) classes.push('lt-team--beaten');
   if (placement && team.className !== 'defwin') classes.push('lt-team-rank-' + placement);
   var scoreText = (score === 0 || score) ? String(score) : '-';
+  var pillClass = 'lt-score-pill';
+  if (ruled) {
+    scoreText = isWinner ? '\u2713' : '';
+    if (isWinner) pillClass += ' lt-score-pill--check';
+  }
   var playerAttr = team.key ? ' data-player="' + _ltEscapeHtml(team.key) + '"' : '';
   var scoreAttrs = opts.plainNames ? '' : team.key
     ? ' data-player="' + _ltEscapeHtml(team.key) + '" data-hoverable="true" tabindex="0"'
@@ -1558,7 +1612,7 @@ function buildTeamRow(entrant, isWinner, score, dims, matchRef, hoverData, place
     '<div class="lt-team-content">' +
     badgeHtml +
     teamTextHtml +
-    '<span class="lt-score-pill"' + scoreAttrs + '>' + _ltEscapeHtml(scoreText) + '</span>' +
+    '<span class="' + pillClass + '"' + scoreAttrs + '>' + _ltEscapeHtml(scoreText) + '</span>' +
     '</div></div>';
 }
 
@@ -1621,6 +1675,8 @@ function createMatchEl(match, dims, options, matchUrls) {
   if (statusMeta.key === 'void') el.className += ' match-void';
   if (statusMeta.key === 'unplayed') el.className += ' match-unplayed';
   if (statusMeta.key === 'possible') el.className += ' match-possible';
+  var flag = _ltMatchFlag(match);
+  if (flag) el.className += ' match-' + flag.name;
   el.setAttribute('data-match-status', statusMeta.key);
 
   var stageText = options.stageText
@@ -1636,12 +1692,22 @@ function createMatchEl(match, dims, options, matchUrls) {
     statusTag = '';
     el.setAttribute('data-readiness-status', readiness.status);
     el.setAttribute('data-ready-sides', (readiness.ready_sides || []).join(','));
+    var readinessLabel = flag ? flag.label : readiness.label;
     readinessTag = '<span class="lt-match-readiness" data-readiness-status="' +
       _ltEscapeHtml(readiness.status) + '" data-ready-sides="' +
       _ltEscapeHtml((readiness.ready_sides || []).join(',')) + '">' +
-      _ltEscapeHtml(readiness.label) + '</span>';
-    if (el.title) el.title += ' - ' + readiness.label;
-    el.setAttribute('aria-label', el.getAttribute('aria-label') + ' (' + readiness.label + ')');
+      _ltEscapeHtml(readinessLabel) + '</span>';
+    // A flag is already the label of the title and the ARIA text.
+    if (!flag) {
+      if (el.title) el.title += ' - ' + readiness.label;
+      el.setAttribute('aria-label', el.getAttribute('aria-label') + ' (' + readiness.label + ')');
+    }
+  }
+
+  var rowOptions = options;
+  if (match.ruling) {
+    rowOptions = Object.create(options);
+    rowOptions.ruled = true;
   }
 
   el.innerHTML =
@@ -1652,8 +1718,8 @@ function createMatchEl(match, dims, options, matchUrls) {
     '</span>' +
     '<span class="lt-match-meta">' + stageText + statusTag + readinessTag + '</span>' +
     '</div>' +
-    buildTeamRow(match.topResolved.entrant, match.winnerIndex === 1, match.scores[0], dims, match.ref, options.hoverData, match.topPlacement || null, match.trophyMatch, options.entrantBadges, options) +
-    buildTeamRow(match.bottomResolved.entrant, match.winnerIndex === 2, match.scores[1], dims, match.ref, options.hoverData, match.bottomPlacement || null, match.trophyMatch, options.entrantBadges, options);
+    buildTeamRow(match.topResolved.entrant, match.winnerIndex === 1, match.scores[0], dims, match.ref, options.hoverData, match.topPlacement || null, match.trophyMatch, options.entrantBadges, rowOptions) +
+    buildTeamRow(match.bottomResolved.entrant, match.winnerIndex === 2, match.scores[1], dims, match.ref, options.hoverData, match.bottomPlacement || null, match.trophyMatch, options.entrantBadges, rowOptions);
 
   return el;
 }

@@ -55,6 +55,14 @@
   <div class='match-detail'>
     {% include 'site/lan_tournament/_match_head.html' %}
 
+    {#- A match behind a disputed result takes no result until it is decided. #}
+    {%- set panel = ruling_panel|default(none) %}
+    {%- set locked = panel is not none and panel.lock is not none %}
+    {%- if locked %}
+    {%- from 'common/lan_tournament/_ruling_card.html' import render_lock_card %}
+    {{ render_lock_card(panel.lock, url_for('.view_match', match_id=panel.lock.match_id)) }}
+    {%- endif %}
+
     {#- The result column. The orga desk is a sibling, placed beside
         this block by the site theme; source order is unchanged so a
         site without that CSS renders exactly as before. -#}
@@ -152,9 +160,23 @@
 
     {%- else %}
     {% include 'site/lan_tournament/_match_result.html' %}
+    {%- if ruling_panel|default(none) and ruling_panel.card %}
+    {%- from 'common/lan_tournament/_ruling_card.html' import render_decision_card %}
+    {{ render_decision_card(ruling_panel.card) }}
+    {%- endif %}
+    {%- if panel is not none and panel.dispute_form %}
+    {%- from 'common/lan_tournament/_ruling_card.html' import render_dispute_form %}
+    {{ render_dispute_form(panel.dispute_form, url_for('.send_dispute', match_id=match.id, **(return_args|default({})))) }}
+    {%- elif panel is not none and panel.dispute %}
+    {%- from 'common/lan_tournament/_ruling_card.html' import render_dispute_card %}
+    {{ render_dispute_card(panel.dispute, url_for('.withdraw_dispute', match_id=match.id, **(return_args|default({})))) }}
+    {%- elif panel is not none and panel.resolved %}
+    {%- from 'common/lan_tournament/_ruling_card.html' import render_resolved_card %}
+    {{ render_resolved_card(panel.resolved) }}
+    {%- endif %}
 
     {# Score entry — visible only when user may submit (participant, not confirmed, not winner, not DEFWIN) #}
-    {% if current_user_can_submit %}
+    {% if current_user_can_submit and not locked %}
     <div class="score-submit-card block" data-score-submit-state="editable">
       <div class="score-submit-head">
         <h2 class="title score-submit-title">{{ _('Submit Scores') }}</h2>
@@ -230,7 +252,7 @@
       <p class='dimmed'>{{ _('No comments yet.') }}</p>
       {%- endif %}
 
-      {%- set _can_confirm = orga_confirm_available and current_user_can_comment %}
+      {%- set _can_confirm = orga_confirm_available and current_user_can_comment and not locked %}
       {%- if current_user_can_comment %}
       <form method='post' action='{{ url_for('.add_comment', match_id=match.id, **(return_args|default({}))) }}' class='comment-form' id='lt-match-comment-form'>
         {{ comment_form.comment(class='form-control', rows='3', placeholder=_('Write a comment...'), maxlength='1000') }}
@@ -264,6 +286,7 @@
          orga_confirm_available=_can_confirm,
          return_args=return_args|default({}),
          orga_draft=orga_draft|default({}),
+         ruling_panel=ruling_panel|default(none),
        ) }}
 
   </div>

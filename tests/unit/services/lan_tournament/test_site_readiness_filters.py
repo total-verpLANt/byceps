@@ -18,6 +18,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 import pytest
 from werkzeug.exceptions import NotFound
 
+from byceps.services.lan_tournament import tournament_ruling_repository
 from byceps.services.lan_tournament.blueprints.site import views
 from byceps.services.lan_tournament.models.contestant_type import ContestantType
 from byceps.services.lan_tournament.models.elimination_mode import EliminationMode
@@ -32,6 +33,15 @@ from tests.unit.services.lan_tournament.test_readiness_surface_policy import NOW
 
 ROOT = Path(__file__).resolve().parents[4]
 GENERIC = ROOT / 'byceps/services/lan_tournament/blueprints/site/templates'
+
+
+@pytest.fixture(autouse=True)
+def _no_rulings(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'get_public_rulings_for_tournament',
+        lambda tournament_id: {},
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -91,6 +101,7 @@ def site(monkeypatch):
     monkeypatch.setattr(views, 'may_administrate_tournament', lambda *a: False)
     monkeypatch.setattr(views.tournament_service, 'resolve_winner_display_name', lambda _: None)
     monkeypatch.setattr(views.tournament_service, 'resolve_podium_display_names', lambda _: {})
+    monkeypatch.setattr(views.tournament_service, 'get_disqualified_contestant_ids', lambda _: set())
     monkeypatch.setattr(views.tournament_orga_service, 'get_public_orgas_for_tournament', lambda _: [])
     monkeypatch.setattr(views.tournament_qualification_service, 'get_qualification', lambda _: Err('qualification_unavailable'))
     actor_batch = Mock(return_value={})
@@ -462,7 +473,7 @@ def test_site_filter_bar_shows_unsupported_bucket_only_when_present(site):
     ('side_b', 'part', '◐', 'Partially ready', 'Side B ready · Side A not ready'),
     ('both', 'both', '✓', 'Both ready', None),
     ('confirmed', 'done', None, 'Confirmed', None),
-    ('defwin', 'done', None, 'DEFWIN', None),
+    ('defwin', 'done', None, 'Bye', None),
     ('completed', 'done', None, 'Completed', None),
     ('cancelled', 'done', None, 'Cancelled', None),
     ('ffa', 'ffa', None, 'Open (no readiness)', None),

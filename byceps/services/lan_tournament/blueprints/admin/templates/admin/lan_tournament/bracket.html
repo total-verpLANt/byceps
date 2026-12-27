@@ -105,7 +105,7 @@
       <h2>{{ _('Winners Pool Standings') }}</h2>
       {%- if ffa_wb_standings %}
         <div class="lt-table-scroll">
-          {{ render_ffa_standings(ffa_wb_standings, round_standings=ffa_wb_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view') }}
+          {{ render_ffa_standings(ffa_wb_standings, round_standings=ffa_wb_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view', disqualified_ids=ffa_disqualified_ids|default([])) }}
         </div>
       {%- else %}
         <p class='dimmed'>{{ _('No Winners Pool rounds have been played yet.') }}</p>
@@ -138,7 +138,7 @@
       <h2>{{ _('Losers Pool Standings') }}</h2>
       {%- if ffa_lb_standings %}
         <div class="lt-table-scroll">
-          {{ render_ffa_standings(ffa_lb_standings, round_standings=ffa_lb_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view') }}
+          {{ render_ffa_standings(ffa_lb_standings, round_standings=ffa_lb_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view', disqualified_ids=ffa_disqualified_ids|default([])) }}
         </div>
       {%- else %}
         <p class='dimmed'>{{ _('No Losers Pool rounds have been played yet.') }}</p>
@@ -169,7 +169,7 @@
       <h2>{{ _('Overall Standings') }}</h2>
       {%- if ffa_standings %}
         <div class="lt-table-scroll">
-          {{ render_ffa_standings(ffa_standings, round_standings=ffa_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view') }}
+          {{ render_ffa_standings(ffa_standings, round_standings=ffa_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view', disqualified_ids=ffa_disqualified_ids|default([])) }}
         </div>
       {%- else %}
         <p class='dimmed'>{{ _('No FFA rounds have been played yet.') }}</p>
@@ -183,7 +183,7 @@
         <h3>{{ render_icon('trophy') }} {{ _('Grand Final') }}</h3>
         {%- if ffa_gf_standings %}
           <div class="lt-table-scroll">
-            {{ render_ffa_standings(ffa_gf_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view') }}
+            {{ render_ffa_standings(ffa_gf_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view', disqualified_ids=ffa_disqualified_ids|default([])) }}
           </div>
         {%- else %}
           <p class='dimmed'>{{ _('Grand Final placements not yet recorded.') }}</p>
@@ -215,7 +215,7 @@
 
     {%- if ffa_standings %}
       <div class="lt-table-scroll">
-        {{ render_ffa_standings(ffa_standings, round_standings=ffa_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view') }}
+        {{ render_ffa_standings(ffa_standings, round_standings=ffa_round_standings, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view', disqualified_ids=ffa_disqualified_ids|default([])) }}
       </div>
     {%- else %}
       <p class='dimmed'>{{ _('No FFA rounds have been played yet.') }}</p>
@@ -246,7 +246,7 @@
 
     <h1 class='title'>{{ _('Tournament Bracket') }}</h1>
     <div class="lt-table-scroll">
-      {{ render_round_robin_standings(standings, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view') }}
+      {{ render_round_robin_standings(standings, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, seats_by_user_id=seats_by_user_id, team_members_by_team_id=team_members_by_team_id, profile_url_endpoint='user_admin.view', disqualified_ids=rr_disqualified_ids|default([])) }}
     </div>
 
   {% elif bracket_mode and bracket_mode.name == 'DOUBLE_ELIMINATION' %}

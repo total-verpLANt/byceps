@@ -52,6 +52,16 @@ USER_ID = factories.USER_ID
 REAL_AUTO_RELEASE = service._try_auto_release
 
 
+@pytest.fixture(autouse=True)
+def no_open_disputes(monkeypatch):
+    """Keep the dispute lock and the waiting completion off the database."""
+    monkeypatch.setattr(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.get_open_disputes_for_tournament',
+        lambda tournament_id: [],
+    )
+
+
 @dataclass(frozen=True)
 class _State:
     tournament: Tournament

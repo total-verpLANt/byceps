@@ -27,6 +27,7 @@ from . import (
     tournament_request_service,
     tournament_qualification_repository,
     tournament_schedule_service,
+    tournament_ruling_repository,
     tournament_score_service,
     tournament_seeding_repository,
     tournament_seeding_service,
@@ -84,6 +85,10 @@ TEAMS_INCOMPLETE_START_ERROR = (
 COMPLETE_UNFINISHED_ACK_REQUIRED_ERROR = (
     'Not everything has been played yet. Confirm that you want to complete'
     ' the tournament anyway.'
+)
+COMPLETE_DISPUTED_ACK_REQUIRED_ERROR = (
+    'A dispute is still open. Confirm that you want to complete the tournament'
+    ' anyway.'
 )
 
 # Statuses where only cosmetic fields may be edited.
@@ -1346,10 +1351,16 @@ def _reconcile_lifecycle_invitations_flush(
 
 
 class UnfinishedPlay(NamedTuple):
-    """What a completion would cut off."""
+    """What is still open when a tournament is completed by hand."""
 
     open_match_count: int
     playoffs_pending: bool
+    open_dispute_count: int
+
+    @property
+    def is_played(self) -> bool:
+        """Tell if only disputes are left."""
+        return not self.open_match_count and not self.playoffs_pending
 
 
 def find_unfinished_play(
@@ -1368,10 +1379,17 @@ def find_unfinished_play(
     playoffs_pending = (
         tournament.has_playoffs and tournament.playoff_released_at is None
     )
-    if not open_match_count and not playoffs_pending:
+    open_dispute_count = (
+        tournament_ruling_repository.count_open_disputes_for_scope(
+            tournament.party_id, {tournament.id}
+        )
+    )
+    if not (open_match_count or playoffs_pending or open_dispute_count):
         return None
 
-    return UnfinishedPlay(open_match_count, playoffs_pending)
+    return UnfinishedPlay(
+        open_match_count, playoffs_pending, open_dispute_count
+    )
 
 
 def change_status(
@@ -1404,8 +1422,8 @@ def change_status(
     `ack_coin_conflicts`.
 
     A start is refused while a team is below the minimum line-up. A
-    completion with unplayed matches or unreleased playoffs needs
-    `ack_open_matches`. The log entry of a start records
+    completion with unplayed matches, unreleased playoffs or open
+    disputes needs `ack_open_matches`. The log entry of a start records
     `missing_user_ids`, the players who were not at the event.
     """
     tournament_repository.lock_tournament_for_update(tournament_id)
@@ -1448,13 +1466,15 @@ def change_status(
         tournament_repository.rollback_session()
         return Err(TEAMS_INCOMPLETE_START_ERROR)
 
-    if (
-        new_status == TournamentStatus.COMPLETED
-        and not ack_open_matches
-        and find_unfinished_play(tournament) is not None
-    ):
-        tournament_repository.rollback_session()
-        return Err(COMPLETE_UNFINISHED_ACK_REQUIRED_ERROR)
+    if new_status == TournamentStatus.COMPLETED and not ack_open_matches:
+        unfinished = find_unfinished_play(tournament)
+        if unfinished is not None:
+            tournament_repository.rollback_session()
+            return Err(
+                COMPLETE_DISPUTED_ACK_REQUIRED_ERROR
+                if unfinished.is_played
+                else COMPLETE_UNFINISHED_ACK_REQUIRED_ERROR
+            )
 
     if is_start:
         violations: list[str] = []
@@ -1923,6 +1943,44 @@ def resolve_podium_display_names(
     }
 
 
+def get_disqualified_contestant_ids(tournament: Tournament) -> set[str]:
+    """Return the players or teams that a disqualification took out.
+
+    A team counts if it was removed together with a disqualified member.
+    """
+    found = tournament_ruling_repository.get_active_for_tournament(
+        tournament.id
+    )
+    if not found:
+        return set()
+
+    removed = [
+        p
+        for p in tournament_repository.get_participants_for_tournament(
+            tournament.id, include_removed=True
+        )
+        if p.removed_at is not None
+    ]
+    if tournament.contestant_type != ContestantType.TEAM:
+        user_ids = {d.user_id for d in found}
+        return {str(p.id) for p in removed if p.user_id in user_ids}
+
+    # A removed team's members lose their team ID, but share its time of
+    # removal. A member who left earlier does not.
+    names = {(d.user_id, d.team_name) for d in found}
+    return {
+        str(team.id)
+        for team in tournament_repository.get_teams_for_tournament(
+            tournament.id, include_removed=True, include_waiting=True
+        )
+        if team.removed_at is not None
+        and any(
+            p.removed_at == team.removed_at and (p.user_id, team.name) in names
+            for p in removed
+        )
+    }
+
+
 # -- Private helpers for podium resolution -----------------------------------
 
 
@@ -2114,7 +2172,12 @@ def _resolve_hs_podium(
     if result.is_err():
         return None, None
 
-    leaderboard = result.unwrap()
+    out = get_disqualified_contestant_ids(tournament)
+    leaderboard = [
+        entry
+        for entry in result.unwrap()
+        if str(entry.team_id or entry.participant_id) not in out
+    ]
 
     runner_up: str | None = None
     bronze: str | None = None
@@ -2156,16 +2219,27 @@ def _resolve_ffa_podium(
     runner_up_name: str | None = None
     bronze_name: str | None = None
 
+    out = get_disqualified_contestant_ids(tournament)
     for match in final_matches:
         contestants = tournament_match_service.get_contestants_for_match(match.id)
+        gone = [
+            c.placement
+            for c in contestants
+            if c.placement is not None
+            and str(c.team_id or c.participant_id) in out
+        ]
         for c in contestants:
-            if c.placement == 2:
+            if c.placement is None or str(c.team_id or c.participant_id) in out:
+                continue
+            # The places behind a disqualified side close up.
+            place = c.placement - sum(p < c.placement for p in gone)
+            if place == 2:
                 cid = c.team_id or c.participant_id
                 if cid is not None:
                     runner_up_name = _resolve_contestant_name(
                         tournament, str(cid)
                     )
-            elif c.placement == 3:
+            elif place == 3:
                 cid = c.team_id or c.participant_id
                 if cid is not None:
                     bronze_name = _resolve_contestant_name(

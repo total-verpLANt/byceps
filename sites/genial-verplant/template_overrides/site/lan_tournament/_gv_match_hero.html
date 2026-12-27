@@ -3,9 +3,13 @@
 
 {%- set gv_real = contestants|selectattr('team_id')|list + contestants|selectattr('participant_id')|list %}
 {%- set gv_confirmed = match.confirmed_by is not none %}
-{%- set gv_scores = contestants|map(attribute='score')|reject('none')|list %}
+{%- set gv_shown = lan_tournament_match_result(tournament, match, contestants)
+    if lan_tournament_match_result is defined else none %}
+{%- set gv_ruled = gv_shown is not none and gv_shown.is_ruled %}
+{#- The technical score of a ruled match is never read. #}
+{%- set gv_scores = [] if gv_ruled else contestants|map(attribute='score')|reject('none')|list %}
 {%- set gv_best = gv_scores|max if gv_scores else none %}
-{%- set gv_decided = gv_confirmed and gv_scores|unique|list|length > 1 %}
+{%- set gv_decided = gv_confirmed and ((gv_shown.winner_side is not none) if gv_ruled else gv_scores|unique|list|length > 1) %}
 {%- set gv_bye = readiness.outcome in ('defwin', 'bye') or (gv_confirmed and gv_real|length < 2) %}
 {%- set gv_unplayed = is_unplayed|default(false) %}
 {%- set gv_labels = open_slot_labels|default([]) %}
@@ -29,7 +33,10 @@
 {%- endmacro %}
 
 {%- macro duel_side(contestant, label) %}
-  <div class="gv-duel-side{{ ' gv-duel-side--lost' if contestant and gv_decided and contestant.score != gv_best }}">
+  {%- set _lost = contestant and gv_decided and (
+      (contestant.team_id or contestant.participant_id)|string != gv_shown.winner_side
+      if gv_ruled else contestant.score != gv_best) %}
+  <div class="gv-duel-side{{ ' gv-duel-side--lost' if _lost }}">
     {%- if contestant and (contestant.team_id or contestant.participant_id) %}
       {%- set _id = contestant.team_id or contestant.participant_id %}
       {%- set _team = teams_by_id.get(contestant.team_id) if contestant.team_id else none %}
@@ -54,10 +61,12 @@
   </div>
 {%- endmacro %}
 
-<div class="gv-duel">
+<div class="gv-duel{{ ' review' if gv_shown and gv_shown.disputed }}">
   <p class="gv-duel-state">
     {%- if gv_bracket %}{{ gv_bracket }} <span aria-hidden="true">/</span> {% endif %}
-    {%- if gv_dead == 2 %}Entfällt
+    {%- if gv_shown and (gv_shown.disputed or gv_shown.locked_by) %}{{ gv_shown.status }}
+    {%- elif gv_ruled %}{{ gv_shown.long_word }}
+    {%- elif gv_dead == 2 %}Entfällt
     {%- elif gv_bye %}Freilos
     {%- elif gv_unplayed or (gv_over and not gv_confirmed) %}Nicht gespielt
     {%- elif gv_dead == 1 and gv_real %}Freilos
@@ -69,11 +78,20 @@
     {%- set gv_first = gv_real[0] if gv_real else none %}
     {%- set gv_second = gv_real[1] if gv_real|length > 1 else none %}
     {{- duel_side(gv_first, gv_labels[0] if gv_labels and not gv_first else none) }}
+    {%- if gv_ruled %}
+    <p class="gv-duel-score word">
+      {%- if gv_shown.kind == 'random_defwin' %}
+        {%- for part in gv_shown.long_word.split('-') %}{{ part }}{% if not loop.last %}-<br>{% endif %}{% endfor %}
+      {%- else %}{{ _('Defwin') }}
+      {%- endif -%}
+    </p>
+    {%- else %}
     <p class="gv-duel-score">
       {%- set _a = gv_first.score if gv_first else none %}
       {%- set _b = gv_second.score if gv_second else none %}
       {{- _a if _a is not none else '–' }} : {{ _b if _b is not none else '–' -}}
     </p>
+    {%- endif %}
     {%- set gv_at = 0 if gv_first else 1 %}
     {{- duel_side(gv_second, gv_labels[gv_at] if gv_labels|length > gv_at else none) }}
   </div>
@@ -90,7 +108,8 @@
   <p class="gv-duel-next">Entscheidungsspiel <span class="gv-arrow" aria-hidden="true"></span><span class="gv-sr">:</span> {{ gv_next.winner }}</p>
   {%- elif gv_terminal and gv_confirmed %}
     {%- if gv_decided %}
-    {%- for c in gv_real if c.score == gv_best %}
+    {%- for c in gv_real if ((c.team_id or c.participant_id)|string == gv_shown.winner_side
+        if gv_ruled else c.score == gv_best) %}
   <p class="gv-duel-next">{{ side_name(c) }} {{ 'wird 2.' if gv_for_second else 'wird 3.' if gv_kind == 'P3' else 'gewinnt das Turnier' }}</p>
     {%- endfor %}
     {%- endif %}

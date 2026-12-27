@@ -68,11 +68,32 @@ USER_ID = UserID(generate_uuid())
 
 
 @pytest.fixture(autouse=True)
+def no_open_disputes(monkeypatch):
+    """Keep the dispute lock and the waiting completion off the database."""
+    monkeypatch.setattr(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.get_open_disputes_for_tournament',
+        lambda tournament_id: [],
+    )
+
+
+@pytest.fixture(autouse=True)
 def coins_disabled():
     """Keep the coin gates of the engine away from the database."""
     with patch(
         'byceps.services.lan_tournament.tournament_coin_service.is_enabled',
         return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def no_open_rulings():
+    """Keep the closing of rulings away from the database."""
+    with patch(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.close_active_rulings_flush',
+        return_value=[],
     ):
         yield
 

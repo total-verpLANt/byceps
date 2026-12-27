@@ -18,7 +18,11 @@ from flask import Flask
 from flask_babel import Babel
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from byceps.services.lan_tournament import tournament_match_service
+from byceps.services.lan_tournament import (
+    ruling_view_helpers,
+    tournament_match_service,
+    tournament_ruling_repository,
+)
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
@@ -85,6 +89,24 @@ CATALOGUE = (
 # ------------------------------------------------------------------ #
 # helpers
 # ------------------------------------------------------------------ #
+
+
+@pytest.fixture(autouse=True)
+def _no_rulings(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'get_public_rulings_for_tournament',
+        lambda tournament_id: {},
+    )
+
+
+@pytest.fixture(autouse=True)
+def _no_ruling_panel(monkeypatch):
+    monkeypatch.setattr(
+        ruling_view_helpers,
+        'build_ruling_panel',
+        lambda *args, **kwargs: ruling_view_helpers.RulingPanel(),
+    )
 
 
 @pytest.fixture(scope='module')

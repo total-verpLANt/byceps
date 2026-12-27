@@ -22,7 +22,7 @@
 
   {{ render_admin_subnav(tournament, 'highscore') }}
 
-  {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, profile_url_endpoint='user_admin.view') }}
+  {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, profile_url_endpoint='user_admin.view', disqualified_ids=disqualified_ids|default([])) }}
 
   {% include 'admin/lan_tournament/_score_entries.html' %}
 

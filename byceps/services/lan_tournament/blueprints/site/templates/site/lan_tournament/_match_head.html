@@ -3,7 +3,7 @@
 <div class='match-header'>
       <h1>{{ render_match_ref(match) }}</h1>
       {%- if match.confirmed_by and contestants|selectattr('team_id')|list|length + contestants|selectattr('participant_id')|list|length < 2 %}
-        {{ render_tag(_('DEFWIN'), class='color-info') }}
+        {{ render_tag(_('Bye'), class='color-info') }}
       {%- elif match.confirmed_by %}
         {{ render_tag(_('Confirmed'), class='color-success') }}
       {%- else %}

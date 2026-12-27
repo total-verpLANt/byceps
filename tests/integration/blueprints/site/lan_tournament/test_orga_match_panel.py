@@ -196,8 +196,9 @@ def _assert_results_belong_to_the_comment_form(
 
     assert [a for a, _ in parsed.confirm_buttons()] == [twin, confirm]
 
-    ((textarea, enclosing_form),) = parsed.textareas
-    assert enclosing_form == COMMENT_FORM_ID
+    ((textarea, _),) = [
+        (t, f) for t, f in parsed.textareas if f == COMMENT_FORM_ID
+    ]
     assert 'required' in textarea
     assert textarea['maxlength'] == '1000'
 

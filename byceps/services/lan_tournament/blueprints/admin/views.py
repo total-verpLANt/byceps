@@ -70,6 +70,7 @@ from byceps.util.views import (
 
 from byceps.services.lan_tournament import (
     editor_values,
+    ruling_view_helpers,
     tournament_checkin_service,
     tournament_coin_history_service,
     tournament_coin_repository,
@@ -98,6 +99,7 @@ from byceps.services.lan_tournament import (
     tournament_request_repository,
     tournament_request_service,
     tournament_restart_service,
+    tournament_ruling_repository,
     tournament_schedule_domain_service,
     tournament_schedule_service,
     tournament_score_service,
@@ -224,6 +226,8 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_match_readiness_projections,
     build_request_refusal,
     build_round_robin_standings,
+    add_removed_names,
+    order_leaderboard,
     build_scheduled_action_rows,
     build_unplanned_action_names,
     build_seat_lookup,
@@ -5431,6 +5435,15 @@ def view_team(team_id, erroneous_form=None, coin_member_user_id=None):
         **_coin_context(coin_stake),
         'coin_member_user_id': coin_member_user_id,
         'substitutions': substitutions,
+        'member_ids': {str(m.id) for m in members},
+        'disqualified_user_ids': (
+            tournament_ruling_repository.get_disqualified_user_ids(
+                tournament.id
+            )
+        ),
+        'may_disqualify': g.user.has_permission('lan_tournament.administrate')
+        and tournament.tournament_status
+        not in (TournamentStatus.COMPLETED, TournamentStatus.CANCELLED),
         'awaiting_candidate_count': sum(
             s.status is SubstitutionStatus.REQUESTED for s in substitutions
         ),
@@ -6035,14 +6048,21 @@ def delete_team(team_id):
 @permission_required('lan_tournament.view')
 @templated
 def participants_for_tournament(
-    tournament_id, coin_participant_id=None, coin_purge=False
+    tournament_id,
+    coin_participant_id=None,
+    coin_purge=False,
+    disqualify_id=None,
+    disqualify_values=None,
+    coin_disqualify=False,
 ):
     """List participants for that tournament.
 
     `coin_participant_id` names the participant whose removal was refused
     for its coin overbooking, `coin_purge` the removal of all participants
     without a ticket; the box of that one target opens with the entered
-    values.
+    values. `disqualify_id` opens the disqualification form of one
+    participant with the input of a refused submit (`disqualify_values`),
+    `coin_disqualify` adds its coin box.
     """
     tournament = _get_tournament_or_404(tournament_id)
     party = party_service.get_party(tournament.party_id)
@@ -6070,10 +6090,46 @@ def participants_for_tournament(
         tournament.id
     )
 
+    may_administrate = g.user.has_permission('lan_tournament.administrate')
+    may_disqualify = may_administrate and tournament.tournament_status not in (
+        TournamentStatus.COMPLETED,
+        TournamentStatus.CANCELLED,
+    )
+    if disqualify_id is None:
+        disqualify_id = request.args.get('disqualify')
+    disqualifications = tournament_ruling_repository.get_active_for_tournament(
+        tournament.id
+    )
+    if not may_administrate:
+        # The internal note is for admins only.
+        disqualifications = [
+            dataclasses.replace(d, internal_note=None)
+            for d in disqualifications
+        ]
+
+    benched_participant = (
+        _find_substituted_out(tournament, disqualify_id, disqualifications)
+        if may_disqualify
+        else None
+    )
+
     # Resolve user names
     user_ids = {p.user_id for p in participants}
+    if benched_participant is not None:
+        user_ids.add(benched_participant.user_id)
     user_ids.update(entry.user_id for entry in waitlist_entries)
+    user_ids.update(d.user_id for d in disqualifications)
+    user_ids.update(d.created_by for d in disqualifications)
     users_by_id = user_service.get_users_indexed_by_id(user_ids)
+
+    benched = None
+    if benched_participant is not None:
+        benched_user = users_by_id.get(benched_participant.user_id)
+        benched = {
+            'participant': benched_participant,
+            'name': (benched_user.screen_name if benched_user else None)
+            or str(benched_participant.user_id),
+        }
 
     # Resolve team names
     teams_by_id = {}
@@ -6140,6 +6196,8 @@ def participants_for_tournament(
         if coin_participant_id is not None
         else 'purge'
         if coin_purge
+        else 'disqualify:' + disqualify_id
+        if coin_disqualify
         else None
     )
     coin_stake = (
@@ -6177,6 +6235,12 @@ def participants_for_tournament(
         **_coin_context(coin_stake),
         'coin_participant_id': coin_participant_id,
         'coin_purge': coin_purge,
+        'may_administrate': may_administrate,
+        'may_disqualify': may_disqualify,
+        'disqualify_id': disqualify_id if may_disqualify else None,
+        'disqualify_values': disqualify_values or {},
+        'disqualifications': disqualifications,
+        'disqualify_benched': benched,
         'users_by_id': users_by_id,
         'teams_by_id': teams_by_id,
         'users_with_tickets': users_with_tickets,
@@ -6185,6 +6249,33 @@ def participants_for_tournament(
         'seats_by_user_id': seats_by_user_id,
         'team_members_by_team_id': team_members_by_team_id,
     }
+
+
+def _find_substituted_out(
+    tournament, participant_id: str | None, disqualifications
+):
+    """Return the substituted-out player who can be disqualified."""
+    try:
+        participant_uuid = TournamentParticipantID(UUID(participant_id))
+    except (TypeError, ValueError):
+        return None
+
+    participant = tournament_participant_service.find_participant(
+        participant_uuid
+    )
+    if (
+        participant is None
+        or participant.tournament_id != tournament.id
+        or participant.removed_at is None
+        or participant.id
+        not in tournament_substitute_repository.get_active_outgoing_participant_ids(
+            [tournament.id]
+        )
+        or participant.user_id in {d.user_id for d in disqualifications}
+    ):
+        return None
+
+    return participant
 
 
 @blueprint.get('/tournaments/<tournament_id>/participants/add')
@@ -8041,14 +8132,18 @@ def _admin_match_projections(tournament: Tournament) -> tuple[list[dict], dict]:
     readiness_by_match_id = build_match_readiness_projections(
         tournament, matches, contestants_by_match_id
     )
+    results = ruling_view_helpers.build_result_displays(
+        tournament, matches, contestants_by_match_id
+    )
     return [
         {
             'match': match,
             'contestants': contestants_by_match_id.get(match.id, []),
             'readiness': readiness_by_match_id[match.id],
             'readiness_display': serialize_public_match_readiness(
-                readiness_by_match_id[match.id]
+                readiness_by_match_id[match.id], results.get(match.id)
             ),
+            'result': results.get(match.id),
         }
         for match in matches
     ], readiness_by_match_id
@@ -8186,6 +8281,7 @@ def view_match(match_id):
         affected_downstream_matches,
         downstream_contestants_by_match_id,
         correction_case,
+        tournament=tournament,
     )
 
     correction_clears_winner = (
@@ -8218,6 +8314,13 @@ def view_match(match_id):
                 )
                 if side is not None:
                     readiness_contestants_by_side[side] = contestant
+
+    ruling_panel = ruling_view_helpers.build_ruling_panel(
+        match,
+        tournament,
+        g.user,
+        is_orga=g.user.has_permission('lan_tournament.administrate'),
+    )
 
     # The retraction can bring the loser, and everyone downstream, back.
     coin_stake = None
@@ -8256,6 +8359,7 @@ def view_match(match_id):
         'affected_downstream_matches': affected_downstream_matches,
         'readiness': readiness,
         'readiness_contestants_by_side': readiness_contestants_by_side,
+        'ruling_panel': ruling_panel,
         **_coin_context(coin_stake),
         'dashboard_back': _dashboard_back_link(tournament, match),
         'return_args': _match_return_args(),
@@ -8640,8 +8744,14 @@ def bracket(tournament_id):
 
     # Round-robin: compute standings table.
     standings = None
+    rr_disqualified_ids: set[str] = set()
     if tournament_match_service.is_plain_round_robin(tournament):
-        standings = build_round_robin_standings(match_data)
+        rr_disqualified_ids = (
+            tournament_service.get_disqualified_contestant_ids(tournament)
+        )
+        standings = build_round_robin_standings(
+            match_data, disqualified_ids=rr_disqualified_ids
+        )
 
     ffa_mode = ffa_elimination_mode(tournament)
     ffa_view = None
@@ -8712,7 +8822,13 @@ def bracket(tournament_id):
             ffa_grand_final_offer(tournament) if ffa_view == 'de' else None
         ),
         'standings': standings,
+        'rr_disqualified_ids': rr_disqualified_ids,
         'ffa_standings': ffa_standings,
+        'ffa_disqualified_ids': (
+            tournament_service.get_disqualified_contestant_ids(tournament)
+            if ffa_view is not None
+            else set()
+        ),
         'ffa_round_standings': ffa_round_standings,
         'ffa_latest_round': ffa_latest_round,
         'ffa_all_confirmed': ffa_all_confirmed,
@@ -8841,10 +8957,20 @@ def highscore(tournament_id):
         form, tournament
     )
 
+    disqualified_ids = tournament_service.get_disqualified_contestant_ids(
+        tournament
+    )
+    if disqualified_ids:
+        leaderboard = order_leaderboard(leaderboard, disqualified_ids)
+    teams_by_id, participants_by_id = add_removed_names(
+        tournament.id, leaderboard, teams_by_id, participants_by_id
+    )
+
     return {
         'party': party,
         'tournament': tournament,
         'leaderboard': leaderboard,
+        'disqualified_ids': disqualified_ids,
         'scores_final': tournament_score_service.scores_final(tournament),
         'form': form,
         'participants_by_id': participants_by_id,
@@ -9065,6 +9191,9 @@ def ffa_standings(tournament_id):
         'party': party,
         'tournament': tournament,
         'standings': cumulative,
+        'ffa_disqualified_ids': (
+            tournament_service.get_disqualified_contestant_ids(tournament)
+        ),
         'round_standings': round_standings,
         'latest_round': latest_round,
         'all_confirmed': all_confirmed,
@@ -9920,3 +10049,8 @@ def metrics():
     lines = list(metrics_service.serialize(metrics))
 
     return Response(lines, status=200, mimetype='text/plain; version=0.0.4')
+
+
+# Route modules that register on `blueprint`.
+from . import disqualification_views  # noqa: E402, F401
+from . import ruling_views  # noqa: E402, F401

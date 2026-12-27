@@ -1,4 +1,6 @@
 {% from 'macros/lan_tournament.html' import render_hover_name %}
+{%- set result = data.get('result') %}
+{%- set ruled = result is not none and result.is_ruled %}
 <div class='match-row'>
   <div class='match-number'>
     {{ (match_no[:1]|upper) ~ match_no[1:] }}
@@ -25,18 +27,27 @@
       {%- if not loop.last %} <strong>vs</strong> {% endif %}
     {%- endfor %}
   </div>
-  <div class='match-score'>
+  <div class='match-score{{ ' word' if ruled }}'>
+    {%- if ruled %}{{ result.word }}
+    {%- else %}
     {%- for contestant in contestants %}
       {{ contestant.score if contestant.score is not none else '–' }}
       {%- if not loop.last %} : {% endif %}
     {%- endfor %}
+    {%- endif %}
   </div>
   <div class='match-list-status'>
     {%- set readiness = data.readiness %}
     {%- set bucket = readiness.filter_bucket %}
-    {%- if bucket == 'finished' %}
+    {%- if result and result.disputed %}
+    <span class='readiness-badge readiness-badge--review'>{{ result.status }}</span>
+    {%- elif result and result.locked_by %}
+    <span class='readiness-badge readiness-badge--lock'>{{ result.status }}</span>
+    {%- elif ruled and result.status %}
+    <span class='readiness-badge readiness-badge--done'>{{ result.status }}</span>
+    {%- elif bucket == 'finished' %}
     <span class='readiness-badge readiness-badge--done'>
-      {{- _('DEFWIN') if readiness.outcome == 'defwin'
+      {{- _('Bye') if readiness.outcome == 'defwin'
           else _('Confirmed') if readiness.outcome == 'confirmed'
           else _('Completed') if readiness.outcome == 'completed'
           else _('Cancelled') if readiness.outcome == 'cancelled'

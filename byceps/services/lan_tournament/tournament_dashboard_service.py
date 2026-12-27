@@ -6,6 +6,7 @@ The read side of the orga dashboard: who may see what, and one page of it.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from math import ceil
 from uuid import UUID
@@ -21,6 +22,7 @@ from byceps.util.result import Err, Ok, Result
 
 from . import (
     tournament_dashboard_repository as dashboard_repository,
+    tournament_dispute_service,
     tournament_repository,
 )
 from .dashboard_config import MAX_PAGE_SIZE
@@ -158,8 +160,12 @@ def get_dashboard_page(
             scope, query, now=as_of, settings=settings
         )
         users = user_service.get_users_indexed_by_id(_user_ids_of(data))
+        disputes = tournament_dispute_service.get_open_disputes_for_dashboard(
+            party_id, scope.tournament_ids
+        )
 
-    return Ok(_build_page(scope, query, data, users, as_of, settings))
+    page = _build_page(scope, query, data, users, as_of, settings)
+    return Ok(replace(page, disputes=tuple(disputes)))
 
 
 def _check_query(query: DashboardQuery) -> str | None:
@@ -512,6 +518,7 @@ def _status_note(
     if state is DashboardRowState.DONE:
         if (
             record.confirmed
+            and not record.ruled
             and record.game_format is GameFormat.ONE_V_ONE
             and len(contestants) == 2
         ):

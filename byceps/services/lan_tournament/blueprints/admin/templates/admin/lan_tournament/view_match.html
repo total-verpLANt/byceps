@@ -28,6 +28,56 @@
 {% block body %}
 
   {%- set draft = confirm_draft|default(none) %}
+  {%- set panel = ruling_panel|default(none) %}
+  {#- The technical score of a ruled match is never shown. #}
+  {%- set ruled = panel is not none and panel.is_ruled %}
+  {#- A match behind a disputed result takes no result until it is decided. #}
+  {%- set locked = panel is not none and panel.lock is not none %}
+
+  {#- What a correction does to the matches behind the result. #}
+  {%- macro render_cascade(rows, teams_by_id, participants_by_id) -%}
+  {%- set status_tag_classes = {
+       'confirmed': 'color-success',
+       'defwin': 'color-info',
+       'reported': 'color-warning',
+       'pending': 'color-disabled'} -%}
+  <ol class='lt-cascade'>
+    {%- for row in rows %}
+    <li class='lt-cascade__match{% if row.destructive %} lt-cascade__match--destructive{% endif %}'>
+      <div class='lt-cascade__head'>
+        <span class='lt-cascade__code'>{{ render_match_ref(row.match) }}</span>
+        <span class='lt-cascade__label'>{{ row.label }}</span>
+        <span class='lt-cascade__tags'>
+          {{ render_tag(row.status_label, class=status_tag_classes.get(row.status)) }}
+          {{ render_tag(row.impact_label, class='color-danger' if row.destructive else 'tag--outlined') }}
+        </span>
+      </div>
+      <div class='lt-cascade__scores'>
+        {%- for contestant in row.contestants %}
+        <span class='lt-cascade__name'>
+          {%- if contestant.team_id -%}
+            {%- set _team = teams_by_id.get(contestant.team_id) -%}
+            {{ _team.name if _team else contestant.team_id|string }}
+          {%- elif contestant.participant_id -%}
+            {%- set _user = participants_by_id.get(contestant.participant_id) -%}
+            {{ _user.screen_name if _user else contestant.participant_id|string }}
+          {%- else -%}
+            {{ _('defwin') }}
+          {%- endif -%}
+        </span>
+        <span class='lt-cascade__score'>{{ contestant.score if contestant.score is not none else '–' }}</span>
+        {%- endfor %}
+        {%- for _slot in range(row.open_slots) %}
+        <span class='lt-cascade__name lt-cascade__name--open'>{{ _('Not yet determined') }}</span>
+        <span class='lt-cascade__score'>–</span>
+        {%- endfor %}
+      </div>
+      <a class='lt-cascade__link'
+         href='{{ url_for('.view_match', match_id=row.match.id) }}'>{{ _('Open match') }}</a>
+    </li>
+    {%- endfor %}
+  </ol>
+  {%- endmacro -%}
 
   {%- macro contestant_name(contestant) -%}
     {%- if contestant.team_id -%}
@@ -50,7 +100,9 @@
   {# Match status #}
   <div class='block'>
     {%- if match.confirmed_by and contestants|selectattr('team_id')|list|length + contestants|selectattr('participant_id')|list|length < 2 %}
-      {{ render_tag(_('DEFWIN'), class='color-info') }}
+      {{ render_tag(_('Bye'), class='color-info') }}
+    {%- elif ruled|default(false) %}
+      {{ render_tag(panel.result.long_word, class='color-info') }}
     {%- elif match.confirmed_by %}
       {{ render_tag(_('Confirmed'), class='color-success') }}
     {%- else %}
@@ -59,7 +111,16 @@
     {%- if is_ffa %}
       {{ render_tag(_('FFA'), class='color-info') }}
     {%- endif %}
+    {%- if panel is not none and panel.result is not none and panel.result.disputed %}
+      {{ render_tag(_('Review required'), class='color-danger') }}
+    {%- elif locked %}
+      {{ render_tag(_('Locked'), class='color-warning') }}
+    {%- endif %}
   </div>
+  {%- if locked %}
+  {%- from 'common/lan_tournament/_ruling_card.html' import render_lock_card %}
+  {{ render_lock_card(panel.lock, url_for('.view_match', match_id=panel.lock.match_id), 'adm-note') }}
+  {%- endif %}
 
   {% set ready_sides = readiness.ready_sides | map(attribute='value') | list %}
   <section class="box block" aria-labelledby="readiness-title"
@@ -68,8 +129,9 @@
            data-pairing-started-at="{{ readiness.pairing_started_at.isoformat() if readiness.pairing_started_at else '' }}">
     <h2 id="readiness-title">{{ _('Readiness') }}</h2>
     <p class="readiness-status readiness-status--{{ readiness.display_status }}">
-      {% if readiness.outcome == 'confirmed' %}{{ _('Confirmed') }}
-      {% elif readiness.outcome == 'defwin' %}{{ _('DEFWIN') }}
+      {% if ruled|default(false) %}{{ panel.result.long_word }}
+      {% elif readiness.outcome == 'confirmed' %}{{ _('Confirmed') }}
+      {% elif readiness.outcome == 'defwin' %}{{ _('Bye') }}
       {% elif readiness.outcome == 'bye' %}{{ _('Bye') }}
       {% elif readiness.outcome == 'completed' %}{{ _('Tournament completed') }}
       {% elif readiness.outcome == 'cancelled' %}{{ _('Tournament cancelled') }}
@@ -124,7 +186,7 @@
   {#- Results change only in a running or completed tournament. #}
   {%- set results_open = tournament.tournament_status is not none and tournament.tournament_status.name in ('ONGOING', 'COMPLETED') %}
   {%- set may_change = results_open and g.user.has_permission('lan_tournament.administrate') %}
-  {%- set may_confirm = not match.confirmed_by and may_change %}
+  {%- set may_confirm = not match.confirmed_by and may_change and not locked %}
   {%- if not results_open and g.user.has_permission('lan_tournament.administrate') %}
   <div class='block'>
     <div class='notification color-info'>{{ render_icon('information') }}
@@ -425,7 +487,7 @@
                style='width: 80px;' required>
         {%- else %}
         <strong>{{ _('Score') }}:</strong>
-        {{ contestant.score if contestant.score is not none else '–' }}
+        {{ contestant.score if not ruled|default(false) and contestant.score is not none else '–' }}
         {%- endif %}
       </div>
     </div>
@@ -435,6 +497,56 @@
     {%- endif %}
   </div>
 
+  {%- if panel is not none and panel.card %}
+  {%- from 'common/lan_tournament/_ruling_card.html' import render_decision_card %}
+  {{ render_decision_card(panel.card) }}
+  {%- endif %}
+  {%- if panel is not none and panel.dispute and not panel.resolution %}
+  {%- from 'common/lan_tournament/_ruling_card.html' import render_dispute_card %}
+  {{ render_dispute_card(panel.dispute, none, 'adm-note') }}
+  {%- elif panel is not none and panel.resolved %}
+  {%- from 'common/lan_tournament/_ruling_card.html' import render_resolved_card %}
+  {{ render_resolved_card(panel.resolved, 'adm-note') }}
+  {%- endif %}
+  {%- if panel is not none and panel.form %}
+  {%- from 'common/lan_tournament/_ruling_form.html' import render_decision_form %}
+  <div class='box block adm'>
+    {%- call render_decision_form(panel.form, url_for('.decide_match', match_id=match.id, **(return_args|default({}))), 'button') %}
+      {%- set coin_box = lan_tournament_decision_coin_box(tournament, panel.form.values) %}
+      {%- if coin_box %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      {{ ack_coin_overbook(coin_box.stake, 'disqualify', coin_box.form, 'coin-ack-decision') }}
+      {%- endif %}
+    {%- endcall %}
+  </div>
+  {%- endif %}
+
+  {#- The dispute decision takes the place of the correction. #}
+  {%- if panel is not none and panel.resolution %}
+  <div class='box block adm'>
+    {%- set resolve_impact %}
+    {%- if correction_case is not none and correction_case.value in ('confirmed_downstream', 'bracket_reset_deletion') %}
+    {{ render_cascade(downstream_impact, teams_by_id, participants_by_id) }}
+    {%- endif %}
+    {%- endset %}
+    {%- from 'common/lan_tournament/_ruling_card.html' import render_resolution_form %}
+    {%- call render_resolution_form(panel.resolution,
+          url_for('.resolve_dispute', match_id=match.id, **(return_args|default({}))),
+          url_for('.qualification', tournament_id=tournament.id, _anchor='unrelease'),
+          'button', resolve_impact) %}
+      {%- if correction_clears_winner and correction_case.value not in
+             ('confirmed_downstream', 'bracket_reset_deletion') %}
+      <div class='notification color-warning'>{{ render_icon('warning') }}
+        {{ _('No further match follows this one, so correcting it also clears the tournament winner and returns the tournament to ongoing.') }}
+      </div>
+      {%- endif %}
+      {%- if coin_stake|default(none) is not none %}
+      {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+      {{ ack_coin_overbook(coin_stake, 'match', lan_tournament_resolution_coin_form(panel.resolution.values), 'coin-ack-resolution') }}
+      {%- endif %}
+    {%- endcall %}
+  </div>
+  {%- else %}
   {#- After the release, a group result is locked: the correction forms give way to a notice. #}
   {%- set phase1_locked = tournament.has_playoffs and tournament.playoff_released_at is not none and match.phase == 1 %}
   {%- if phase1_locked and match.confirmed_by and not is_walkover and
@@ -466,49 +578,6 @@
   </div>
   {%- elif match.confirmed_by and may_change %}
   <div class='box block' id='correction'>
-    {%- macro render_cascade(rows, teams_by_id, participants_by_id) -%}
-    {%- set status_tag_classes = {
-         'confirmed': 'color-success',
-         'defwin': 'color-info',
-         'reported': 'color-warning',
-         'pending': 'color-disabled'} -%}
-    <ol class='lt-cascade'>
-      {%- for row in rows %}
-      <li class='lt-cascade__match{% if row.destructive %} lt-cascade__match--destructive{% endif %}'>
-        <div class='lt-cascade__head'>
-          <span class='lt-cascade__code'>{{ render_match_ref(row.match) }}</span>
-          <span class='lt-cascade__label'>{{ row.label }}</span>
-          <span class='lt-cascade__tags'>
-            {{ render_tag(row.status_label, class=status_tag_classes.get(row.status)) }}
-            {{ render_tag(row.impact_label, class='color-danger' if row.destructive else 'tag--outlined') }}
-          </span>
-        </div>
-        <div class='lt-cascade__scores'>
-          {%- for contestant in row.contestants %}
-          <span class='lt-cascade__name'>
-            {%- if contestant.team_id -%}
-              {%- set _team = teams_by_id.get(contestant.team_id) -%}
-              {{ _team.name if _team else contestant.team_id|string }}
-            {%- elif contestant.participant_id -%}
-              {%- set _user = participants_by_id.get(contestant.participant_id) -%}
-              {{ _user.screen_name if _user else contestant.participant_id|string }}
-            {%- else -%}
-              {{ _('defwin') }}
-            {%- endif -%}
-          </span>
-          <span class='lt-cascade__score'>{{ contestant.score if contestant.score is not none else '–' }}</span>
-          {%- endfor %}
-          {%- for _slot in range(row.open_slots) %}
-          <span class='lt-cascade__name lt-cascade__name--open'>{{ _('Not yet determined') }}</span>
-          <span class='lt-cascade__score'>–</span>
-          {%- endfor %}
-        </div>
-        <a class='lt-cascade__link'
-           href='{{ url_for('.view_match', match_id=row.match.id) }}'>{{ _('Open match') }}</a>
-      </li>
-      {%- endfor %}
-    </ol>
-    {%- endmacro -%}
 
     <h2>{{ _('Correct Result') }}</h2>
 
@@ -579,12 +648,16 @@
                  name='corrected_score_{{ _key }}'
                  id='corrected_score_{{ _key }}' min='0'
                  max='{{ max_match_score }}'
-                 value='{{ contestant.score if contestant.score is not none else '' }}'>
+                 value='{{ contestant.score if not ruled|default(false) and contestant.score is not none else '' }}'>
         </div>
         {%- endif %}
         {%- endfor %}
       </div>
+      {%- if ruled|default(false) %}
+      <p class='lt-correct__hint'>{{ _('This match was decided without a game, so the fields are empty. Enter a result, or leave them empty to only take the decision back.') }}</p>
+      {%- else %}
       <p class='lt-correct__hint'>{{ _('The fields hold the current scores. Change at least one to re-enter the result, or clear them all to only retract it. Submitting the scores unchanged is rejected, because the retraction would still clear any confirmed downstream results.') }}</p>
+      {%- endif %}
       <div class='form-group lt-correct__group'>
         <label for='correction_reason'>{{ _('Reason') }}</label>
         <textarea class='lt-correct__reason' name='reason'
@@ -603,6 +676,7 @@
   </div>
   {%- endif %}{# end of the walkover/correction chain #}
   {%- endif %}{# end of the phase lock #}
+  {%- endif %}{# end of the dispute decision #}
 
   {%- endif %}{# end is_ffa/standard branch #}
 

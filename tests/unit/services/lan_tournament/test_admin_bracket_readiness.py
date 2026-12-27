@@ -10,6 +10,7 @@ from flask import g, get_flashed_messages, url_for
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 import pytest
 
+from byceps.services.lan_tournament import tournament_ruling_repository
 from byceps.services.lan_tournament.blueprints.admin import views
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.elimination_mode import (
@@ -36,6 +37,15 @@ from tests.unit.services.lan_tournament.test_site_readiness_filters import (
 
 ROOT = Path(__file__).resolve().parents[4]
 EVIDENCE = Path('/tmp/opencode/f04-execution/issue21-3/render-artifacts')  # noqa: S108 -- approved evidence directory
+
+
+@pytest.fixture(autouse=True)
+def _no_rulings(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'get_public_rulings_for_tournament',
+        lambda tournament_id: {},
+    )
 
 
 @pytest.fixture(params=['generic', 'totalverplant-36'])
@@ -70,6 +80,7 @@ def render(backend, request, monkeypatch):  # noqa: F811 -- imported fixture
         Navigation=Navigation,
         get_flashed_messages=get_flashed_messages,
         lan_tournament_pending_request_count=lambda _: 0,
+        lan_tournament_open_dispute_count=lambda _: 0,
         lan_tournament_has_orga_assignments=lambda _: False,
         lan_tournament_decides_second_place=lambda _: False,
     )
@@ -293,7 +304,7 @@ def test_ac2_outcomes_preserve_graph_scores_and_mobile_results(backend, render, 
     html = render(context)
     status, text = _statuses(html)[0]
     assert status == ('both_ready' if outcome == 'paused' else outcome)
-    assert ('Both ready' if outcome == 'paused' else 'DEFWIN' if outcome == 'defwin' else outcome.capitalize()) in text
+    assert ('Both ready' if outcome == 'paused' else 'Bye' if outcome == 'defwin' else outcome.capitalize()) in text
     if outcome != 'paused':
         assert 'Both ready' not in text and 'Side A ready' not in text
     if outcome in {'confirmed', 'defwin'}:

@@ -48,9 +48,10 @@
   </thead>
   <tbody>
     {%- for s in ffa_standings %}
-    {%- set rank = loop.index %}
+    {%- set out = s.get('disqualified') %}
+    {%- set rank = 0 if out else loop.index %}
     <tr class='{% if rank == 1 %}rr-rank-1{% elif rank == 2 %}rr-rank-2{% elif rank == 3 %}rr-rank-3{% endif %}'>
-      <td>{{ rank }}</td>
+      <td>{{ '–' if out else rank }}</td>
       <td>
         {%- set cid = s.contestant_id -%}
         {%- set ns = namespace(found=false) -%}
@@ -67,6 +68,7 @@
         {%- if not ns.found -%}
           {{ cid }}
         {%- endif -%}
+        {%- if out %} <span class='ov-stamp ov-stamp--danger' style='display: block; width: max-content; margin-top: 0.25rem;'>{{ _('Disqualified') }}</span>{% endif -%}
       </td>
       {%- for pts in s.per_round %}
       <td>{{ pts }}</td>
@@ -130,7 +132,7 @@
 
   {% if phase_view == 1 %}
     {% include 'site/lan_tournament/_group_tables.html' %}
-    {% if waiting_reason == 'release' %}
+    {% if waiting_reason in ('dispute', 'release') %}
       {{ render_playoffs_waiting(waiting_reason) }}
     {% endif %}
   {% elif phase_view == 2 and waiting_reason %}

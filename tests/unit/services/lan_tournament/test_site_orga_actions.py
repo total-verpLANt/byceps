@@ -631,8 +631,8 @@ _ORGA_ACTION_STATUSES = {
 # ------------------------------------------------------------------ #
 
 
-def test_scoped_orga_cannot_trigger_random_defwin():
-    """Register exactly the listed `/orga/...` routes, and no defwin."""
+def test_orga_routes_are_exactly_the_listed_ones():
+    """Register exactly the listed `/orga/...` routes."""
     from byceps.services.lan_tournament.blueprints.site import views
 
     test_app = Flask(__name__)
@@ -648,6 +648,8 @@ def test_scoped_orga_cannot_trigger_random_defwin():
         'orga_confirm_match_with_scores',
         'orga_unconfirm_match',
         'orga_correct_match_result',
+        'orga_decide_match',
+        'orga_resolve_dispute',
         'orga_submit_ffa_result',
         'orga_change_tournament_status',
         'orga_check_in',

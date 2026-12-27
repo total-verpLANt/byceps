@@ -90,6 +90,8 @@
     {{ _('The playoffs begin as soon as the orga closes the qualification.') }}
   {%- elif reason == 'tie' -%}
     {{ _('A tie has to be decided by the orga.') }}
+  {%- elif reason == 'dispute' -%}
+    {{ _('A disputed group result must be decided before the release.') }}
   {%- else -%}
     {{ _('The qualifiers are set. The orga releases the playoffs.') }}
   {%- endif -%}

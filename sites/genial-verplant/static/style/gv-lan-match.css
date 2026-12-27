@@ -202,6 +202,21 @@
   color: var(--gv-orange);
 }
 
+/* a ruled match shows a word instead of a score */
+
+:where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.match-score.word) {
+  grid-template-columns: 6.5rem minmax(0, 1fr) minmax(80px, max-content) minmax(0, 1fr) minmax(8rem, 12rem) 16px;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-fixture .match-contestants--lost {
+  opacity: 0.6;
+}
+
+:where(.gv-bp-lan_tournament) .gv-copy .gv-duel-score.word {
+  color: var(--gv-orange);
+  white-space: normal;
+}
+
 /* stamps: open and ready states orange, finished and waiting neutral */
 
 :where(.gv-bp-lan_tournament) .gv-copy .readiness-badge {
@@ -778,6 +793,10 @@
     font-size: 13px;
   }
 
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.match-score.word) {
+    grid-template-columns: 4.5rem minmax(0, 1fr) minmax(54px, max-content) minmax(0, 1fr) 16px;
+  }
+
   :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture .match-list-status {
     grid-column: 2 / 5;
     grid-row: 2;
@@ -787,6 +806,12 @@
   :where(.gv-bp-lan_tournament) .gv-copy .gv-fixture-go {
     grid-column: 5;
     grid-row: 1;
+  }
+
+  /* A long word must not take the room of the names. */
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture .match-score.word--long {
+    font-size: 11px !important;
+    letter-spacing: 0;
   }
 
   /* Names of open slots are sentences: give each the full width. */
@@ -882,6 +907,10 @@
 
   :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.gv-slot) {
     grid-template-columns: 3.6rem minmax(0, 1fr) 14px;
+  }
+
+  :where(.gv-bp-lan_tournament) .gv-copy .match-row.gv-fixture:has(.match-score.word) {
+    grid-template-columns: 3.6rem minmax(0, 1fr) minmax(40px, max-content) minmax(0, 1fr) 14px;
   }
 
   :where(.gv-bp-lan_tournament) .gv-copy .gv-fixture .match-score {

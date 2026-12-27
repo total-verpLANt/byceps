@@ -22,6 +22,7 @@ from jinja2 import (
 )
 import pytest
 
+from byceps.services.lan_tournament import tournament_ruling_repository
 from byceps.services.lan_tournament.blueprints.admin import views as admin
 from byceps.services.lan_tournament.models.bracket import Bracket
 from byceps.services.lan_tournament.models.elimination_mode import (
@@ -46,6 +47,20 @@ from tests.unit.services.lan_tournament.test_readiness_surface_policy import (
 
 ROOT = Path(__file__).resolve().parents[4]
 EVIDENCE = Path('/tmp/opencode/f04-execution/issue20/render-artifacts')  # noqa: S108 -- approved evidence directory
+
+
+@pytest.fixture(autouse=True)
+def _no_rulings(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'get_public_rulings_for_tournament',
+        lambda tournament_id: {},
+    )
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'count_open_disputes_for_scope',
+        lambda *args: 0,
+    )
 
 
 @pytest.fixture
@@ -382,7 +397,7 @@ def test_backend_and_site_share_tournament_scope(backend):
     ('empty', 'Waiting for opponent'), ('one', 'Waiting for opponent'),
     ('assigned', 'Not ready'), ('a', 'Side A ready'),
     ('b', 'Side B ready'), ('both', 'Both ready'),
-    ('confirmed', 'Confirmed'), ('defwin', 'DEFWIN'),
+    ('confirmed', 'Confirmed'), ('defwin', 'Bye'),
     ('completed', 'Completed'), ('cancelled', 'Cancelled'),
     ('ffa', 'Open (no readiness)'),
     ('stale', 'Not ready'),

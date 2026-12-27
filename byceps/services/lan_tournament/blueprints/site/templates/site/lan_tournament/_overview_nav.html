@@ -16,7 +16,9 @@
       <a class="button is-outlined" href="{{ url_for('.my_requests') }}">{{ _('My tournament requests') }}</a>
       <a class="button is-outlined" href="{{ url_for('.propose_form') }}">{{ render_icon('add') }} {{ _('Propose a tournament') }}</a>
       {%- if may_view_orga_dashboard|default(false) %}
-      <a class="button color-primary" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}</a>
+      <a class="button color-primary" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}
+        {%- set open_disputes = lan_tournament_open_dispute_count() %}
+        {%- if open_disputes %}{% from 'macros/misc.html' import render_tag %} {{ render_tag(open_disputes, class='color-warning') }}{% endif %}</a>
       {%- endif %}
     </div>
     {% endif %}

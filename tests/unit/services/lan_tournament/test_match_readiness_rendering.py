@@ -17,6 +17,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 import pytest
 from werkzeug.datastructures import MultiDict
 
+from byceps.services.lan_tournament import ruling_view_helpers
 from byceps.services.lan_tournament.blueprints.readiness_forms import (
     MatchReadyClaimForm,
     MatchReadyRevokeForm,
@@ -91,6 +92,11 @@ class DOM(HTMLParser):
 @pytest.fixture(params=['generic', 'totalverplant-36'])
 # fmt: on
 def render_readiness(request, monkeypatch):
+    monkeypatch.setattr(
+        ruling_view_helpers,
+        'build_ruling_panel',
+        lambda *args, **kwargs: ruling_view_helpers.RulingPanel(),
+    )
     app = Flask(__name__)
     app.config.update(TESTING=True, LOCALE='en', SECRET_KEY='render-test-only')
     app.register_blueprint(views.blueprint, url_prefix='/lan-tournaments')
@@ -422,7 +428,7 @@ def test_inherited_detail_preserves_above_score_controls(render_readiness):
 # fmt: off
 @pytest.mark.parametrize('options,expected', [
     ({'confirmed': True}, 'Confirmed'),
-    ({'confirmed': True, 'assigned': 1}, 'DEFWIN'),
+    ({'confirmed': True, 'assigned': 1}, 'Bye'),
     ({'format_': GameFormat.FREE_FOR_ALL, 'assigned': 3, 'confirmed': True}, 'Placements'),
     ({'status': TournamentStatus.PAUSED}, 'Tournament paused; readiness is read-only.'),
     ({'status': TournamentStatus.COMPLETED}, 'Tournament ended; readiness is read-only.'),

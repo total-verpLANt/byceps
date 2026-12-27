@@ -46,7 +46,7 @@
     byeText: 'Freilos',
     strings: {
       statusDone: 'Bestätigt',
-      statusDefwin: 'Freilos',
+      statusBye: 'Freilos',
       statusVoid: 'Entfällt',
       statusUnplayed: 'Nicht gespielt',
       statusIfNeeded: 'Falls nötig',

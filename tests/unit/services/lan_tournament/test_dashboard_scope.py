@@ -221,7 +221,16 @@ class Environment:
             fake.calls.append('now')
             return self.clock[0]
 
+        def get_disputes(party_id, tournament_ids):
+            fake.calls.append('disputes')
+            return []
+
         monkeypatch.setattr(service, 'dashboard_repository', fake)
+        monkeypatch.setattr(
+            service.tournament_dispute_service,
+            'get_open_disputes_for_dashboard',
+            get_disputes,
+        )
         monkeypatch.setattr(
             service, 'get_permissions_for_user', get_permissions
         )
@@ -1025,7 +1034,7 @@ def test_snapshot_reads_are_consistent_across_statements(make_environment):
     assert env.fake.seen['now'] == page.as_of
     assert calls[:3] == ['enter', 'now', 'permissions']
     assert calls[-1] == 'exit'
-    for name in ('permissions', 'query', 'users'):
+    for name in ('permissions', 'query', 'users', 'disputes'):
         assert calls.index('enter') < calls.index(name) < calls.index('exit')
     assert calls.count('enter') == calls.count('exit') == 1
 

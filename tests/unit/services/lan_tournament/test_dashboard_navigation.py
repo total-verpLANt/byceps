@@ -98,6 +98,7 @@ def _render_tabs(app, template, *, permissions, current_tab='overview'):
             current_tab=current_tab,
             Navigation=Navigation,
             lan_tournament_pending_request_count=lambda party_id: 0,
+            lan_tournament_open_dispute_count=lambda party_id: 0,
             lan_tournament_has_orga_assignments=lambda party_id: False,
         )
 
@@ -217,6 +218,7 @@ def index_template(request):
     env.globals['_'] = lambda message, **kw: message % kw if kw else message
     env.globals['url_for'] = _url_for
     env.globals['render_icon'] = lambda *a, **kw: ''
+    env.globals['lan_tournament_open_dispute_count'] = lambda: 0
     env.filters['dateformat'] = lambda value, *a, **kw: ''
     env.filters['timeformat'] = lambda value, *a, **kw: ''
     return env.get_template('index')

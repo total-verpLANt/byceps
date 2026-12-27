@@ -34,11 +34,16 @@ def env():
     src = _TEMPLATE.read_text()
     start = src.index("<div class='box block' id='correction'>")
     end = src.index('</form>', src.index('Correct Result')) + len('</form>')
+    # The panel shares this macro with the decision of a dispute.
+    macro_start = src.index('{%- macro render_cascade')
+    macro_end = src.index('endmacro -%}', macro_start) + len('endmacro -%}')
 
     e = Environment(
         undefined=StrictUndefined,
         autoescape=True,
-        loader=DictLoader({'panel': src[start:end]}),
+        loader=DictLoader(
+            {'panel': src[macro_start:macro_end] + src[start:end]}
+        ),
     )
     e.globals['_'] = lambda s, **kw: s
     e.globals['render_icon'] = lambda *a, **k: ''

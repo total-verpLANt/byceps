@@ -18,6 +18,10 @@
       contain: inline-size;
       overflow-x: auto;
     }
+    /* Keep visually hidden labels inside the scroll box. */
+    .lt-table-scroll th {
+      position: relative;
+    }
     .lt-table-scroll .lt-hover-card {
       bottom: auto;
       top: 100%;
@@ -37,6 +41,12 @@
   {%- else %}
     {%- set requests_tab_label = _('Tournament requests') %}
   {%- endif %}
+  {%- set open_dispute_count = lan_tournament_open_dispute_count(party.id) %}
+  {%- if open_dispute_count %}
+    {%- set dashboard_tab_label = _('Dashboard') ~ ' ' ~ render_tag(open_dispute_count, class='color-warning') %}
+  {%- else %}
+    {%- set dashboard_tab_label = _('Dashboard') %}
+  {%- endif %}
 {{
   render_main_tabs(
     Navigation()
@@ -47,7 +57,7 @@
         required_permission='lan_tournament.view')
       .add_item(
         url_for('lan_tournament_admin.dashboard_for_party', party_id=party.id),
-        _('Dashboard'),
+        dashboard_tab_label,
         id='dashboard',
         required_permission='lan_tournament.administrate')
       .add_item(

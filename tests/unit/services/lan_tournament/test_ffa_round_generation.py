@@ -65,6 +65,16 @@ PARTY_ID = PartyID('lan-2025')
 USER_ID = UserID(generate_uuid())
 
 
+@pytest.fixture(autouse=True)
+def no_open_disputes(monkeypatch):
+    """Keep the dispute lock and the waiting completion off the database."""
+    monkeypatch.setattr(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.get_open_disputes_for_tournament',
+        lambda tournament_id: [],
+    )
+
+
 class _Everyone:
     """Contain every ID: nobody was removed."""
 

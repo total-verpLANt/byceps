@@ -61,6 +61,7 @@ from .dbmodels.dashboard import (
 from .dbmodels.match import DbTournamentMatch
 from .dbmodels.match_contestant import DbTournamentMatchToContestant
 from .dbmodels.match_readiness import DbMatchPairing
+from .dbmodels.match_ruling import DbMatchRuling
 from .dbmodels.participant import DbTournamentParticipant
 from .dbmodels.team import DbTournamentTeam
 from .dbmodels.tournament import DbTournament
@@ -69,6 +70,7 @@ from .dbmodels.tournament_orga import DbTournamentOrga
 from .models.bracket import Bracket
 from .models.elimination_mode import EliminationMode
 from .models.game_format import GameFormat
+from .models.match_ruling import RulingKind
 from .models.operational_timing import (
     MatchDueEpisodeID,
     MatchEscalationAcknowledgementID,
@@ -207,6 +209,7 @@ class DashboardMatchRecord:
     lobby_size: int | None
     has_conflict: bool = False
     result_retracted: bool = False
+    ruled: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1141,6 +1144,14 @@ def _rows_statement(relation: CTE, query: DashboardQuery) -> Select:
                 ),
                 else_=false(),
             ).label('result_retracted'),
+            # A decided match has no score to show.
+            exists()
+            .where(
+                DbMatchRuling.match_id == r.c.match_id,
+                DbMatchRuling.kind != RulingKind.DISPUTE.value,
+                DbMatchRuling.closed_at.is_(None),
+            )
+            .label('ruled'),
             # What the order of the page reads back as.
             func.row_number(type_=BigInteger)
             .over(order_by=order)
@@ -1227,6 +1238,7 @@ def _row_to_record(row: Mapping) -> DashboardMatchRecord:
         ),
         has_conflict=bool(row['has_conflict']),
         result_retracted=bool(row['result_retracted']),
+        ruled=bool(row['ruled']),
     )
 
 

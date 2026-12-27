@@ -405,6 +405,10 @@
           {%- endif %}
           <li><span class="lt-seed-ckt">{{ _('Ties needing an orga decision: %(n)s', n=blocker_count) }}</span>
             <span class="lt-seed-ckm m-{{ 'err' if blocker_count else 'ok' }}"><i aria-hidden="true">{{ glyph('err' if blocker_count else 'ok') }}</i>{{ _('Blocked') if blocker_count else _('Free') }}</span></li>
+          {%- if q.get('dispute_hold_text') %}
+          <li><span class="lt-seed-ckt">{{ q.dispute_hold_text }}</span>
+            <span class="lt-seed-ckm m-err"><i aria-hidden="true">{{ glyph('err') }}</i>{{ _('Blocked') }}</span></li>
+          {%- endif %}
           {%- if seeding_open %}
           <li><span class="lt-seed-ckt">{{ _('Seeding needs attention') }}</span>
             <span class="lt-seed-ckm m-info"><i aria-hidden="true">{{ glyph('info') }}</i>{{ _('Open') }}</span></li>
@@ -453,7 +457,7 @@
         {%- if q.ready and seeding_open %}
         <p class="lt-seed-small">{{ _('Order the equal seeds to open the release.') }}</p>
         {%- else %}
-        <p class="lt-seed-small">{{ _('No button needed: the system releases the playoffs as soon as both rows above show “Settled” and “Free”.') }}</p>
+        <p class="lt-seed-small">{{ _('No button needed: the system releases the playoffs as soon as nothing blocks them any more.') }}</p>
         {%- endif %}
         {%- else %}
           {%- if release.mode == 'AUTOMATIC' %}
@@ -484,7 +488,7 @@
           {%- elif q.ready %}
     {{ why_button(_('Release playoffs'), _('The playoff draft is missing. It is created as soon as a result or a decision changes.')) }}
           {%- else %}
-    {{ why_button(_('Release playoffs'), _('Needs all group results final and no blocking tie.')) }}
+    {{ why_button(_('Release playoffs'), q.get('dispute_hold_text') or _('Needs all group results final and no blocking tie.')) }}
           {%- endif %}
         {%- endif %}
       </section>

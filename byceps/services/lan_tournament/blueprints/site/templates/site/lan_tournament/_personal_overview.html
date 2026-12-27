@@ -89,8 +89,15 @@
 {% endmacro %}
 
 {% macro result(side) %}
+  {%- set shown = (result_by_match_id|default({})).get(side.tournament_match_id) %}
   <div class="personal-result">
+    {% if shown and shown.is_ruled %}
+    <span>{{ shown.word }}</span>
+    {% if shown.status %}<span>{{ shown.status }}</span>{% endif %}
+    {% else %}
     {% if side.score is not none %}<span>{{ _('Score') }}: {{ side.score }}</span>{% endif %}
+    {% if shown and shown.disputed %}<span class="lt-stamp err">{{ shown.status }}</span>{% endif %}
+    {% endif %}
     {% if side.placement is not none %}<span>{{ _('Placement') }}: {{ side.placement }}</span>{% endif %}
     {% if side.points is not none %}<span>{{ _('Points') }}: {{ side.points }}</span>{% endif %}
     {% if side.contestant_status %}<span>{{ _('Match status') }}: {{ {'FINISHED': _('Finished'), 'DNS': _('Did not start'), 'DNF': _('Did not finish'), 'DQ': _('Disqualified (match)')}[side.contestant_status.name] }}</span>{% endif %}
@@ -105,14 +112,14 @@
   <li class="personal-encounter">
     <div class="personal-match-state personal-match-state--{{ state }}">
       {{ state_symbol(state) }}
-      {% if encounter.state == 'confirmed' %}{{ _('Confirmed') if encounter.opponents else _('DEFWIN') }}
+      {% if encounter.state == 'confirmed' %}{{ _('Confirmed') if encounter.opponents else _('Bye') }}
       {% elif encounter.state == 'open' %}{{ _('Match open') }}
       {% else %}{{ _('Opponent pending') }}{% endif %}
     </div>
     <div class="personal-match-info">
       <strong class="personal-match-label">{{ match_label(encounter.match) }}</strong>
       <div class="personal-opponents">
-        {% for side in encounter.opponents %}{{ opponent(side) }}{% else %}<div>{{ _('DEFWIN') if encounter.state == 'confirmed' else _('Opponent pending') }}</div>{% endfor %}
+        {% for side in encounter.opponents %}{{ opponent(side) }}{% else %}<div>{{ _('Bye') if encounter.state == 'confirmed' else _('Opponent pending') }}</div>{% endfor %}
       </div>
       {{ result(encounter.own_side) }}
     </div>

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from byceps.services.lan_tournament import tournament_ruling_repository
 from byceps.services.lan_tournament.blueprints.site import views
 from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
@@ -28,6 +29,15 @@ from tests.unit.services.lan_tournament.test_site_readiness_filters import (
 
 LEGEND = 'data-lt-origin-legend'
 THEMES = ['generic', 'totalverplant-36']
+
+
+@pytest.fixture(autouse=True)
+def _no_rulings(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'get_public_rulings_for_tournament',
+        lambda tournament_id: {},
+    )
 
 
 def _playoff_site(site, monkeypatch, *, origin):

@@ -61,3 +61,12 @@ def test_layout_scrolls_the_wrapper_on_narrow_screens():
         r'\.lt-table-scroll \{\s*contain: inline-size;\s*overflow-x: auto;',
         narrow,
     )
+
+
+def test_hidden_header_labels_do_not_widen_the_page():
+    layout = (TEMPLATES / 'layout/admin/lan_tournament.html').read_text()
+    narrow = layout.split('@media (max-width: 60rem)')[1]
+
+    assert re.search(
+        r'\.lt-table-scroll th \{\s*position: relative;\s*\}', narrow
+    )

@@ -28,8 +28,9 @@
   <ol class="gv-st-list">
     {%- for s in ffa_standings %}
     <li class="gv-st-row">
-      <em class="gv-st-rank">{{ loop.index }}</em>
+      <em class="gv-st-rank">{{ '–' if s.get('disqualified') else loop.index }}</em>
       <span class="gv-st-name">{{ gv_name(s.contestant_id, s.contestant_id, teams_by_id, participants_by_id) }}
+        {%- if s.get('disqualified') %} <span class="gv-stamp gv-stamp--err">{{ _('Disqualified') }}</span>{% endif %}
         <small class="gv-st-sub">
           {%- for pts in s.per_round %}R{{ loop.index }} {{ pts }} · {% endfor -%}
           {{ s.rounds_played }} {{ 'Runde' if s.rounds_played == 1 else 'Runden' }} · Ø {{ s.avg_points }}

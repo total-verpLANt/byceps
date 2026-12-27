@@ -1,0 +1,10 @@
+{#- Open disputes of the scope, above the due matches. The dashboard panel
+    includes it only while there are any. It reads `dashboard.disputes`;
+    every text arrives final and localized. The link has an ID, so a poll
+    that redraws the group can give it the focus back. -#}
+{%- set disputes = dashboard.disputes %}
+<section class="ltd-disp" aria-labelledby="ltd-disp-heading"><header><h2 id="ltd-disp-heading">{{ disputes.heading }}</h2><p>{{ disputes.hint }}</p></header><ol>
+{%- for entry in disputes.entries %}
+<li><div class="t"><b>{{ entry.age }}</b>{{ entry.since }}</div><div><p class="c">{{ entry.context }}</p><h3>{{ entry.result }}</h3><q>{{ entry.reason }}</q><p class="c">{{ entry.by }}</p></div><a class="ltd-btn pri" id="{{ entry.id }}" href="{{ entry.url }}">{{ disputes.action }}</a></li>
+{%- endfor %}
+</ol></section>

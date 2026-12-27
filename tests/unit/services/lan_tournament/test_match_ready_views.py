@@ -11,6 +11,7 @@ import pytest
 from flask import Flask, g
 from werkzeug.datastructures import MultiDict
 
+from byceps.services.lan_tournament import ruling_view_helpers
 from byceps.services.lan_tournament.blueprints.readiness_csrf import (
     get_readiness_csrf_token,
 )
@@ -105,6 +106,15 @@ def app():
         g.party = SimpleNamespace(id=PARTY_ID)
 
     return app
+
+
+@pytest.fixture(autouse=True)
+def _no_ruling_panel(monkeypatch):
+    monkeypatch.setattr(
+        ruling_view_helpers,
+        'build_ruling_panel',
+        lambda *args, **kwargs: ruling_view_helpers.RulingPanel(),
+    )
 
 
 @contextmanager

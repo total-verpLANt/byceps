@@ -95,6 +95,9 @@ from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipant,
     TournamentParticipantID,
 )
+from byceps.services.lan_tournament.models.score_submission import (
+    ScoreSubmission,
+)
 from byceps.services.lan_tournament.models.tournament_image import (
     TournamentImage,
 )
@@ -136,6 +139,11 @@ from byceps.services.lan_tournament.tournament_qualification_service import (
     FfaCutTie,
     FfaOutdatedDecision,
     QualificationState,
+)
+from byceps.services.lan_tournament.ruling_view_helpers import (
+    build_result_displays,
+    flag_label,
+    ResultDisplay,
 )
 from byceps.services.lan_tournament.tournament_seeding_service import (
     SeedingBoard,
@@ -625,11 +633,14 @@ def find_outdated_confirmation_ids(
 
 def build_round_robin_standings(
     match_data: list[dict],
+    *,
+    disqualified_ids: Collection[str] = (),
 ) -> list[RoundRobinStanding]:
     """Compute round-robin standings from pre-loaded match data.
 
     Filters to confirmed matches, extracts contestant pairs,
-    then delegates to the pure domain function.
+    then delegates to the pure domain function. Disqualified
+    contestants come last.
     """
     confirmed_pairs: list[list[TournamentMatchToContestant]] = []
     for data in match_data:
@@ -637,11 +648,50 @@ def build_round_robin_standings(
             continue
         confirmed_pairs.append(data['contestants'])
 
-    return compute_round_robin_standings(confirmed_pairs)
+    return sorted(
+        compute_round_robin_standings(confirmed_pairs),
+        key=lambda row: row.contestant_id in disqualified_ids,
+    )
+
+
+def order_leaderboard(
+    entries: list[ScoreSubmission],
+    disqualified_ids: Collection[str],
+) -> list[ScoreSubmission]:
+    """Return the leaderboard with disqualified contestants last."""
+    return sorted(
+        entries,
+        key=lambda e: str(e.team_id or e.participant_id) in disqualified_ids,
+    )
+
+
+def add_removed_names(
+    tournament_id: TournamentID,
+    entries: list[ScoreSubmission],
+    teams_by_id: dict[TournamentTeamID, TournamentTeam],
+    participants_by_id: dict[TournamentParticipantID, User],
+) -> tuple[
+    dict[TournamentTeamID, TournamentTeam],
+    dict[TournamentParticipantID, User],
+]:
+    """Add the contestants of the leaderboard who left the roster."""
+    gone = [
+        e
+        for e in entries
+        if e.team_id not in teams_by_id
+        and e.participant_id not in participants_by_id
+    ]
+    if not gone:
+        return teams_by_id, participants_by_id
+
+    teams, participants = build_contestant_name_lookups(tournament_id, [gone])
+    return {**teams, **teams_by_id}, {**participants, **participants_by_id}
 
 
 def build_ffa_standings(
     match_data: list[dict],
+    *,
+    disqualified_ids: Collection[str] = (),
 ) -> list[dict]:
     """Compute FFA cumulative standings from pre-loaded match data.
 
@@ -654,6 +704,7 @@ def build_ffa_standings(
             'rounds_played': int,
             'avg_points': float,
             'per_round': list[int],   # points per round, 0 if absent
+            'disqualified': bool,     # these come last
         }
 
     Matches that are not confirmed are excluded.  An empty list is
@@ -697,9 +748,10 @@ def build_ffa_standings(
             'rounds_played': rounds_played,
             'avg_points': round(avg, 1),
             'per_round': per_round,
+            'disqualified': cid in disqualified_ids,
         })
 
-    return result
+    return sorted(result, key=lambda row: row['disqualified'])
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -799,20 +851,24 @@ def build_site_match_list_label(
 def _classify_match_state(
     match: TournamentMatch,
     contestants: list[TournamentMatchToContestant],
+    display: ResultDisplay | None = None,
 ) -> tuple[str, str]:
     """Return the status and its translated label for a match."""
     real = [c for c in contestants if c.team_id or c.participant_id]
 
     if match.confirmed_by and len(real) < 2:
-        return 'defwin', gettext('DEFWIN')
+        status, label = 'defwin', gettext('Bye')
+    elif match.confirmed_by:
+        status, label = 'confirmed', gettext('Confirmed')
+    elif any(c.score is not None for c in real):
+        status, label = 'reported', gettext('Awaiting confirmation')
+    else:
+        status, label = 'pending', gettext('Pending')
 
-    if match.confirmed_by:
-        return 'confirmed', gettext('Confirmed')
+    if display is not None:
+        label = flag_label(display) or label
 
-    if any(c.score is not None for c in real):
-        return 'reported', gettext('Awaiting confirmation')
-
-    return 'pending', gettext('Pending')
+    return status, label
 
 
 def build_downstream_impact(
@@ -821,13 +877,29 @@ def build_downstream_impact(
         TournamentMatchID, list[TournamentMatchToContestant]
     ],
     correction_case: CorrectionCase | None,
+    *,
+    tournament: Tournament | None = None,
 ) -> list[DownstreamImpact]:
-    """Describe what a correction does to each affected match."""
+    """Describe what a correction does to each affected match.
+
+    With the tournament, ruled and locked matches are named as such and
+    the rows carry no score of a ruled match.
+    """
     rows: list[DownstreamImpact] = []
+    displays = (
+        build_result_displays(tournament, matches, contestants_by_match_id)
+        if tournament is not None
+        else {}
+    )
 
     for match in matches:
         contestants = contestants_by_match_id.get(match.id, [])
-        status, status_label = _classify_match_state(match, contestants)
+        display = displays.get(match.id)
+        status, status_label = _classify_match_state(
+            match, contestants, display
+        )
+        if display is not None and display.is_ruled:
+            contestants = [replace(c, score=None) for c in contestants]
 
         # Destructive means a result is lost, not just a contestant.
         if correction_case is CorrectionCase.BRACKET_RESET_DELETION:
@@ -900,7 +972,9 @@ def compute_feed_counts(match_data: list[dict]) -> dict[str, int]:
     return feed_counts
 
 
-def serialize_public_match_readiness(readiness: MatchReadiness) -> dict:
+def serialize_public_match_readiness(
+    readiness: MatchReadiness, display: ResultDisplay | None = None
+) -> dict:
     """Allowlisted public facts; no actors, audit, authority or mail audience."""
     labels = {
         'not_yet_occupied': gettext('Waiting for opponent'),
@@ -908,7 +982,7 @@ def serialize_public_match_readiness(readiness: MatchReadiness) -> dict:
         'partially_ready': gettext('Partially ready'),
         'both_ready': gettext('Both ready'),
         'confirmed': gettext('Confirmed'),
-        'defwin': gettext('DEFWIN'),
+        'defwin': gettext('Bye'),
         'completed': gettext('Completed'),
         'cancelled': gettext('Cancelled'),
     }
@@ -922,13 +996,15 @@ def serialize_public_match_readiness(readiness: MatchReadiness) -> dict:
     if status == 'partially_ready':
         label = ' / '.join(side_labels[side] for side in sides)
 
+    flag = flag_label(display) if display is not None else None
+
     def timestamp(value: datetime | None) -> str | None:
         return value.isoformat() if value is not None else None
 
-    return {
+    facts = {
         'supported': readiness.supports_readiness,
         'status': status,
-        'label': label,
+        'label': flag or label,
         'ready_sides': sides,
         'side_labels': {side: side_labels[side] for side in sides},
         'assignment_complete': readiness.assignment_complete,
@@ -938,6 +1014,12 @@ def serialize_public_match_readiness(readiness: MatchReadiness) -> dict:
         'ready_at_a': timestamp(readiness.ready_at_a),
         'ready_at_b': timestamp(readiness.ready_at_b),
     }
+    if display is not None and flag is not None:
+        facts['ruling'] = display.kind if display.is_ruled else None
+        facts['disputed'] = display.disputed
+        facts['locked'] = display.locked_by is not None
+
+    return facts
 
 
 def serialize_bracket_json(
@@ -953,6 +1035,9 @@ def serialize_bracket_json(
     readiness_by_match_id: Mapping[TournamentMatchID, MatchReadiness] | None = None,
 ) -> dict:
     """Serialize bracket data to a JSON-safe dict for client-side rendering.
+
+    A match dict may carry its `result` (`ResultDisplay`). A ruled match
+    then has no scores; it names its ruling and its winner instead.
 
     The payload is public: it carries the phase of a match and, with
     `origin_labels` (contestant ID to `A1`), where a contestant qualified
@@ -1016,14 +1101,18 @@ def serialize_bracket_json(
                 'loser_next_match_id': str(match.loser_next_match_id) if match.loser_next_match_id else None,
                 'confirmed': match.confirmed_by is not None,
                 'incoming_feed_count': feed_counts.get(str(match.id), 0),
+                'ruling': result.kind if result and ruled else None,
+                'disputed': result is not None and result.disputed,
+                'locked': result is not None and result.locked_by is not None,
+                'winner_id': result.winner_side if result and ruled else None,
                 **({'readiness': serialize_public_match_readiness(
-                    readiness_by_match_id[match.id]
+                    readiness_by_match_id[match.id], result
                 )} if readiness_by_match_id is not None
                    and match.id in readiness_by_match_id else {}),
                 'contestants': [
                     {
                         'name': _resolve_contestant_name(c, teams_by_id, participants_by_id),
-                        'score': c.score,
+                        'score': None if ruled else c.score,
                         'team_id': str(c.team_id) if c.team_id else None,
                         'participant_id': str(c.participant_id) if c.participant_id else None,
                         'origin': origin_of(c),
@@ -1033,7 +1122,10 @@ def serialize_bracket_json(
                 ],
             }
             for data in match_data
-            for match, contestants in [(data['match'], data['contestants'])]
+            for match, contestants, result in [
+                (data['match'], data['contestants'], data.get('result'))
+            ]
+            for ruled in [result is not None and result.is_ruled]
         ],
         'match_urls': {
             str(data['match'].id): url_builder(data['match']) if url_builder else None
@@ -1056,7 +1148,12 @@ def serialize_bracket_json(
         'strings': {
             # Status labels
             'statusDone': gettext('Done'),
-            'statusDefwin': gettext('DEFWIN'),
+            'statusBye': gettext('Bye'),
+            'statusDefwin': gettext('Defwin'),
+            'statusRandomDefwin': gettext('Random defwin'),
+            'statusDisqualified': gettext('Disqualified'),
+            'statusDisputed': gettext('Review required'),
+            'statusLocked': gettext('Locked'),
             'statusOpen': gettext('Open'),
             'statusPending': gettext('Pending'),
             # Round / match labels
@@ -3913,6 +4010,8 @@ _SEEDING_EVENT_LABELS: dict[str, Callable[[], str]] = {
     'playoffs-de-fallback': lambda: gettext(
         'Single instead of double elimination'
     ),
+    'participant-disqualified': lambda: gettext('Disqualified'),
+    'disqualification-lifted': lambda: gettext('Disqualification lifted'),
     'participant-left': lambda: gettext('Left'),
     'participant-removed': lambda: gettext('Removed'),
     'participant-checked-in': lambda: gettext('Checked in'),
@@ -4486,6 +4585,7 @@ _SUBSTITUTION_SYSTEM_REASONS = frozenset(
     {
         tournament_substitute_service.SUBSTITUTE_TEAM_REMOVED_REASON,
         tournament_substitute_service.SUBSTITUTE_RESTARTED_REASON,
+        tournament_substitute_service.SUBSTITUTE_DISQUALIFIED_REASON,
     }
 )
 
@@ -4554,6 +4654,32 @@ def _check_in_user_ids(entries: Sequence[Any]) -> set[UserID]:
         elif entry.event_type in _CHECK_IN_EVENTS:
             ids.update(_audit_user_id_list(entry.data))
     return {user_id for user_id in ids if user_id is not None}
+
+
+_DISQUALIFICATION_EVENTS = frozenset(
+    {'participant-disqualified', 'disqualification-lifted'}
+)
+
+
+def _disqualification_user_ids(entries: Sequence[Any]) -> set[UserID]:
+    """Return the players the disqualification entries name."""
+    ids = (
+        _audit_user_id(entry.data)
+        for entry in entries
+        if entry.event_type in _DISQUALIFICATION_EVENTS
+    )
+    return {user_id for user_id in ids if user_id is not None}
+
+
+def _disqualification_event_details(
+    data: Mapping[str, Any], users_by_id: Mapping[UserID, User]
+) -> str:
+    """Return the player, or the team if a whole team was meant."""
+    if 'user_id' not in data:
+        return data.get('team_name') or ''
+    user_id = _audit_user_id(data)
+    user = users_by_id.get(user_id) if user_id is not None else None
+    return (user.screen_name or '') if user is not None else ''
 
 
 def _audit_user_id_list(data: Mapping[str, Any]) -> list[UserID | None]:
@@ -4645,6 +4771,8 @@ def _seeding_event_details(
         )
     if event_type == 'score-submission-voided':
         return _void_score_event_details(data, names or {})
+    if event_type in _DISQUALIFICATION_EVENTS:
+        return _disqualification_event_details(data, users_by_id or {})
     if event_type.startswith('participant-'):
         return _participant_event_details(event_type, data, users_by_id or {})
     if event_type.startswith('team-'):
@@ -4720,6 +4848,7 @@ SEEDING_LOG_PREFIXES = (
 )
 _ROSTER_LOG_PREFIXES = (
     'participant-',
+    'disqualification-',
     'team-waitlist',
     'team-promot',
     *_TEAM_SEARCH_PREFIXES,
@@ -4745,6 +4874,7 @@ def seeding_audit_context(
         | _substitute_user_ids(entries)
         | _coin_user_ids(entries)
         | _check_in_user_ids(entries)
+        | _disqualification_user_ids(entries)
         | _team_search_user_ids(entries)
     )
     names = {**names, **_team_search_team_names(tournament_id, entries)}
@@ -5295,6 +5425,11 @@ def serialize_qualification(
         'blockers': [tie_dict(tie) for tie in state.blockers],
         'seeding_ties': [tie_dict(tie) for tie in state.seeding_ties],
         'seeding_open': bool(state.seeding_ties),
+        'dispute_hold_text': (
+            gettext(tournament_qualification_service.ERR_DISPUTE_OPEN)
+            if state.dispute_hold
+            else None
+        ),
         'qualifiers': (
             None
             if state.qualifiers is None
@@ -5523,9 +5658,9 @@ def playoff_waiting_reason(
 ) -> str | None:
     """Return why the playoffs have not started, or `None` once released.
 
-    Exactly one of `groups`, `leaderboard`, `tie` or `release`. Open
-    seed bands are no `tie`: the qualifiers are set, the orga orders them
-    before the release.
+    Exactly one of `groups`, `leaderboard`, `tie`, `dispute` or
+    `release`. Open seed bands are no `tie`: the qualifiers are set, the
+    orga orders them before the release.
     """
     if state.released_at is not None:
         return None
@@ -5536,6 +5671,8 @@ def playoff_waiting_reason(
         return 'groups'
     if state.blockers:
         return 'tie'
+    if state.dispute_hold:
+        return 'dispute'
     return 'release'
 
 

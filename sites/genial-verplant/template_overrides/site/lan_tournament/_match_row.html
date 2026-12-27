@@ -28,6 +28,16 @@
   {%- endif %}
 {%- endmacro %}
 
+{#- A ruled match shows a word instead of its technical score. #}
+{%- set gv_shown = data.get('result') %}
+{%- set gv_ruled = gv_shown is not none and gv_shown.is_ruled %}
+{%- macro lost(contestant) -%}
+  {%- if gv_ruled and gv_shown.winner_side
+      and (contestant.team_id or contestant.participant_id)|string != gv_shown.winner_side -%}
+    {{ ' match-contestants--lost' }}
+  {%- endif -%}
+{%- endmacro %}
+
 {#- FFA rows keep the module layout: more than two contestants do not fit. #}
 {%- set gv_fixture = data.readiness.supports_readiness %}
 <div class='match-row{{ ' gv-fixture' if gv_fixture }}'>
@@ -41,7 +51,7 @@
   {#- One slot is dead, the other one holds or awaits an entrant. #}
   {%- set lonely = open_slot_labels is defined and match.bracket and not match.confirmed_by
       and data.readiness.filter_bucket != 'finished' and 2 - real|length - slot_labels|length == 1 %}
-  <div class='match-contestants gv-fixture-a'>
+  <div class='match-contestants gv-fixture-a{{ lost(real[0]) if real }}'>
     {%- if real %}{{ side_name(real[0]) }}{% else %}{{ empty_side(slot_labels[0] if slot_labels else none, bye and not real) }}{% endif -%}
   </div>
   {%- else %}
@@ -52,8 +62,9 @@
     {%- endfor %}
   </div>
   {%- endif %}
-  <div class='match-score'>
-    {%- if gv_fixture and not contestants|rejectattr('score', 'none')|list %}
+  <div class='match-score{{ ' word' if gv_ruled }}{{ ' word--long' if gv_ruled and gv_shown.word|length > 8 }}'>
+    {%- if gv_ruled %}{{ gv_shown.word }}
+    {%- elif gv_fixture and not contestants|rejectattr('score', 'none')|list %}
       – : –
     {%- else %}
     {%- for contestant in contestants %}
@@ -63,7 +74,7 @@
     {%- endif %}
   </div>
   {%- if gv_fixture %}
-  <div class='match-contestants gv-fixture-b'>
+  <div class='match-contestants gv-fixture-b{{ lost(real[1]) if real|length > 1 }}'>
     {%- if real|length > 1 %}{{ side_name(real[1]) }}
     {%- else %}
     {%- set at = 0 if real else 1 %}
@@ -75,7 +86,13 @@
     {%- set readiness = data.readiness %}
     {%- set bucket = readiness.filter_bucket %}
     {%- set open_slot = gv_fixture and open_slot_labels is defined and match.bracket and not match.confirmed_by %}
-    {%- if open_slot and not real and not slot_labels %}
+    {%- if gv_shown and gv_shown.disputed %}
+    <span class='readiness-badge readiness-badge--review'>{{ gv_shown.status }}</span>
+    {%- elif gv_shown and gv_shown.locked_by %}
+    <span class='readiness-badge readiness-badge--lock'>{{ gv_shown.status }}</span>
+    {%- elif gv_ruled and gv_shown.status %}
+    <span class='readiness-badge readiness-badge--done'>{{ gv_shown.status }}</span>
+    {%- elif open_slot and not real and not slot_labels %}
     <span class='readiness-badge readiness-badge--done'>Entfällt</span>
     {%- elif match.id in unplayed_match_ids|default([])
         or (gv_fixture and not match.confirmed_by and readiness.outcome in ('cancelled', 'completed')) %}

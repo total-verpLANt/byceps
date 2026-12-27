@@ -1,0 +1,174 @@
+{#- The card of a match that was decided without a game. -#}
+{%- macro render_decision_card(card) %}
+<div class="lt-note">
+  <h2>{{ card.title }}</h2>
+  {%- if card.kind == 'random_defwin' %}
+  <p><b>{{ _('%(name)s wins by the draw.', name=card.winner_name) }}</b></p>
+  <p>{{ _('The server drew between %(first)s and %(second)s.', first=card.winner_name, second=card.loser_name) }}</p>
+  {%- elif card.kind == 'disqualification' %}
+  <p><b>
+    {{- _('%(name)s is disqualified from the whole tournament.', name=card.loser_name) if card.whole_tournament
+        else _('%(name)s is disqualified for this match.', name=card.loser_name) -}}
+  </b>{% if card.winner_name %} {{ _('%(name)s wins.', name=card.winner_name) }}{% endif %}</p>
+  {%- else %}
+  <p><b>{{ _('%(name)s wins.', name=card.winner_name) }}</b>{% if card.reason %} {{ _('Reason: %(reason)s.', reason=card.reason) }}{% endif %}</p>
+  {%- endif %}
+  {%- if card.public_text %}
+  <blockquote>{{ card.public_text }}</blockquote>
+  {%- endif %}
+  {%- set decided_at = card.decided_at|datetimeformat('EE HH:mm') %}
+  <p>
+    {{- _('Triggered by %(name)s, %(time)s', name=card.decided_by, time=decided_at) if card.kind == 'random_defwin'
+        else _('Decided by %(name)s, %(time)s', name=card.decided_by, time=decided_at) -}}
+  </p>
+  {%- if card.internal_note %}
+  <p class="lt-notelock"><b>{{ _('For orgas only:') }}</b> {{ card.internal_note }}</p>
+  {%- endif %}
+</div>
+{%- endmacro %}
+{#- A match that waits for the review of an earlier one. -#}
+{%- macro render_lock_card(lock, match_url, box_class='lt-note warn') %}
+<div class="{{ box_class }}">
+  <h2>{{ _('Still locked') }}</h2>
+  {%- set match_link %}<a href="{{ match_url }}">{{ lock.label }}</a>{% endset %}
+  <p>{{ _('The result of %(match)s is under review. A result can only be entered here once an orga has decided.', match=match_link) }}{% if lock.may_report_ready %} {{ _('You can already report ready.') }}{% endif %}</p>
+</div>
+{%- endmacro %}
+{#- The offer to the other side to dispute the reported result. -#}
+{%- macro render_dispute_form(form, action) %}
+<section class="gv-result">
+  <h2 class="title">{{ _('Result') }}</h2>
+  {%- set score %}<b>{{ form.score }}</b>{% endset %}
+  <p>{{ _('%(name)s reported %(score)s. The result counts.', name=form.reporter_name, score=score) }}</p>
+  <details class="gv-dispute"{% if form.is_open %} open{% endif %}>
+    <summary>{{ _('Dispute the result') }}</summary>
+    <form method="post" action="{{ action }}">
+      <label class="lbl" for="lt-dispute-reason">{{ _('What is wrong?') }}</label>
+      <textarea class="form-control" name="reason" id="lt-dispute-reason" rows="3" maxlength="500" required>{{ form.values.get('reason', '') }}</textarea>
+      <p>{{ _('An orga checks the result.') }}{% if form.locks_matches %} {{ _('Until then the next matches are locked.') }}{% endif %} {{ _('You can dispute a result only once.') }}</p>
+      <button type="submit" class="button is-compact">{{ _('Send dispute') }}</button>
+    </form>
+  </details>
+  <p class="lt-notelock">
+    {{- _('Possible until %(time)s.', time=form.until|datetimeformat('HH:mm')) if form.until
+        else _('Possible until one of the next matches has a result.') -}}
+  </p>
+</section>
+{%- endmacro %}
+{#- A result under review. The reason reaches the two sides only. -#}
+{%- macro render_dispute_card(card, withdraw_url, box_class='gv-result') %}
+<section class="{{ box_class }}">
+  <h2 class="title">{{ _('Review required') }}</h2>
+  {%- set sent_at = card.created_at|datetimeformat('EE HH:mm') %}
+  <p>
+    {%- if card.sent_by_user %}{{ _('You disputed the result, %(time)s.', time=sent_at) }}
+    {%- elif card.may_withdraw %}{{ _('%(name)s disputed the result, %(time)s.', name=card.disputer_name, time=sent_at) }}
+    {%- else %}{{ _('%(name)s disputes the result. An orga decides.', name=card.disputer_name) }}
+    {%- endif -%}
+  </p>
+  {%- if card.reason %}
+  <p>{{ _('“%(reason)s”', reason=card.reason) }}</p>
+  {%- endif %}
+  {%- if card.may_withdraw %}
+  <p>{{ _('An orga decides.') }}{% if card.locks_matches %} {{ _('Until then the next matches are locked.') }}{% endif %}</p>
+  {%- if withdraw_url %}
+  <form method="post" action="{{ withdraw_url }}">
+    <button type="submit" class="button is-compact">{{ _('Withdraw dispute') }}</button>
+  </form>
+  {%- endif %}
+  {%- endif %}
+</section>
+{%- endmacro %}
+{#- The orga's decision on a dispute, for everyone. -#}
+{%- macro render_resolved_card(card, box_class='lt-note') %}
+<div class="{{ box_class }}">
+  <h2>{{ _('Dispute decided') }}</h2>
+  <p><b>{{ _('The result was corrected.') if card.corrected else _('The result was kept.') }}</b></p>
+  <blockquote>{{ card.public_text }}</blockquote>
+  <p>{{ card.decided_at|datetimeformat('EE HH:mm') }}</p>
+</div>
+{%- endmacro %}
+{#- The orga's decision of an open dispute; it replaces the correction form.
+    `impact` lists the affected matches, a `call` block adds what a
+    correction needs besides. Without `:has()` the score fields always
+    show, and the server ignores them if the result stays. -#}
+{%- macro render_resolution_form(form, action, qualification_url, button_class='button is-compact', impact=none) %}
+{%- set values = form.values %}
+{%- set may_correct = form.correction_refusal is none %}
+<section class="lt-rule">
+  <h3>{{ _('Decide the dispute') }}</h3>
+  <p class="lead">
+    {{- _('%(name)s has disputed since %(time)s (%(age)s).', name=form.disputer_name, time=form.created_at|datetimeformat('HH:mm'), age=form.age) }}
+    {{- ' ' ~ _('Reported by %(name)s: %(score)s.', name=form.reporter_name, score=form.score) }}
+    {%- if form.locks_all_playoffs %} {{ _('All playoff matches are locked.') }}
+    {%- elif form.locked_labels|length == 1 %} {{ _('%(match)s is locked.', match=form.locked_labels[0]) }}
+    {%- elif form.locked_labels %} {{ _('%(matches)s and %(last)s are locked.', matches=form.locked_labels[:-1]|join(', '), last=form.locked_labels[-1]) }}
+    {%- endif -%}
+  </p>
+  <div class="lt-note err"><p><b>{{ form.disputer_name }}:</b> {{ form.reason }}</p></div>
+  <form method="post" action="{{ action }}">
+    <fieldset>
+      <legend>{{ _('Decision') }}</legend>
+      <div class="opts o2">
+        <label class="opt"><input type="radio" name="decision" value="uphold" required{% if values.get('decision') == 'uphold' or not may_correct %} checked{% endif %}><span><b>{{ _('The result stays') }}</b><small>{{ _('%(score)s still counts.', score=form.score) }}</small></span></label>
+        {%- if may_correct %}
+        <label class="opt"><input type="radio" name="decision" value="correct"{% if values.get('decision') == 'correct' %} checked{% endif %}><span><b>{{ _('Correct the result') }}</b><small>{{ _('Enter the right score.') }}</small></span></label>
+        {%- endif %}
+      </div>
+    </fieldset>
+    {%- if not may_correct %}
+    <div class="lt-note warn">
+      <p>{{ _(form.correction_refusal) }}</p>
+      {%- if form.released %}
+      <p><a href="{{ qualification_url }}">{{ _('To qualification and release') }} →</a></p>
+      {%- endif %}
+    </div>
+    {%- else %}
+    <div data-decision="correct">
+      {%- if form.critical_case %}
+      {%- set confirmed_case = form.critical_case == 'confirmed_downstream' %}
+      <div class="notification color-danger">
+        {{- _('Critical: the following downstream matches have already been confirmed. Confirming this correction will retract them and clear their entered scores. If the retraction reaches a tournament-deciding match, the tournament winner will be cleared and the tournament will revert to ongoing. Those results must be re-entered manually afterwards.') if confirmed_case
+            else _('Critical: this is the first grand final and the bracket has been reset. Confirming this correction does not just retract the following bracket-reset match — it deletes it, together with its contestants and comments. The tournament winner will be cleared and the tournament will revert to ongoing. If the reset is still warranted after the correction, the bracket-reset match is recreated when this match is confirmed again.') -}}
+        {%- if impact is not none %}
+        {{ impact }}
+        {%- else %}
+        {%- from 'macros/lan_tournament.html' import render_match_ref %}
+        <ul class="lt-orga-impact">
+          {%- for affected in form.affected_matches %}
+          <li>{{ render_match_ref(affected) }}</li>
+          {%- endfor %}
+        </ul>
+        {%- endif %}
+      </div>
+      <input type="hidden" name="ack_match_ids" value="{{ form.ack_match_ids }}">
+      <label class="ok"><input type="checkbox" name="ack_critical" value="y"{% if values.get('ack_critical') %} checked{% endif %}> <span>
+        {{- _('I acknowledge that the confirmed downstream matches listed above will be retracted and their scores cleared.') if confirmed_case
+            else _('I acknowledge that the bracket-reset match listed above will be deleted, not merely retracted.') -}}
+      </span></label>
+      {%- endif %}
+      <div class="scores">
+        {%- for side in form.sides %}
+        <div class="form-group">
+          <label for="lt-resolve-{{ side.side_id }}">{{ side.name }}</label>
+          <input class="form-control" type="number" name="corrected_score_{{ side.side_id }}" id="lt-resolve-{{ side.side_id }}" min="0" max="{{ form.max_score }}" value="{{ values.get('corrected_score_' ~ side.side_id, side.score if side.score is not none else '') }}">
+        </div>
+        {%- endfor %}
+      </div>
+      {%- if caller is defined %}{{ caller() }}{% endif %}
+    </div>
+    {%- endif %}
+    <label class="lbl" for="lt-resolve-public">{{ _('Public text (required)') }}</label>
+    <textarea class="form-control" name="public_text" id="lt-resolve-public" rows="3" maxlength="500" required>{{ values.get('public_text', '') }}</textarea>
+    <p class="hint">
+      {{- _('The text is shown to everyone on the match page.') }}
+      {{- ' ' ~ (_('Afterwards the dispute is closed and the next matches are open.') if form.locked_labels or form.locks_all_playoffs
+                 else _('Afterwards the dispute is closed.')) }}
+      {%- if may_correct and (form.locked_labels or form.locks_all_playoffs) %} {{ _('If the correction makes the other side win, the two swap places in the next matches.') }}{% endif -%}
+    </p>
+    <div class="foot">
+      <button type="submit" class="{{ button_class }} color-success">{{ _('Save decision') }}</button>
+    </div>
+  </form>
+</section>
+{%- endmacro %}

@@ -55,6 +55,7 @@
       {%- for data in match_data %}
       {%- set match = data.match %}
       {%- set contestants = data.contestants %}
+      {%- set result = data.get('result') %}
       <tr>
         <td>{{ render_match_ref(match) }}
           {%- set match_label = match_labels.get(match.id|string) %}
@@ -115,14 +116,20 @@
           {%- endif %}
         </td>
         <td>
-          {%- for contestant in contestants %}
-            {{ contestant.score if contestant.score is not none else '–' }}
-            {%- if not loop.last %} : {% endif %}
-          {%- endfor %}
+          {%- if result and result.word %}
+            {{ result.word }}
+          {%- else %}
+            {%- for contestant in contestants %}
+              {{ contestant.score if contestant.score is not none else '–' }}
+              {%- if not loop.last %} : {% endif %}
+            {%- endfor %}
+          {%- endif %}
         </td>
         {%- set bucket = data.readiness.filter_bucket %}
         <td class="match-list-status" data-readiness-status="{{ data.readiness_display.status }}">
-          {%- if bucket == 'finished' %}
+          {%- if result and result.status %}
+            {{ render_tag(result.status, class='color-danger' if result.disputed else ('color-warning' if result.locked_by else 'color-info')) }}
+          {%- elif bucket == 'finished' %}
             {{ render_tag(data.readiness_display.label, class='color-info') }}
           {%- elif bucket == 'waiting' %}
             {{ _('Waiting for opponent') }}

@@ -912,6 +912,17 @@ DESIGN_COPY = [
     ('At most 1440 minutes.', 'Höchstens 1440 Minuten.'),
     ('The thresholds were changed in the meantime. Please reload.',
      'Die Schwellen wurden inzwischen geändert. Bitte neu laden.'),
+    # The group of open disputes, mocks 14 and 26 of the rulings design.
+    ('%(num)s dispute open',
+     ('%(num)s Widerspruch offen', '%(num)s Widersprüche offen')),
+    ('Following matches stay locked until an orga decides.',
+     'Folgepartien bleiben gesperrt, bis eine Orga entscheidet.'),
+    ('open since %(time)s', 'offen seit %(time)s'),
+    ('by %(name)s', 'von %(name)s'),
+    ('locks %(num)s match',
+     ('sperrt %(num)s Partie', 'sperrt %(num)s Partien')),
+    ('holds back the playoff release', 'hält die Playoff-Freigabe auf'),
+    ('Decide', 'Entscheiden'),
 ]
 
 # Where the shipped German is not the design string, by msgid: the design

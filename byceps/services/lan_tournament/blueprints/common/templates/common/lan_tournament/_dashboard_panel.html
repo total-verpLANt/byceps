@@ -8,9 +8,10 @@
     the optional `action` (the refusal of a native POST). Every text arrives
     final and localized; nothing here translates and nothing is marked safe.
 
-    Top to bottom: scope and freshness, the tier tiles (they are the legend),
-    the filters with the view links, the notices, the count (or an empty
-    state), the rows, the note cards, the pager and a polite live region.
+    Top to bottom: scope and freshness, the open disputes (only while there
+    are any), the tier tiles (they are the legend), the filters with the view
+    links, the notices, the count (or an empty state), the rows, the note
+    cards, the pager and a polite live region.
     One element carries `data-lt-dashboard-root`; the script reads its data
     attributes. Every control is a native form or link, so the panel works
     without a script and keeps the validated query.
@@ -110,6 +111,9 @@
 </form>
 </div>
 </div>
+{%- if dashboard.get('disputes') %}
+{% include 'common/lan_tournament/_dashboard_disputes.html' %}
+{%- endif %}
 {%- if not is_bare %}
 <section class="ltd-sum" aria-labelledby="ltd-sum-heading">
 <h2 class="ltd-k" id="ltd-sum-heading">{{ tiles.heading }} <span class="ltd-sumsc">{{ tiles.scope_note }}</span></h2>

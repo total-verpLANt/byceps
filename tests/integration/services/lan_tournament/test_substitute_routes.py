@@ -29,10 +29,12 @@ from byceps.database import db
 from byceps.services.lan_tournament import (
     tournament_coin_repository,
     tournament_coin_service,
+    tournament_disqualification_service as disqualifications,
     tournament_invitation_service as invitations,
     tournament_orga_service,
     tournament_participant_service as participant_service,
     tournament_repository,
+    tournament_ruling_repository,
     tournament_service,
     tournament_substitute_repository,
     tournament_substitute_service as substitutes,
@@ -45,6 +47,9 @@ from byceps.services.lan_tournament.dbmodels.match_contestant import (
 from byceps.services.lan_tournament.dbmodels.match_readiness import (
     DbMatchInvitation,
     DbMatchPairing,
+)
+from byceps.services.lan_tournament.dbmodels.substitution import (
+    DbTournamentSubstitution,
 )
 from byceps.services.lan_tournament.dbmodels.tournament import DbTournament
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
@@ -720,6 +725,84 @@ def test_orga_return_original_route_scoped(
     assert _participant(w, outgoing) is not None
     assert _participant(w, candidate) is None
     assert path not in _forms(_get(app, tournament_page, orga))
+
+
+def test_orga_panel_hides_the_return_while_the_original_is_disqualified(
+    any_site_app, world, users, orga
+):
+    app = any_site_app
+    w = world(orga=orga)
+    outgoing = users[MEMBER_A1]
+    original = _participant(w, outgoing)
+    substitution = _active(w, users, MEMBER_A1, CANDIDATE, orga)
+    path = _orga_path(w, substitution, 'return')
+    tournament_page = f'{SITE}/{w.tournament.id}'
+    reason_field = f'orga_substitution_reason_{substitution.id}'
+
+    _ok(
+        disqualifications.disqualify(
+            w.tournament.id,
+            participant_id=original.id,
+            public_text='Cheating',
+            initiator=orga,
+        )
+    )
+
+    page = _get(app, tournament_page, orga)
+    assert path not in _forms(page)
+    assert reason_field not in page
+    assert 'The original player is disqualified.' in page
+
+    (ban,) = tournament_ruling_repository.get_active_for_tournament(
+        w.tournament.id
+    )
+    _ok(disqualifications.lift(ban.id, orga.id))
+
+    page = _get(app, tournament_page, orga)
+    assert path in _forms(page)
+    assert reason_field in page
+    assert 'The original player is disqualified.' not in page
+
+
+def test_site_rows_do_not_call_a_disqualified_substitute_active(
+    any_site_app, world, users, orga
+):
+    app = any_site_app
+    w = world(orga=orga)
+    _active(w, users, MEMBER_A1, CANDIDATE, orga)
+    tournament_page = f'{SITE}/{w.tournament.id}'
+    team_page = f'{SITE}/teams/{w.team_a.id}'
+    active = re.compile(r'ov-stamp--success">Active<')
+    assert active.search(_get(app, tournament_page, orga))
+    assert active.search(_get(app, team_page, users[CAPTAIN_A]))
+
+    _ok(
+        disqualifications.disqualify(
+            w.tournament.id,
+            participant_id=_participant(w, users[CANDIDATE]).id,
+            public_text='Cheating',
+            initiator=orga,
+        )
+    )
+
+    for page in (
+        _get(app, tournament_page, orga),
+        _get(app, team_page, users[CAPTAIN_A]),
+    ):
+        assert not active.search(page)
+        assert 'Substitute disqualified' in page
+
+    (ban,) = tournament_ruling_repository.get_active_for_tournament(
+        w.tournament.id
+    )
+    _ok(disqualifications.lift(ban.id, orga.id))
+
+    for page in (
+        _get(app, tournament_page, orga),
+        _get(app, team_page, users[CAPTAIN_A]),
+    ):
+        assert not active.search(page)
+        assert 'Substitute no longer in the team' in page
 
 
 def _build_row_for(verb, world, users, reviewer):

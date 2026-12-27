@@ -458,7 +458,10 @@ def test_theme_override_loads_shared_assets_and_focus_tokens(bote_env, german):
 
     head = page.one('head')
     sheets = [n.attrs['href'] for n in head.find_all('link')]
-    assert sheets == ['/static/style/lan_tournament_dashboard.css']
+    assert sheets == [
+        '/static/style/lan_tournament_rulings.css',
+        '/static/style/lan_tournament_dashboard.css',
+    ]
     # The theme loads after the shared sheet, so equal specificity wins it.
     assert html.index('lan_tournament_dashboard.css') < html.index('<style>')
     assert head.find_all('style') != []

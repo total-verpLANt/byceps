@@ -283,7 +283,8 @@ Proposals that site users sent. All routes need `lan_tournament.request_view`. T
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/complete`
 - **Method**: POST
 - **Permission**: `lan_tournament.administrate`
-- **Description**: Changes status to COMPLETED, tournament finished
+- **Form Fields**: `ack_open_matches` (required while matches, playoffs or disputes are open)
+- **Description**: Changes status to COMPLETED, tournament finished. An open dispute stays open and can still be decided
 
 #### Cancel Tournament
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/cancel`
@@ -527,6 +528,25 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Description**: Bulk removes all participants who lack valid party tickets. In team tournaments, transfers captain roles before removal. During ONGOING status, uses soft-delete to preserve match history.
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/participants/remove_without_tickets`
 
+#### Disqualify Participant (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/participants/<participant_id>/disqualify`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**:
+  - `public_text`: reason that everybody sees (required, at most 500 characters)
+  - `internal_note`: note for orgas (optional, at most 1000 characters)
+  - `scope`: `player` (default) or `team`; another value, or `team` for a player without a team, is `400`
+  - `ack_coin_overbook`, `coin_overbook_reason`: confirmation of a coin overbooking, read only while the party runs coins
+- **Description**: Disqualifies the player, or every active member of the team, and removes them from the tournament. Refused once the tournament has ended. The public text shows on the decision cards of the decided matches; it is not stored as a match comment
+- **Response**: Redirect to the participant list with a flash. A refusal renders that list again with the form open and the typed values
+
+#### Lift Disqualification (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/disqualifications/<disqualification_id>/lift`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Description**: Lifts one disqualification. Results stay and nobody is added to the tournament again. An ID of another tournament is `404`
+- **Response**: Redirect to the participant list with a flash
+
 #### Remove Missing Players (Admin)
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/remove_missing`
 - **Method**: POST
@@ -638,6 +658,34 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Permission**: `lan_tournament.administrate`
 - **Form Fields**: `reason` (required); `ack_coin_overbook` and `coin_overbook_reason` to confirm a coin overbooking
 - **Description**: Retracts the result of a free-for-all match. Bracket matches are refused and use Correct Match Result
+
+#### Decide Match Without a Game (Admin)
+- **URL**: `/lan-tournaments/matches/<match_id>/decide`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**:
+  - `kind`: `defwin`, `random_defwin` or `disqualification`; another value is `400`
+  - `random_defwin`: `confirm_draw` (required). The server draws the winner; no other field is read
+  - `side` (required): ID of a team or participant of the match. For `defwin` the side that wins, for `disqualification` the side that is disqualified
+  - `reason` (`defwin`): the reason of the default win, from the list of the form
+  - `scope` (`disqualification`): `match` (default) or `tournament`; `tournament` disqualifies the side and removes it
+  - `public_text` (at most 500 characters), `internal_note` (at most 1000 characters)
+  - `ack_coin_overbook`, `coin_overbook_reason`: only for `scope=tournament` while the party runs coins
+- **Description**: Decides a match of two sides that has no result. Only while the tournament is ONGOING or COMPLETED. The pages show the kind of the decision and never the technical score. `public_text` shows in the decision card only; it is not stored as a match comment
+- **Response**: Success redirects to View Match with a flash. A refusal answers `200` with the match page itself: the flash, the form open again and the typed values uncut. They are kept for this response only, never in the session
+
+#### Resolve Dispute (Admin)
+- **URL**: `/lan-tournaments/matches/<match_id>/dispute/resolve`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**:
+  - `decision`: `uphold` or `correct`; empty flashes "Please choose a decision.", another value is `400`
+  - `public_text`: text that everybody sees
+  - `corrected_score_<side_id>` (`correct` only): score of each side
+  - `ack_critical`, `ack_match_ids` (`correct` only): acknowledgement of the impact on later matches
+  - `ack_coin_overbook`, `coin_overbook_reason` (`correct` only): while the party runs coins
+- **Description**: Closes the open dispute of the match: the result stays, or it is corrected. `uphold` works in every tournament status; `correct` needs ONGOING or COMPLETED
+- **Response**: Success redirects to View Match with a flash. A refusal answers `200` with the match page itself: the flash, the form open again and the typed values uncut. They are kept for this response only, never in the session
 
 #### Add Match Comment
 - **URL**: `/lan-tournaments/matches/<match_id>/add_comment`
@@ -988,6 +1036,21 @@ Only team tournaments with the team search switched on. Every writer needs an op
 - **Authentication**: Required (`@login_required`); an orga of the tournament in every status, a contestant of the match only while ONGOING, others `403`
 - **Form Fields**: `comment` (required)
 
+#### Dispute a Result
+- **URL**: `/lan-tournaments/matches/<match_id>/dispute`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`)
+- **Form Fields**: `reason` (required, at most 500 characters)
+- **Description**: The side that did not report the result disputes it. While the tournament is ongoing, paused or completed; once per confirmation; not for a decided match or a free-for-all. It ends when a following match has a result, or 30 minutes after the confirmation for a match without a following match and for a group match. An open dispute locks the matches that wait for this result
+- **Response**: Success redirects to View Match with a flash. A refusal answers `200` with the match page itself: the flash, the form open again (while it is still offered) and the typed reason uncut, for this response only
+
+#### Withdraw a Dispute
+- **URL**: `/lan-tournaments/matches/<match_id>/dispute/withdraw`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`)
+- **Description**: Only a member of the disputing side may withdraw the open dispute
+- **Response**: Redirect to View Match with a flash
+
 ### Highscore (Site)
 
 | Method | URL (below `/lan-tournaments`) | Authentication | Purpose |
@@ -1091,6 +1154,20 @@ Tournament orgas (and global administrators) enter, confirm and retract match re
   - `ack_critical`, `ack_match_ids`: Acknowledgement of the impact on confirmed downstream matches
 - **Description**: Retracts the result of a bracket match and optionally confirms new scores. Refused for free-for-all matches
 - **Example**: `/lan-tournaments/orga/matches/abcdef01-2345-6789-abcd-ef0123456789/correct_result`
+
+#### Decide Match Without a Game (Orga)
+- **URL**: `/lan-tournaments/orga/matches/<match_id>/decide`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`, `@scoped_orga_required`)
+- **Form Fields**: as Decide Match Without a Game (Admin), without the coin fields
+- **Description**: As the admin route. Only while the tournament is ONGOING. An orga cannot confirm a coin overbooking
+
+#### Resolve Dispute (Orga)
+- **URL**: `/lan-tournaments/orga/matches/<match_id>/dispute/resolve`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`, `@scoped_orga_required`)
+- **Form Fields**: as Resolve Dispute (Admin), without the coin fields
+- **Description**: As the admin route. Unlike the other orga match actions, the route does not require an ONGOING tournament
 
 **Comments**: `/lan-tournaments/orga/matches/<match_id>/add_comment` was removed. The match page has one comment section, and orgas post to `/lan-tournaments/matches/<match_id>/add_comment` like contestants do (field `comment`); a scoped orga may comment in every tournament status, a contestant only while the tournament is ONGOING.
 
@@ -1353,6 +1430,7 @@ Currently, there are no dedicated REST API endpoints. All interactions happen th
 - `match_id`: UUID (e.g., `abcdef01-2345-6789-abcd-ef0123456789`)
 - `comment_id`: UUID (e.g., `11111111-2222-3333-4444-555555555555`)
 - `entry_id`: UUID of a waitlist entry (e.g., `22222222-3333-4444-5555-666666666666`)
+- `disqualification_id`: UUID of a disqualification (e.g., `33333333-4444-5555-6666-777777777777`)
 
 ---
 

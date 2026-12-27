@@ -14,6 +14,7 @@ from byceps.services.lan_tournament import (
     tournament_operational_service,
     tournament_participant_service,
     tournament_readiness_service,
+    tournament_ruling_repository,
     tournament_team_service,
 )
 from byceps.services.lan_tournament.models.bracket import Bracket
@@ -360,6 +361,15 @@ class _World:
         return [
             call for call in self.manager.method_calls if str(call[0]) == name
         ]
+
+
+@pytest.fixture(autouse=True)
+def no_disqualifications(monkeypatch):
+    monkeypatch.setattr(
+        tournament_ruling_repository,
+        'is_disqualified',
+        lambda tournament_id, user_id: False,
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -1192,6 +1202,10 @@ HOOKED = {
     'delete_team',
     'remove_team_member',
 }
+# An owner whose steps live in a flush-only helper, so that the
+# disqualification can run them in its own transaction.
+STEPS_IN = {'admin_remove_participant': '_remove_participant_flush'}
+FLUSH_HELPERS = ('_remove_participant_flush', '_remove_team_flush')
 
 
 def _calls_of(node: ast.AST) -> set[str]:
@@ -1229,38 +1243,42 @@ def test_every_removal_owner_reconciles_or_is_a_self_service_owner():
 
     removing = {name for name in owners if reaches_removal(name)}
     assert removing == HOOKED | SELF_SERVICE
-    for name in HOOKED:
-        node = owners[name]
+    def lines_of(node: ast.AST, call: str) -> list[int]:
+        return [
+            n.lineno
+            for n in ast.walk(node)
+            if isinstance(n, ast.Call)
+            and (
+                getattr(n.func, 'attr', None) == call
+                or getattr(n.func, 'id', None) == call
+            )
+        ]
+
+    def assert_hook_order(node: ast.FunctionDef, name: str) -> None:
         calls = _calls_of(node)
         assert '_reconcile_roster_timing_flush' in calls, name
         assert '_operation_time_of' in calls, name
-        lines = {
-            call: [
-                n.lineno
-                for n in ast.walk(node)
-                if isinstance(n, ast.Call)
-                and (
-                    getattr(n.func, 'attr', None) == call
-                    or getattr(n.func, 'id', None) == call
-                )
-            ]
-            for call in (
-                '_operation_time_of',
-                '_reconcile_roster_timing_flush',
-                '_refresh_roster_matches_flush',
-                'commit_session',
-            )
-        }
-        # Sample, then reconcile, then refresh and commit: the time exists
-        # before the demand is recomputed, which precedes the commit.
-        assert max(lines['_operation_time_of']) < min(
-            lines['_reconcile_roster_timing_flush']
+        # Sample, then reconcile, then refresh: the time exists before the
+        # demand is recomputed.
+        assert max(lines_of(node, '_operation_time_of')) < min(
+            lines_of(node, '_reconcile_roster_timing_flush')
         ), name
-        assert max(lines['_reconcile_roster_timing_flush']) < min(
-            lines['_refresh_roster_matches_flush']
+        assert max(lines_of(node, '_reconcile_roster_timing_flush')) < min(
+            lines_of(node, '_refresh_roster_matches_flush')
         ), name
-        assert max(lines['_refresh_roster_matches_flush']) < min(
-            lines['commit_session']
-        ), name
+
+    for name in FLUSH_HELPERS:
+        assert_hook_order(helpers[name], name)
+        assert 'commit_session' not in _calls_of(helpers[name]), name
+
+    for name in HOOKED:
+        node = owners[name]
+        # All of it precedes the commit.
+        if name in STEPS_IN:
+            last_step = max(lines_of(node, STEPS_IN[name]))
+        else:
+            assert_hook_order(node, name)
+            last_step = max(lines_of(node, '_refresh_roster_matches_flush'))
+        assert last_step < min(lines_of(node, 'commit_session')), name
     for name in SELF_SERVICE:
         assert '_reconcile_roster_timing_flush' not in _calls_of(owners[name])

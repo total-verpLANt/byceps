@@ -163,11 +163,23 @@ def test_current_roster_and_generation_adapters_are_covered():
             },
             '_refresh_roster_matches_flush': {
                 'join_tournament', 'admin_add_participant', 'leave_tournament',
-                'admin_remove_participant', 'remove_participants_without_tickets',
+                '_remove_participant_flush', '_remove_team_flush',
+                'remove_participants_without_tickets',
             },
             '_dispatch_roster_invitations_after_signals': {
                 'join_tournament', 'admin_add_participant', 'leave_tournament',
                 'admin_remove_participant', 'remove_participants_without_tickets',
+            },
+        },
+        'tournament_disqualification_service.py': {
+            'tournament_participant_service._remove_participant_flush': {
+                'disqualify',
+            },
+            'tournament_participant_service._remove_team_flush': {
+                'disqualify',
+            },
+            'tournament_participant_service._dispatch_roster_invitations_after_signals': {
+                'disqualify',
             },
         },
         'tournament_substitute_service.py': {
@@ -358,6 +370,7 @@ LIFECYCLE = PACKAGE + 'tournament_service.py'
 PARTICIPANT = PACKAGE + 'tournament_participant_service.py'
 TEAM = PACKAGE + 'tournament_team_service.py'
 SUBSTITUTE = PACKAGE + 'tournament_substitute_service.py'
+DISQUALIFICATION = PACKAGE + 'tournament_disqualification_service.py'
 SEEDING = PACKAGE + 'tournament_seeding_service.py'
 QUALIFICATION = PACKAGE + 'tournament_qualification_service.py'
 ORGA = PACKAGE + 'tournament_orga_service.py'
@@ -953,9 +966,19 @@ OWNER_PATHS = [
     (QUALIFICATION, 'try_auto_release', '_auto_release_locked', 'dispatch_generation_events'),
     (LIFECYCLE, 'change_status', '_persist_status_change_flush', 'dispatch_pending_invitations'),
     *(
-        (PARTICIPANT, name, '_refresh_roster_matches_flush', '_dispatch_roster_invitations_after_signals')
+        (
+            PARTICIPANT, name,
+            # The removal collects in its flush helper, which the adapter
+            # manifest above pins to `_refresh_roster_matches_flush`.
+            '_remove_participant_flush' if name == 'admin_remove_participant'
+            else '_refresh_roster_matches_flush',
+            '_dispatch_roster_invitations_after_signals',
+        )
         for name in sorted(ROSTER_OWNERS[PARTICIPANT])
     ),
+    (DISQUALIFICATION, 'disqualify', '_pending_invitations_flush', '_dispatch_confirmation_effects'),
+    (DISQUALIFICATION, 'disqualify', '_remove_participant_flush', '_dispatch_roster_invitations_after_signals'),
+    (DISQUALIFICATION, 'disqualify', '_remove_team_flush', '_dispatch_roster_invitations_after_signals'),
     *(
         (TEAM, name, '_refresh_roster_matches_flush', '_dispatch_roster_invitations_after_signals')
         for name in sorted(ROSTER_OWNERS[TEAM])
@@ -1023,7 +1046,8 @@ COLLECTORS = {
         (MATCH, '_reset_match_readiness_flush'),
         (MATCH, 'collect_generation_invitations_flush'),
         (MATCH, 'admin_set_and_confirm_match'), (MATCH, 'confirm_match'),
-        (MATCH, 'unconfirm_match'), (MATCH, 'correct_match_result')},
+        (MATCH, 'unconfirm_match'), (MATCH, 'correct_match_result'),
+        (DISQUALIFICATION, 'disqualify')},
     'reconcile_invitations_flush': {
         (MATCH, '_pending_invitations_flush'),
         (READINESS, 'claim_ready_flush'), (READINESS, 'revoke_ready_flush'),

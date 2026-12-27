@@ -38,6 +38,16 @@ PARTICIPANT_B = TournamentParticipantID(generate_uuid())
 
 
 @pytest.fixture(autouse=True)
+def undisputed_and_undecided(monkeypatch):
+    """Keep the ruling checks of a correction off the database."""
+    repository = 'byceps.services.lan_tournament.tournament_ruling_repository'
+    monkeypatch.setattr(f'{repository}.find_open_dispute', lambda match_id: None)
+    monkeypatch.setattr(
+        f'{repository}.get_public_rulings_for_matches', lambda match_ids: {}
+    )
+
+
+@pytest.fixture(autouse=True)
 def results_open():
     """Open the status gate; its mocked tournaments carry no status."""
     with patch(

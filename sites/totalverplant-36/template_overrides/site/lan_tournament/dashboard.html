@@ -3,6 +3,7 @@
 {% set page_title = [_('Orga dashboard'), party.title] %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_rulings.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_dashboard.css') }}">
 {% include 'site/lan_tournament/_bote_dashboard_style.html' %}
 {%- endblock %}

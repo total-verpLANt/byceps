@@ -1039,6 +1039,7 @@ def _render_nav_tab_label(
             current_tab=current_tab,
             Navigation=Navigation,
             lan_tournament_pending_request_count=lambda party_id: request_count,
+            lan_tournament_open_dispute_count=lambda party_id: 0,
             lan_tournament_has_orga_assignments=lambda party_id: False,
         )
 

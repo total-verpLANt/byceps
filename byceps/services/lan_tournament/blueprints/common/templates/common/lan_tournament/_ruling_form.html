@@ -1,0 +1,87 @@
+{#- "Decide without a game": closed until asked for, open again with the input
+    of a refused submit. `:has()` rules in lan_tournament_rulings.css show the
+    fields of the chosen kind; without it every field shows, and the server
+    ignores what does not belong to the kind. A `call` block adds the coin
+    box of the scope "whole tournament". -#}
+{%- macro render_decision_form(form, action, button_class='button is-compact') %}
+{%- set values = form.values %}
+{%- set kind = values.get('kind', 'defwin') %}
+{%- set first_name %}<b>{{ form.sides[0].name }}</b>{% endset %}
+{%- set second_name %}<b>{{ form.sides[1].name }}</b>{% endset %}
+<details class="lt-rule"{% if form.is_open %} open{% endif %}>
+  <summary class="button is-compact">{{ _('Decide without a game') }}</summary>
+  <form method="post" action="{{ action }}">
+    <p class="lead">{{ _('For matches that are not played. The decision applies at once and the winner advances.') }}</p>
+    <fieldset>
+      <legend>{{ _('Decision') }}</legend>
+      <div class="opts o3">
+        {%- for value, label, hint in [
+            ('defwin', _('Defwin'), _('One side wins because the other does not play.')),
+            ('disqualification', _('Disqualification'), _('One side is excluded, for this match or the whole tournament.')),
+            ('random_defwin', _('Random defwin'), _('The server draws the winner.'))] %}
+        <label class="opt"><input type="radio" name="kind" value="{{ value }}"{% if kind == value %} checked{% endif %}><span><b>{{ label }}</b><small>{{ hint }}</small></span></label>
+        {%- endfor %}
+      </div>
+    </fieldset>
+    <fieldset data-kinds="defwin disqualification">
+      <legend><span class="lt-rule__plain">{{ _('Side') }}</span><span class="lt-rule__only" data-kinds="defwin">{{ _('Who wins?') }}</span><span class="lt-rule__only" data-kinds="disqualification">{{ _('Who is disqualified?') }}</span></legend>
+      <div class="opts o2">
+        {%- for side in form.sides %}
+        <label class="opt"><input type="radio" name="side" value="{{ side.side_id }}" data-n="{{ loop.index }}"{% if values.get('side') == side.side_id %} checked{% endif %}><span><b>{{ side.name }}</b></span></label>
+        {%- endfor %}
+      </div>
+    </fieldset>
+    <fieldset data-kinds="disqualification">
+      <legend>{{ _('Scope of the disqualification') }}</legend>
+      <div class="opts o2">
+        <label class="opt"><input type="radio" name="scope" value="match"{% if values.get('scope', 'match') == 'match' %} checked{% endif %}><span><b>{{ _('Only this match') }}</b><small>{{ _('The other side wins.') }}{% if form.names_losers_bracket %} {{ _('In the winners bracket, the disqualified side goes on in the losers bracket.') }}{% endif %}</small></span></label>
+        {%- if form.offers_tournament_scope %}
+        <label class="opt"><input type="radio" name="scope" value="tournament"{% if values.get('scope') == 'tournament' %} checked{% endif %}><span><b>{{ _('Whole tournament') }}</b><small>{{ _('Removed, all open matches go to the opponents. A new registration for this tournament is blocked.') }}</small></span></label>
+        {%- endif %}
+      </div>
+      {%- if caller is defined and form.offers_tournament_scope %}
+      <div data-scope="tournament">{{ caller() }}</div>
+      {%- endif %}
+    </fieldset>
+    <fieldset data-kinds="defwin">
+      <legend>{{ _('Reason for the decision') }}</legend>
+      <div class="opts o4">
+        {%- for value, label in form.reasons %}
+        <label class="opt"><input type="radio" name="reason" value="{{ value }}"{% if values.get('reason') == value %} checked{% endif %}><span><b>{{ label }}</b>{% if value == 'other' %}<small>{{ _('The public text is then required.') }}</small>{% endif %}</span></label>
+        {%- endfor %}
+      </div>
+    </fieldset>
+    <div class="two" data-kinds="defwin disqualification">
+      <div>
+        <label class="lbl" for="lt-rule-public"><span class="lt-rule__plain">{{ _('Public text') }}</span><span class="lt-rule__optional">{{ _('Public text (optional)') }}</span><span class="lt-rule__required">{{ _('Public text (required)') }}</span></label>
+        <textarea class="form-control" name="public_text" id="lt-rule-public" rows="3" maxlength="500">{{ values.get('public_text', '') }}</textarea>
+        <p class="hint">{{ _('Visible to everyone on the match page.') }}</p>
+      </div>
+      <div>
+        <label class="lbl" for="lt-rule-note">{{ _('Internal note (optional)') }}</label>
+        <textarea class="form-control" name="internal_note" id="lt-rule-note" rows="3" maxlength="1000">{{ values.get('internal_note', '') }}</textarea>
+        <p class="hint">{{ _('Only admins and the orgas of this tournament see it.') }}</p>
+      </div>
+    </div>
+    <div data-kinds="random_defwin">
+      <p>{{ _('The draw is between %(first)s and %(second)s. It is not repeated and is publicly marked as a random defwin.', first=first_name, second=second_name) }}</p>
+      <label class="ok"><input type="checkbox" name="confirm_draw" value="1"{% if values.get('confirm_draw') %} checked{% endif %}> <span>{{ _('Yes, draw now. The result applies at once.') }}</span></label>
+    </div>
+    <div class="foot">
+      <button type="submit" class="{{ button_class }} color-success" data-kinds="defwin random_defwin">
+        <span class="lt-rule__plain lt-rule__plain--side">{{ _('Enter the decision') }}</span>
+        {%- for side in form.sides %}
+        <span class="lt-rule__only" data-kinds="defwin" data-n="{{ loop.index }}">{{ _('Enter default win for %(name)s', name=side.name) }}</span>
+        {%- endfor %}
+        <span class="lt-rule__only" data-kinds="random_defwin">{{ _('Draw the winner') }}</span>
+      </button>
+      <button type="submit" class="{{ button_class }} color-danger lt-rule__danger" data-kinds="disqualification">
+        <span class="lt-rule__plain lt-rule__plain--side">{{ _('Disqualify') }}</span>
+        {%- for side in form.sides %}
+        <span class="lt-rule__only" data-n="{{ loop.index }}">{{ _('Disqualify %(name)s', name=side.name) }}</span>
+        {%- endfor %}
+      </button>
+    </div>
+  </form>
+</details>
+{%- endmacro %}

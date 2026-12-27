@@ -1,20 +1,29 @@
 {% from 'macros/lan_tournament.html' import render_hover_name %}
 {% from 'site/lan_tournament/_seat_badge.html' import render_seat_badge %}
+{# A ruled match has a word and a winner; its technical score is never read. #}
+{%- set shown = lan_tournament_match_result(tournament, match, contestants)
+    if lan_tournament_match_result is defined else none %}
+{%- set ruled = shown is not none and shown.is_ruled %}
+{%- if shown and (shown.disputed or shown.locked_by) %}
+<p><span class='lt-stamp {{ 'err' if shown.disputed else 'warn' }}'>{{ shown.status }}</span></p>
+{%- endif %}
 {# ── Standard 1v1 Display ──────────────────────────────────── #}
 {%- if match.confirmed_by and contestants|length == 2 %}
 {# Confirmed 1v1 -- Variant C: side-by-side, winner glows #}
 {%- set c1 = contestants[0] %}
 {%- set c2 = contestants[1] %}
-{%- set s1 = c1.score if c1.score is not none else 0 %}
-{%- set s2 = c2.score if c2.score is not none else 0 %}
-{%- set winner_score = [s1, s2]|max %}
+{%- set s1 = c1.score if not ruled and c1.score is not none else 0 %}
+{%- set s2 = c2.score if not ruled and c2.score is not none else 0 %}
+{%- set won1 = (c1.team_id or c1.participant_id)|string == shown.winner_side if ruled else s1 > s2 %}
+{%- set won2 = (c2.team_id or c2.participant_id)|string == shown.winner_side if ruled else s2 > s1 %}
+{%- set draw = not ruled and s1 == s2 %}
 <div class='ffa-match-box'>
   <div class="match-result-1v1">
-    <div class="match-result-1v1__card {{ 'match-result-1v1__card--winner' if s1 == winner_score and s1 != s2 else 'match-result-1v1__card--loser' if s1 != winner_score else '' }}">
-      {%- if s1 == winner_score and s1 != s2 %}
+    <div class="match-result-1v1__card {{ 'match-result-1v1__card--winner' if won1 else 'match-result-1v1__card--loser' if won2 else '' }}">
+      {%- if won1 %}
       <span class="podium__medal" style="font-size:1.8rem;position:relative;z-index:1">🥇</span>
       <span class="podium__rank" style="position:relative;z-index:1">{{ _('Winner') }}</span>
-      {%- elif s1 == s2 %}
+      {%- elif draw %}
       <span class="podium__medal" style="font-size:1.8rem">🤝</span>
       <span class="podium__rank">{{ _('Draw') }}</span>
       {%- else %}
@@ -24,14 +33,16 @@
       <span class="podium__name" style="position:relative;z-index:1">
         {{ render_contestant_name(c1) }}
       </span>
+      {%- if not ruled %}
       <span class="podium__score">{{ c1.score if c1.score is not none else '–' }}</span>
+      {%- endif %}
     </div>
-    <span class="match-result-1v1__vs">vs</span>
-    <div class="match-result-1v1__card {{ 'match-result-1v1__card--winner' if s2 == winner_score and s1 != s2 else 'match-result-1v1__card--loser' if s2 != winner_score else '' }}">
-      {%- if s2 == winner_score and s1 != s2 %}
+    <span class="match-result-1v1__vs">{{ shown.long_word if ruled else 'vs' }}</span>
+    <div class="match-result-1v1__card {{ 'match-result-1v1__card--winner' if won2 else 'match-result-1v1__card--loser' if won1 else '' }}">
+      {%- if won2 %}
       <span class="podium__medal" style="font-size:1.8rem;position:relative;z-index:1">🥇</span>
       <span class="podium__rank" style="position:relative;z-index:1">{{ _('Winner') }}</span>
-      {%- elif s1 == s2 %}
+      {%- elif draw %}
       <span class="podium__medal" style="font-size:1.8rem">🤝</span>
       <span class="podium__rank">{{ _('Draw') }}</span>
       {%- else %}
@@ -41,12 +52,17 @@
       <span class="podium__name" style="position:relative;z-index:1">
         {{ render_contestant_name(c2) }}
       </span>
+      {%- if not ruled %}
       <span class="podium__score">{{ c2.score if c2.score is not none else '–' }}</span>
+      {%- endif %}
     </div>
   </div>
 </div>
 {%- else %}
 {# Pending 1v1 -- unchanged existing grid #}
+{%- if ruled %}
+<p><span class='lt-stamp'>{{ shown.long_word }}</span></p>
+{%- endif %}
 <div class='contestants-box'>
   {%- for contestant in contestants %}
   <div class='contestant'>
@@ -71,7 +87,7 @@
       {%- endif %}
     </div>
     <div class='contestant-score'>
-      {{ contestant.score if contestant.score is not none else '–' }}
+      {{ contestant.score if not ruled and contestant.score is not none else '–' }}
     </div>
   </div>
   {%- if not loop.last %}

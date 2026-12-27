@@ -44,6 +44,16 @@ PARTY_ID = PartyID('lan-2025')
 
 
 @pytest.fixture(autouse=True)
+def no_disqualifications():
+    with patch(
+        'byceps.services.lan_tournament.tournament_ruling_repository'
+        '.is_disqualified',
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def no_substitutions():
     """Give the team removal paths no substitution to close."""
     with patch(

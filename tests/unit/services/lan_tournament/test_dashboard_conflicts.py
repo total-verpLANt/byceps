@@ -229,6 +229,11 @@ def build_page(monkeypatch):
             service.tournament_repository, 'get_operation_time', lambda: NOW
         )
         monkeypatch.setattr(service, 'gettext', lambda text: f'T[{text}]')
+        monkeypatch.setattr(
+            service.tournament_dispute_service,
+            'get_open_disputes_for_dashboard',
+            lambda party_id, tournament_ids: [],
+        )
 
         viewer = CurrentUser.create_authenticated(
             _user('Viewer'), None, frozenset()

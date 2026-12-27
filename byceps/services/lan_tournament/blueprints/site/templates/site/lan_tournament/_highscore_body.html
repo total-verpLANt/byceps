@@ -5,7 +5,7 @@
     {{ render_playoff_lobbies(playoff_lobby_rounds) }}
     {% endif %}
   {% else %}
-    {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id) }}
+    {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, disqualified_ids=disqualified_ids|default([]), mark_class='ov-stamp ov-stamp--danger') }}
   {% endif %}
 
   {% if can_submit %}

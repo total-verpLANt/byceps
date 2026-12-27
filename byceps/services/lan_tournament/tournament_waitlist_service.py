@@ -60,6 +60,7 @@ SKIP_NO_TICKET = 'No valid ticket for this party.'
 SKIP_NO_COINS = tournament_coin_service.COIN_INSUFFICIENT_ERROR
 SKIP_ACCOUNT_INACTIVE = 'account_inactive'
 SKIP_HELD_ORIGINAL = 'held_original'
+SKIP_DISQUALIFIED = tournament_participant_service.DISQUALIFIED_ERROR
 SKIP_NOT_ON_SITE = 'Not checked in at the party.'
 # A team reason never says which member it is about.
 TEAM_SKIP_NO_TICKET = 'A member of the team has no valid ticket for this party.'
@@ -73,7 +74,7 @@ WAITLIST_CANNOT_PROMOTE_ERROR = 'This entry cannot move up at the moment.'
 
 # Skip reasons that are audited but never shown or mailed to the user.
 _INTERNAL_SKIP_REASONS = frozenset(
-    {SKIP_ACCOUNT_INACTIVE, SKIP_HELD_ORIGINAL}
+    {SKIP_ACCOUNT_INACTIVE, SKIP_HELD_ORIGINAL, SKIP_DISQUALIFIED}
 )
 
 
@@ -95,6 +96,11 @@ def join_waitlist(
     tournament_participant_service.run_due_actions(tournament_id)
 
     tournament = tournament_repository.get_tournament_for_update(tournament_id)
+    allowed = tournament_participant_service.refuse_disqualified_flush(
+        tournament_id, user_id
+    )
+    if allowed.is_err():
+        return Err(allowed.unwrap_err())
 
     if not tournament_participant_service.is_registration_open(tournament):
         return Err(WAITLIST_NOT_OPEN_ERROR)
@@ -393,7 +399,8 @@ def admin_promote_entry(
     )
 
     for _, refusal in outcome.skipped + outcome.skipped_teams:
-        if refusal in _INTERNAL_SKIP_REASONS:
+        # The orga may see why; only the waiting user is not told.
+        if refusal in _INTERNAL_SKIP_REASONS and refusal != SKIP_DISQUALIFIED:
             return Err(WAITLIST_CANNOT_PROMOTE_ERROR)
         return Err(refusal)
 
@@ -924,6 +931,11 @@ def _promotion_refusal(
     `free` holds the free coins of the waiting users, or is `None` when the
     tournament binds no coins.
     """
+    if tournament_participant_service.refuse_disqualified_flush(
+        tournament.id, user_id
+    ).is_err():
+        return SKIP_DISQUALIFIED
+
     if user_service.find_active_user(user_id) is None:
         return SKIP_ACCOUNT_INACTIVE
 
@@ -956,10 +968,18 @@ def _team_promotion_refusal(
 
     One reason counts for the whole team, whatever the order of members.
     """
+    user_ids = [member.user_id for member in members]
+
+    if any(
+        tournament_participant_service.refuse_disqualified_flush(
+            tournament.id, u
+        ).is_err()
+        for u in user_ids
+    ):
+        return SKIP_DISQUALIFIED
+
     if len(members) < (tournament.min_players_in_team or 0):
         return TEAM_SKIP_INCOMPLETE
-
-    user_ids = [member.user_id for member in members]
 
     if any(user_service.find_active_user(u) is None for u in user_ids):
         return SKIP_ACCOUNT_INACTIVE
