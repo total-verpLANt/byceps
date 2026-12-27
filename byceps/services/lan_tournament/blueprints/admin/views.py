@@ -114,6 +114,17 @@ from byceps.services.lan_tournament import (
     tournament_waitlist_repository,
     tournament_waitlist_service,
 )
+from byceps.services.lan_tournament.table_view_helpers import (
+    build_headers,
+    build_suggestions,
+    find_named,
+    is_default_sort,
+    parse_search,
+    parse_sort,
+    rank_by_label,
+    SortColumn,
+    TableSort,
+)
 from byceps.services.lan_tournament.tournament_edit_conflict import (
     EditConflict,
 )
@@ -7972,6 +7983,21 @@ def _coin_settings_preview(party_id: PartyID, settings, form) -> str | None:
 
 def _coin_tables(party: Party) -> dict:
     """Return the balances, conflicts and recent adjustments of the party."""
+    balance_search = parse_search(request.args.get('balance_q'))
+    history_search = parse_search(request.args.get('history_q'))
+    balance_columns = _coin_balance_columns()
+    balance_sort = parse_sort(
+        request.args.get('balance_sort'),
+        request.args.get('balance_dir'),
+        balance_columns,
+    )
+    history_columns = _coin_history_columns()
+    history_sort = parse_sort(
+        request.args.get('history_sort'),
+        request.args.get('history_dir'),
+        history_columns,
+    )
+
     balances = tournament_coin_service.get_balances(party.id)
     conflicts = tournament_coin_service.get_conflicts(party.id)
     marked = [
@@ -7982,27 +8008,49 @@ def _coin_tables(party: Party) -> dict:
         if participant.coin_overbooked_at is not None
         and status not in _COIN_TERMINAL_STATUSES
     ]
-    history_page = _coin_page(
-        'history_page', tournament_coin_repository.count_history(party.id)
-    )
-    history = tournament_coin_repository.get_history(
-        party.id, offset=history_page.offset, limit=_COIN_ROWS_PER_PAGE
-    )
+    history_counts = tournament_coin_repository.get_history_counts(party.id)
 
-    user_ids = {*balances, *(c.user_id for c in conflicts)}
+    user_ids = {*balances, *history_counts, *(c.user_id for c in conflicts)}
     for participant, _ in marked:
         user_ids.add(participant.user_id)
         if participant.coin_overbooked_by is not None:
             user_ids.add(participant.coin_overbooked_by)
-    for entry in history:
-        user_ids.add(entry.user_id)
-        if entry.initiator_id is not None:
-            user_ids.add(entry.initiator_id)
     users = user_service.get_users_indexed_by_id(user_ids)
 
-    def name(user_id) -> str:
+    def screen_name(user_id) -> str | None:
         user = users.get(user_id)
-        return (user.screen_name if user else None) or str(user_id)
+        return user.screen_name if user else None
+
+    def name(user_id) -> str:
+        return screen_name(user_id) or str(user_id)
+
+    balance_exact = find_named(
+        balance_search, ((i, screen_name(i)) for i in balances)
+    )
+    history_exact = find_named(
+        history_search, ((i, screen_name(i)) for i in history_counts)
+    )
+    history_page = _coin_page(
+        'history_page',
+        tournament_coin_repository.count_history(
+            party.id, person=history_search, person_ids=history_exact
+        ),
+    )
+    history = tournament_coin_repository.get_history(
+        party.id,
+        offset=history_page.offset,
+        limit=_COIN_ROWS_PER_PAGE,
+        person=history_search,
+        person_ids=history_exact,
+        sort=history_sort.key,
+        descending=history_sort.descending,
+        kind_ranks=rank_by_label(
+            {
+                '' if kind is None else kind.name: _coin_history_action(kind)
+                for kind in (None, *CoinMovementKind)
+            }
+        ),
+    )
 
     conflict_ids = {c.user_id for c in conflicts}
 
@@ -8017,16 +8065,106 @@ def _coin_tables(party: Party) -> dict:
             'is_conflict': balance.user_id in conflict_ids,
         }
 
+    needle = balance_search.casefold()
     balance_rows = sorted(
-        (balance_row(b) for b in balances.values()),
+        (
+            balance_row(b)
+            for b in balances.values()
+            if (
+                b.user_id in balance_exact
+                if balance_exact
+                else needle in name(b.user_id).casefold()
+            )
+        ),
         key=lambda row: (row['name'].casefold(), str(row['user_id'])),
     )
+    # The sort is stable: equal numbers stay ordered by name.
+    if balance_sort.key == 'user':
+        if balance_sort.descending:
+            balance_rows.reverse()
+    else:
+        balance_rows.sort(
+            key=lambda row: row[balance_sort.key],
+            reverse=balance_sort.descending,
+        )
     balance_page = _coin_page('balance_page', len(balance_rows))
+
+    balance_search_args = (
+        {'balance_q': balance_search} if balance_search else {}
+    )
+    history_search_args = (
+        {'history_q': history_search} if history_search else {}
+    )
+    balance_sort_args = _coin_sort_args(
+        'balance', balance_sort, balance_columns
+    )
+    history_sort_args = _coin_sort_args(
+        'history', history_sort, history_columns
+    )
+    balance_args = {**balance_search_args, **balance_sort_args}
+    history_args = {**history_search_args, **history_sort_args}
+
+    def balance_url(sort) -> str:
+        return url_for(
+            '.coins_for_party',
+            party_id=party.id,
+            **balance_search_args,
+            **_coin_sort_args('balance', sort, balance_columns),
+            **history_args,
+            history_page=history_page.page,
+            _anchor='coin-balances',
+        )
+
+    def history_url(sort) -> str:
+        return url_for(
+            '.coins_for_party',
+            party_id=party.id,
+            **balance_args,
+            **history_search_args,
+            **_coin_sort_args('history', sort, history_columns),
+            balance_page=balance_page.page,
+            _anchor='coin-history',
+        )
+
     tournament_ids = {
         t.id for t in tournament_service.get_tournaments_for_party(party.id)
     }
 
+    def page_args(prefix: str, page: CoinTablePage) -> dict:
+        return {f'{prefix}_page': page.page} if page.page > 1 else {}
+
     return {
+        'balance_search': balance_search,
+        'history_search': history_search,
+        'balance_suggestions': build_suggestions(
+            (screen_name(i), gettext('%(count)s free', count=b.free))
+            for i, b in balances.items()
+        ),
+        'history_suggestions': build_suggestions(
+            (
+                screen_name(i),
+                ngettext('%(num)s entry', '%(num)s entries', count),
+            )
+            for i, count in history_counts.items()
+        ),
+        # What a search or its reset keeps: its own page starts over.
+        'balance_filter_args': {
+            **balance_sort_args,
+            **history_args,
+            **page_args('history', history_page),
+        },
+        'history_filter_args': {
+            **balance_args,
+            **history_sort_args,
+            **page_args('balance', balance_page),
+        },
+        'table_args': {**balance_args, **history_args},
+        'balance_headers': build_headers(
+            balance_columns, balance_sort, balance_url
+        ),
+        'history_headers': build_headers(
+            history_columns, history_sort, history_url
+        ),
         # One user may sit in both tables, or in several rows of the second.
         'conflict_user_count': len(
             {str(c.user_id) for c in conflicts}
@@ -8079,6 +8217,45 @@ def _coin_tables(party: Party) -> dict:
             for entry in history
         ],
     }
+
+
+def _coin_balance_columns() -> tuple[SortColumn, ...]:
+    return (
+        SortColumn(key='user', label=gettext('User')),
+        *(
+            SortColumn(
+                key=key, label=label, is_number=True, starts_descending=True
+            )
+            for key, label in (
+                ('total', gettext('Total')),
+                ('bound', gettext('Bound')),
+                ('free', gettext('Free')),
+            )
+        ),
+    )
+
+
+def _coin_history_columns() -> tuple[SortColumn, ...]:
+    return (
+        SortColumn(key='time', label=gettext('Date'), starts_descending=True),
+        SortColumn(key='user', label=gettext('User')),
+        SortColumn(key='action', label=gettext('Action')),
+        SortColumn(
+            key='coins',
+            label=gettext('Coins'),
+            is_number=True,
+            starts_descending=True,
+        ),
+        SortColumn(key='subject', label=gettext('Tournament or reason')),
+        SortColumn(key='by', label=gettext('By')),
+    )
+
+
+def _coin_sort_args(table: str, sort: TableSort, columns) -> dict[str, str]:
+    """Return the URL arguments of the order; the default needs none."""
+    if is_default_sort(sort, columns):
+        return {}
+    return {f'{table}_sort': sort.key, f'{table}_dir': sort.direction}
 
 
 def _coin_page(argument: str, total: int) -> CoinTablePage:

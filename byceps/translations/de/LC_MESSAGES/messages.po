@@ -20250,8 +20250,11 @@ msgstr "Status und Einstellungen"
 msgid "Readiness and dashboard"
 msgstr "Bereitschaft und Dashboard"
 
-msgid "All logged actions of this tournament, newest first. Visible to admins only."
-msgstr "Alle protokollierten Aktionen dieses Turniers, die neuesten zuerst. Nur für Admins sichtbar."
+msgid "All logged actions of this tournament. Visible to admins only."
+msgstr "Alle protokollierten Aktionen dieses Turniers. Nur für Admins sichtbar."
+
+msgid "Search users …"
+msgstr "Benutzer suchen …"
 
 msgid "All areas"
 msgstr "Alle Bereiche"
@@ -21094,3 +21097,29 @@ msgstr "min. %(n)s pro Team"
 
 msgid "The point table has %(places)s places, but the match has %(contestants)s contestants. Places after %(places)s score 0 points."
 msgstr "Die Punktetabelle hat %(places)s Plätze, die Partie aber %(contestants)s Teilnehmer. Nach Platz %(places)s gibt es 0 Punkte."
+
+msgid "No user found."
+msgstr "Kein Benutzer gefunden."
+
+msgid "Clear search"
+msgstr "Suche leeren"
+
+msgid "Suggestions"
+msgstr "Vorschläge"
+
+msgid "%(count)s free"
+msgstr "%(count)s frei"
+
+msgid "Search balances by user"
+msgstr "Kontostände nach Benutzer durchsuchen"
+
+msgid "Search coin history by user"
+msgstr "Coin-Verlauf nach Benutzer durchsuchen"
+
+msgid "Search audit log by user"
+msgstr "Protokoll nach Benutzer durchsuchen"
+
+msgid "%(num)s entry"
+msgid_plural "%(num)s entries"
+msgstr[0] "%(num)s Eintrag"
+msgstr[1] "%(num)s Einträge"

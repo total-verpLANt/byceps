@@ -3,15 +3,32 @@ byceps.services.lan_tournament.tournament_log_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import (
+    case,
+    cast,
+    ColumnElement,
+    exists,
+    func,
+    or_,
+    select,
+    union,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import InstrumentedAttribute
 
 from byceps.database import db, paginate, Pagination
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
     DbTournamentLogEntry,
+)
+from byceps.services.lan_tournament.dbmodels.match_contestant import (
+    DbTournamentMatchToContestant,
+)
+from byceps.services.lan_tournament.dbmodels.participant import (
+    DbTournamentParticipant,
 )
 from byceps.services.lan_tournament import tournament_repository
 from byceps.services.lan_tournament.models.tournament import TournamentID
@@ -19,9 +36,26 @@ from byceps.services.lan_tournament.models.tournament_log_entry import (
     TournamentLogEntry,
     TournamentLogEntryID,
 )
+from byceps.services.user.dbmodels import DbUser
 from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok, Result
 from byceps.util.uuid import generate_uuid7
+
+
+_UUID_PATTERN = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+
+# The label of an entry depends on these values only.
+_LABEL_KEY = cast(
+    func.jsonb_build_array(
+        DbTournamentLogEntry.event_type,
+        DbTournamentLogEntry.data['old_status'],
+        DbTournamentLogEntry.data['new_status'],
+        DbTournamentLogEntry.data['kind'],
+        func.jsonb_typeof(DbTournamentLogEntry.data['user_ids']),
+        func.coalesce(DbTournamentLogEntry.data['team_name'].astext, '') != '',
+    ),
+    db.UnicodeText,
+)
 
 
 def create_log_entry(
@@ -97,19 +131,48 @@ def get_page_for_tournament(
     prefixes: Sequence[str],
     page: int,
     per_page: int,
+    person: str = '',
+    person_ids: Collection[UserID] = (),
+    sort: str = 'time',
+    descending: bool = True,
+    ranks: Mapping[str, int] | None = None,
 ) -> Pagination:
-    """Return one page of the log entries, newest first.
+    """Return one page of the log entries, by default newest first.
 
-    With empty `prefixes`, entries of every type are included.
+    With empty `prefixes`, entries of every type are included. `person`
+    is a part of a screen name: only entries by or about such a user are
+    included, or about the `person_ids` if given. The sorts `area` and
+    `action` need the `ranks` of the event types or of the label keys.
+    Equal entries are newest first.
     """
-    stmt = (
-        select(DbTournamentLogEntry)
-        .filter_by(tournament_id=tournament_id)
-        .order_by(
-            DbTournamentLogEntry.occurred_at.desc(),
-            DbTournamentLogEntry.id.desc(),
-        )
+    stmt = select(DbTournamentLogEntry).where(
+        DbTournamentLogEntry.tournament_id == tournament_id
     )
+
+    column: ColumnElement[Any] | InstrumentedAttribute[Any]
+    match sort:
+        case 'time':
+            column = DbTournamentLogEntry.occurred_at
+        case 'area':
+            column = _rank(ranks, DbTournamentLogEntry.event_type)
+        case 'action':
+            column = _rank(ranks, _LABEL_KEY)
+        case 'person':
+            stmt = stmt.outerjoin(
+                DbUser, DbTournamentLogEntry.initiator_id == DbUser.id
+            )
+            column = func.lower(DbUser.screen_name)
+        case _:
+            raise ValueError(f'Unknown sort: {sort}')
+
+    stmt = stmt.order_by(
+        (column.desc() if descending else column.asc()).nulls_last(),
+        DbTournamentLogEntry.occurred_at.desc(),
+        DbTournamentLogEntry.id.desc(),
+    )
+
+    if person:
+        stmt = stmt.where(_concerns_person(tournament_id, person, person_ids))
     if prefixes:
         stmt = stmt.where(
             or_(
@@ -123,6 +186,129 @@ def get_page_for_tournament(
         )
 
     return paginate(stmt, page, per_page, item_mapper=_db_entity_to_entry)
+
+
+def get_label_samples(
+    tournament_id: TournamentID,
+) -> dict[str, TournamentLogEntry]:
+    """Return one entry for each label key that occurs in the log."""
+    rows = db.session.execute(
+        select(_LABEL_KEY, DbTournamentLogEntry)
+        .distinct(_LABEL_KEY)
+        .where(DbTournamentLogEntry.tournament_id == tournament_id)
+        .order_by(_LABEL_KEY)
+    ).all()
+    return {key: _db_entity_to_entry(db_entry) for key, db_entry in rows}
+
+
+def get_persons(
+    tournament_id: TournamentID,
+) -> list[tuple[UserID, str, int]]:
+    """Return the users a search of the tournament's log can find, each
+    with screen name and number of entries.
+
+    These are the initiators and the users an entry names, by the rule of
+    `_concerns_person`. An entry counts once per user.
+    """
+    of_tournament = DbTournamentLogEntry.tournament_id == tournament_id
+    matches = (
+        select(
+            DbTournamentLogEntry.id.label('entry_id'),
+            _uuid_matches().label('found'),
+        )
+        .where(of_tournament)
+        .subquery()
+    )
+    named = select(
+        matches.c.entry_id,
+        cast(matches.c.found[1], db.Uuid).label('id'),
+    ).cte('named')
+    participants = (
+        select(named.c.entry_id, DbTournamentParticipant.user_id)
+        .select_from(named)
+        .where(DbTournamentParticipant.tournament_id == tournament_id)
+    )
+    # The union drops repeated pairs of entry and user.
+    pairs = union(
+        select(
+            DbTournamentLogEntry.id.label('entry_id'),
+            DbTournamentLogEntry.initiator_id.label('user_id'),
+        ).where(of_tournament),
+        select(named.c.entry_id, named.c.id),
+        participants.join(
+            DbTournamentParticipant,
+            DbTournamentParticipant.id == named.c.id,
+        ),
+        participants.join(
+            DbTournamentMatchToContestant,
+            DbTournamentMatchToContestant.tournament_match_id == named.c.id,
+        ).join(
+            DbTournamentParticipant,
+            DbTournamentParticipant.id
+            == DbTournamentMatchToContestant.participant_id,
+        ),
+    ).subquery()
+    rows = db.session.execute(
+        select(DbUser.id, DbUser.screen_name, func.count())
+        .join(pairs, pairs.c.user_id == DbUser.id)
+        .where(DbUser.screen_name.is_not(None))
+        .group_by(DbUser.id, DbUser.screen_name)
+    )
+    return [(user_id, name, count) for user_id, name, count in rows]
+
+
+def _uuid_matches():
+    """Return one row for each UUID in the data of an entry."""
+    return func.regexp_matches(
+        cast(DbTournamentLogEntry.data, db.UnicodeText),
+        _UUID_PATTERN,
+        'g',
+        type_=ARRAY(db.UnicodeText),
+    )
+
+
+def _rank(ranks: Mapping[str, int] | None, value):
+    # `CASE` without a branch is no valid SQL.
+    return case(dict(ranks or {'': 0}), value=value)
+
+
+def _concerns_person(
+    tournament_id: TournamentID,
+    person: str,
+    person_ids: Collection[UserID] = (),
+):
+    """Match entries that such a user caused or that name them.
+
+    An entry names a user by the ID of the user, of their participation
+    or of a match they play in as a single player.
+    """
+    user_ids = select(DbUser.id).where(
+        DbUser.id.in_(person_ids)
+        if person_ids
+        else DbUser.screen_name.icontains(person, autoescape=True)
+    )
+    participant_ids = select(DbTournamentParticipant.id).where(
+        DbTournamentParticipant.tournament_id == tournament_id,
+        DbTournamentParticipant.user_id.in_(user_ids),
+    )
+    match_ids = select(DbTournamentMatchToContestant.tournament_match_id).where(
+        DbTournamentMatchToContestant.participant_id.in_(participant_ids)
+    )
+    found = _uuid_matches().column_valued('found')
+    found_id = cast(found[1], db.Uuid)
+    return or_(
+        DbTournamentLogEntry.initiator_id.in_(user_ids),
+        select(found)
+        .where(
+            or_(
+                found_id.in_(user_ids),
+                found_id.in_(participant_ids),
+                found_id.in_(match_ids),
+            )
+        )
+        .correlate(DbTournamentLogEntry)
+        .exists(),
+    )
 
 
 def get_captain_invitation_history(

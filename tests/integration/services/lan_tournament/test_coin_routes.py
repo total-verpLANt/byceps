@@ -1919,3 +1919,337 @@ def test_balances_and_history_are_paginated(
     for value in ('0', '-1', 'x', '', '9999999', '٣'):
         assert tables(balance_page=value, history_page=value)[1:] == first
     assert tables(balance_page=99, history_page=99)[1:] == last
+
+
+def test_coin_tables_filter_and_sort(world, admin_app, administrator):
+    _enable(world)
+    low, high = sorted(world.users[:2], key=lambda u: u.screen_name.casefold())
+    cheap = rb._tournament(world, 'Alpha', cost=1)
+    dear = rb._tournament(world, 'Beta', cost=3)
+    rb._join(cheap, high, 1)
+    rb._join(dear, low, 3)
+    coin_history.record_movements(world.party.id)
+    coins.adjust_user_coins(
+        world.party.id,
+        high.id,
+        4,
+        expected_adjustment=0,
+        reason='Zeal',
+        confirm_overbook=False,
+        initiator=world.admin,
+    ).unwrap()
+    client = _client(admin_app, administrator)
+
+    def tables(**args):
+        response, html = _page(client, world, **args)
+        assert response.status_code == 200
+        balances = _section(html, 'id="coin-balances"', 'id="coin-history"')
+        history = _section(html, 'id="coin-history"')
+        return (
+            html,
+            [row[0] for row in _cells(balances) if row],
+            [(row[1], row[3]) for row in _cells(history) if row],
+        )
+
+    a, b = low.screen_name, high.screen_name
+    adjusted, cheap_row, dear_row = (b, '+4'), (b, '-1'), (a, '-3')
+
+    _, all_balances, all_history = tables()
+
+    # A search filters its own table only.
+    html, balances, history = tables(balance_q=b.upper())
+    assert balances == [b]
+    assert history == all_history
+    assert html.count('data-filtered') == 1
+    # The history search also finds the acting orga.
+    _, balances, history = tables(history_q=b.upper())
+    assert balances == all_balances
+    assert history == [adjusted, cheap_row]
+    _, balances, history = tables(history_q=world.admin.screen_name)
+    assert balances == all_balances
+    assert history == [adjusted]
+    _, balances, history = tables(balance_q=a, history_q=b)
+    assert balances == [a]
+    assert history == [adjusted, cheap_row]
+    # The former argument of both tables is not read.
+    _, balances, history = tables(q=b)
+    assert (balances, history) == (all_balances, all_history)
+
+    html, balances, history = tables(balance_q='nobody-has-this-name')
+    assert balances == []
+    assert history == all_history
+    assert html.count('No entries.') == 1
+    html, balances, history = tables(history_q='nobody-has-this-name')
+    assert balances == all_balances
+    assert history == []
+    assert html.count('No entries.') == 1
+    assert html.count('data-filtered') == 1
+
+    def balance_order(key, direction):
+        return tables(balance_sort=key, balance_dir=direction)[1]
+
+    assert balance_order('user', 'asc') == [a, b]
+    assert balance_order('user', 'desc') == [b, a]
+    assert balance_order('bound', 'desc') == [a, b]
+    assert balance_order('bound', 'asc') == [b, a]
+    assert balance_order('total', 'desc') == [b, a]
+    assert balance_order('free', 'asc') == [a, b]
+    assert balance_order('bogus', 'desc') == [a, b]
+
+    def history_order(key, direction):
+        return tables(history_sort=key, history_dir=direction)[2]
+
+    assert history_order('coins', 'asc') == [dear_row, cheap_row, adjusted]
+    assert history_order('coins', 'desc') == [adjusted, cheap_row, dear_row]
+    assert history_order('user', 'asc')[0] == dear_row
+    assert history_order('user', 'desc')[-1] == dear_row
+    assert history_order('action', 'asc')[0] == adjusted
+    assert history_order('action', 'desc')[-1] == adjusted
+    assert history_order('by', 'asc')[0] == adjusted
+    assert history_order('by', 'desc')[0] == adjusted
+    assert history_order('subject', 'asc')[-1] == adjusted
+    assert history_order('time', 'desc')[0] == adjusted
+    assert history_order('time', 'asc')[-1] == adjusted
+
+    # Every link keeps the filters and the order of both tables.
+    html, *_ = tables(
+        balance_q=b,
+        history_q=a,
+        balance_sort='free',
+        balance_dir='asc',
+        history_sort='coins',
+        history_dir='asc',
+    )
+    balance_kept = (
+        f'balance_q={b}&amp;balance_sort=free&amp;balance_dir=asc&amp;'
+    )
+    history_kept = (
+        f'history_q={a}&amp;history_sort=coins&amp;history_dir=asc&amp;'
+    )
+    assert (
+        f'{balance_kept}history_q={a}&amp;history_sort=user&amp;'
+        'history_dir=asc&amp;'
+    ) in html
+    assert (
+        f'balance_q={b}&amp;balance_sort=free&amp;balance_dir=desc'
+        f'&amp;{history_kept}'
+    ) in html
+    assert f'user={b}&amp;{balance_kept}{history_kept}' in html
+
+
+def test_coin_search_keeps_the_other_table(
+    world, admin_app, administrator, monkeypatch
+):
+    monkeypatch.setattr(admin_views, '_COIN_ROWS_PER_PAGE', 1)
+    _enable(world)
+    tournament = rb._tournament(world, 'Keep', cost=1)
+    player, other = world.users[:2]
+    rb._join(tournament, player, 1)
+    rb._join(tournament, other, 1)
+    coin_history.record_movements(world.party.id)
+    client = _client(admin_app, administrator)
+    a, b = player.screen_name, other.screen_name
+
+    _, html = _page(
+        client,
+        world,
+        balance_q=a,
+        balance_sort='free',
+        history_q=b,
+        history_sort='coins',
+        history_page=1,
+    )
+    balances = _section(html, 'id="coin-balances"', 'id="coin-history"')
+    history = _section(html, 'id="coin-history"')
+    assert _hidden_fields(balances) == {
+        'balance_sort': 'free',
+        'balance_dir': 'desc',
+        'history_q': b,
+        'history_sort': 'coins',
+        'history_dir': 'desc',
+    }
+    assert _hidden_fields(history) == {
+        'balance_q': a,
+        'balance_sort': 'free',
+        'balance_dir': 'desc',
+        'history_sort': 'coins',
+        'history_dir': 'desc',
+    }
+
+    # The page of the other table is kept, the own one starts over.
+    _, html = _page(client, world, balance_page=2, history_q=b)
+    balances = _section(html, 'id="coin-balances"', 'id="coin-history"')
+    history = _section(html, 'id="coin-history"')
+    assert _hidden_fields(balances) == {'history_q': b}
+    assert _hidden_fields(history) == {'balance_page': '2'}
+    assert 'name="history_q"' in history
+    assert 'Reset filters' not in html
+    # Without the script, a button sends the form.
+    assert html.count('Apply filter</button></noscript>') == 2
+    assert f'history_q={b}&amp;history_page=1#coin-balances"' in balances
+
+    _, html = _page(client, world, history_page=2, balance_q=a)
+    balances = _section(html, 'id="coin-balances"', 'id="coin-history"')
+    assert _hidden_fields(balances) == {'history_page': '2'}
+
+
+def _hidden_fields(fragment: str) -> dict[str, str]:
+    return {
+        name: unescape(value)
+        for name, value in re.findall(
+            r'<input type="hidden" name="(\w+)" value="([^"]*)">', fragment
+        )
+    }
+
+
+def _options(html: str, table: str) -> list[tuple[str, str]]:
+    body = _section(
+        html, f'<datalist id="coin-{table}-suggestions">', '</datalist>'
+    )
+    return [
+        (unescape(value), unescape(meta))
+        for value, meta in re.findall(
+            r'<option value="([^"]*)" data-meta="([^"]*)">', body
+        )
+    ]
+
+
+def _suggested(html: str, table: str) -> list[str]:
+    return [name for name, _ in _options(html, table)]
+
+
+def test_coin_suggestions_carry_numbers_and_exact_names_filter_one_user(
+    world, admin_app, administrator, make_user
+):
+    _enable(world)
+    stem = f'Exact{uuid4().hex[:8]}'
+    one, ten = make_user(f'{stem}-1'), make_user(f'{stem}-10')
+    tagged = make_user(f'<b>{stem}"')
+    for user, deltas in ((one, (1,)), (ten, (2, -1)), (tagged, (1,))):
+        adjustment = 0
+        for delta in deltas:
+            coins.adjust_user_coins(
+                world.party.id,
+                user.id,
+                delta,
+                expected_adjustment=adjustment,
+                reason='Exact',
+                confirm_overbook=False,
+                initiator=world.admin,
+            ).unwrap()
+            adjustment += delta
+    client = _client(admin_app, administrator)
+
+    def page(**args):
+        response, html = _page(client, world, **args)
+        assert response.status_code == 200
+        balances = _section(html, 'id="coin-balances"', 'id="coin-history"')
+        history = _section(html, 'id="coin-history"')
+        return (
+            html,
+            sorted(row[0] for row in _cells(balances) if row),
+            sorted(row[1] for row in _cells(history) if row),
+        )
+
+    html, *_ = page()
+    free = dict(_options(html, 'balance'))
+    entries = dict(_options(html, 'history'))
+    for user in (one, ten, tagged):
+        balance = coins.get_balance(world.party.id, user.id)
+        assert free[user.screen_name] == f'{balance.free} free'
+    assert entries[one.screen_name] == '1 entry'
+    assert entries[ten.screen_name] == '2 entries'
+    # The orga started all four adjustments.
+    assert entries[world.admin.screen_name] == '4 entries'
+    assert f'<b>{stem}' not in html
+    assert str(escape(tagged.screen_name)) in html
+
+    # A whole name means that user only, a part of it every match.
+    _, balances, history = page(
+        balance_q=one.screen_name.upper(), history_q=one.screen_name.lower()
+    )
+    assert balances == history == [one.screen_name]
+    _, balances, history = page(balance_q=f'{stem}-', history_q=f'{stem}-')
+    assert balances == sorted([one.screen_name, ten.screen_name])
+    assert history == sorted([one.screen_name] + [ten.screen_name] * 2)
+    # The number in the list is the number of rows found.
+    for name, meta in entries.items():
+        if stem in name or name == world.admin.screen_name:
+            _, _, history = page(history_q=name)
+            assert len(history) == int(meta.split()[0]), name
+
+
+def test_user_search_assets_only_on_the_pages_with_a_search(
+    world, admin_app, administrator
+):
+    _enable(world)
+    client = _client(admin_app, administrator)
+    tournament = rb._tournament(world, 'Assets', cost=1)
+    assets = (
+        'style/lan_tournament_user_search.css',
+        'behavior/lan_tournament_user_search.js',
+    )
+
+    _, coin_page = _page(client, world)
+    audit_page = client.get(
+        f'{ADMIN}/tournaments/{tournament.id}/audit-log', headers=EN
+    ).get_data(as_text=True)
+    other_page = client.get(
+        f'{ADMIN}/tournaments/{tournament.id}', headers=EN
+    ).get_data(as_text=True)
+
+    for asset in assets:
+        assert asset in coin_page
+        assert asset in audit_page
+        assert asset not in other_page
+
+
+def test_coin_search_suggests_only_possible_hits(
+    world, admin_app, administrator, make_party, brand, monkeypatch
+):
+    monkeypatch.setattr(admin_views, '_COIN_ROWS_PER_PAGE', 1)
+    _enable(world)
+    bound, adjusted, foreign, uninvolved = world.users[:4]
+    tournament = rb._tournament(world, 'Suggest', cost=1)
+    rb._join(tournament, bound, 1)
+    coin_history.record_movements(world.party.id)
+    other = make_party(
+        brand,
+        PartyID(f'lan-party-coin-other-{uuid4().hex[:8]}'),
+        f'LAN Party Coin Other {uuid4().hex[:8]}',
+    )
+    _enable(world, party=other)
+    for party, user in ((world.party, adjusted), (other, foreign)):
+        coins.adjust_user_coins(
+            party.id,
+            user.id,
+            1,
+            expected_adjustment=0,
+            reason='Suggest',
+            confirm_overbook=False,
+            initiator=world.admin,
+        ).unwrap()
+    client = _client(admin_app, administrator)
+    # The acting orga has no balance.
+    with_balance, in_history = (
+        sorted((u.screen_name for u in people), key=str.casefold)
+        for people in ((bound, adjusted), (bound, adjusted, world.admin))
+    )
+
+    for search in ('', bound.screen_name, 'nobody-has-this-name'):
+        _, html = _page(client, world, balance_q=search, history_q=search)
+        assert _suggested(html, 'balance') == with_balance, search
+        assert _suggested(html, 'history') == in_history, search
+        assert foreign.screen_name not in html
+        assert uninvolved.screen_name not in html
+
+    assert html.count('<datalist') == 2
+    for table in ('balance', 'history'):
+        assert (
+            html.count(f'list="coin-{table}-suggestions" autocomplete="off"')
+            == 1
+        )
+
+    _disable(world)
+    _, html = _page(client, world)
+    assert '-suggestions' not in html

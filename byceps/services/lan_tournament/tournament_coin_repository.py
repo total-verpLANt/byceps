@@ -3,14 +3,20 @@ byceps.services.lan_tournament.tournament_coin_repository
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import datetime, UTC
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    case,
+    ColumnElement,
     func,
     literal,
+    or_,
     select,
+    Subquery,
+    union,
     union_all,
     update,
 )
@@ -19,6 +25,7 @@ from sqlalchemy.sql.base import Executable
 
 from byceps.database import db
 from byceps.services.party.models import PartyID
+from byceps.services.user.dbmodels import DbUser
 from byceps.services.user.models import UserID
 from byceps.util.uuid import generate_uuid7
 
@@ -299,21 +306,116 @@ def add_movements_flush(movements: Collection[CoinMovement]) -> None:
     db.session.flush()
 
 
-def count_history(party_id: PartyID) -> int:
-    """Count the movements and adjustments of the party."""
-    return sum(
-        db.session.scalar(
-            select(func.count()).select_from(model).filter_by(party_id=party_id)
-        )
-        or 0
-        for model in (DbCoinMovement, DbCoinAdjustment)
-    )
+def count_history(
+    party_id: PartyID,
+    *,
+    person: str = '',
+    person_ids: Collection[UserID] = (),
+) -> int:
+    """Count the movements and adjustments of the party.
+
+    `person` limits them as in `get_history`.
+    """
+    history = _history_of(party_id)
+    stmt = select(func.count()).select_from(history)
+    if person:
+        stmt = stmt.where(_concerns_person(history, person, person_ids))
+    return db.session.scalar(stmt) or 0
 
 
 def get_history(
-    party_id: PartyID, *, offset: int, limit: int
+    party_id: PartyID,
+    *,
+    offset: int,
+    limit: int,
+    person: str = '',
+    person_ids: Collection[UserID] = (),
+    sort: str = 'time',
+    descending: bool = True,
+    kind_ranks: Mapping[str, int] | None = None,
 ) -> list[CoinHistoryEntry]:
-    """Return movements and adjustments of the party, newest first."""
+    """Return movements and adjustments of the party, by default newest
+    first.
+
+    `person` is a part of a screen name: only entries by or about such a
+    user are included, or about the `person_ids` if given. The sort
+    `action` needs the rank of each kind name, and of the empty name for
+    an adjustment. Equal entries are newest first.
+    """
+    history = _history_of(party_id)
+    stmt = select(history)
+
+    column: ColumnElement[Any]
+    match sort:
+        case 'time':
+            column = history.c.occurred_at
+        case 'user' | 'by':
+            user_id = (
+                history.c.user_id if sort == 'user' else history.c.initiator_id
+            )
+            stmt = stmt.outerjoin(DbUser, user_id == DbUser.id)
+            column = func.lower(DbUser.screen_name)
+        case 'action':
+            # `CASE` without a branch is no valid SQL.
+            column = case(
+                dict(kind_ranks or {'': 0}),
+                value=func.coalesce(history.c.kind, ''),
+            )
+        case 'coins':
+            column = history.c.delta
+        case 'subject':
+            column = func.lower(
+                func.coalesce(history.c.tournament_name, history.c.reason)
+            )
+        case _:
+            raise ValueError(f'Unknown sort: {sort}')
+
+    if person:
+        stmt = stmt.where(_concerns_person(history, person, person_ids))
+
+    rows = db.session.execute(
+        stmt.order_by(
+            (column.desc() if descending else column.asc()).nulls_last(),
+            history.c.occurred_at.desc(),
+            history.c.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return [
+        CoinHistoryEntry(
+            occurred_at=row.occurred_at,
+            user_id=row.user_id,
+            delta=row.delta,
+            kind=None if row.kind is None else CoinMovementKind[row.kind],
+            tournament_id=row.tournament_id,
+            tournament_name=row.tournament_name,
+            reason=row.reason,
+            initiator_id=row.initiator_id,
+        )
+        for row in rows
+    ]
+
+
+def get_history_counts(party_id: PartyID) -> dict[UserID, int]:
+    """Return the users and initiators of the whole history of the party,
+    each with the number of entries by or about them.
+    """
+    history = _history_of(party_id)
+    # The union counts an entry once per user.
+    pairs = union(
+        select(history.c.user_id, history.c.id),
+        select(history.c.initiator_id, history.c.id),
+    ).subquery()
+    rows = db.session.execute(
+        select(pairs.c.user_id, func.count())
+        .where(pairs.c.user_id.is_not(None))
+        .group_by(pairs.c.user_id)
+    )
+    return {user_id: count for user_id, count in rows}
+
+
+def _history_of(party_id: PartyID) -> Subquery:
     movements = select(
         DbCoinMovement.id.label('id'),
         DbCoinMovement.occurred_at.label('occurred_at'),
@@ -336,27 +438,20 @@ def get_history(
         DbCoinAdjustment.reason,
         DbCoinAdjustment.initiator_id,
     ).where(DbCoinAdjustment.party_id == party_id)
-    history = union_all(movements, adjustments).subquery()
+    return union_all(movements, adjustments).subquery()
 
-    rows = db.session.execute(
-        select(history)
-        .order_by(history.c.occurred_at.desc(), history.c.id.desc())
-        .offset(offset)
-        .limit(limit)
-    ).all()
-    return [
-        CoinHistoryEntry(
-            occurred_at=row.occurred_at,
-            user_id=row.user_id,
-            delta=row.delta,
-            kind=None if row.kind is None else CoinMovementKind[row.kind],
-            tournament_id=row.tournament_id,
-            tournament_name=row.tournament_name,
-            reason=row.reason,
-            initiator_id=row.initiator_id,
-        )
-        for row in rows
-    ]
+
+def _concerns_person(
+    history: Subquery, person: str, person_ids: Collection[UserID]
+) -> ColumnElement[bool]:
+    user_ids = select(DbUser.id).where(
+        DbUser.id.in_(person_ids)
+        if person_ids
+        else DbUser.screen_name.icontains(person, autoescape=True)
+    )
+    return or_(
+        history.c.user_id.in_(user_ids), history.c.initiator_id.in_(user_ids)
+    )
 
 
 def get_participation_rows(

@@ -1,0 +1,3 @@
+{% macro render_sort_header(column, number_class='n') -%}
+<th{% if column.is_number %} class="{{ number_class }}"{% endif %}{% if column.sorted %} aria-sort="{{ 'ascending' if column.sorted == 'asc' else 'descending' }}"{% endif %}><a href="{{ column.url }}">{{ column.label }}{% if column.sorted %} {{ '▲' if column.sorted == 'asc' else '▼' }}{% endif %}</a></th>
+{%- endmacro %}

@@ -1,5 +1,7 @@
 {% extends 'layout/admin/lan_tournament.html' %}
 {% from 'admin/lan_tournament/_subnav.html' import render_admin_subnav %}
+{% from 'admin/lan_tournament/_sort_header.html' import render_sort_header %}
+{% from 'admin/lan_tournament/_user_search.html' import render_user_search %}
 {% from 'macros/admin.html' import render_backlink %}
 {% set current_page_party = party %}
 {% set current_tab = 'tournaments' %}
@@ -8,6 +10,7 @@
 {% block head %}
 {{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_audit_log.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_user_search.css') }}">
 {%- endblock %}
 
 {% block before_body %}
@@ -22,7 +25,7 @@
 
   {{ render_admin_subnav(tournament, 'audit_log') }}
 
-  <p class="lead">{{ _('All logged actions of this tournament, newest first. Visible to admins only.') }}</p>
+  <p class="lead">{{ _('All logged actions of this tournament. Visible to admins only.') }}</p>
 
   <div class="a-box">
     <form class="a-bar" method="get" action="{{ url_for('.audit_log', tournament_id=tournament.id) }}">
@@ -32,17 +35,23 @@
         <option value="{{ key }}"{% if key == group %} selected{% endif %}>{{ label }}</option>
         {%- endfor %}
       </select>
+      {{ render_user_search('q', search, 'audit-user-suggestions', _('Search audit log by user'), suggestions) }}
+      {%- if not is_default_sort %}
+      <input type="hidden" name="sort" value="{{ sort.key }}">
+      <input type="hidden" name="dir" value="{{ sort.direction }}">
+      {%- endif %}
       <button type="submit" class="button">{{ _('Apply filter') }}</button>
+      {%- if group or search %}
+      <a class="button" href="{{ url_for('.audit_log', tournament_id=tournament.id) }}">{{ _('Reset filters') }}</a>
+      {%- endif %}
     </form>
-
     <div class="scr">
       <table class="a-tbl">
         <thead>
           <tr>
-            <th>{{ _('Logged at') }}</th>
-            <th>{{ _('Area') }}</th>
-            <th>{{ _('Action') }}</th>
-            <th>{{ _('Person') }}</th>
+            {%- for column in headers %}
+            {{ render_sort_header(column) }}
+            {%- endfor %}
           </tr>
         </thead>
         <tbody>
@@ -82,15 +91,19 @@
     <div class="a-foot">
       <span>{{ summary }}</span>
       <span class="a-pages">
-        {%- if pagination.has_prev %}
-        <a href="{{ url_for('.audit_log', tournament_id=tournament.id, group=group, page=pagination.prev_num) }}" rel="prev">‹ {{ _('Newer entries') }}</a>
+        {%- if prev_url %}
+        <a href="{{ prev_url }}" rel="prev">‹ {{ _('Newer entries') if is_default_sort else _('Previous page') }}</a>
         {%- endif %}
-        {%- if pagination.has_next %}
-        <a href="{{ url_for('.audit_log', tournament_id=tournament.id, group=group, page=pagination.next_num) }}" rel="next">{{ _('Older entries') }} ›</a>
+        {%- if next_url %}
+        <a href="{{ next_url }}" rel="next">{{ _('Older entries') if is_default_sort else _('Next page') }} ›</a>
         {%- endif %}
       </span>
     </div>
     {%- endif %}
   </div>
 
+{%- endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='behavior/lan_tournament_user_search.js') }}" defer></script>
 {%- endblock %}

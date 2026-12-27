@@ -1,0 +1,13 @@
+{% macro render_user_search(name, value, list_id, label, suggestions) -%}
+<div class="user-search" data-user-search{% if value %} data-filtered{% endif %} data-empty="{{ _('No user found.') }}" data-clear="{{ _('Clear search') }}" data-options="{{ _('Suggestions') }}">
+  <div class="user-search-field">
+    <svg class="user-search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.6 10.6 14 14"></path></svg>
+    <input type="search" name="{{ name }}" value="{{ value }}" list="{{ list_id }}" autocomplete="off" maxlength="64" placeholder="{{ _('Search users …') }}" aria-label="{{ label }}">
+  </div>
+  <datalist id="{{ list_id }}">
+    {%- for suggestion in suggestions %}
+    <option value="{{ suggestion.name }}" data-meta="{{ suggestion.meta }}"></option>
+    {%- endfor %}
+  </datalist>
+</div>
+{%- endmacro %}

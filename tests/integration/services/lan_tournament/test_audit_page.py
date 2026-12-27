@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from babel import Locale
 import pytest
-from sqlalchemy import event
+from sqlalchemy import delete, event
 from sqlalchemy.engine import Engine
 
 from byceps.database import db
@@ -27,6 +27,9 @@ from byceps.services.lan_tournament import (
     tournament_ruling_repository,
     tournament_ruling_service,
     tournament_service,
+)
+from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
+    DbTournamentLogEntry,
 )
 from byceps.services.lan_tournament.models import (
     ContestantType,
@@ -811,3 +814,319 @@ def test_upheld_dispute_shows_the_score_once(
         f'{names[a.participant_id]} against {names[b.participant_id]}'
         in _rows(page)[0]
     )
+
+
+def _markers(page):
+    return re.findall(r'marker-\w+', ' '.join(_rows(page)))
+
+
+def test_user_filter_finds_acting_and_named_users(
+    admin_app, party, make_user, administrator
+):
+    token = uuid4().hex[:8]
+    ada, bob = make_user(f'Ada_{token}'), make_user(f'Bob{token}')
+    tournament = _tournament(party)
+    for number, (initiator, data) in enumerate(
+        [
+            (None, {'marker': 'marker-system'}),
+            (ada, {'marker': 'marker-acting'}),
+            (bob, {'marker': 'marker-named', 'user_id': str(ada.id)}),
+            (bob, {'marker': 'marker-list', 'user_ids': [str(ada.id)]}),
+            (bob, {'marker': 'marker-other', 'user_id': str(bob.id)}),
+        ]
+    ):
+        _log(
+            tournament,
+            'participant-checked-in',
+            initiator=initiator,
+            minutes=number,
+            data=data,
+        )
+
+    def found(query):
+        page = _page(admin_app, administrator, _url(tournament, query))
+        return _markers(page)
+
+    assert found(f'?q=ada_{token}') == [
+        'marker-list',
+        'marker-named',
+        'marker-acting',
+    ]
+    assert found(f'?q=%20Bob{token}%20') == [
+        'marker-other',
+        'marker-list',
+        'marker-named',
+    ]
+    # `_` and `%` are plain characters.
+    assert found(f'?q=B_b{token}') == []
+    assert found('?q=%25') == []
+    assert len(found('?q=%00')) == 5
+    assert found(f'?q=ada_{token}&group=teams') == []
+
+
+def test_user_filter_finds_the_matches_of_a_player(
+    admin_app, party, players, administrator
+):
+    tournament, semi, first, second, names = _started_bracket(
+        party, players, administrator
+    )
+    _log(
+        tournament,
+        'match-pinned',
+        minutes=1,
+        data={'match_id': str(semi.id), 'marker': 'marker-match'},
+    )
+    _log(
+        tournament,
+        'participant-checked-in',
+        minutes=2,
+        data={
+            'participant_id': str(first.participant_id),
+            'marker': 'marker-participant',
+        },
+    )
+    in_semi = {first.participant_id, second.participant_id}
+    outsider = next(name for id_, name in names.items() if id_ not in in_semi)
+
+    def found(name):
+        url = _url(tournament, f'?q={name}')
+        return _markers(_page(admin_app, administrator, url))
+
+    assert found(names[first.participant_id]) == [
+        'marker-participant',
+        'marker-match',
+    ]
+    assert found(names[second.participant_id]) == ['marker-match']
+    assert found(outsider) == []
+
+
+def test_sorting(admin_app, party, make_user, administrator):
+    token = uuid4().hex[:8]
+    ada, bob = make_user(f'ada{token}'), make_user(f'Bob{token}')
+    tournament = _tournament(party)
+    for number, (event_type, initiator, data) in enumerate(
+        [
+            ('team-waitlisted', bob, {}),
+            ('match-pinned', None, {}),
+            ('tournament-status-changed', ada, {'new_status': 'PAUSED'}),
+            ('tournament-status-changed', ada, {'new_status': 'CANCELLED'}),
+            ('unknown-event', bob, {}),
+        ]
+    ):
+        _log(
+            tournament,
+            event_type,
+            initiator=initiator,
+            minutes=number,
+            data=data | {'marker': f'marker-{number}'},
+        )
+
+    def order(query):
+        page = _page(admin_app, administrator, _url(tournament, query))
+        return ''.join(m[-1] for m in _markers(page))
+
+    assert order('') == order('?sort=nonsense&dir=asc') == '43210'
+    assert order('?sort=time&dir=asc') == '01234'
+    # Readiness, Status, Teams; without an area last.
+    assert order('?sort=area') == '13204'
+    assert order('?sort=area&dir=desc') == '03214'
+    assert order('?sort=person') == '32401'
+    assert order('?sort=person&dir=desc') == '40321'
+
+
+def test_action_sort_follows_the_shown_labels(admin_app, party, administrator):
+    tournament = _tournament(party)
+    for event_type, data in [
+        ('tournament-status-changed', {'new_status': 'PAUSED'}),
+        ('match-pinned', {}),
+        ('tournament-status-changed', {'new_status': 'CANCELLED'}),
+        ('team-deleted', {}),
+    ]:
+        _log(tournament, event_type, data=data)
+
+    def labels(query):
+        page = _page(admin_app, administrator, _url(tournament, query))
+        body = page.split('<tbody>')[1]
+        return re.findall(r'<td>\s*<b>(.*?)</b>', body)
+
+    ascending = labels('?sort=action')
+
+    assert ascending == [
+        'Match pinned',
+        'Team deleted',
+        'Tournament cancelled',
+        'Tournament paused',
+    ]
+    assert labels('?sort=action&dir=desc') == ascending[::-1]
+
+
+def test_links_keep_filter_and_order(admin_app, party, administrator):
+    tournament = _tournament(party)
+    for number in range(51):
+        _log(
+            tournament,
+            'participant-checked-in',
+            initiator=administrator,
+            minutes=number,
+        )
+    name = administrator.screen_name
+
+    page = html.unescape(
+        _page(
+            admin_app,
+            administrator,
+            _url(tournament, f'?group=participants&q={name}&sort=person'),
+        )
+    )
+
+    kept = f'?group=participants&q={name}'
+    assert f'{kept}&sort=person&dir=asc&page=2" rel="next">Next page' in page
+    assert f'{kept}&sort=person&dir=desc">Person ▲' in page
+    assert f'{kept}">Logged at' in page
+    assert f'name="q" value="{name}"' in page
+    assert '<input type="hidden" name="sort" value="person">' in page
+
+
+def test_search_text_is_escaped(admin_app, empty_tournament, administrator):
+    url = _url(empty_tournament, '?q="><script>x</script>')
+
+    assert '<script>x' not in _page(admin_app, administrator, url)
+
+
+def _suggested(page, list_id):
+    (body,) = re.findall(
+        rf'<datalist id="{list_id}">(.*?)</datalist>', page, re.S
+    )
+    return [
+        html.unescape(value)
+        for value in re.findall(r'<option value="([^"]*)" data-meta=', body)
+    ]
+
+
+def _meta(page):
+    return {
+        html.unescape(value): meta
+        for value, meta in re.findall(
+            r'<option value="([^"]*)" data-meta="([^"]*)">', page
+        )
+    }
+
+
+def test_suggestions_carry_the_number_of_entries(
+    admin_app, party, make_user, administrator
+):
+    token = uuid4().hex[:8]
+    one, ten = make_user(f'N{token}-1'), make_user(f'N{token}-10')
+    tournament = _tournament(party)
+    for number, (initiator, data) in enumerate(
+        [
+            # Acting and named in one entry counts once.
+            (one, {'marker': 'marker-own', 'user_id': str(one.id)}),
+            (ten, {'marker': 'marker-ten'}),
+            (ten, {'marker': 'marker-both', 'user_ids': [str(one.id)]}),
+            (ten, {'marker': 'marker-last'}),
+        ]
+    ):
+        _log(
+            tournament,
+            'participant-checked-in',
+            initiator=initiator,
+            minutes=number,
+            data=data,
+        )
+
+    def page(query=''):
+        return _page(admin_app, administrator, _url(tournament, query))
+
+    expected = {one.screen_name: '2 entries', ten.screen_name: '3 entries'}
+    for query in ('', f'?q={one.screen_name}', '?q=nobody&group=teams'):
+        assert _meta(page(query)) == expected, query
+
+    # A whole name means that user only, a part of it every match.
+    assert _markers(page(f'?q={one.screen_name.upper()}')) == [
+        'marker-both',
+        'marker-own',
+    ]
+    assert len(_markers(page(f'?q=N{token}-'))) == 4
+
+
+def test_user_filter_suggests_only_possible_hits(
+    admin_app, party, make_user, administrator
+):
+    token = uuid4().hex[:8]
+    acting = make_user(f'b-acting-{token}')
+    named = make_user(f'A<i>-named-{token}')
+    listed = make_user(f'C-listed-{token}')
+    uninvolved = make_user(f'Uninvolved-{token}')
+    foreign = make_user(f'Foreign-{token}')
+    tournament = _tournament(party)
+    other = _tournament(party)
+    for data in (
+        {'user_id': str(named.id)},
+        {'user_ids': [str(listed.id), str(named.id), str(uuid4())]},
+    ):
+        _log(tournament, 'participant-checked-in', initiator=acting, data=data)
+    _log(tournament, 'team-waitlisted')
+    _log(
+        other,
+        'participant-checked-in',
+        initiator=foreign,
+        data={'user_id': str(foreign.id)},
+    )
+    expected = [named.screen_name, acting.screen_name, listed.screen_name]
+
+    for query in ('', f'?q={acting.screen_name}', '?q=nobody&group=teams'):
+        page = _page(admin_app, administrator, _url(tournament, query))
+        assert _suggested(page, 'audit-user-suggestions') == expected, query
+        assert uninvolved.screen_name not in page
+        assert foreign.screen_name not in page
+        assert '<i>' not in page
+
+    assert 'list="audit-user-suggestions" autocomplete="off"' in page
+
+
+def test_suggestions_include_the_players_of_named_entries(
+    admin_app, party, players, administrator
+):
+    tournament, semi, first, second, names = _started_bracket(
+        party, players, administrator
+    )
+    other, other_semi, c, _, other_names = _started_bracket(
+        party, players, administrator
+    )
+
+    def suggested():
+        page = _page(admin_app, administrator, _url(tournament))
+        return set(_suggested(page, 'audit-user-suggestions'))
+
+    # Joining logs each player as an initiator; only naming counts here.
+    db.session.execute(
+        delete(DbTournamentLogEntry).where(
+            DbTournamentLogEntry.tournament_id == tournament.id
+        )
+    )
+    db.session.commit()
+    in_semi = {names[first.participant_id], names[second.participant_id]}
+    assert suggested() == set()
+
+    # A participation or match of another tournament names nobody.
+    _log(
+        tournament,
+        'participant-checked-in',
+        data={
+            'participant_id': str(c.participant_id),
+            'match_id': str(other_semi.id),
+        },
+    )
+    assert suggested() == set()
+
+    _log(tournament, 'match-pinned', data={'match_id': str(semi.id)})
+    assert suggested() == in_semi
+
+    outsider = next(id_ for id_, name in names.items() if name not in in_semi)
+    _log(
+        tournament,
+        'participant-checked-in',
+        data={'participant_id': str(outsider)},
+    )
+    assert suggested() == in_semi | {names[outsider]}

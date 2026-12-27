@@ -41,6 +41,7 @@ from byceps.services.lan_tournament.models.tournament_log_entry import (
     TournamentLogEntry,
     TournamentLogEntryID,
 )
+from byceps.services.lan_tournament.table_view_helpers import rank_by_label
 from byceps.services.user import user_service
 from byceps.services.user.models import User, UserID
 
@@ -653,6 +654,27 @@ def group_of(event_type: str) -> str | None:
         if event_type in group.event_types:
             return key
     return None
+
+
+def rank_areas() -> dict[str, int]:
+    """Return the alphabetical position of the area of each event type."""
+    return rank_by_label(
+        {
+            event_type: group.area()
+            for group in EVENT_GROUPS.values()
+            for event_type in group.event_types
+        }
+    )
+
+
+def rank_actions(samples: Mapping[str, TournamentLogEntry]) -> dict[str, int]:
+    """Return the alphabetical position of the label of each sample."""
+    return rank_by_label(
+        {
+            key: _label(entry.event_type, entry.data)
+            for key, entry in samples.items()
+        }
+    )
 
 
 def build_audit_names(

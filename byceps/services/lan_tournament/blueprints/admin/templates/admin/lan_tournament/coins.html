@@ -1,4 +1,6 @@
 {% extends 'layout/admin/lan_tournament.html' %}
+{% from 'admin/lan_tournament/_sort_header.html' import render_sort_header %}
+{% from 'admin/lan_tournament/_user_search.html' import render_user_search %}
 {% from 'macros/admin.html' import render_extra_in_heading %}
 {% from 'macros/icons.html' import render_icon %}
 {% set current_page_party = party %}
@@ -39,11 +41,22 @@
 {%- endmacro %}
 
 {% macro page_url(page, is_balance, balance, history, anchor) -%}
-  {{ url_for('.coins_for_party', party_id=party.id, balance_page=page if is_balance else balance.page, history_page=history.page if is_balance else page) }}#{{ anchor }}
+  {{ url_for('.coins_for_party', party_id=party.id, **dict(table_args, balance_page=page if is_balance else balance.page, history_page=history.page if is_balance else page)) }}#{{ anchor }}
+{%- endmacro %}
+
+{% macro render_user_filter(anchor, argument, search, kept_args, list_id, label, suggestions) -%}
+    <form class="coins-filter" method="get" action="{{ url_for('.coins_for_party', party_id=party.id) }}#{{ anchor }}">
+      {{ render_user_search(argument, search, list_id, label, suggestions) }}
+      {%- for name, value in kept_args.items() %}
+      <input type="hidden" name="{{ name }}" value="{{ value }}">
+      {%- endfor %}
+      <noscript><button type="submit" class="button">{{ _('Apply filter') }}</button></noscript>
+    </form>
 {%- endmacro %}
 
 {% block head %}
 {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_user_search.css') }}">
   <style>
     .coins-num {
       text-align: right;
@@ -59,6 +72,16 @@
       background-color: #0066bb;
       border-color: #0066bb;
       color: #ffffff;
+    }
+    .coins-filter {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.625rem;
+      margin-bottom: 1rem;
+    }
+    .coins-box thead a {
+      color: inherit;
+      text-decoration: none;
     }
     .coins-hint {
       margin-top: 0.25rem;
@@ -206,15 +229,17 @@
 
   <section class="box coins-box" id="coin-balances">
     <h2>{{ _('Balances') }} {{ render_extra_in_heading(balance_page.total) }}</h2>
+    {%- if balance_rows or balance_search %}
+    {{ render_user_filter('coin-balances', 'balance_q', balance_search, balance_filter_args, 'coin-balance-suggestions', _('Search balances by user'), balance_suggestions) }}
+    {%- endif %}
     {%- if balance_rows %}
     <div class="lt-table-scroll">
       <table class="itemlist is-vcentered is-wide">
         <thead>
           <tr>
-            <th>{{ _('User') }}</th>
-            <th class="coins-num">{{ _('Total') }}</th>
-            <th class="coins-num">{{ _('Bound') }}</th>
-            <th class="coins-num">{{ _('Free') }}</th>
+            {%- for column in balance_headers %}
+            {{ render_sort_header(column, 'coins-num') }}
+            {%- endfor %}
             <th>{{ _('Bindings') }}</th>
             <th></th>
           </tr>
@@ -231,7 +256,7 @@
             <td class="lt-bindings">{{ render_bindings(row.bindings) }}</td>
             <td class="bared">
               {%- if may_administrate %}
-              <a class="button is-compact" href="{{ url_for('.coins_for_party', party_id=party.id, user=row.name, balance_page=balance_page.page, history_page=history_page.page) }}#coin-adjust">{{ _('Adjust') }}</a>
+              <a class="button is-compact" href="{{ url_for('.coins_for_party', party_id=party.id, user=row.name, **dict(table_args, balance_page=balance_page.page, history_page=history_page.page)) }}#coin-adjust">{{ _('Adjust') }}</a>
               {%- endif %}
             </td>
           </tr>
@@ -240,6 +265,8 @@
       </table>
     </div>
     {{ render_page_nav(balance_page, balance_page, history_page, 'coin-balances') }}
+    {%- elif balance_search %}
+    <p class="dimmed">{{ _('No entries.') }}</p>
     {%- else %}
     <p class="dimmed">{{ _('Nobody holds coins or has an adjustment yet.') }}</p>
     {%- endif %}
@@ -247,17 +274,17 @@
 
   <section class="box coins-box" id="coin-history">
     <h2>{{ _('Coin history') }} {{ render_extra_in_heading(history_page.total) }}</h2>
+    {%- if history_rows or history_search %}
+    {{ render_user_filter('coin-history', 'history_q', history_search, history_filter_args, 'coin-history-suggestions', _('Search coin history by user'), history_suggestions) }}
+    {%- endif %}
     {%- if history_rows %}
     <div class="lt-table-scroll">
       <table class="itemlist is-vcentered is-wide">
         <thead>
           <tr>
-            <th>{{ _('Date') }}</th>
-            <th>{{ _('User') }}</th>
-            <th>{{ _('Action') }}</th>
-            <th class="coins-num">{{ _('Coins') }}</th>
-            <th>{{ _('Tournament or reason') }}</th>
-            <th>{{ _('By') }}</th>
+            {%- for column in history_headers %}
+            {{ render_sort_header(column, 'coins-num') }}
+            {%- endfor %}
           </tr>
         </thead>
         <tbody>
@@ -278,6 +305,8 @@
       </table>
     </div>
     {{ render_page_nav(history_page, balance_page, history_page, 'coin-history') }}
+    {%- elif history_search %}
+    <p class="dimmed">{{ _('No entries.') }}</p>
     {%- else %}
     <p class="dimmed">{{ _('No coin history yet.') }}</p>
     {%- endif %}
@@ -285,4 +314,8 @@
 
   {%- endif %}
 
+{%- endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='behavior/lan_tournament_user_search.js') }}" defer></script>
 {%- endblock %}

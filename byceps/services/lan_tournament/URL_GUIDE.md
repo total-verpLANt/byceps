@@ -52,8 +52,8 @@ This guide documents all available URLs for the LAN Tournament module, covering 
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/audit-log`
 - **Method**: GET
 - **Permission**: `lan_tournament.administrate`
-- **Query**: `group` (optional: a group of event types; an unknown value shows all entries), `page` (optional, 50 entries per page; an impossible page shows page 1)
-- **Description**: Lists the audit entries of one tournament in words, newest first. Read-only. The internal note of a decision shows only as "present"
+- **Query**: `group` (optional: a group of event types; an unknown value shows all entries), `q` (optional: a part of a screen name; shows the entries by or about such users; the field suggests the names that can give a hit), `sort` (`time`, `area`, `action`, `person`) and `dir` (`asc`, `desc`; unknown values show the newest first), `page` (optional, 50 entries per page; an impossible page shows page 1)
+- **Description**: Lists the audit entries of one tournament in words, by default newest first. Read-only. The internal note of a decision shows only as "present"
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/audit-log?group=results`
 
 #### Create Tournament Form
@@ -1567,7 +1567,7 @@ The coin party page lives under the party, next to the dashboard and the mainten
 
 | Route | Method | Permission | Purpose |
 |---|---|---|---|
-| `/lan-tournaments/for_party/<party_id>/coins` | GET | `lan_tournament.view` | The page. Optional `?user=<screen name or user ID>` prefills the adjust form with that user and the adjustment their account holds now. `balance_page` and `history_page` choose the page of the balances and of the coin history (50 rows each); an invalid number is page 1, a too high one the last page. |
+| `/lan-tournaments/for_party/<party_id>/coins` | GET | `lan_tournament.view` | The page. Optional `?user=<screen name or user ID>` prefills the adjust form with that user and the adjustment their account holds now. `balance_page` and `history_page` choose the page of the balances and of the coin history (50 rows each); an invalid number is page 1, a too high one the last page. `balance_q` and `history_q` (a part of a screen name) are separate searches: `balance_q` limits the balances to such users, `history_q` the history to entries by or about them. The balance search suggests the users with a balance (with their free coins), the history search the users and initiators of the whole history (with the number of history entries by or about them). A search that is the whole screen name of a suggested user (case ignored) limits to exactly that user, otherwise it matches a part of a name. The audit log search `q` follows the same rule. `balance_sort` (`user`, `total`, `bound`, `free`) and `history_sort` (`time`, `user`, `action`, `coins`, `subject`, `by`) order the tables, `balance_dir` and `history_dir` are `asc` or `desc`; unknown values give the default order. |
 | `/lan-tournaments/for_party/<party_id>/coins/settings` | POST | `lan_tournament.administrate` | Turn coins on or off and set the default coins. Fields `enabled`, `default_coins`, hidden `revision`, `confirm_overbook`, `csrf_token`. |
 | `/lan-tournaments/for_party/<party_id>/coins/adjust` | POST | `lan_tournament.administrate` | Add or remove coins of one user. Fields `user` (screen name or user ID), `delta` (signed whole number), `reason` (required), `confirm_overbook`, hidden `expected_adjustment`, `csrf_token`. |
 
