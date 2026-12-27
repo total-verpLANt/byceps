@@ -1878,6 +1878,57 @@ def get_matches_for_tournaments(
     return [_db_match_to_match(m) for m in db_matches]
 
 
+def get_matches_and_sides_for_party(
+    party_id: PartyID,
+) -> tuple[
+    list[TournamentMatch],
+    dict[TournamentMatchID, list[TournamentMatchToContestant]],
+    frozenset[str],
+]:
+    """Return all matches of the party with their sides, with one query.
+
+    The last value holds the teams on a side that were not removed.
+    """
+    rows = db.session.execute(
+        select(
+            DbTournamentMatch,
+            DbTournamentMatchToContestant,
+            DbTournamentTeam.removed_at,
+        )
+        .join(DbTournament, DbTournamentMatch.tournament_id == DbTournament.id)
+        .outerjoin(
+            DbTournamentMatchToContestant,
+            DbTournamentMatchToContestant.tournament_match_id
+            == DbTournamentMatch.id,
+        )
+        .outerjoin(
+            DbTournamentTeam,
+            DbTournamentMatchToContestant.team_id == DbTournamentTeam.id,
+        )
+        .where(DbTournament.party_id == party_id)
+        .order_by(
+            DbTournamentMatchToContestant.created_at,
+            DbTournamentMatchToContestant.id,
+        )
+    ).all()
+
+    matches: dict[TournamentMatchID, TournamentMatch] = {}
+    sides: dict[TournamentMatchID, list[TournamentMatchToContestant]] = {}
+    active_team_ids: set[str] = set()
+    for db_match, db_contestant, team_removed_at in rows:
+        if db_match.id not in matches:
+            matches[db_match.id] = _db_match_to_match(db_match)
+        if db_contestant is None:
+            continue
+        sides.setdefault(db_match.id, []).append(
+            _db_contestant_to_contestant(db_contestant)
+        )
+        if db_contestant.team_id is not None and team_removed_at is None:
+            active_team_ids.add(str(db_contestant.team_id))
+
+    return list(matches.values()), sides, frozenset(active_team_ids)
+
+
 def get_matches_for_tournament_ordered(
     tournament_id: TournamentID,
 ) -> list[TournamentMatch]:

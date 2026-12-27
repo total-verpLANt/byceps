@@ -122,12 +122,13 @@ _ADMIN_TAB_CASES = [
     # permissions,                 tab labels the user sees
     ({_ADMINISTRATE},              ['Dashboard']),
     ({_VIEW, _ADMINISTRATE},       ['Overview', 'Dashboard', 'Tournaments',
-                                    'Coins']),
-    ({_VIEW},                      ['Overview', 'Tournaments', 'Coins']),
+                                    'Coins', 'Player load']),
+    ({_VIEW},                      ['Overview', 'Tournaments', 'Coins',
+                                    'Player load']),
     ({_VIEW, _REQUEST_VIEW, _MAINTAIN},
                                    ['Overview', 'Tournaments',
                                     'Tournament requests', 'Coins',
-                                    'Maintenance']),
+                                    'Player load', 'Maintenance']),
     ({_REQUEST_VIEW},              ['Tournament requests']),
     ({_MAINTAIN},                  ['Maintenance']),
     (set(),                        []),
@@ -153,6 +154,7 @@ def test_admin_dashboard_tab_follows_overview(app, admin_layout):
         'Tournaments',
         'Tournament requests',
         'Coins',
+        'Player load',
         'Maintenance',
     ]
     dashboard = tabs[1]
@@ -170,6 +172,7 @@ _CURRENT_TAB_CASES = [
     ('tournaments',   'Tournaments'),
     ('requests',      'Tournament requests'),
     ('coins',         'Coins'),
+    ('load',          'Player load'),
     ('maintenance',   'Maintenance'),
 ]
 # fmt: on

@@ -10,6 +10,7 @@ from . import (
     tournament_domain_service as domain_service,
     tournament_elimination_domain_service as elimination_domain,
     tournament_match_service,
+    tournament_qualification_domain_service as qualification_domain,
     tournament_repository,
     tournament_waitlist_repository,
 )
@@ -76,9 +77,38 @@ def _out_states(
     A team on the waitlist is no contestant: it is reported as `WAITING`.
     """
     contestant_ids = _active_contestant_ids(tournament)
-    lobbies = _ffa_lobbies(tournament, matches, sides, contestant_ids)
+    states = judge_contestants(
+        tournament,
+        contestant_ids,
+        matches,
+        sides,
+        active_ids=contestant_ids,
+    )
+    if _is_team_tournament(tournament):
+        for team_id in tournament_waitlist_repository.get_waiting_team_ids(
+            tournament.id
+        ):
+            states[str(team_id)] = OutReason.WAITING
+    return states
+
+
+def judge_contestants(
+    tournament: Tournament,
+    contestant_ids: Collection[str],
+    matches: Sequence[TournamentMatch],
+    sides: Mapping[TournamentMatchID, Sequence[TournamentMatchToContestant]],
+    *,
+    active_ids: Collection[str],
+    decisions: qualification_domain.DecisionOrders | None = None,
+) -> dict[str, OutReason]:
+    """Judge contestants from rows the caller has loaded.
+
+    `active_ids` are the contestants that still hold a place in a lobby.
+    Without `decisions`, the FFA tie decisions are read, if needed.
+    """
+    lobbies = _ffa_lobbies(tournament, matches, sides, active_ids, decisions)
     qualified = _playoff_contestant_ids(tournament, matches, sides)
-    states = {
+    return {
         contestant_id: elimination_domain.contestant_out_reason(
             tournament,
             contestant_id,
@@ -89,12 +119,6 @@ def _out_states(
         )
         for contestant_id in contestant_ids
     }
-    if _is_team_tournament(tournament):
-        for team_id in tournament_waitlist_repository.get_waiting_team_ids(
-            tournament.id
-        ):
-            states[str(team_id)] = OutReason.WAITING
-    return states
 
 
 def _is_team_tournament(tournament: Tournament) -> bool:
@@ -159,6 +183,7 @@ def _ffa_lobbies(
     matches: Sequence[TournamentMatch],
     sides: Mapping[TournamentMatchID, Sequence[TournamentMatchToContestant]],
     active_ids: Collection[str],
+    decisions: qualification_domain.DecisionOrders | None = None,
 ) -> list[FfaLobbyView]:
     """Rank every lobby of a free-for-all phase, as the engine does.
 
@@ -174,7 +199,8 @@ def _ffa_lobbies(
     if not lobbies:
         return []
 
-    decisions = tournament_match_service.ffa_decisions(tournament.id)
+    if decisions is None:
+        decisions = tournament_match_service.ffa_decisions(tournament.id)
     cut = tournament.advancement_count or 1
     pools: dict[tuple, list[TournamentMatch]] = defaultdict(list)
     for match in lobbies:

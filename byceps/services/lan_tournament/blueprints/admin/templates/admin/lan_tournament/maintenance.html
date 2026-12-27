@@ -4,18 +4,19 @@
 {% set current_tab = 'maintenance' %}
 {% set page_title = [_('Maintenance'), party.title] %}
 
-{% macro render_threshold_field(name, label, value, error) -%}
+{% macro render_threshold_field(name, label, value, error, prefix='lt-threshold', suffix='minutes') -%}
 <div class="form-control-block{% if error %} invalid{% endif %}">
-  <label class="form-label" for="lt-threshold-{{ name }}">{{ label }}</label>
-  <input class="form-control" type="text" inputmode="numeric" autocomplete="off" id="lt-threshold-{{ name }}" name="{{ name }}_minutes" value="{{ value }}"{% if error %} aria-invalid="true" aria-describedby="lt-threshold-{{ name }}-error"{% endif %}>
+  <label class="form-label" for="{{ prefix }}-{{ name }}">{{ label }}</label>
+  <input class="form-control" type="text" inputmode="numeric" autocomplete="off" id="{{ prefix }}-{{ name }}" name="{{ name }}_{{ suffix }}" value="{{ value }}"{% if error %} aria-invalid="true" aria-describedby="{{ prefix }}-{{ name }}-error"{% endif %}>
   {%- if error %}
-  <ol class="form-errors" id="lt-threshold-{{ name }}-error"><li><strong>{{ _('Error') }}:</strong> <span>{{ error }}</span></li></ol>
+  <ol class="form-errors" id="{{ prefix }}-{{ name }}-error"><li><strong>{{ _('Error') }}:</strong> <span>{{ error }}</span></li></ol>
   {%- endif %}
 </div>
 {%- endmacro %}
 
 {% block head %}{{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_maintenance.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_load.css') }}">
 {%- endblock %}
 
 {% block body %}
@@ -69,6 +70,36 @@
         </div>
       </form>
       {%- endif %}
+    </article>
+    {%- endif %}
+
+    {%- set load_card = load_thresholds|default(none) %}
+    {%- if load_card is none and lan_tournament_load_thresholds_card is defined %}
+      {%- set load_card = lan_tournament_load_thresholds_card(party) %}
+    {%- endif %}
+    {%- if load_card %}
+    <article class="lt-maint-action" id="load-thresholds" data-load-thresholds>
+      <h3>{{ _('Player load: warning thresholds') }}</h3>
+      <p class="what">{{ _('Applies to all tournaments of this party.') }}</p>
+      <p class="finding" data-threshold-source="{{ load_card.source }}">{{ load_card.source_line }}</p>
+      <form method="post" action="{{ load_card.action_url }}">
+        <input type="hidden" name="csrf_token" value="{{ load_card.csrf_token }}">
+        <input type="hidden" name="expected_revision" value="{{ load_card.revision }}">
+        <input type="hidden" name="expected_updated_at" value="{{ load_card.updated_at }}">
+        {%- if load_card.notice %}
+        <div class="form-form-errors" role="alert" data-error-code="{{ load_card.notice.code }}">
+          <ol class="form-errors"><li><strong>{{ _('Error') }}:</strong> <span>{{ load_card.notice.text }}</span></li></ol>
+        </div>
+        {%- endif %}
+        {{ render_threshold_field('yellow', _('Yellow from (active tournaments)'), load_card.yellow, load_card.errors.get('yellow'), prefix='lt-load-threshold', suffix='count') }}
+        {{ render_threshold_field('red', _('Red from (active tournaments)'), load_card.red, load_card.errors.get('red'), prefix='lt-load-threshold', suffix='count') }}
+        <div class="button-row">
+          <button type="submit" name="action" value="save" class="button color-primary">{{ _('Save') }}</button>
+          {%- if load_card.source == 'party' %}
+          <button type="submit" name="action" value="reset" class="button is-outlined">{{ _('Reset to default') }}</button>
+          {%- endif %}
+        </div>
+      </form>
     </article>
     {%- endif %}
   </div>

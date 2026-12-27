@@ -19986,8 +19986,72 @@ msgstr "Fehlende Spieler können nur vor dem Start entfernt werden."
 msgid "Could not remove the player."
 msgstr "Der Spieler konnte nicht entfernt werden."
 
+msgid "Player load"
+msgstr "Auslastung"
+
+msgid "Open matches at the same time"
+msgstr "Offene Partien gleichzeitig"
+
+msgid "Who plays in how many tournaments? The colours are only hints, nothing is blocked."
+msgstr "Wer spielt in wie vielen Turnieren? Die Farben sind nur Hinweise, es wird nichts gesperrt."
+
+msgid "from %(num)s active tournament"
+msgid_plural "from %(num)s active tournaments"
+msgstr[0] "ab %(num)s aktivem Turnier"
+msgstr[1] "ab %(num)s aktiven Turnieren"
+
+msgid "Change thresholds"
+msgstr "Schwellen ändern"
+
+msgid "Search players …"
+msgstr "Spieler suchen …"
+
 msgid "Filter"
 msgstr "Filter"
+
+msgid "All players"
+msgstr "Alle Spieler"
+
+msgid "Only yellow and red"
+msgstr "Nur gelb und rot"
+
+msgid "No players found."
+msgstr "Keine Spieler gefunden."
+
+msgid "%(shown)s of %(num)s player"
+msgid_plural "%(shown)s of %(num)s players"
+msgstr[0] "%(shown)s von %(num)s Spieler"
+msgstr[1] "%(shown)s von %(num)s Spielern"
+
+msgid "Data as of %(time)s"
+msgstr "Stand %(time)s"
+
+msgid "Player load: warning thresholds"
+msgstr "Auslastung: Warnschwellen"
+
+msgid "Default: %(yellow)d and %(red)d active tournaments"
+msgstr "Standard: %(yellow)d und %(red)d aktive Turniere"
+
+msgid "Yellow from (active tournaments)"
+msgstr "Gelb ab (aktive Turniere)"
+
+msgid "Red from (active tournaments)"
+msgstr "Rot ab (aktive Turniere)"
+
+msgid "The load thresholds were saved."
+msgstr "Die Warnschwellen der Auslastung wurden gespeichert."
+
+msgid "The load thresholds were reset to the default."
+msgstr "Die Warnschwellen der Auslastung wurden auf den Standard zurückgesetzt."
+
+msgid "The yellow threshold must be a whole number from 1 to 100."
+msgstr "Die Gelb-Schwelle muss eine ganze Zahl zwischen 1 und 100 sein."
+
+msgid "The red threshold must be a whole number from 1 to 100."
+msgstr "Die Rot-Schwelle muss eine ganze Zahl zwischen 1 und 100 sein."
+
+msgid "load_thresholds_stale"
+msgstr "Die Schwellen wurden inzwischen geändert. Bitte neu laden."
 
 msgid "Bracket generated"
 msgstr "Turnierbaum generiert"

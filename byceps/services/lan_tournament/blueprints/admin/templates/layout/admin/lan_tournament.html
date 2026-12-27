@@ -82,6 +82,11 @@
         id='coins',
         required_permission='lan_tournament.view')
       .add_item(
+        url_for('lan_tournament_admin.load', party_id=party.id),
+        _('Player load'),
+        id='load',
+        required_permission='lan_tournament.view')
+      .add_item(
         url_for('lan_tournament_admin.maintenance', party_id=party.id),
         _('Maintenance'),
         id='maintenance',

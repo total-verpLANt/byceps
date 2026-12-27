@@ -1,0 +1,66 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% set current_page_party = party %}
+{% set current_tab = 'load' %}
+{% set page_title = [_('Player load'), party.title] %}
+
+{% block head %}
+{{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_load.css') }}">
+{%- endblock %}
+
+{% block body %}
+
+  <h1 class="title">{{ _('Player load') }}</h1>
+  <p class="lead">{{ _('Who plays in how many tournaments? The colours are only hints, nothing is blocked.') }}</p>
+  <p class="a-legend">
+    <span><i class="y"></i>{{ ngettext('from %(num)s active tournament', 'from %(num)s active tournaments', yellow) }}</span>
+    <span><i class="r"></i>{{ ngettext('from %(num)s active tournament', 'from %(num)s active tournaments', red) }}</span>
+    {%- if g.user.has_permission('lan_tournament.maintain') %}
+    <a href="{{ url_for('.maintenance', party_id=party.id) }}#load-thresholds">{{ _('Change thresholds') }}</a>
+    {%- endif %}
+  </p>
+
+  <div class="a-box">
+    <form class="a-bar" method="get" action="{{ url_for('.load', party_id=party.id) }}">
+      <input type="search" class="form-control" name="q" value="{{ search }}" maxlength="64" placeholder="{{ _('Search players …') }}" aria-label="{{ _('Search players …') }}">
+      <select class="form-control" name="show" aria-label="{{ _('Filter') }}">
+        <option value="all"{% if show == 'all' %} selected{% endif %}>{{ _('All players') }}</option>
+        <option value="flagged"{% if show == 'flagged' %} selected{% endif %}>{{ _('Only yellow and red') }}</option>
+      </select>
+      <input type="hidden" name="sort" value="{{ sort }}">
+      <input type="hidden" name="dir" value="{{ direction }}">
+      <button type="submit" class="button">{{ _('Apply filters') }}</button>
+    </form>
+    <div class="scr">
+      <table class="a-tbl">
+        <thead>
+          <tr>
+            {%- for column in columns %}
+            <th{% if column.is_number %} class="n"{% endif %}{% if column.sorted %} aria-sort="{{ 'ascending' if column.sorted == 'asc' else 'descending' }}"{% endif %}><a href="{{ column.url }}">{{ column.label }}{% if column.sorted %} {{ '▲' if column.sorted == 'asc' else '▼' }}{% endif %}</a></th>
+            {%- endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {%- for row in rows %}
+          <tr>
+            <td><b>{{ row.name }}</b>{% if row.tournament_names %}<br><small class="dimmed">{{ row.tournament_names|join(', ') }}</small>{% endif %}</td>
+            <td class="n">{{ row.registered }}</td>
+            <td class="n"><span class="lvl{% if row.level %} {{ row.level }}{% endif %}">{{ row.active }}</span></td>
+            <td class="n">{{ row.finished }}</td>
+            <td class="n">{{ row.open_matches }}</td>
+          </tr>
+          {%- else %}
+          <tr>
+            <td colspan="{{ columns|length }}" class="dimmed">{{ _('No players found.') }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="a-foot">
+      <span>{{ ngettext('%(shown)s of %(num)s player', '%(shown)s of %(num)s players', total_count, shown=rows|length) }}</span>
+      <span>{{ _('Data as of %(time)s', time=loaded_at|timeformat('short')) }}</span>
+    </div>
+  </div>
+
+{%- endblock %}

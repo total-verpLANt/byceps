@@ -530,7 +530,8 @@ def test_threshold_card_shows_effective_values_and_source(
 
     # The cleanup actions stay where they were.
     assert 'Verwaiste Bilddateien' in page
-    assert page.count('<article class="lt-maint-action') == 3
+    # Two cleanup actions, the dashboard card and the load card.
+    assert page.count('<article class="lt-maint-action') == 4
 
 
 def test_threshold_save_and_reset_round_trip(

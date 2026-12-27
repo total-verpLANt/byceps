@@ -10053,4 +10053,5 @@ def metrics():
 
 # Route modules that register on `blueprint`.
 from . import disqualification_views  # noqa: E402, F401
+from . import load_views  # noqa: E402, F401
 from . import ruling_views  # noqa: E402, F401

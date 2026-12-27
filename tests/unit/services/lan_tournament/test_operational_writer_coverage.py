@@ -419,6 +419,8 @@ NO_TIMING = {
     (COORDINATION, '_acknowledge'): 'annotation: no clock, no last change, no occupancy',
     ('tournament_dashboard_settings_service.py', 'set_party_thresholds'): 'thresholds recolour; episodes and acknowledgements stay',
     ('tournament_dashboard_settings_service.py', 'reset_party_thresholds'): 'thresholds recolour; episodes and acknowledgements stay',
+    ('tournament_load_service.py', 'set_party_load_thresholds'): 'load thresholds: party setting, no match',
+    ('tournament_load_service.py', 'reset_party_load_thresholds'): 'load thresholds: party setting, no match',
     ('tournament_image_service.py', 'store_uploaded_image'): 'images',
     ('tournament_image_service.py', 'delete_staged_image'): 'images',
     ('tournament_maintenance_service.py', 'delete_unused_images'): 'images',

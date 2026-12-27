@@ -755,6 +755,24 @@ A tournament of another game format redirects to the tournament with a flash.
 - **Broken deployment configuration**: the tab stays `200` and the card shows the error instead of the form
 - **Example**: `/lan-tournaments/for_party/lan-2026/maintenance/dashboard-thresholds`
 
+#### Load Overview (Admin)
+- **URL**: `/lan-tournaments/for_party/<party_id>/load`
+- **Method**: GET
+- **Permission**: `lan_tournament.view`
+- **Query**: `sort` (`name`, `registered`, `active`, `finished`, `open`; default `active`), `dir` (`asc` or `desc`), `show` (`flagged`: only players at or above the yellow threshold), `q` (part of the screen name, at most 64 characters)
+- **Description**: In how many tournaments each player of the party is, with the open matches at the same time. Draft tournaments do not count
+- **Example**: `/lan-tournaments/for_party/lan-2026/load?sort=open&show=flagged`
+
+#### Party Maintenance: Load Thresholds (Admin)
+- **URL**: `/lan-tournaments/for_party/<party_id>/maintenance/load-thresholds`
+- **Endpoint**: `lan_tournament_admin.update_load_thresholds`
+- **Method**: POST. A card of the maintenance tab
+- **Permission**: `lan_tournament.maintain`
+- **Form Fields** (each exactly once): `csrf_token` (dashboard token of the viewer), `action` (`save` or `reset`), `expected_revision` and `expected_updated_at` (the version the card shows), `yellow_count` and `red_count` (`save` only: whole numbers from 1 to 100, red greater than yellow)
+- **Description**: Saves or removes the yellow and red load thresholds of this party. Without an override the defaults are 3 and 5 active tournaments
+- **Response**: `303` to the maintenance tab with a flash
+- **Errors**: the tab is rendered again with the sent values: `403` `csrf_invalid`, `422` `invalid` or a field error, `409` `stale`
+
 ### Orga Dashboard (Admin)
 
 The due matches of a party across its tournaments, for holders of `lan_tournament.administrate`. A scoped orga without that permission is refused here and uses the site dashboard. The party always comes from the URL. Every answer carries `Cache-Control: private, no-store`. Query parameters, JSON answers, error codes, the form contract and the `return=` context are described once in the Orga Dashboard Reference; the site routes behave the same way (see Orga Dashboard (Site)).
