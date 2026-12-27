@@ -48,6 +48,14 @@ This guide documents all available URLs for the LAN Tournament module, covering 
 - **Description**: Shows details of a specific tournament
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef`
 
+#### Audit Log (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/audit-log`
+- **Method**: GET
+- **Permission**: `lan_tournament.administrate`
+- **Query**: `group` (optional: a group of event types; an unknown value shows all entries), `page` (optional, 50 entries per page; an impossible page shows page 1)
+- **Description**: Lists the audit entries of one tournament in words, newest first. Read-only. The internal note of a decision shows only as "present"
+- **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/audit-log?group=results`
+
 #### Create Tournament Form
 - **URL**: `/lan-tournaments/for_party/<party_id>/create`
 - **Method**: GET

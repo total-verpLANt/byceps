@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, UTC
 from enum import Enum
@@ -4231,6 +4231,142 @@ def _void_score_event_details(
     if reason is not None:
         parts.append(f"{gettext('Reason')}: {reason}")
     return ' \u00b7 '.join(parts)
+
+
+_SIDE_ID_KEYS = (
+    'a',
+    'b',
+    'candidates',
+    'contestant',
+    'contestant_id',
+    'contestant_ids',
+    'contestants',
+    'joiner_ids',
+    'leaver_ids',
+    'sides',
+    'winner',
+)
+_SIDE_MAPPING_KEYS = (
+    'new_scores',
+    'old_scores',
+    'placements',
+    'previous_scores',
+    'retracted_placements',
+    'retracted_scores',
+    'scores',
+)
+_NAME_HISTORY_LIMIT = 10_000
+
+
+def _is_uuid(value: Any) -> bool:
+    if not isinstance(value, str) or len(value) not in (32, 36):
+        return False
+    try:
+        UUID(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _mentioned_sides(data: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
+    """Yield the contestant IDs of an audit entry and what each one is."""
+    yield 'team', data.get('team_id')
+    yield 'participant', data.get('participant_id')
+    yield 'participant', data.get('outgoing_participant_id')
+    for key in _SIDE_ID_KEYS:
+        value = data.get(key)
+        for item in value if isinstance(value, list) else [value]:
+            yield 'side', item
+    mappings = [data.get(key) for key in _SIDE_MAPPING_KEYS]
+    cascaded = data.get('cascaded_retracted_scores')
+    if isinstance(cascaded, Mapping):
+        mappings.extend(cascaded.values())
+    for mapping in mappings:
+        if isinstance(mapping, Mapping):
+            for item in mapping:
+                yield 'side', item
+
+
+def gone_contestant_names(
+    tournament_id: TournamentID,
+    entries: Sequence[Any],
+    known: Collection[str],
+) -> dict[str, str]:
+    """Name the contestants of the entries whose rows no longer exist.
+
+    The name comes from another log entry, else a word says what it was.
+    """
+    kinds: dict[str, str] = {}
+    for entry in entries:
+        for kind, value in _mentioned_sides(entry.data):
+            if _is_uuid(value) and value not in known:
+                if kind != 'side' or value not in kinds:
+                    kinds[value] = kind
+    if not kinds:
+        return {}
+
+    team_names: dict[str, str] = {}
+    user_ids: dict[str, UserID] = {}
+    for entry in tournament_log_service.get_recent_entries_for_tournament(
+        tournament_id, ('participant-', 'team-'), limit=_NAME_HISTORY_LIMIT
+    ):
+        data = entry.data
+        name = data.get('team_name') or data.get('name')
+        if isinstance(data.get('team_id'), str) and isinstance(name, str):
+            team_names.setdefault(data['team_id'], name)
+        pairs = [
+            (data.get('participant_id'), data.get('user_id')),
+            (
+                data.get('outgoing_participant_id'),
+                data.get('outgoing_user_id'),
+            ),
+        ]
+        many_ids = data.get('participant_ids')
+        many_users = data.get('user_ids')
+        if isinstance(many_ids, list) and isinstance(many_users, list):
+            pairs.extend(zip(many_ids, many_users, strict=False))
+        for participant_id, user_id in pairs:
+            if participant_id in kinds and _is_uuid(user_id):
+                user_ids[participant_id] = UserID(UUID(user_id))
+    users = (
+        user_service.get_users_indexed_by_id(set(user_ids.values()))
+        if user_ids
+        else {}
+    )
+
+    is_team_tournament = None
+    if 'side' in kinds.values():
+        tournament = tournament_repository.find_tournament(tournament_id)
+        if tournament is not None:
+            is_team_tournament = (
+                tournament.contestant_type is ContestantType.TEAM
+            )
+
+    names: dict[str, str] = {}
+    for found, kind in kinds.items():
+        if found in team_names:
+            names[found] = team_names[found]
+            continue
+        if found in user_ids:
+            user = users.get(user_ids[found])
+            names[found] = (
+                user.screen_name
+                if user is not None and user.screen_name
+                else gettext('Unknown')
+            )
+            continue
+        if kind == 'team' or (kind == 'side' and is_team_tournament):
+            names[found] = gettext('Deleted team')
+        elif kind == 'participant' or is_team_tournament is False:
+            names[found] = gettext('Deleted participant')
+        else:
+            names[found] = gettext('Deleted entry')
+    return names
+
+
+def _round_number(value: Any) -> Any:
+    """Return a stored round, which counts from zero, counted from one."""
+    return value + 1 if _is_count(value) else value
 
 
 def _pool_phrase(pool_code: Any) -> str:

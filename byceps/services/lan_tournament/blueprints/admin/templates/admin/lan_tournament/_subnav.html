@@ -12,6 +12,7 @@
       ('qualification', '.qualification', _('Qualification & release'), tournament.has_playoffs or (tournament.elimination_mode and tournament.elimination_mode.name == 'ROUND_ROBIN')),
       ('orgas', '.orgas_for_tournament', _('Orgas'), true),
     ] %}
+    {%- set may_read_log = g is defined and g.user.has_permission('lan_tournament.administrate') %}
     {%- if tournament.game_format and tournament.game_format.name == 'HIGHSCORE' %}
       {%- set tabs = tabs + [
         ('highscore', '.highscore', _('Leaderboard'), true),
@@ -21,6 +22,7 @@
       {%- set standings = (tournament.game_format and tournament.game_format.name == 'FREE_FOR_ALL') or (tournament.elimination_mode and tournament.elimination_mode.name == 'ROUND_ROBIN') %}
       {%- set tabs = tabs + [('bracket', '.bracket', _('Standings') if standings else _('Bracket'), true)] %}
     {%- endif %}
+    {%- set tabs = tabs + [('audit_log', '.audit_log', _('Audit log'), may_read_log)] %}
     {%- for tab, endpoint, label, shown in tabs if shown %}
     <a class="lt-admin-list__tab{% if tab == active_tab %} lt-admin-list__tab--current button--current{% endif %}" href="{{ url_for(endpoint, tournament_id=tournament.id) }}">{{ label }}{% if tab in counts %} <span class="lt-admin-list__count">{{ counts[tab] }}</span>{% endif %}</a>
     {%- endfor %}

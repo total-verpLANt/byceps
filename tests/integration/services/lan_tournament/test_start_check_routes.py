@@ -800,6 +800,24 @@ def test_a_resume_of_a_paused_tournament_asks_nothing(
     assert set(entry.data) == {'old_status', 'new_status'}
 
 
+def test_the_audit_page_puts_the_start_into_words(
+    admin_client, make_players, make_tournament
+):
+    players = make_players()
+    tournament = make_tournament(players.all)
+    admin_client.post(
+        f'/tournaments/{tournament.id}/start',
+        {
+            'confirm_missing_players': '1',
+            'missing_fingerprint': _fingerprint(tournament),
+        },
+    )
+
+    html = admin_client.page(f'/tournaments/{tournament.id}/audit-log')
+
+    assert '3 Spieler nicht vor Ort, Start bestätigt' in _text(html)
+
+
 # ------------------------------------------------------------------ remove
 
 

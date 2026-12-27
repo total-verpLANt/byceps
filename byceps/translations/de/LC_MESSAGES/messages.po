@@ -20053,17 +20053,136 @@ msgstr "Die Rot-Schwelle muss eine ganze Zahl zwischen 1 und 100 sein."
 msgid "load_thresholds_stale"
 msgstr "Die Schwellen wurden inzwischen geändert. Bitte neu laden."
 
+#, python-format
+msgid "%(first)s against %(second)s"
+msgstr "%(first)s gegen %(second)s"
+
+#, python-format
+msgid "%(winner)s wins against %(loser)s"
+msgstr "%(winner)s gewinnt gegen %(loser)s"
+
+msgid "Seeding drawn"
+msgstr "Setzliste ausgelost"
+
 msgid "Bracket generated"
 msgstr "Turnierbaum generiert"
+
+msgid "Bracket regenerated"
+msgstr "Turnierbaum neu generiert"
+
+msgid "Result entered"
+msgstr "Ergebnis eingetragen"
+
+msgid "Result corrected"
+msgstr "Ergebnis korrigiert"
+
+msgid "Result retracted"
+msgstr "Ergebnis zurückgenommen"
+
+msgid "Lobby result confirmed"
+msgstr "Lobby-Ergebnis bestätigt"
+
+msgid "Match decided without playing"
+msgstr "Partie ohne Spiel entschieden"
+
+msgid "Dispute sent"
+msgstr "Widerspruch gesendet"
+
+msgid "Dispute withdrawn"
+msgstr "Widerspruch zurückgezogen"
 
 msgid "Dispute decided"
 msgstr "Widerspruch entschieden"
 
+msgid "Player disqualified"
+msgstr "Spieler disqualifiziert"
+
+msgid "Disqualification lifted"
+msgstr "Disqualifikation aufgehoben"
+
+msgid "Missing players removed"
+msgstr "Fehlende Spieler entfernt"
+
+msgid "Readiness reported"
+msgstr "Bereitschaft gemeldet"
+
+msgid "Readiness taken back"
+msgstr "Bereitschaft zurückgenommen"
+
+msgid "Readiness reset"
+msgstr "Bereitschaft zurückgesetzt"
+
+msgid "Pairing refreshed"
+msgstr "Paarung aktualisiert"
+
+msgid "Pairing changed"
+msgstr "Paarung geändert"
+
 msgid "Match pinned"
 msgstr "Partie angepinnt"
 
+msgid "Match unpinned"
+msgstr "Pin der Partie entfernt"
+
+msgid "Match acknowledged"
+msgstr "Verzögerung geprüft"
+
+msgid "Lobby announced"
+msgstr "Lobby bekanntgegeben"
+
+msgid "Team created by an admin"
+msgstr "Team von einem Admin angelegt"
+
+msgid "Coin settings changed"
+msgstr "Coin-Einstellungen geändert"
+
+msgid "Template created"
+msgstr "Vorlage angelegt"
+
+msgid "Template deleted"
+msgstr "Vorlage gelöscht"
+
+msgid "Configuration exported"
+msgstr "Konfiguration exportiert"
+
+msgid "Configuration imported"
+msgstr "Konfiguration importiert"
+
+msgid "Orga assigned"
+msgstr "Orga zugewiesen"
+
+msgid "Orga removed"
+msgstr "Orga entfernt"
+
+msgid "Tournament created from the request"
+msgstr "Turnier aus der Anfrage angelegt"
+
+msgid "Tournament of the request deleted"
+msgstr "Turnier der Anfrage gelöscht"
+
+msgid "Status changed"
+msgstr "Status geändert"
+
+msgid "Tournament started"
+msgstr "Turnier gestartet"
+
 msgid "Tournament paused"
 msgstr "Turnier pausiert"
+
+msgid "Tournament resumed"
+msgstr "Turnier fortgesetzt"
+
+msgid "Tournament reopened"
+msgstr "Turnier wieder geöffnet"
+
+msgid "Defwin entered"
+msgstr "Defwin eingetragen"
+
+msgid "Random defwin drawn"
+msgstr "Zufalls-Defwin ausgelost"
+
+msgid "Disqualification in this match"
+msgstr "Disqualifikation in dieser Partie"
 
 msgid "Playing in another tournament"
 msgstr "Spielt in einem anderen Turnier"
@@ -20077,20 +20196,95 @@ msgstr "Hat aufgegeben"
 msgid "Other reason"
 msgstr "Anderer Grund"
 
+msgid "Result upheld"
+msgstr "Ergebnis bleibt"
+
+msgid "Superseded"
+msgstr "Überholt"
+
+msgid "No match affected"
+msgstr "Keine Partie betroffen"
+
+msgid "Following matches without a result adjusted"
+msgstr "Folgepartien ohne Ergebnis angepasst"
+
+msgid "Results of following matches retracted"
+msgstr "Ergebnisse von Folgepartien zurückgenommen"
+
+msgid "Bracket reset match deleted"
+msgstr "Entscheidungsspiel gelöscht"
+
 msgid "Public text"
 msgstr "Öffentliche Begründung"
 
 msgid "Internal note"
 msgstr "Interne Notiz"
 
+msgid "Consequences"
+msgstr "Folgen"
+
+msgid "Previous score"
+msgstr "Vorheriges Ergebnis"
+
+msgid "Following results removed"
+msgstr "Entfernte Folgeergebnisse"
+
+msgid "Drawn between"
+msgstr "Gelost zwischen"
+
+msgid "Present, not logged"
+msgstr "Vorhanden, nicht protokolliert"
+
+msgid "The match no longer exists"
+msgstr "Die Partie gibt es nicht mehr"
+
 msgid "Results"
 msgstr "Ergebnisse"
+
+msgid "Seeding and playoffs"
+msgstr "Setzliste und Playoffs"
+
+msgid "Status and settings"
+msgstr "Status und Einstellungen"
+
+msgid "Readiness and dashboard"
+msgstr "Bereitschaft und Dashboard"
+
+msgid "All logged actions of this tournament, newest first. Visible to admins only."
+msgstr "Alle protokollierten Aktionen dieses Turniers, die neuesten zuerst. Nur für Admins sichtbar."
+
+msgid "All areas"
+msgstr "Alle Bereiche"
 
 msgid "Apply filter"
 msgstr "Anwenden"
 
+msgid "Logged at"
+msgstr "Zeit"
+
 msgid "Person"
 msgstr "Person"
+
+msgid "No entries."
+msgstr "Keine Einträge."
+
+msgid "Newer entries"
+msgstr "Neuere Einträge"
+
+msgid "Older entries"
+msgstr "Ältere Einträge"
+
+#, python-format
+msgid "%(num)s player not on site, start confirmed"
+msgid_plural "%(num)s players not on site, start confirmed"
+msgstr[0] "%(num)s Spieler nicht vor Ort, Start bestätigt"
+msgstr[1] "%(num)s Spieler nicht vor Ort, Start bestätigt"
+
+#, python-format
+msgid "%(first)s to %(last)s of %(num)s entry"
+msgid_plural "%(first)s to %(last)s of %(num)s entries"
+msgstr[0] "%(first)s bis %(last)s von %(num)s Eintrag"
+msgstr[1] "%(first)s bis %(last)s von %(num)s Einträgen"
 
 msgid "Choose a default win or a disqualification."
 msgstr "Wähle Defwin oder Disqualifikation."
@@ -20577,6 +20771,9 @@ msgstr[1] "sperrt %(num)s Partien"
 msgid "open since %(time)s"
 msgstr "offen seit %(time)s"
 
+msgid "Not on site"
+msgstr "Nicht vor Ort"
+
 msgid "The result is disputed. Decide the dispute first."
 msgstr "Dem Ergebnis wurde widersprochen. Entscheide zuerst über den Widerspruch."
 
@@ -20592,8 +20789,200 @@ msgstr "Kein Knopf nötig: Das System gibt die Playoffs frei, sobald nichts mehr
 msgid "The candidate was disqualified from this tournament."
 msgstr "Die angefragte Person wurde von diesem Turnier disqualifiziert."
 
-msgid "Disqualification lifted"
-msgstr "Disqualifikation aufgehoben"
+msgid "Team disqualified"
+msgstr "Team disqualifiziert"
+
+msgid "Acting as"
+msgstr "Gehandelt als"
+
+msgid "Edited by"
+msgstr "Bearbeitet von"
+
+msgid "Changed fields"
+msgstr "Geänderte Felder"
+
+msgid "Configured places"
+msgstr "Vorgesehene Plätze"
+
+msgid "Deleted results"
+msgstr "Gelöschte Ergebnisse"
+
+msgid "Confirmed results"
+msgstr "Bestätigte Ergebnisse"
+
+msgid "Tie order"
+msgstr "Festgelegte Reihenfolge"
+
+msgid "Original reason"
+msgstr "Ursprüngliche Begründung"
+
+msgid "Coins per user"
+msgstr "Coins pro Person"
+
+msgid "File checksum"
+msgstr "Prüfsumme der Datei"
+
+msgid "Dropped layout corrections"
+msgstr "Verworfene Layout-Korrekturen"
+
+msgid "Planned for"
+msgstr "Geplant für"
+
+msgid "Coins active"
+msgstr "Coins aktiv"
+
+msgid "Free coins after"
+msgstr "Freie Coins danach"
+
+msgid "Free coins before"
+msgstr "Freie Coins davor"
+
+msgid "Previous mode"
+msgstr "Vorheriger Modus"
+
+msgid "Previous tier"
+msgstr "Vorherige Stufe"
+
+msgid "Added contestants"
+msgstr "Neu dazugekommen"
+
+msgid "Leaderboard was closed"
+msgstr "Bestenliste war geschlossen"
+
+msgid "Removed contestants"
+msgstr "Ausgeschieden"
+
+msgid "Lobby sizes"
+msgstr "Lobbygrößen"
+
+msgid "New status"
+msgstr "Neuer Status"
+
+msgid "New values"
+msgstr "Neue Werte"
+
+msgid "Request number"
+msgstr "Nummer der Anfrage"
+
+msgid "Previous coins per user"
+msgstr "Vorherige Coins pro Person"
+
+msgid "Coins were active"
+msgstr "Coins waren aktiv"
+
+msgid "Previous status"
+msgstr "Vorheriger Status"
+
+msgid "Outcome"
+msgstr "Verlauf"
+
+msgid "Decision was outdated"
+msgstr "Entscheidung war veraltet"
+
+msgid "Place in tier"
+msgstr "Platz in der Stufe"
+
+msgid "Playoffs were released"
+msgstr "Playoffs waren freigegeben"
+
+msgid "Pool"
+msgstr "Pool"
+
+msgid "Previous state"
+msgstr "Vorheriger Stand"
+
+msgid "Previous seed code"
+msgstr "Vorheriger Setzcode"
+
+msgid "Previous values"
+msgstr "Vorherige Werte"
+
+msgid "First place of the tie"
+msgstr "Erster Platz des Gleichstands"
+
+msgid "Last place of the tie"
+msgstr "Letzter Platz des Gleichstands"
+
+msgid "Resolution"
+msgstr "Entscheidung"
+
+msgid "Previous placements"
+msgstr "Vorherige Platzierungen"
+
+msgid "Registrations after"
+msgstr "Anmeldungen danach"
+
+msgid "Registrations before"
+msgstr "Anmeldungen davor"
+
+msgid "Tie scope"
+msgstr "Gleichstand in"
+
+msgid "Origin of the substitution"
+msgstr "Herkunft des Ersatzes"
+
+msgid "Replaced decisions"
+msgstr "Ersetzte Entscheidungen"
+
+msgid "Seeding for"
+msgstr "Setzliste für"
+
+msgid "New mode"
+msgstr "Neuer Modus"
+
+msgid "New tier"
+msgstr "Neue Stufe"
+
+msgid "Tournament status"
+msgstr "Turnierstatus"
+
+msgid "Triggered by action"
+msgstr "Ausgelöst durch Aktion"
+
+msgid "Triggered by"
+msgstr "Ausgelöst von"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "Request of the team"
+msgstr "Anfrage des Teams"
+
+msgid "Entered by an admin"
+msgstr "Von einem Admin eingetragen"
+
+msgid "Member added by an admin"
+msgstr "Mitglied von einem Admin hinzugefügt"
+
+msgid "Participant added by an admin"
+msgstr "Teilnehmer von einem Admin hinzugefügt"
+
+msgid "Participant removed by an admin"
+msgstr "Teilnehmer von einem Admin entfernt"
+
+msgid "Result correction"
+msgstr "Ergebniskorrektur"
+
+msgid "Restart with a new team"
+msgstr "Neustart mit neuem Team"
+
+msgid "Bracket generation"
+msgstr "Erzeugen des Turnierbaums"
+
+msgid "Removal of participants without ticket"
+msgstr "Entfernen von Teilnehmern ohne Ticket"
+
+msgid "Team member removed"
+msgstr "Teammitglied entfernt"
+
+msgid "Result retraction"
+msgstr "Rücknahme eines Ergebnisses"
+
+msgid "Playoff release taken back"
+msgstr "Playoff-Freigabe zurückgenommen"
+
+msgid "Tie decision withdrawn"
+msgstr "Gleichstand-Entscheidung zurückgezogen"
 
 #, python-format
 msgid "%(num)s dispute is still open."
@@ -20630,3 +21019,15 @@ msgstr "Die ursprüngliche Person ist disqualifiziert."
 
 msgid "Disqualify the original player"
 msgstr "Ursprüngliche Person disqualifizieren"
+
+msgid "Deleted team"
+msgstr "Gelöschtes Team"
+
+msgid "Deleted participant"
+msgstr "Gelöschter Teilnehmer"
+
+msgid "Deleted entry"
+msgstr "Gelöschter Eintrag"
+
+msgid "Deleted match"
+msgstr "Gelöschte Partie"

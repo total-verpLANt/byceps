@@ -7,9 +7,9 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 
-from byceps.database import db
+from byceps.database import db, paginate, Pagination
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
     DbTournamentLogEntry,
 )
@@ -89,6 +89,40 @@ def get_recent_entries_for_tournament(
         limit,
         registration_statuses=registration_statuses,
     )
+
+
+def get_page_for_tournament(
+    tournament_id: TournamentID,
+    *,
+    prefixes: Sequence[str],
+    page: int,
+    per_page: int,
+) -> Pagination:
+    """Return one page of the log entries, newest first.
+
+    With empty `prefixes`, entries of every type are included.
+    """
+    stmt = (
+        select(DbTournamentLogEntry)
+        .filter_by(tournament_id=tournament_id)
+        .order_by(
+            DbTournamentLogEntry.occurred_at.desc(),
+            DbTournamentLogEntry.id.desc(),
+        )
+    )
+    if prefixes:
+        stmt = stmt.where(
+            or_(
+                *(
+                    DbTournamentLogEntry.event_type.startswith(
+                        prefix, autoescape=True
+                    )
+                    for prefix in prefixes
+                )
+            )
+        )
+
+    return paginate(stmt, page, per_page, item_mapper=_db_entity_to_entry)
 
 
 def get_captain_invitation_history(

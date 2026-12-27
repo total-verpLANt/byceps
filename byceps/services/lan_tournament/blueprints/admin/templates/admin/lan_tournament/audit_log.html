@@ -1,0 +1,96 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% from 'admin/lan_tournament/_subnav.html' import render_admin_subnav %}
+{% from 'macros/admin.html' import render_backlink %}
+{% set current_page_party = party %}
+{% set current_tab = 'tournaments' %}
+{% set page_title = [_('Audit log'), tournament.name, party.title] %}
+
+{% block head %}
+{{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_audit_log.css') }}">
+{%- endblock %}
+
+{% block before_body %}
+{{ super() }}
+{{ render_backlink(url_for('.view', tournament_id=tournament.id),
+                   _('Tournament')) }}
+{%- endblock %}
+
+{% block body %}
+
+  <h1 class="title">{{ tournament.name }} · {{ _('Audit log') }}</h1>
+
+  {{ render_admin_subnav(tournament, 'audit_log') }}
+
+  <p class="lead">{{ _('All logged actions of this tournament, newest first. Visible to admins only.') }}</p>
+
+  <div class="a-box">
+    <form class="a-bar" method="get" action="{{ url_for('.audit_log', tournament_id=tournament.id) }}">
+      <select class="form-control" name="group" aria-label="{{ _('Area') }}">
+        <option value="">{{ _('All areas') }}</option>
+        {%- for key, label in group_options %}
+        <option value="{{ key }}"{% if key == group %} selected{% endif %}>{{ label }}</option>
+        {%- endfor %}
+      </select>
+      <button type="submit" class="button">{{ _('Apply filter') }}</button>
+    </form>
+
+    <div class="scr">
+      <table class="a-tbl">
+        <thead>
+          <tr>
+            <th>{{ _('Logged at') }}</th>
+            <th>{{ _('Area') }}</th>
+            <th>{{ _('Action') }}</th>
+            <th>{{ _('Person') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for row in rows %}
+          <tr>
+            <td class="a-when">{{ row.occurred_at|dateformat }}<br><small class="dimmed">{{ row.occurred_at|timeformat('medium') }}</small></td>
+            <td>{{ row.area }}</td>
+            <td>
+              <b>{{ row.label }}</b>{% if row.subject %}: {{ row.subject }}{% endif %}
+              {%- if row.context %}<br>{{ row.context }}{% endif %}
+              {%- if row.change %}
+              <div class="a-chg">{% if row.change[0] is not none %}<s>{{ row.change[0] }}</s> → {% endif %}<b>{{ row.change[1] }}</b></div>
+              {%- endif %}
+              {%- if row.details %}
+              <details>
+                <summary>{{ _('Details') }}</summary>
+                <dl>
+                  {%- for term, value in row.details %}
+                  <dt>{{ term }}</dt><dd>{{ value }}</dd>
+                  {%- endfor %}
+                </dl>
+              </details>
+              {%- endif %}
+            </td>
+            <td>{{ row.person }}</td>
+          </tr>
+          {%- else %}
+          <tr>
+            <td colspan="4" class="dimmed">{{ _('No entries.') }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {%- if summary %}
+    <div class="a-foot">
+      <span>{{ summary }}</span>
+      <span class="a-pages">
+        {%- if pagination.has_prev %}
+        <a href="{{ url_for('.audit_log', tournament_id=tournament.id, group=group, page=pagination.prev_num) }}" rel="prev">‹ {{ _('Newer entries') }}</a>
+        {%- endif %}
+        {%- if pagination.has_next %}
+        <a href="{{ url_for('.audit_log', tournament_id=tournament.id, group=group, page=pagination.next_num) }}" rel="next">{{ _('Older entries') }} ›</a>
+        {%- endif %}
+      </span>
+    </div>
+    {%- endif %}
+  </div>
+
+{%- endblock %}
