@@ -1,9 +1,11 @@
-{#- Open invitations of the captain's own team, on the team page. -#}
-{%- if is_captain and is_team_member and team_search_enabled %}
-  {%- if sent_invitations %}
+{#- Open invitations and substitute requests of the team, on the team page. -#}
+{%- set may_invite = is_captain and is_team_member and team_search_enabled %}
+{%- set invitations = sent_invitations|default([]) if may_invite else [] %}
+{%- set requests = pending_substitutions|default([]) %}
+{%- if invitations or requests %}
 <h3 class="title gv-panel-title gv-invites-title">{{ _('Invitations') }}</h3>
 <ul class="gv-find">
-    {%- for invitation, invitee_name in sent_invitations %}
+  {%- for invitation, invitee_name in invitations %}
   <li>
     <b><a href="{{ url_for('user_profile.view', user_id=invitation.user_id) }}">{{ invitee_name }}</a></b>
     <form action="{{ url_for('.withdraw_invitation', invitation_id=invitation.id) }}" method="post">
@@ -13,9 +15,22 @@
     </form>
     <q>{{ _('Invited on %(date)s', date=invitation.created_at|dateformat) }}</q>
   </li>
-    {%- endfor %}
+  {%- endfor %}
+  {%- for row in requests %}
+  <li>
+    <b><a href="{{ url_for('user_profile.view', user_id=row.substitution.candidate_user_id) }}">{{ row.candidate }}</a></b>
+    <form action="{{ url_for('.substitution_cancel', tournament_id=tournament.id, substitution_id=row.substitution.id) }}" method="post">
+      <button type="submit" class="button is-compact secondary gv-btn">{{ _('Withdraw') }}</button>
+    </form>
+    <q>{{ _('As a substitute for %(player)s, asked on %(date)s', player=row.outgoing, date=row.substitution.requested_at|dateformat) }}</q>
+    {%- if row.note %}
+    <q>{{ _('Note') }}: {{ row.note }}</q>
+    {%- endif %}
+  </li>
+  {%- endfor %}
 </ul>
-  {%- endif %}
+{%- endif %}
+{%- if may_invite %}
 <div class="button-row gv-panel-actions gv-invites-actions">
   <a class="button secondary gv-btn" href="{{ url_for('.team_search', tournament_id=tournament.id) }}">{{ _('Find players') }}</a>
 </div>

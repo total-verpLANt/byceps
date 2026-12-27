@@ -470,6 +470,7 @@ def my_tournaments():
                 for t in tournament_service.get_tournaments_for_party(party.id)
                 if t.tournament_status not in (None, TournamentStatus.DRAFT)
             ],
+            balance=coin_balance,
         ),
         'overview_mode': 'personal',
         'category_filter': category,
@@ -792,6 +793,8 @@ class _SubstitutionOffer:
     substitution: Substitution
     team_name: str
     outgoing: str
+    # (coin cost, free coins) if the user cannot bind the coins now
+    coins_short: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -932,30 +935,81 @@ def _blocked_substitution_participant_ids(substitutions) -> set:
     return blocked
 
 
-def _get_substitution_offers(tournament, teams) -> list[_SubstitutionOffer]:
-    """Return the open offers to the viewer, with team and player names."""
-    team_names = {team.id: team.name for team in teams}
+def _get_substitution_offers(
+    party_id, tournaments, *, balance=None
+) -> list[_SubstitutionOffer]:
+    """Return the open offers the current user can accept in those
+    tournaments, with team and player names.
+    """
+    if not g.user.authenticated:
+        return []
+
+    running = {
+        t.id: t
+        for t in tournaments
+        if t.tournament_status in _SUBSTITUTION_RUNNING
+    }
+    found = tournament_substitute_repository.get_open_offers_for_candidate_in_tournaments(
+        running.keys(), g.user.id
+    )
+    if not found or not ticket_service.uses_any_ticket_for_party(
+        g.user.id, party_id
+    ):
+        return []
+
+    # Only a user with a participant row can be held back by it.
     offers = [
         offer
-        for offer in (
-            tournament_substitute_repository.get_open_offers_for_candidate(
-                tournament.id, g.user.id
-            )
-        )
-        if offer.team_id in team_names
+        for offer, registered in found
+        if not registered
+        or tournament_substitute_service.is_eligible_candidate(
+            running[offer.tournament_id],
+            g.user.id,
+            outgoing_team_id=offer.team_id,
+        ).is_ok()
     ]
+    teams = {
+        team.id: team.name
+        for team in tournament_repository.get_teams_by_ids(
+            {offer.team_id for offer in offers}
+        )
+        if team.removed_at is None
+    }
+    offers = [offer for offer in offers if offer.team_id in teams]
     if not offers:
         return []
 
+    if balance is None and tournament_coin_service.is_enabled(party_id):
+        balance = tournament_coin_service.get_balance(party_id, g.user.id)
+
     names = _screen_names({offer.outgoing_user_id for offer in offers})
-    return [
-        _SubstitutionOffer(
-            substitution=offer,
-            team_name=team_names[offer.team_id],
-            outgoing=names[offer.outgoing_user_id],
+    result = []
+    for offer in offers:
+        tournament = running[offer.tournament_id]
+        result.append(
+            _SubstitutionOffer(
+                substitution=offer,
+                team_name=teams[offer.team_id],
+                outgoing=names[offer.outgoing_user_id],
+                coins_short=(
+                    (tournament.coin_cost, balance.free)
+                    if balance is not None
+                    and tournament_coin_service.lacks_free_coins(
+                        tournament, balance
+                    )
+                    else None
+                ),
+            )
         )
-        for offer in offers
-    ]
+    return result
+
+
+def _is_own_pending_request(row: _SubstitutionRow) -> bool:
+    """Tell if the viewer may cancel the request before the answer."""
+    return (
+        row.can_cancel
+        and row.substitution.status == SubstitutionStatus.REQUESTED
+    )
 
 
 def _get_team_substitutions(
@@ -1546,10 +1600,10 @@ def view(tournament_id):
     ]
 
     substitution_offers = (
-        _get_substitution_offers(tournament, all_teams)
+        _get_substitution_offers(
+            tournament.party_id, [tournament], balance=coin_balance
+        )
         if is_team_tournament
-        and g.user.authenticated
-        and tournament.tournament_status in _SUBSTITUTION_RUNNING
         else []
     )
 
@@ -2060,6 +2114,9 @@ def teams(tournament_id):
         'next_waitlist_position': len(waiting_teams) + 1,
         'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
         'own_invitations': _own_invitations(tournament),
+        'substitution_offers': _get_substitution_offers(
+            tournament.party_id, [tournament]
+        ),
         'active_tab': 'teams',
     }
 
@@ -2300,7 +2357,14 @@ def view_team(team_id):
         'join_as_substitute': join_as_substitute,
         'team_waitlist_position': _team_waitlist_position(queue, team.id),
         'waitlist_auto_promote': tournament.details.waitlist_auto_promote,
-        'substitution_rows': substitution_rows,
+        'substitution_rows': [
+            row
+            for row in substitution_rows
+            if not _is_own_pending_request(row)
+        ],
+        'pending_substitutions': [
+            row for row in substitution_rows if _is_own_pending_request(row)
+        ],
         'substitution_outgoing_options': substitution_outgoing_options,
         'current_user_participant': current_user_participant,
         'is_team_member': is_team_member,
@@ -2753,6 +2817,7 @@ def substitution_accept(tournament_id, substitution_id):
     """Take an offered place (candidate only)."""
     tournament = _get_tournament_or_404(tournament_id)
     substitution_uuid = _parse_substitution_id_or_404(substitution_id)
+    target = _substitution_return_url(tournament)
 
     match tournament_substitute_service.accept_substitution(
         tournament.id, substitution_uuid, candidate=g.user
@@ -2778,7 +2843,7 @@ def substitution_accept(tournament_id, substitution_id):
                 )
             )
 
-    return redirect_to('.view', tournament_id=tournament.id)
+    return redirect(target)
 
 
 @blueprint.post('/<tournament_id>/substitutions/<substitution_id>/decline')
@@ -2787,11 +2852,12 @@ def substitution_decline(tournament_id, substitution_id):
     """Turn an offered place down (candidate only)."""
     tournament = _get_tournament_or_404(tournament_id)
     substitution_uuid = _parse_substitution_id_or_404(substitution_id)
+    target = _substitution_return_url(tournament)
 
     form = SubstituteOptionalReasonForm(request.form)
     if not form.validate():
         _flash_substitution_form_error(form)
-        return redirect_to('.view', tournament_id=tournament.id)
+        return redirect(target)
 
     match tournament_substitute_service.decline_substitution(
         tournament.id,
@@ -2809,7 +2875,7 @@ def substitution_decline(tournament_id, substitution_id):
                 )
             )
 
-    return redirect_to('.view', tournament_id=tournament.id)
+    return redirect(target)
 
 
 @blueprint.post('/<tournament_id>/substitutions/<substitution_id>/cancel')
@@ -2839,6 +2905,13 @@ def substitution_cancel(tournament_id, substitution_id):
             )
 
     return redirect_to('.view_team', team_id=substitution.team_id)
+
+
+def _substitution_return_url(tournament) -> str:
+    """Return the page the answer came from, the tournament by default."""
+    if 'next' in request.form:
+        return _invitation_return_url()
+    return url_for('.view', tournament_id=tournament.id)
 
 
 def _parse_substitution_id_or_404(substitution_id) -> SubstitutionID:
@@ -2959,6 +3032,9 @@ def team_search(tournament_id):
         'board': board,
         'registration_open': registration_open,
         'own_invitations': _own_invitations(tournament),
+        'substitution_offers': _get_substitution_offers(
+            tournament.party_id, [tournament]
+        ),
         'active_tab': 'team_search',
     }
     if board is None:
@@ -3162,7 +3238,7 @@ def _own_invitations(tournament) -> list[tuple]:
     return _named_invitations(tournament.party_id, {tournament.id})
 
 
-def _list_invitations(party_id, tournaments) -> dict:
+def _list_invitations(party_id, tournaments, *, balance=None) -> dict:
     """Return the context for the current user's invitations on a list
     of tournaments.
     """
@@ -3176,10 +3252,20 @@ def _list_invitations(party_id, tournaments) -> dict:
         inviting_teams.setdefault(invitation.tournament_id, []).append(
             team_name
         )
+    offers = _get_substitution_offers(
+        party_id, by_id.values(), balance=balance
+    )
+    substituting_teams: dict = {}
+    for offer in offers:
+        substituting_teams.setdefault(
+            offer.substitution.tournament_id, []
+        ).append(offer.team_name)
     return {
         'own_invitations': invitations,
         'invitation_tournaments': by_id,
         'inviting_teams_by_tournament_id': inviting_teams,
+        'substitution_offers': offers,
+        'substituting_teams_by_tournament_id': substituting_teams,
     }
 
 

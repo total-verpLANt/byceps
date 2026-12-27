@@ -7,7 +7,7 @@ from collections.abc import Collection
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete, select, update
+from sqlalchemy import CursorResult, delete, exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql.dml import Update
 
@@ -16,6 +16,7 @@ from byceps.services.user.models import UserID
 from byceps.util.uuid import generate_uuid7
 
 from .db_error_helpers import extract_constraint_name
+from .dbmodels.participant import DbTournamentParticipant
 from .dbmodels.substitution import DbTournamentSubstitution
 from .models.substitution import (
     Substitution,
@@ -249,6 +250,40 @@ def get_open_offers_for_candidate(
         .execution_options(populate_existing=True)
     ).all()
     return [_db_entity_to_substitution(s) for s in db_substitutions]
+
+
+def get_open_offers_for_candidate_in_tournaments(
+    tournament_ids: Collection[TournamentID], user_id: UserID
+) -> list[tuple[Substitution, bool]]:
+    """Return the user's `REQUESTED` substitutions in those tournaments,
+    oldest first, each with whether the user has a participant row there
+    (removed ones included).
+    """
+    if not tournament_ids:
+        return []
+    has_row = exists().where(
+        DbTournamentParticipant.tournament_id
+        == DbTournamentSubstitution.tournament_id,
+        DbTournamentParticipant.user_id == user_id,
+    )
+    rows = db.session.execute(
+        select(DbTournamentSubstitution, has_row)
+        .where(
+            DbTournamentSubstitution.tournament_id.in_(tournament_ids),
+            DbTournamentSubstitution.candidate_user_id == user_id,
+            DbTournamentSubstitution.status
+            == SubstitutionStatus.REQUESTED.value,
+        )
+        .order_by(
+            DbTournamentSubstitution.requested_at,
+            DbTournamentSubstitution.id,
+        )
+        .execution_options(populate_existing=True)
+    ).all()
+    return [
+        (_db_entity_to_substitution(substitution), registered)
+        for substitution, registered in rows
+    ]
 
 
 def get_active_outgoing_participant_ids(

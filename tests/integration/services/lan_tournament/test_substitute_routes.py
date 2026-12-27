@@ -1718,3 +1718,213 @@ def test_tournament_page_offers_one_step_team_creation(
         assert link not in _get(app, view_url, other)
     finally:
         _purge(tournament.id)
+
+
+# ---------------------------------------------------------- like invitations
+
+
+def _enable_team_search(world):
+    db.session.get(DbTournament, world.tournament.id).details = {
+        'team_search': True
+    }
+    db.session.commit()
+
+
+def _location(response) -> str:
+    return response.headers['Location'].removeprefix('http://www.acmecon.test')
+
+
+def _box_of(html, substitution) -> str:
+    start = html.index(f'id="substitute-offer-{substitution.id}"')
+    return html[start : html.index('Accept</button>', start)]
+
+
+def test_offer_shows_like_an_invitation_on_the_five_pages(
+    any_site_app, world, users
+):
+    app = any_site_app
+    w = world()
+    _enable_team_search(w)
+    substitution = _request(w, users, MEMBER_A1, CANDIDATE)
+    tid = w.tournament.id
+    accept = _sub_path(w, substitution, 'accept')
+    decline = _sub_path(w, substitution, 'decline')
+    pages = {
+        'list': f'{SITE}/',
+        'mine': f'{SITE}/mine',
+        'overview': f'{SITE}/{tid}',
+        'teams': f'{SITE}/{tid}/teams',
+        'search': f'{SITE}/{tid}/team-search',
+    }
+    line = f'Substitute request for {w.team_a.name}'
+
+    for next_name, url in pages.items():
+        html = _get(app, url, users[CANDIDATE])
+        assert {accept, decline} <= _forms(html), next_name
+        box = _box_of(html, substitution)
+        assert 'gv-note--act' in html
+        assert f'<b>{w.team_a.name}</b> asks you to take the place of' in box
+        assert f'<b>{users[MEMBER_A1].screen_name}</b> as a substitute' in box
+        assert 'Decline invitation' in box
+        assert 'class="button secondary gv-btn"' in box
+        assert f'name="next" value="{next_name}"' in box
+        assert f'name="tournament_id" value="{tid}"' in box
+        assert 'an orga reviews' in box
+        assert 'name="reason"' not in html
+        is_list = next_name in ('list', 'mine')
+        assert (f'href="{SITE}/{tid}">{w.tournament.name}</a>' in box) == (
+            is_list
+        )
+        if next_name == 'list':
+            assert line in html
+
+        for viewer in (users[CAPTAIN_A], users[BYSTANDER]):
+            shown = _forms(_get(app, url, viewer))
+            assert not {accept, decline} & shown, (next_name, viewer)
+
+
+def test_offer_is_hidden_where_it_can_only_fail(
+    any_site_app, world, users, make_party, brand
+):
+    app = any_site_app
+    w = world()
+    candidate = users[CANDIDATE]
+    substitution = _request(w, users, MEMBER_A1, CANDIDATE)
+    accept = _sub_path(w, substitution, 'accept')
+    line = f'Substitute request for {w.team_a.name}'
+
+    def shown():
+        html = _get(app, f'{SITE}/', candidate)
+        assert (accept in _forms(html)) == (line in html)
+        return accept in _forms(html)
+
+    assert shown()
+    for status in (TournamentStatus.DRAFT, TournamentStatus.COMPLETED):
+        _set_status(w.tournament.id, status)
+        assert not shown(), status
+    _set_status(w.tournament.id, TournamentStatus.PAUSED)
+    assert shown()
+
+    # A candidate who joined a team meanwhile cannot accept anymore.
+    _ok(
+        participant_service.admin_add_participant(
+            w.tournament.id, candidate.id, team_id=w.team_b.id
+        )
+    )
+    assert not shown()
+
+    other = make_party(brand, title=f'Other {uuid4().hex[:8]}')
+    second = world()
+    _request(second, users, MEMBER_A1, OTHER_CANDIDATE)
+    url = f'{SITE}/'
+    name = f'Substitute request for {second.team_a.name}'
+    assert name in _get(app, url, users[OTHER_CANDIDATE])
+    db.session.get(DbTournament, second.tournament.id).party_id = other.id
+    db.session.commit()
+    assert name not in _get(app, url, users[OTHER_CANDIDATE])
+    db.session.get(
+        DbTournament, second.tournament.id
+    ).party_id = second.tournament.party_id
+    db.session.commit()
+
+
+def test_admin_offer_names_the_orga_team_and_hides_its_note(
+    any_site_app, world, users, orga
+):
+    w = world(orga=orga)
+    _ok(
+        substitutes.admin_insert_substitute(
+            w.tournament.id,
+            outgoing_participant_id=_participant(w, users[MEMBER_A1]).id,
+            candidate_user_id=users[CANDIDATE].id,
+            reason='INTERNAL-REASON',
+            initiator=orga,
+        )
+    )
+
+    html = _get(any_site_app, f'{SITE}/{w.tournament.id}', users[CANDIDATE])
+
+    assert 'The orga team offers you the place of' in html
+    assert f'in <b>{w.team_a.name}</b>.' in html
+    assert 'you join the team right away' in html
+    assert 'INTERNAL-REASON' not in html
+
+
+@pytest.mark.parametrize('verb', ['accept', 'decline'])
+def test_answer_returns_to_the_page_it_came_from(
+    any_site_app, world, users, verb
+):
+    app = any_site_app
+    w = world()
+    tid = w.tournament.id
+    for next_name, target in (
+        ('list', f'{SITE}/'),
+        ('mine', f'{SITE}/mine'),
+        ('teams', f'{SITE}/{tid}/teams'),
+        ('search', f'{SITE}/{tid}/team-search'),
+        ('https://evil.example', f'{SITE}/'),
+    ):
+        substitution = _request(w, users, MEMBER_A1, CANDIDATE)
+        response, flashes = _post(
+            app,
+            users[CANDIDATE],
+            _sub_path(w, substitution, verb),
+            next=next_name,
+            tournament_id=str(tid),
+        )
+        assert _location(response) == target, next_name
+        assert flashes[0][0] == 'success', flashes
+        db.session.execute(
+            delete(DbTournamentSubstitution).filter_by(id=substitution.id)
+        )
+        db.session.commit()
+
+
+def test_team_page_lists_open_requests_with_the_invitations(
+    any_site_app, world, users
+):
+    app = any_site_app
+    w = world()
+    team_page = f'{SITE}/teams/{w.team_a.id}'
+    by_captain = _request(w, users, MEMBER_A1, CANDIDATE)
+    by_member = _request(
+        w, users, MEMBER_A2, OTHER_CANDIDATE, requester=MEMBER_A2
+    )
+    cancel_captain = _sub_path(w, by_captain, 'cancel')
+    cancel_member = _sub_path(w, by_member, 'cancel')
+
+    def lists(user):
+        html = _get(app, team_page, users[user])
+        invites, _, history = html.partition('id="substitutes"')
+        return invites, history, html
+
+    # Team search is off, the list shows anyway.
+    invites, history, html = lists(CAPTAIN_A)
+    assert cancel_captain in _forms(invites)
+    assert cancel_captain not in _forms(history)
+    assert html.count(cancel_captain) == 1
+    assert 'gv-invites-title' in invites
+    assert f'As a substitute for {users[MEMBER_A1].screen_name}' in invites
+    assert cancel_member not in _forms(html)
+    assert users[OTHER_CANDIDATE].screen_name in history
+
+    invites, history, html = lists(MEMBER_A2)
+    assert cancel_member in _forms(invites)
+    assert html.count(cancel_member) == 1
+    assert cancel_captain not in _forms(html)
+
+    for viewer in (BYSTANDER, CAPTAIN_B):
+        html = _get(app, team_page, users[viewer])
+        assert not {cancel_captain, cancel_member} & _forms(html)
+        assert 'gv-invites-title' not in html
+
+    # Accepted requests wait for the orga and stay in the history.
+    _ok(
+        substitutes.accept_substitution(
+            w.tournament.id, by_captain.id, candidate=users[CANDIDATE]
+        )
+    )
+    invites, history, html = lists(CAPTAIN_A)
+    assert cancel_captain not in _forms(invites)
+    assert cancel_captain in _forms(history)
+    assert 'gv-invites-title' not in html

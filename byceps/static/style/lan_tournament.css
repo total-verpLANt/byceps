@@ -760,26 +760,7 @@
   border-top: 1px solid var(--lt-border);
 }
 
-.lt-substitute-decline {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.lt-substitute-decline .form-control {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 @media (max-width: 600px) {
-  .lt-substitute-decline {
-    flex-wrap: wrap;
-  }
-
-  .lt-substitute-decline .form-control {
-    flex-basis: 100%;
-  }
-
   .lt-substitute form,
   .lt-substitute .button {
     width: 100%;

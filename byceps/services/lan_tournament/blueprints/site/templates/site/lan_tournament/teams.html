@@ -14,7 +14,7 @@
 
   {{ render_tournament_subnav(tournament, active_tab) }}
 
-  {%- if own_invitations|default([]) %}
+  {%- if own_invitations|default([]) or substitution_offers|default([]) %}
   {% include 'site/lan_tournament/_team_invitations.html' %}
   {%- endif %}
 

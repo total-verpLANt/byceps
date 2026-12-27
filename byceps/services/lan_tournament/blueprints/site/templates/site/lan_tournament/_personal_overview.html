@@ -40,6 +40,9 @@
     {% for team_name in (inviting_teams_by_tournament_id|default({})).get(tournament.id, []) %}
     <div class="tournament-invitation">{{ _('Invitation from %(team)s', team=team_name) }}</div>
     {% endfor %}
+    {% for team_name in (substituting_teams_by_tournament_id|default({})).get(tournament.id, []) %}
+    <div class="tournament-invitation">{{ _('Substitute request for %(team)s', team=team_name) }}</div>
+    {% endfor %}
   </div>
   {% if overview_mode == 'supervised' %}<div class="tournament-participants">{{ _('Registrations') }}: {{ team_counts.get(tournament.id, 0) if tournament.contestant_type and tournament.contestant_type.name == 'TEAM' else participant_counts.get(tournament.id, 0) }}</div>{% endif %}
 </div>
