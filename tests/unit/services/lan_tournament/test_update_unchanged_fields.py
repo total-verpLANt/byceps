@@ -134,8 +134,8 @@ def test_the_point_table_field_compares_the_parsed_table(
 
 
 def test_an_unchanged_overlong_point_table_string_is_accepted(app):
-    table = [999_999_999 - i for i in range(64)]
-    assert len(', '.join(map(str, table))) > 500
+    table = [999_999_999 - i for i in range(80)]
+    assert len(', '.join(map(str, table))) > 768
 
     with app.test_request_context():
         ok, _ = _valid(
@@ -146,8 +146,9 @@ def test_an_unchanged_overlong_point_table_string_is_accepted(app):
     assert ok
 
 
-def test_a_changed_overlong_point_table_string_is_kept(app):
-    table = [999_999_999 - i for i in range(64)]
+@pytest.mark.parametrize(('places', 'fits'), [(64, True), (70, False)])
+def test_the_longest_legal_point_table_fits_the_field(app, places, fits):
+    table = [i - 999_999_999 for i in range(places)]
 
     with app.test_request_context():
         ok, form = _valid(
@@ -155,8 +156,8 @@ def test_a_changed_overlong_point_table_string_is_kept(app):
             point_table=', '.join(map(str, table)),
         )
 
-    assert not ok
-    assert form.point_table.errors
+    assert ok is fits
+    assert bool(form.point_table.errors) is not fits
 
 
 def test_an_out_of_window_stored_start_time_is_unchanged_only_if_equal(app):

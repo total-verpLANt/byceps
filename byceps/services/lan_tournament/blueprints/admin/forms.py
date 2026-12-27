@@ -61,6 +61,11 @@ from byceps.services.lan_tournament.models.tournament_details import (
 
 MAX_COUNT = tournament_config_domain_service.MAX_COUNT
 
+# The longest legal table: each value with a sign and ", " after it.
+_POINT_TABLE_MAX_LENGTH = tournament_domain_service.MAX_POINT_TABLE_PLACES * (
+    len(f'-{tournament_domain_service.MAX_POINTS_PER_PLACE}, ')
+)
+
 _LENGTH_MESSAGE = lazy_gettext(
     'At most %(max)d characters – currently %(length)d.'
 )
@@ -404,7 +409,7 @@ class _BaseForm(LocalizedForm):
     )
     point_table = StringField(
         lazy_gettext('Points by place'),
-        [Optional(), Length(max=500)],
+        [Optional(), Length(max=_POINT_TABLE_MAX_LENGTH)],
     )
     group_size_min = IntegerField(
         lazy_gettext('Min. lobby size'),

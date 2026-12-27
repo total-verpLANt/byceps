@@ -35,7 +35,9 @@ class DbTournamentOrga(db.Model):
     user_id: Mapped[UserID] = mapped_column(
         db.Uuid, db.ForeignKey('users.id'), index=True
     )
-    assigned_at: Mapped[datetime]
+    assigned_at: Mapped[datetime] = mapped_column(
+        db.DateTime(timezone=True)
+    )
     assigned_by_id: Mapped[UserID | None] = mapped_column(
         db.Uuid, db.ForeignKey('users.id')
     )

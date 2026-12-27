@@ -25,7 +25,9 @@ class DbTournamentLogEntry(db.Model):
         db.Uuid, primary_key=True
     )
     # Same index as migration 012; the retention purge filters on it.
-    occurred_at: Mapped[datetime] = mapped_column(index=True)
+    occurred_at: Mapped[datetime] = mapped_column(
+        db.DateTime(timezone=True), index=True
+    )
     event_type: Mapped[str] = mapped_column(db.UnicodeText)
     # No foreign key: entries must survive their tournament's deletion.
     # None for actions that concern no single tournament.

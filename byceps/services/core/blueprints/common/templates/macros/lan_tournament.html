@@ -14,7 +14,8 @@
     or (user_id and user_id in seats_by_user_id)
 ) -%}
 <span class="lt-hover-wrap" tabindex="0">
-  {%- if user_id and not user_deleted and link_profiles -%}
+  {#- `profile_url_endpoint=false` means no link; `None` is the site profile. #}
+  {%- if user_id and not user_deleted and link_profiles and profile_url_endpoint is not false -%}
     {%- set _profile_endpoint = profile_url_endpoint or 'user_profile.view' -%}
     <a href="{{ url_for(_profile_endpoint, user_id=user_id) }}" class="lt-hover-name-link">
     {%- if truncate_len > 0 -%}

@@ -301,6 +301,13 @@ function initPointTableEditor() {
  * Expects the container element to have [id="ffa-ranking-list"] and
  * child .ffa-ranking-card elements with [data-contestant-id].
  *
+ * Texts come from the container:
+ *   [data-ordinals]        – JSON list of the endings for th, st, nd, rd
+ *   [data-label-points]    – unit after the points
+ *   [data-label-up]        – aria-label of the arrow up
+ *   [data-label-down]      – aria-label of the arrow down
+ *   [data-label-mismatch]  – (optional) warning for a short point table
+ *
  * Plain ES5 vanilla JS – no modules, no build step.
  *
  * @param {HTMLElement} container  – the sortable list wrapper
@@ -310,6 +317,8 @@ function initFfaPlacementRanking(container, pointTable) {
   if (!container) return;
   if (!pointTable) pointTable = [];
 
+  var ordinals = JSON.parse(container.getAttribute('data-ordinals'));
+  var pointsLabel = container.getAttribute('data-label-points');
   var MEDALS = ['\uD83E\uDD47', '\uD83E\uDD48', '\uD83E\uDD49']; /* gold, silver, bronze */
 
   /* ------------------------------------------------------------------ */
@@ -317,9 +326,8 @@ function initFfaPlacementRanking(container, pointTable) {
   /* ------------------------------------------------------------------ */
 
   function ordinal(n) {
-    var s = ['th', 'st', 'nd', 'rd'];
     var v = n % 100;
-    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+    return n + (ordinals[(v - 20) % 10] || ordinals[v] || ordinals[0]);
   }
 
   /* ------------------------------------------------------------------ */
@@ -346,7 +354,7 @@ function initFfaPlacementRanking(container, pointTable) {
       /* Points from pointTable, 0 when beyond table length */
       var pts = i < pointTable.length ? pointTable[i] : 0;
       var ptsEl = card.querySelector('.ffa-ranking-card__points');
-      if (ptsEl) ptsEl.textContent = pts + ' pts';
+      if (ptsEl) ptsEl.textContent = pts + ' ' + pointsLabel;
 
       /* Hidden input for form submission */
       var hidden = card.querySelector('input[type="hidden"]');
@@ -403,13 +411,16 @@ function initFfaPlacementRanking(container, pointTable) {
     var upBtn = document.createElement('button');
     upBtn.type = 'button';
     upBtn.className = 'ffa-ranking-card__arrow-up';
-    upBtn.setAttribute('aria-label', 'Move up');
+    upBtn.setAttribute('aria-label', container.getAttribute('data-label-up'));
     upBtn.textContent = '\u25B2';
 
     var downBtn = document.createElement('button');
     downBtn.type = 'button';
     downBtn.className = 'ffa-ranking-card__arrow-down';
-    downBtn.setAttribute('aria-label', 'Move down');
+    downBtn.setAttribute(
+      'aria-label',
+      container.getAttribute('data-label-down')
+    );
     downBtn.textContent = '\u25BC';
 
     upBtn.addEventListener('click', function() { moveCard(card, -1); });
@@ -436,13 +447,11 @@ function initFfaPlacementRanking(container, pointTable) {
   /*  Mismatch warning                                                   */
   /* ------------------------------------------------------------------ */
 
-  if (pointTable.length > 0 && pointTable.length < allCards.length) {
+  var mismatch = container.getAttribute('data-label-mismatch');
+  if (mismatch) {
     var warn = document.createElement('div');
     warn.className = 'ffa-mismatch-warning';
-    warn.textContent = '\u26A0 Point table has ' + pointTable.length +
-      ' positions but match has ' + allCards.length +
-      ' contestants. Positions beyond ' + pointTable.length +
-      ' will score 0 points.';
+    warn.textContent = '\u26A0 ' + mismatch;
     container.parentNode.insertBefore(warn, container);
   }
 

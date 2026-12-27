@@ -11,6 +11,7 @@ import ast
 from datetime import datetime, UTC
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -23,6 +24,7 @@ from byceps.services.lan_tournament import (
     tournament_match_service,
     tournament_repository,
     tournament_ruling_repository,
+    tournament_score_service,
     tournament_service,
     tournament_substitute_repository,
     tournament_waitlist_repository,
@@ -32,6 +34,7 @@ from byceps.services.lan_tournament.models.elimination_mode import (
     EliminationMode,
 )
 from byceps.services.lan_tournament.models.game_format import GameFormat
+from byceps.services.lan_tournament.models.score_ordering import ScoreOrdering
 from byceps.services.lan_tournament.models.substitution import (
     SubstitutionSource,
     SubstitutionStatus,
@@ -51,6 +54,7 @@ from tests.integration.services.lan_tournament.test_admin_people_pages import (
 HOST = 'admin.acmecon.test'
 EN = {'Accept-Language': 'en'}
 BLUEPRINT = 'lan_tournament_admin.'
+USER_PROFILE = re.compile(r'/users/[0-9a-f-]{36}')
 ADMIN_VIEWS = (
     Path(__file__).resolve().parents[4]
     / 'byceps/services/lan_tournament/blueprints/admin'
@@ -74,7 +78,7 @@ def _route_permissions():
     return permissions
 
 
-PERMISSIONS = _route_permissions()
+PERMISSIONS = {**_route_permissions(), 'user profile': 'user.view'}
 
 
 class _Targets(HTMLParser):
@@ -106,7 +110,7 @@ class _Targets(HTMLParser):
             self.method = 'GET'
 
 
-def _endpoints(app, html):
+def _endpoints(app, html, user):
     """Return the admin views of the module which the page leads to."""
     parser = _Targets()
     parser.feed(html)
@@ -114,6 +118,9 @@ def _endpoints(app, html):
     found = set()
     for method, url in parser.targets:
         path = urlsplit(url).path
+        # The core header links the user list and the own profile.
+        if USER_PROFILE.fullmatch(path) and str(user.id) not in path:
+            found.add('user profile')
         if not path.startswith('/lan-tournaments/'):
             continue
         try:
@@ -276,8 +283,12 @@ def world(party, people, superuser, created):
         contestant_type=ContestantType.SOLO,
         game_format=GameFormat.HIGHSCORE,
         elimination_mode=EliminationMode.NONE,
+        score_ordering=ScoreOrdering.HIGHER_IS_BETTER,
     )
-    _participant(highscore, people[0])
+    scorer = _participant(highscore, people[0])
+    tournament_score_service.submit_score(
+        highscore.id, 100, participant_id=scorer.id
+    ).unwrap()
 
     league = _tournament(
         party,
@@ -288,6 +299,28 @@ def world(party, people, superuser, created):
         elimination_mode=EliminationMode.ROUND_ROBIN,
     )
     _participant(league, people[0])
+    _participant(league, people[1])
+    db.session.commit()
+    tournament_match_service.generate_round_robin_bracket(
+        league.id, initiator_id=superuser.id
+    ).unwrap()
+    _set_status(league.id, TournamentStatus.ONGOING)
+
+    duel = _tournament(
+        party,
+        created,
+        TournamentStatus.REGISTRATION_CLOSED,
+        contestant_type=ContestantType.SOLO,
+        game_format=GameFormat.ONE_V_ONE,
+        elimination_mode=EliminationMode.SINGLE_ELIMINATION,
+    )
+    _participant(duel, people[0])
+    _participant(duel, people[1])
+    db.session.commit()
+    tournament_match_service.generate_single_elimination_bracket(
+        duel.id, initiator_id=superuser.id
+    ).unwrap()
+    _set_status(duel.id, TournamentStatus.ONGOING)
 
     open_teams = _tournament(
         party,
@@ -312,7 +345,7 @@ def world(party, people, superuser, created):
         f'{base}/tournaments/{ffa.id}/ffa_standings',
         f'{base}/tournaments/{highscore.id}/highscore',
     ]
-    for tournament in (solo, teams, ffa, highscore, league):
+    for tournament in (solo, teams, ffa, highscore, league, duel):
         prefix = f'{base}/tournaments/{tournament.id}'
         pages += [
             prefix,
@@ -340,7 +373,7 @@ def _crawl(app, user, pages):
             html = response.get_data(as_text=True)
             endpoint, _ = adapter.match(path, method='GET')
             found[(endpoint.removeprefix(BLUEPRINT), path)] = _endpoints(
-                app, html
+                app, html, user
             )
     assert len(found) > 25
     return found
@@ -389,3 +422,72 @@ def test_full_admin_still_sees_the_controls(admin_app, superuser, world):
         'participants_for_tournament',
     } <= offered['view_team']
     assert {'delete', 'update_form'} <= offered['view']
+    for page in ('bracket', 'highscore'):
+        assert 'user profile' in offered[page]
+
+
+@pytest.mark.parametrize(
+    ('contestant_type', 'limits', 'tile', 'overview'),
+    [
+        (
+            ContestantType.SOLO,
+            {'max_players': 16},
+            'max. 16',
+            'max. 16 players',
+        ),
+        (ContestantType.SOLO, {'min_players': 4}, 'min. 4', 'min. 4 players'),
+        (
+            ContestantType.SOLO,
+            {'min_players': 4, 'max_players': 16},
+            '4 – 16',
+            '4 to 16 players',
+        ),
+        (ContestantType.SOLO, {}, '–', 'no limit'),
+        (
+            ContestantType.TEAM,
+            {'max_teams': 8, 'min_players_in_team': 2},
+            'max. 8',
+            'max. 8 teams · min. 2 per team',
+        ),
+        (
+            ContestantType.TEAM,
+            {'min_teams': 2, 'max_players_in_team': 5},
+            'min. 2',
+            'min. 2 teams · max. 5 per team',
+        ),
+    ],
+)
+def test_counts_name_only_the_limits_that_are_set(
+    admin_app,
+    superuser,
+    party,
+    created,
+    contestant_type,
+    limits,
+    tile,
+    overview,
+):
+    tournament = _tournament(
+        party,
+        created,
+        TournamentStatus.DRAFT,
+        contestant_type=contestant_type,
+        **limits,
+    )
+    with http_client(admin_app, user_id=superuser.id) as client:
+        html = client.get(
+            f'http://{HOST}/lan-tournaments/tournaments/{tournament.id}',
+            headers=EN,
+        ).get_data(as_text=True)
+
+    def values(label):
+        # The counts of registered teams and players use the same labels.
+        parts = html.split(f'<div class="data-label">{label}</div>')[1:]
+        texts = [part.split('</div>', 1)[0].split('>', 1)[1] for part in parts]
+        return [' '.join(text.split()) for text in texts]
+
+    tile_label = (
+        'Players' if contestant_type == ContestantType.SOLO else 'Teams'
+    )
+    assert tile in values(tile_label)
+    assert overview in values('Participants')

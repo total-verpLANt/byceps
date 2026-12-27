@@ -21067,3 +21067,30 @@ msgstr "Das Team %(team)s bittet dich, als Ersatzspieler den Platz von %(player)
 
 msgid "%(team)s asks you to take the place of %(player)s as a substitute: %(tournament)s"
 msgstr "Das Team %(team)s bittet dich, als Ersatzspieler den Platz von %(player)s zu übernehmen: %(tournament)s"
+
+msgid "max. %(n)s"
+msgstr "max. %(n)s"
+
+msgid "min. %(n)s"
+msgstr "min. %(n)s"
+
+msgid "max. %(n)s players"
+msgstr "max. %(n)s Spieler"
+
+msgid "min. %(n)s players"
+msgstr "min. %(n)s Spieler"
+
+msgid "max. %(n)s teams"
+msgstr "max. %(n)s Teams"
+
+msgid "min. %(n)s teams"
+msgstr "min. %(n)s Teams"
+
+msgid "max. %(n)s per team"
+msgstr "max. %(n)s pro Team"
+
+msgid "min. %(n)s per team"
+msgstr "min. %(n)s pro Team"
+
+msgid "The point table has %(places)s places, but the match has %(contestants)s contestants. Places after %(places)s score 0 points."
+msgstr "Die Punktetabelle hat %(places)s Plätze, die Partie aber %(contestants)s Teilnehmer. Nach Platz %(places)s gibt es 0 Punkte."

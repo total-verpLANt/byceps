@@ -248,6 +248,14 @@
 {%- endmacro %}
 
 
+{% macro count_range(min, max) -%}
+{%- if min is not none and max is not none %}{{ min }} – {{ max }}
+{%- elif max is not none %}{{ _('max. %(n)s', n=max) }}
+{%- elif min is not none %}{{ _('min. %(n)s', n=min) }}
+{%- else %}–
+{%- endif %}
+{%- endmacro %}
+
 {% block body %}
 
   {%- set status_name = tournament.tournament_status.name if tournament.tournament_status else none %}
@@ -301,7 +309,6 @@
   {%- if tournament.contestant_type %}{% set unused = format_parts.append(contestant_names.get(tournament.contestant_type.name, tournament.contestant_type.name)) %}{% endif %}
   {%- if tournament.game_format %}{% set unused = format_parts.append(format_label) %}{% endif %}
   {%- if tournament.elimination_mode %}{% set unused = format_parts.append(elimination_names.get(tournament.elimination_mode.name, tournament.elimination_mode.name)) %}{% endif %}
-  {%- set unbounded = '∞' %}
   <div class="box block" data-wiz-overview>
     {%- if tournament.image_url %}
     <div class="lt-tv-thumb block">
@@ -322,13 +329,31 @@
         <div class="data-value">
           {%- set participant_parts = [] %}
           {%- if tournament.contestant_type and tournament.contestant_type.name == 'SOLO' and (tournament.min_players is not none or tournament.max_players is not none) %}
-            {%- set unused = participant_parts.append(_('%(min)s to %(max)s players', min=tournament.min_players if tournament.min_players is not none else '–', max=tournament.max_players if tournament.max_players is not none else unbounded)) %}
+            {%- if tournament.min_players is none %}
+              {%- set unused = participant_parts.append(_('max. %(n)s players', n=tournament.max_players)) %}
+            {%- elif tournament.max_players is none %}
+              {%- set unused = participant_parts.append(_('min. %(n)s players', n=tournament.min_players)) %}
+            {%- else %}
+              {%- set unused = participant_parts.append(_('%(min)s to %(max)s players', min=tournament.min_players, max=tournament.max_players)) %}
+            {%- endif %}
           {%- elif tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
             {%- if tournament.min_teams is not none or tournament.max_teams is not none %}
-              {%- set unused = participant_parts.append(_('%(min)s to %(max)s teams', min=tournament.min_teams if tournament.min_teams is not none else '–', max=tournament.max_teams if tournament.max_teams is not none else unbounded)) %}
+              {%- if tournament.min_teams is none %}
+                {%- set unused = participant_parts.append(_('max. %(n)s teams', n=tournament.max_teams)) %}
+              {%- elif tournament.max_teams is none %}
+                {%- set unused = participant_parts.append(_('min. %(n)s teams', n=tournament.min_teams)) %}
+              {%- else %}
+                {%- set unused = participant_parts.append(_('%(min)s to %(max)s teams', min=tournament.min_teams, max=tournament.max_teams)) %}
+              {%- endif %}
             {%- endif %}
             {%- if tournament.min_players_in_team is not none or tournament.max_players_in_team is not none %}
-              {%- set unused = participant_parts.append(_('%(min)s to %(max)s per team', min=tournament.min_players_in_team if tournament.min_players_in_team is not none else '–', max=tournament.max_players_in_team if tournament.max_players_in_team is not none else unbounded)) %}
+              {%- if tournament.min_players_in_team is none %}
+                {%- set unused = participant_parts.append(_('max. %(n)s per team', n=tournament.max_players_in_team)) %}
+              {%- elif tournament.max_players_in_team is none %}
+                {%- set unused = participant_parts.append(_('min. %(n)s per team', n=tournament.min_players_in_team)) %}
+              {%- else %}
+                {%- set unused = participant_parts.append(_('%(min)s to %(max)s per team', min=tournament.min_players_in_team, max=tournament.max_players_in_team)) %}
+              {%- endif %}
             {%- endif %}
           {%- endif %}
           {{ participant_parts|join(' · ') or _('no limit') }}
@@ -611,7 +636,7 @@
       <div class="box column-cell--grow">
         <div class="data-label">{{ _('Players') }}</div>
         <div class="data-value">
-          {{ tournament.min_players|default('–', true) }} – {{ tournament.max_players|default('–', true) }}
+          {{ count_range(tournament.min_players, tournament.max_players) }}
         </div>
       </div>
     </div>
@@ -620,7 +645,7 @@
       <div class="box column-cell--grow">
         <div class="data-label">{{ _('Teams') }}</div>
         <div class="data-value">
-          {{ tournament.min_teams|default('–', true) }} – {{ tournament.max_teams|default('–', true) }}
+          {{ count_range(tournament.min_teams, tournament.max_teams) }}
         </div>
       </div>
     </div>
@@ -628,7 +653,7 @@
       <div class="box column-cell--grow">
         <div class="data-label">{{ _('Players per team') }}</div>
         <div class="data-value">
-          {{ tournament.min_players_in_team|default('–', true) }} – {{ tournament.max_players_in_team|default('–', true) }}
+          {{ count_range(tournament.min_players_in_team, tournament.max_players_in_team) }}
         </div>
       </div>
     </div>

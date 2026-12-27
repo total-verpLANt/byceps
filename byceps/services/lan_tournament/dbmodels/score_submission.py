@@ -41,7 +41,9 @@ class DbScoreSubmission(db.Model):
         db.ForeignKey('lan_tournament_teams.id'),
     )
     score: Mapped[int] = mapped_column(db.BigInteger)
-    submitted_at: Mapped[datetime]
+    submitted_at: Mapped[datetime] = mapped_column(
+        db.DateTime(timezone=True)
+    )
     submitted_by: Mapped[UserID | None] = mapped_column(
         db.Uuid,
         db.ForeignKey('users.id'),

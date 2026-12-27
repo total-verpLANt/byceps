@@ -243,7 +243,14 @@
     <form action='{{ url_for('.set_ffa_placements_action', match_id=match.id, **(return_args|default({}))) }}'
           method='post'>
       <div id="ffa-ranking-list" class="ffa-ranking-list"
-           data-point-table='{{ tournament.point_table|tojson }}'>
+           data-point-table='{{ tournament.point_table|tojson }}'
+           data-ordinals='{{ [_('th'), _('st'), _('nd'), _('rd')]|tojson }}'
+           data-label-points="{{ _('pts') }}"
+           data-label-up="{{ _('Move up') }}"
+           data-label-down="{{ _('Move down') }}"
+           {%- if tournament.point_table and tournament.point_table|length < contestants|length %}
+           data-label-mismatch="{{ _('The point table has %(places)s places, but the match has %(contestants)s contestants. Places after %(places)s score 0 points.', places=tournament.point_table|length, contestants=contestants|length) }}"
+           {%- endif %}>
         {#- Contestants WITH saved placements first (sorted ascending) -#}
         {%- for contestant in contestants|selectattr('placement')|sort(attribute='placement')|list %}
         {%- set cid = (contestant.team_id|string) if contestant.team_id else (contestant.participant_id|string) %}

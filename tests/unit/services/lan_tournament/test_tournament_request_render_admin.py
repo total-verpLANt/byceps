@@ -755,11 +755,13 @@ def _render_header(
     can_decide,
     proposer=None,
     proposer_name='Proposer',
+    can_view_users=True,
 ):
     tmpl = env.get_template('header')
     user = SimpleNamespace(
         has_permission=lambda perm: (
-            can_decide and perm == 'lan_tournament.request_decide'
+            (can_decide and perm == 'lan_tournament.request_decide')
+            or (can_view_users and perm == 'user.view')
         )
     )
     return tmpl.render(
@@ -884,6 +886,20 @@ def test_view_request_header_names_proposer_and_submission_date(
     assert 'user_admin.view?user_id=u1' in out
     assert '2026-01-01' in out
     assert '10:00' in out
+
+
+def test_view_request_header_links_no_profile_without_user_view(header_env):
+    out = _render_header(
+        header_env,
+        tournament_request=_make_header_request(proposer_id='u1'),
+        can_decide=True,
+        proposer=SimpleNamespace(screen_name='Oma_Gerda'),
+        proposer_name='Oma_Gerda',
+        can_view_users=False,
+    )
+
+    assert 'Oma_Gerda' in out
+    assert 'user_admin.view' not in out
 
 
 def test_view_request_header_names_deleted_proposer_as_plain_text(
@@ -2010,6 +2026,7 @@ def _render_update_request_form(
     status='submitted',
     proposer_known=True,
     proposer_name='Oma_Gerda',
+    can_view_users=True,
 ):
     from byceps.services.lan_tournament.blueprints.admin.forms import (
         TournamentRequestUpdateForm,
@@ -2039,7 +2056,11 @@ def _render_update_request_form(
         form.set_format_choices()
 
         tmpl = env.get_template('update_request_form')
+        user = SimpleNamespace(
+            has_permission=lambda perm: can_view_users and perm == 'user.view'
+        )
         return tmpl.render(
+            g=SimpleNamespace(user=user),
             form=form,
             tournament_request=SimpleNamespace(
                 id='r1',
@@ -2076,6 +2097,20 @@ def test_update_request_form_renders(update_request_form_env, minimal_app):
     script_index = out.index('src="/static/behavior/lan_tournament_request.js"')
     assert script_index > form_index
     assert '%(' not in out
+
+
+def test_update_request_form_links_no_profile_without_user_view(
+    update_request_form_env, minimal_app
+):
+    out = _render_update_request_form(
+        update_request_form_env,
+        minimal_app,
+        party_capacity=240,
+        can_view_users=False,
+    )
+
+    assert 'Oma_Gerda' in out
+    assert 'user_admin.view' not in out
 
 
 def test_update_request_form_wraps_the_page_like_the_draft(

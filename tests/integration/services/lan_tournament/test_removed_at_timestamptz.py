@@ -159,15 +159,22 @@ def make_de(party, players, admin):
 
 
 @pytest.mark.parametrize(
-    'table', ['lan_tournament_participants', 'lan_tournament_teams']
+    ('table', 'column'),
+    [
+        ('lan_tournament_participants', 'removed_at'),
+        ('lan_tournament_teams', 'removed_at'),
+        ('lan_tournament_score_submissions', 'submitted_at'),
+        ('lan_tournament_log_entries', 'occurred_at'),
+        ('lan_tournament_orgas', 'assigned_at'),
+    ],
 )
-def test_removed_at_has_the_prod_column_type(party, table):  # noqa: F811
+def test_time_column_has_the_prod_type(party, table, column):  # noqa: F811
     data_type = db.session.execute(
         text(
             'SELECT data_type FROM information_schema.columns'
             ' WHERE table_name = :table AND column_name = :column'
         ),
-        {'table': table, 'column': 'removed_at'},
+        {'table': table, 'column': column},
     ).scalar_one()
 
     assert data_type == 'timestamp with time zone'

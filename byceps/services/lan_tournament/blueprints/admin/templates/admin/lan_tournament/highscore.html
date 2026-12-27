@@ -17,12 +17,13 @@
 {%- endblock %}
 
 {% block body %}
+{%- set profile_endpoint = 'user_admin.view' if g is defined and g.user.has_permission('user.view') else false %}
 
   <h1 class='title'>{{ _('Highscore Leaderboard') }}</h1>
 
   {{ render_admin_subnav(tournament, 'highscore') }}
 
-  {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, profile_url_endpoint='user_admin.view', disqualified_ids=disqualified_ids|default([])) }}
+  {{ render_highscore_leaderboard(leaderboard, tournament, teams_by_id=teams_by_id, participants_by_id=participants_by_id, profile_url_endpoint=profile_endpoint, disqualified_ids=disqualified_ids|default([])) }}
 
   {% include 'admin/lan_tournament/_score_entries.html' %}
 

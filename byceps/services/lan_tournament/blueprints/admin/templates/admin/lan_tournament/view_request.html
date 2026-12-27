@@ -40,7 +40,7 @@
       </h1>
       <div class="dimmed" style="margin-top: 4px;">
         {{- _('Request #%(number)s by', number='%04d'|format(tournament_request.number)) }}
-        {%- if proposer %}
+        {%- if proposer and g.user.has_permission('user.view') %}
         <a href="{{ url_for('user_admin.view', user_id=tournament_request.proposer_id) }}">{{ proposer_name }}</a>
         {%- else %}
         {{ proposer_name }}
