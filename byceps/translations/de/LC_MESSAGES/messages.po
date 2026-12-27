@@ -21049,3 +21049,21 @@ msgstr "Durch das Weiterkommen verbleiben im Verlierer-Pool %(count)s Teilnehmen
 
 msgid "Advancement leaves this round with %(count)s contestants. Lobby sizes: %(sizes)s, below the minimum of %(minimum)s."
 msgstr "Durch das Weiterkommen verbleiben in dieser Runde %(count)s Teilnehmende. Lobbygrößen: %(sizes)s, unter dem Minimum von %(minimum)s."
+
+msgid "Substitute request for %(team)s"
+msgstr "Ersatzspieler-Anfrage für %(team)s"
+
+msgid "As a substitute for %(player)s, asked on %(date)s"
+msgstr "Als Ersatz für %(player)s, angefragt am %(date)s"
+
+msgid "The orga team offers you the place of %(player)s in %(team)s."
+msgstr "Die Turnier-Orga bietet dir den Platz von %(player)s im Team %(team)s an."
+
+msgid "The orga team offers you the place of %(player)s in %(team)s: %(tournament)s"
+msgstr "Die Turnier-Orga bietet dir den Platz von %(player)s im Team %(team)s an: %(tournament)s"
+
+msgid "%(team)s asks you to take the place of %(player)s as a substitute."
+msgstr "Das Team %(team)s bittet dich, als Ersatzspieler den Platz von %(player)s zu übernehmen."
+
+msgid "%(team)s asks you to take the place of %(player)s as a substitute: %(tournament)s"
+msgstr "Das Team %(team)s bittet dich, als Ersatzspieler den Platz von %(player)s zu übernehmen: %(tournament)s"

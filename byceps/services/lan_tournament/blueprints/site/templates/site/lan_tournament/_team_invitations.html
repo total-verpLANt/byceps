@@ -1,6 +1,7 @@
-{#- Received invitations of this tournament; `own_invitations` holds
-    (invitation, team name) pairs. The lists of tournaments also pass
-    `invitation_tournaments` by ID to name the tournament. -#}
+{#- Received invitations and substitute requests; `own_invitations` holds
+    (invitation, team name) pairs, `substitution_offers` the requests. The
+    lists of tournaments also pass `invitation_tournaments` by ID to name the
+    tournament. -#}
 {%- set next_page = {'all': 'list', 'personal': 'mine'}.get(overview_mode|default(''))
     or {'overview': 'overview', 'teams': 'teams', 'team_search': 'search'}.get(active_tab|default(''), 'overview') %}
 {%- for invitation, team_name in own_invitations|default([]) %}
@@ -27,6 +28,56 @@
     <form action="{{ url_for('.accept_invitation', invitation_id=invitation.id) }}" method="post">
       <input type="hidden" name="next" value="{{ next_page }}">
       <input type="hidden" name="tournament_id" value="{{ invitation.tournament_id }}">
+      {%- if category_filter|default(none) %}
+      <input type="hidden" name="category" value="{{ category_filter.value }}">
+      {%- endif %}
+      <button type="submit" class="button color-primary gv-btn gv-primary">{{ _('Accept') }}</button>
+    </form>
+  </div>
+</div>
+{%- endfor %}
+{%- for offer in substitution_offers|default([]) %}
+{%- set _offer = offer.substitution %}
+{%- set team_html = ('<b>'|safe) ~ (offer.team_name|e) ~ ('</b>'|safe) %}
+{%- set player_html = ('<b>'|safe) ~ (offer.outgoing|e) ~ ('</b>'|safe) %}
+{%- set tournament_of = (invitation_tournaments|default({})).get(_offer.tournament_id) %}
+{%- set by_orga = _offer.source.name == 'ADMIN_DIRECT' %}
+<div class="block gv-note gv-note--act" id="substitute-offer-{{ _offer.id }}">
+  <div><p>
+    {%- if tournament_of -%}
+      {%- set tournament_html = ('<a href="'|safe) ~ (url_for('.view', tournament_id=tournament_of.id)|e) ~ ('">'|safe) ~ (tournament_of.name|e) ~ ('</a>'|safe) -%}
+      {%- if by_orga -%}
+        {{ _('The orga team offers you the place of %(player)s in %(team)s: %(tournament)s', player=player_html, team=team_html, tournament=tournament_html) }}
+      {%- else -%}
+        {{ _('%(team)s asks you to take the place of %(player)s as a substitute: %(tournament)s', team=team_html, player=player_html, tournament=tournament_html) }}
+      {%- endif -%}
+    {%- elif by_orga -%}
+      {{ _('The orga team offers you the place of %(player)s in %(team)s.', player=player_html, team=team_html) }}
+    {%- else -%}
+      {{ _('%(team)s asks you to take the place of %(player)s as a substitute.', team=team_html, player=player_html) }}
+    {%- endif -%}
+  </p>
+  {#- The note of an orga offer is the orga's reason and stays hidden. #}
+  {%- if not by_orga and _offer.note %}
+  <p class="text-pre-wrap"><small>{{ _('Note') }}: {{ _offer.note }}</small></p>
+  {%- endif %}
+  <p><small>{{ _('If you accept, you join the team right away.') if by_orga else _('If you accept, an orga reviews the request before you join the team.') }}</small></p>
+  {%- if offer.coins_short %}
+  <p data-coin-substitute><small>{{ _('The substitution binds %(cost)s coins, you have %(free)s free. It can only happen when enough coins are free.', cost=offer.coins_short[0], free=offer.coins_short[1]) }}</small></p>
+  {%- endif %}
+  </div>
+  <div class="button-row gv-panel-actions">
+    <form action="{{ url_for('.substitution_decline', tournament_id=_offer.tournament_id, substitution_id=_offer.id) }}" method="post">
+      <input type="hidden" name="next" value="{{ next_page }}">
+      <input type="hidden" name="tournament_id" value="{{ _offer.tournament_id }}">
+      {%- if category_filter|default(none) %}
+      <input type="hidden" name="category" value="{{ category_filter.value }}">
+      {%- endif %}
+      <button type="submit" class="button secondary gv-btn">{{ _('Decline invitation') }}</button>
+    </form>
+    <form action="{{ url_for('.substitution_accept', tournament_id=_offer.tournament_id, substitution_id=_offer.id) }}" method="post">
+      <input type="hidden" name="next" value="{{ next_page }}">
+      <input type="hidden" name="tournament_id" value="{{ _offer.tournament_id }}">
       {%- if category_filter|default(none) %}
       <input type="hidden" name="category" value="{{ category_filter.value }}">
       {%- endif %}

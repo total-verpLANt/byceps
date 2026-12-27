@@ -353,3 +353,56 @@ def test_my_tournaments_queries_do_not_grow_with_the_waitlist_entries(
     assert {w.tournament.id: w.position for w in found} == dict.fromkeys(
         queued, 2
     )
+
+
+# ------------------------------------------------------ substitute offers
+
+
+@pytest.mark.parametrize('path', ['/', '/mine'])
+def test_list_page_asks_once_for_the_substitute_offers(
+    make_tournament, make_player, make_client, site_app, path
+):
+    candidate = make_player()
+    log_in_user(candidate.id)
+    offers = []
+
+    def offer():
+        tournament = make_tournament(ContestantType.TEAM, max_players_in_team=3)
+        captain, member = make_player(), make_player()
+        participant_service.admin_add_participant(
+            tournament.id, captain.id
+        ).unwrap()
+        team, _ = team_service.create_team(
+            tournament.id, f'QC {uuid4().hex[:8]}', captain.id
+        ).unwrap()
+        outgoing, _ = participant_service.admin_add_participant(
+            tournament.id, member.id, team_id=team.id
+        ).unwrap()
+        db.session.get(
+            DbTournament, tournament.id
+        ).tournament_status = TournamentStatus.ONGOING.name
+        db.session.commit()
+        substitutes.request_substitute(
+            tournament.id,
+            outgoing_participant_id=outgoing.id,
+            candidate_user_id=candidate.id,
+            note=None,
+            requester=captain,
+        ).unwrap()
+        offers.append(team.name)
+
+    def show():
+        html, recorded = _count_get(
+            site_app, make_client, candidate, f'{SITE}{path}'
+        )
+        assert all(name in html for name in offers)
+        return [
+            s for s in recorded if 'lan_tournament_substitutions' in s
+        ]
+
+    offer()
+    one = len(show())
+    for _ in range(2):
+        offer()
+
+    assert len(show()) == one == 1
