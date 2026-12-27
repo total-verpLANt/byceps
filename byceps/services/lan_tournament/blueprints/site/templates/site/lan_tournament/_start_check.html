@@ -1,0 +1,28 @@
+{# Who is not at the event before the start. The box holds the removal form, the confirmation belongs inside the start form. #}
+{%- macro render_start_check(start_check, remove_url, return_to=none) %}
+<div class="lt-note warn lt-start-check">
+  <h3>{{ ngettext('%(num)s of %(total)s is not here yet', '%(num)s of %(total)s are not here yet', start_check.missing|length, total=start_check.total) }}</h3>
+  <p>{{ _('Their ticket is not checked in at the entrance.') }}</p>
+  <ul class="lt-names">
+    {%- for player in start_check.missing %}
+    <li>{{ player.user.screen_name or _('Unknown') }}<small>{% if player.team_name %}{{ player.team_name }} · {% endif %}{{ _('No ticket') if player.reason == 'no_ticket' else _('Ticket not checked in') }}</small></li>
+    {%- endfor %}
+  </ul>
+  <form method="post" action="{{ remove_url }}" class="foot">
+    {%- for player in start_check.missing %}
+    <input type="hidden" name="user_id" value="{{ player.user.id }}">
+    {%- endfor %}
+    {%- if return_to %}
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+    {%- endif %}
+    <button type="submit" class="button is-compact">{{ ngettext('Remove this player', 'Remove these %(num)s', start_check.missing|length) }}</button>
+  </form>
+  <p>{{ _('Then waiting players move up and the seeding has to be generated again.') if start_check.has_seeding else _('Then waiting players move up.') }}</p>
+</div>
+{%- endmacro %}
+
+
+{%- macro render_start_check_confirm(start_check) %}
+<input type="hidden" name="missing_fingerprint" value="{{ start_check.fingerprint }}">
+<label class="lt-start-check__ok"><input type="checkbox" name="confirm_missing_players" value="1" required> <span>{{ ngettext('Start anyway. The name is then in the log.', 'Start anyway. The %(num)s names are then in the log.', start_check.missing|length) }}</span></label>
+{%- endmacro %}

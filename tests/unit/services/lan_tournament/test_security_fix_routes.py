@@ -91,6 +91,12 @@ def route_environment(monkeypatch, make_user):
     monkeypatch.setattr(
         admin_views.tournament_coin_service, 'is_enabled', lambda _: False
     )
+    # A start asks who is missing, which reads the database.
+    monkeypatch.setattr(
+        'byceps.services.lan_tournament.tournament_start_check_service'
+        '.get_missing_at_event',
+        lambda tournament: [],
+    )
     monkeypatch.setattr(site_views, 'gettext', _translate)
     monkeypatch.setattr(admin_views, 'gettext', _translate)
     monkeypatch.setattr(view_utils, 'gettext', _translate)

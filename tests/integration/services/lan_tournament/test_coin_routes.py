@@ -33,6 +33,7 @@ from byceps.services.lan_tournament import (
     tournament_repository,
     tournament_schedule_service,
     tournament_service,
+    tournament_start_check_service,
     tournament_team_service,
 )
 from byceps.services.lan_tournament.blueprints.admin import (
@@ -1089,8 +1090,14 @@ def test_orga_regeneration_cannot_acknowledge_overbook(
 
 
 def test_orga_start_confirms_coin_conflicts_not_overbookings(
-    world, generic_app, orga
+    world, generic_app, orga, monkeypatch
 ):
+    # The start check has tests of its own.
+    monkeypatch.setattr(
+        tournament_start_check_service,
+        'get_missing_at_event',
+        lambda tournament: [],
+    )
     tournament = rb._tournament(
         world,
         'Start',

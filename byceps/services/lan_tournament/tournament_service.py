@@ -1,3 +1,4 @@
+from collections.abc import Collection
 import dataclasses
 from datetime import datetime, UTC
 from typing import Any, NamedTuple, TYPE_CHECKING
@@ -1384,6 +1385,7 @@ def change_status(
     coin_overbook_reason: str | None = None,
     ack_coin_conflicts: bool = False,
     ack_open_matches: bool = False,
+    missing_user_ids: Collection[UserID] = (),
 ) -> Result[tuple[Tournament, TournamentStatusChangedEvent], str]:
     """Change the tournament status.
 
@@ -1403,7 +1405,8 @@ def change_status(
 
     A start is refused while a team is below the minimum line-up. A
     completion with unplayed matches or unreleased playoffs needs
-    `ack_open_matches`.
+    `ack_open_matches`. The log entry of a start records
+    `missing_user_ids`, the players who were not at the event.
     """
     tournament_repository.lock_tournament_for_update(tournament_id)
     tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
@@ -1587,7 +1590,11 @@ def change_status(
                 )
 
         persisted = _persist_status_change_flush(
-            tournament, updated, event, initiator_id
+            tournament,
+            updated,
+            event,
+            initiator_id,
+            missing_user_ids=missing_user_ids if is_start else (),
         )
         if persisted.is_err():
             tournament_repository.rollback_session()
@@ -1664,23 +1671,29 @@ def _persist_status_change_flush(
     updated: Tournament,
     event: TournamentStatusChangedEvent,
     initiator_id: UserID | None,
+    *,
+    missing_user_ids: Collection[UserID] = (),
 ) -> Result[_PersistedStatusChange, str]:
     """Persist status/work/audit; the owning caller commits and emits effects."""
     tournament_id = tournament.id
     new_status = updated.tournament_status
+    data: dict[str, Any] = {
+        'old_status': (
+            tournament.tournament_status.name
+            if tournament.tournament_status is not None
+            else None
+        ),
+        'new_status': new_status.name,
+    }
+    if missing_user_ids:
+        data['missing_count'] = len(missing_user_ids)
+        data['missing_user_ids'] = [str(i) for i in missing_user_ids]
     # The caller commits this entry together with status and work.
     create_log_entry(
         'tournament-status-changed',
         tournament_id,
         initiator_id,
-        data={
-            'old_status': (
-                tournament.tournament_status.name
-                if tournament.tournament_status is not None
-                else None
-            ),
-            'new_status': new_status.name,
-        },
+        data=data,
         commit=False,
     )
 

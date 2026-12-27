@@ -527,6 +527,14 @@ The POST routes to add or remove a participant and to delete a team accept `retu
 - **Description**: Bulk removes all participants who lack valid party tickets. In team tournaments, transfers captain roles before removal. During ONGOING status, uses soft-delete to preserve match history.
 - **Example**: `/lan-tournaments/tournaments/01234567-89ab-cdef-0123-456789abcdef/participants/remove_without_tickets`
 
+#### Remove Missing Players (Admin)
+- **URL**: `/lan-tournaments/tournaments/<tournament_id>/remove_missing`
+- **Method**: POST
+- **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `user_id`, repeated, one per listed player (a value that is not a UUID is `400`); `return_to=seeding` goes back to the seeding board, otherwise to the tournament page
+- **Description**: Removes those of the listed players who are still missing (no ticket, or not checked in). Presence is checked again for each player, so a player who checked in meanwhile stays. Only while registration is open or closed
+- **Response**: Redirect with one flash per outcome: removed, still present, or refused
+
 #### Move Waitlist Entry Up (Admin)
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/waitlist/<entry_id>/promote`
 - **Method**: POST
@@ -1115,6 +1123,14 @@ Tournament orgas (and global administrators) manage the waitlist of their tourna
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/promote` | POST | Move Waitlist Entry Up (`reason` optional) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/prioritize` | POST | Move Waitlist Entry to Head (`reason` required) |
 | `/lan-tournaments/orga/tournaments/<tournament_id>/waitlist/<entry_id>/remove` | POST | Remove Waitlist Entry (`reason` required) |
+
+### Orga Start Check (Site)
+
+- **URL**: `/lan-tournaments/orga/tournaments/<tournament_id>/remove_missing`
+- **Method**: POST
+- **Authentication**: Required (`@login_required`, `@scoped_orga_required`)
+- **Form Fields**: as Remove Missing Players (Admin); `return_to=seeding` goes back to the orga seeding board
+- **Description**: As the admin route
 
 ### Orga Highscore (Site)
 

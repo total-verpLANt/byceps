@@ -197,6 +197,57 @@
   {%- endif %}
 {%- endmacro %}
 
+{% macro render_start_control(tournament, start_gate, layout_changed, missing) %}
+      {%- if start_gate.state == 'blocked' %}
+      <span class="lt-start-gate" data-lt-start-gate="blocked">
+        <button type="button" class="button color-success" disabled aria-describedby="start-gate-why">{{ _('Start tournament') }}</button>
+        <span class="lt-start-gate__why" id="start-gate-why">{{ _(start_gate.reason) }}
+          {%- if start_gate.incomplete_teams|default(()) %}
+          {{ start_gate.incomplete_teams|join(', ') }}
+          <a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
+          {%- else %}
+          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a>
+          {%- endif %}</span>
+        {%- for text in (start_gate.notices if start_gate else ()) %}
+        <p class="lt-start-gate__why">{{ text }}</p>
+        {%- endfor %}
+      </span>
+      {%- elif start_gate.state == 'confirm' %}
+      {#- A coin conflict makes the gate `confirm` as well, with an unchanged layout. #}
+      {%- set coin_conflicts = start_gate.coin_conflicts|default(()) %}
+      {%- set layout_confirm = layout_changed if layout_changed is not none else not coin_conflicts %}
+      <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post" class="lt-start-gate" data-lt-start-gate="confirm">
+        {%- if layout_confirm %}
+        <p class="lt-start-gate__why">{{ _('The seeding was changed after the bracket was generated. Starting uses the generated layout; later seeding changes are dropped.') }}
+          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a></p>
+        {%- endif %}
+        {%- if coin_conflicts %}
+        <p class="lt-start-gate__why">{{ _('Participants have more coins bound than they own: %(names)s.', names=coin_conflicts|join(', ')) }}</p>
+        {%- endif %}
+        {%- for text in (start_gate.notices if start_gate else ()) %}
+        <p class="lt-start-gate__why">{{ text }}</p>
+        {%- endfor %}
+        {%- if layout_confirm %}
+        <label class="lt-start-gate__confirm"><input type="checkbox" name="confirm_generated_layout" value="1" required> {{ _('Start with the generated layout') }}</label>
+        {%- endif %}
+        {%- if coin_conflicts %}
+        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_coin_conflicts" value="1" required> {{ _('Start despite the coin conflicts') }}</label>
+        {%- endif %}
+        {%- if missing %}{% from 'admin/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
+        <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
+      </form>
+      {%- else %}
+      {%- for text in (start_gate.notices if start_gate else ()) %}
+      <p class="lt-start-gate__why">{{ text }}</p>
+      {%- endfor %}
+      <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post">
+        {%- if missing %}{% from 'admin/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
+        <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
+      </form>
+      {%- endif %}
+{%- endmacro %}
+
+
 {% block body %}
 
   {%- set status_name = tournament.tournament_status.name if tournament.tournament_status else none %}
@@ -680,6 +731,14 @@
   {# Status transition buttons #}
   {%- if g.user.has_permission('lan_tournament.administrate') and tournament.tournament_status %}
   <h2>{{ _('Actions') }}</h2>
+  {%- set _missing = start_gate.missing|default(none) if tournament.tournament_status.name == 'REGISTRATION_CLOSED' and start_gate else none %}
+  {%- if _missing %}
+  {%- from 'admin/lan_tournament/_start_check.html' import render_start_check %}
+  {{ render_start_check(_missing, url_for('.remove_missing_players', tournament_id=tournament.id)) }}
+  <div class="button-row block">
+    {{ render_start_control(tournament, start_gate, layout_changed|default(none), _missing) }}
+  </div>
+  {%- endif %}
   <div class="button-row block">
     {%- if tournament.tournament_status.name == 'DRAFT' %}
       <form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post">
@@ -708,51 +767,7 @@
       <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}" class="button">{{ render_icon('arrange') }} {{ _('Generate bracket') }}</a>
       {%- endif %}
       {%- endif %}
-      {%- if start_gate.state == 'blocked' %}
-      <span class="lt-start-gate" data-lt-start-gate="blocked">
-        <button type="button" class="button color-success" disabled aria-describedby="start-gate-why">{{ _('Start tournament') }}</button>
-        <span class="lt-start-gate__why" id="start-gate-why">{{ _(start_gate.reason) }}
-          {%- if start_gate.incomplete_teams|default(()) %}
-          {{ start_gate.incomplete_teams|join(', ') }}
-          <a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
-          {%- else %}
-          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a>
-          {%- endif %}</span>
-        {%- for text in (start_gate.notices if start_gate else ()) %}
-        <p class="lt-start-gate__why">{{ text }}</p>
-        {%- endfor %}
-      </span>
-      {%- elif start_gate.state == 'confirm' %}
-      {#- A coin conflict makes the gate `confirm` as well, with an unchanged layout. #}
-      {%- set coin_conflicts = start_gate.coin_conflicts|default(()) %}
-      {%- set layout_confirm = layout_changed|default(not coin_conflicts) %}
-      <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post" class="lt-start-gate" data-lt-start-gate="confirm">
-        {%- if layout_confirm %}
-        <p class="lt-start-gate__why">{{ _('The seeding was changed after the bracket was generated. Starting uses the generated layout; later seeding changes are dropped.') }}
-          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a></p>
-        {%- endif %}
-        {%- if coin_conflicts %}
-        <p class="lt-start-gate__why">{{ _('Participants have more coins bound than they own: %(names)s.', names=coin_conflicts|join(', ')) }}</p>
-        {%- endif %}
-        {%- for text in (start_gate.notices if start_gate else ()) %}
-        <p class="lt-start-gate__why">{{ text }}</p>
-        {%- endfor %}
-        {%- if layout_confirm %}
-        <label class="lt-start-gate__confirm"><input type="checkbox" name="confirm_generated_layout" value="1" required> {{ _('Start with the generated layout') }}</label>
-        {%- endif %}
-        {%- if coin_conflicts %}
-        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_coin_conflicts" value="1" required> {{ _('Start despite the coin conflicts') }}</label>
-        {%- endif %}
-        <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
-      </form>
-      {%- else %}
-      {%- for text in (start_gate.notices if start_gate else ()) %}
-      <p class="lt-start-gate__why">{{ text }}</p>
-      {%- endfor %}
-      <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post">
-        <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
-      </form>
-      {%- endif %}
+      {%- if not _missing %}{{ render_start_control(tournament, start_gate, layout_changed|default(none), none) }}{% endif %}
       <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
         <button type="submit" class="button color-danger">{{ _('Cancel') }}</button>
       </form>

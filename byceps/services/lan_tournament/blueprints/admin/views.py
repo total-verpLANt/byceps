@@ -103,6 +103,7 @@ from byceps.services.lan_tournament import (
     tournament_score_service,
     tournament_seeding_service,
     tournament_service,
+    tournament_start_check_service,
     tournament_stats_service,
     tournament_substitute_repository,
     tournament_substitute_service,
@@ -262,6 +263,10 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     score_entries_context,
     seeding_audit_context,
     start_gate,
+    build_start_check,
+    check_missing_confirmation,
+    parse_missing_user_ids,
+    removal_messages,
     substitution_reason,
     COMPLETE_ACK_FIELD,
     START_COIN_ACK_FIELD,
@@ -4687,6 +4692,36 @@ def start(tournament_id):
     return _change_status(tournament_id, TournamentStatus.ONGOING)
 
 
+@blueprint.post('/tournaments/<tournament_id>/remove_missing')
+@permission_required('lan_tournament.administrate')
+def remove_missing_players(tournament_id):
+    """Remove the listed players who are still missing."""
+    tournament = _get_tournament_or_404(tournament_id)
+
+    user_ids = parse_missing_user_ids(request.form.getlist('user_id'))
+    if user_ids is None:
+        abort(400)
+
+    flashes = {
+        'success': flash_success,
+        'notice': flash_notice,
+        'error': flash_error,
+    }
+    match tournament_start_check_service.remove_missing(
+        tournament.id, user_ids, g.user
+    ):
+        case Err(error_message):
+            flash_error(gettext(error_message))
+        case Ok(outcome):
+            for category, message in removal_messages(outcome):
+                flashes[category](message)
+
+    return redirect_to(
+        '.seeding' if request.form.get('return_to') == 'seeding' else '.view',
+        tournament_id=tournament.id,
+    )
+
+
 @blueprint.post('/tournaments/<tournament_id>/pause')
 @permission_required('lan_tournament.administrate')
 def pause(tournament_id):
@@ -4737,6 +4772,20 @@ def _change_status(
     """Change the tournament status."""
     tournament = _get_tournament_or_404(tournament_id)
 
+    missing: tuple[UserID, ...] = ()
+    if new_status is TournamentStatus.ONGOING:
+        match check_missing_confirmation(tournament, request.form):
+            case Err(error_message):
+                flash_error(
+                    gettext(
+                        'Status change failed: %(error)s',
+                        error=gettext(error_message),
+                    )
+                )
+                return redirect_to('.view', tournament_id=tournament.id)
+            case Ok(missing):
+                pass
+
     # Only a start or a reopen binds coins.
     coin_ack = (
         _coin_ack(tournament.party_id)
@@ -4753,6 +4802,7 @@ def _change_status(
         coin_overbook_reason=coin_ack.reason,
         ack_coin_conflicts=coin_ack.conflicts,
         ack_open_matches=bool(request.form.get(COMPLETE_ACK_FIELD)),
+        **({'missing_user_ids': missing} if missing else {}),
     ):
         case Ok((_, _event)):
             flash_success(
@@ -4815,6 +4865,7 @@ def seeding(tournament_id):
         'party': party,
         'tournament': tournament,
         'board': seeding_board_payload(board) if board is not None else None,
+        'start_check': build_start_check(tournament),
         **_coin_context(coin_stake),
         **seeding_audit_context(tournament.id, contestant_names(tournament.id)),
     }

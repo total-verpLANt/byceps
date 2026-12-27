@@ -20,6 +20,7 @@ from byceps.services.lan_tournament import (
     tournament_seeding_repository,
     tournament_seeding_service as svc,
     tournament_service,
+    tournament_start_check_service,
 )
 from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     start_gate,
@@ -55,6 +56,16 @@ PARTY_ID = PartyID('lan-party-admin-start-gate')
 CONFIRM_TEXT = 'Starting uses the generated layout'
 
 _counter = count(1)
+
+
+@pytest.fixture(autouse=True)
+def everybody_is_here(monkeypatch):
+    """The start check has tests of its own."""
+    monkeypatch.setattr(
+        tournament_start_check_service,
+        'get_missing_at_event',
+        lambda tournament: [],
+    )
 
 
 @pytest.fixture(scope='module')

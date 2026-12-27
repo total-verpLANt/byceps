@@ -11,20 +11,7 @@
 {% endmacro %}
 
 
-{% macro render_orga_tournament_status_actions(tournament, may_administrate, start_gate=none, grand_final=none, winner_tie=none, start_layout_changed=true, unfinished_play=none) %}
-{%- if may_administrate and tournament.tournament_status %}
-{%- set _status = tournament.tournament_status.name %}
-{%- if _status in ('REGISTRATION_CLOSED', 'ONGOING', 'PAUSED') %}
-<div class="box block lt-orga-panel">
-  <h2 class="title">{{ _('Orga Actions') }}</h2>
-  <div class="button-row">
-    {%- if not (tournament.game_format is defined and tournament.game_format and tournament.game_format.name == 'HIGHSCORE') %}
-    <a class="button" href="{{ url_for('.orga_seeding', tournament_id=tournament.id) }}">{{ render_icon('clipboard') }} {{ _('Open seeding') }}</a>
-    {%- endif %}
-    {%- if (tournament.has_playoffs is defined and tournament.has_playoffs) or winner_tie %}
-    <a class="button" href="{{ url_for('.orga_qualification', tournament_id=tournament.id) }}">{{ render_icon('clipboard') }} {{ _('Qualification') }}</a>
-    {%- endif %}
-    {%- if _status == 'REGISTRATION_CLOSED' %}
+{%- macro render_orga_start_control(tournament, start_gate, start_layout_changed, missing) %}
     {%- if start_gate and start_gate.state == 'blocked' %}
     <span class="lt-start-gate" data-lt-start-gate="blocked">
       <button type="button" class="button color-success" disabled aria-describedby="start-gate-why">{{ render_icon('success') }} {{ _('Start tournament') }}</button>
@@ -57,6 +44,7 @@
       {%- if start_gate.coin_conflicts %}
       <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_coin_conflicts" value="1" required> {{ _('Start despite the coin conflicts') }}</label>
       {%- endif %}
+      {%- if missing %}{% from 'site/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
       <button type="submit" class="button color-success">{{ render_icon('success') }} {{ _('Start tournament') }}</button>
     </form>
     {%- else %}
@@ -64,9 +52,29 @@
     <p class="lt-start-gate__why">{{ text }}</p>
     {%- endfor %}
     <form method="post" action="{{ url_for('.orga_change_tournament_status', tournament_id=tournament.id, action='start') }}">
+      {%- if missing %}{% from 'site/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
       <button type="submit" class="button color-success">{{ render_icon('success') }} {{ _('Start tournament') }}</button>
     </form>
     {%- endif %}
+{%- endmacro %}
+
+
+{% macro render_orga_tournament_status_actions(tournament, may_administrate, start_gate=none, grand_final=none, winner_tie=none, start_layout_changed=true, unfinished_play=none) %}
+{%- if may_administrate and tournament.tournament_status %}
+{%- set _status = tournament.tournament_status.name %}
+{%- set _missing = start_gate.missing|default(none) if _status == 'REGISTRATION_CLOSED' and start_gate else none %}
+{%- if _status in ('REGISTRATION_CLOSED', 'ONGOING', 'PAUSED') %}
+<div class="box block lt-orga-panel">
+  <h2 class="title">{{ _('Orga Actions') }}</h2>
+  <div class="button-row">
+    {%- if not (tournament.game_format is defined and tournament.game_format and tournament.game_format.name == 'HIGHSCORE') %}
+    <a class="button" href="{{ url_for('.orga_seeding', tournament_id=tournament.id) }}">{{ render_icon('clipboard') }} {{ _('Open seeding') }}</a>
+    {%- endif %}
+    {%- if (tournament.has_playoffs is defined and tournament.has_playoffs) or winner_tie %}
+    <a class="button" href="{{ url_for('.orga_qualification', tournament_id=tournament.id) }}">{{ render_icon('clipboard') }} {{ _('Qualification') }}</a>
+    {%- endif %}
+    {%- if _status == 'REGISTRATION_CLOSED' %}
+    {%- if not _missing %}{{ render_orga_start_control(tournament, start_gate, start_layout_changed, none) }}{% endif %}
     {%- elif _status == 'ONGOING' %}
     {%- if tournament.game_format is defined and tournament.game_format and tournament.game_format.name == 'FREE_FOR_ALL' %}
     {%- set _ffa_elimination = tournament.elimination_mode %}
@@ -111,6 +119,13 @@
     </form>
     {%- endif %}
   </div>
+  {%- if _missing %}
+  {%- from 'site/lan_tournament/_start_check.html' import render_start_check %}
+  {{ render_start_check(_missing, url_for('.orga_remove_missing_players', tournament_id=tournament.id)) }}
+  <div class="button-row">
+    {{ render_orga_start_control(tournament, start_gate, start_layout_changed, _missing) }}
+  </div>
+  {%- endif %}
   {%- if _status == 'ONGOING' and grand_final %}
   <section class="lt-orga-gf" data-lt-gf="{{ grand_final.state }}">
     {%- if grand_final.state == 'ready' %}

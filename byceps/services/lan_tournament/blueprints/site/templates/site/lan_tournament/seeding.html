@@ -22,6 +22,10 @@
     <div class="dimmed">{{ _('Orga actions · %(name)s', name=tournament.name) }}</div>
     <h1 class="title">{{ _('Seeding') }}</h1>
   </header>
+  {%- if start_check|default(none) %}
+  {%- from 'site/lan_tournament/_start_check.html' import render_start_check %}
+  {{ render_start_check(start_check, url_for('.orga_remove_missing_players', tournament_id=tournament.id), return_to='seeding') }}
+  {%- endif %}
 
 {% include 'site/lan_tournament/_seeding_board.html' %}
 {% endblock %}

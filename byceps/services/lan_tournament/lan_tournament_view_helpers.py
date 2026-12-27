@@ -36,6 +36,7 @@ from byceps.services.lan_tournament import (
     tournament_schedule_service,
     tournament_seeding_domain_service as seeding_domain,
     tournament_service,
+    tournament_start_check_service,
     tournament_substitute_repository,
     tournament_substitute_service,
     tournament_team_service,
@@ -3234,6 +3235,121 @@ START_NOT_GENERATED_ERROR = (
 )
 
 
+START_MISSING_ACK_FIELD = 'confirm_missing_players'
+START_MISSING_FINGERPRINT_FIELD = 'missing_fingerprint'
+START_MISSING_ACK_REQUIRED_ERROR = (
+    'Not everybody is at the event. Confirm the start with the names shown.'
+)
+START_MISSING_CHANGED_ERROR = (
+    'The list of missing players has changed. Check it and confirm again.'
+)
+
+_BEFORE_START_STATUSES = frozenset(
+    {TournamentStatus.REGISTRATION_OPEN, TournamentStatus.REGISTRATION_CLOSED}
+)
+
+
+@dataclass(frozen=True)
+class StartCheck:
+    """The players who are not at the event before the start."""
+
+    missing: tuple[tournament_start_check_service.MissingPlayer, ...]
+    total: int
+    fingerprint: str
+    has_seeding: bool
+
+
+def build_start_check(tournament: Tournament) -> StartCheck | None:
+    """Return who is missing before the start, `None` if nobody is."""
+    if tournament.tournament_status not in _BEFORE_START_STATUSES:
+        return None
+
+    missing = tournament_start_check_service.get_missing_at_event(tournament)
+    if not missing:
+        return None
+
+    game_format = tournament.game_format
+    return StartCheck(
+        missing=tuple(missing),
+        total=tournament_start_check_service.count_players(tournament.id),
+        fingerprint=tournament_start_check_service.fingerprint(missing),
+        has_seeding=game_format is not None
+        and (
+            game_format.requires_bracket_generation
+            or game_format.uses_placements
+        )
+        and (
+            tournament.contestant_type != ContestantType.TEAM
+            or tournament_start_check_service.removal_empties_team(
+                tournament.id, missing
+            )
+        ),
+    )
+
+
+def check_missing_confirmation(
+    tournament: Tournament, form: Mapping[str, str]
+) -> Result[tuple[UserID, ...], str]:
+    """Return who is missing at a start, or refuse an unconfirmed one."""
+    if tournament.tournament_status is not TournamentStatus.REGISTRATION_CLOSED:
+        return Ok(())
+
+    check = build_start_check(tournament)
+    if check is None:
+        return Ok(())
+    if not form.get(START_MISSING_ACK_FIELD):
+        return Err(START_MISSING_ACK_REQUIRED_ERROR)
+    if form.get(START_MISSING_FINGERPRINT_FIELD) != check.fingerprint:
+        return Err(START_MISSING_CHANGED_ERROR)
+
+    return Ok(tuple(player.user.id for player in check.missing))
+
+
+def parse_missing_user_ids(values: Sequence[str]) -> list[UserID] | None:
+    """Return the submitted user IDs, `None` if one is not a UUID."""
+    try:
+        return [UserID(UUID(value)) for value in values]
+    except ValueError:
+        return None
+
+
+def removal_messages(
+    outcome: tournament_start_check_service.RemovalOutcome,
+) -> list[tuple[Literal['success', 'notice', 'error'], str]]:
+    """Return the flash messages after removing missing players."""
+    messages: list[tuple[Literal['success', 'notice', 'error'], str]] = []
+    if outcome.removed_count:
+        text = ngettext(
+            '%(num)s player has been removed.',
+            '%(num)s players have been removed.',
+            outcome.removed_count,
+        )
+        messages.append(('success', text))
+    if outcome.still_present_count:
+        text = ngettext(
+            '%(num)s player is at the event now and stays.',
+            '%(num)s players are at the event now and stay.',
+            outcome.still_present_count,
+        )
+        messages.append(('notice', text))
+    if outcome.failed:
+        users = user_service.get_users_indexed_by_id(
+            {user_id for user_id, _ in outcome.failed}
+        )
+        for user_id, error_message in outcome.failed:
+            user = users.get(user_id)
+            text = gettext(
+                '%(name)s could not be removed: %(error)s',
+                name=(user.screen_name if user else None) or str(user_id),
+                error=gettext(error_message),
+            )
+            messages.append(('error', text))
+    if not messages:
+        messages.append(('notice', gettext('Nobody has been removed.')))
+
+    return messages
+
+
 @dataclass(frozen=True)
 class StartGate:
     """What the start button of a tournament offers.
@@ -3247,6 +3363,8 @@ class StartGate:
     conflict; the start needs `START_COIN_ACK_FIELD` while it is set.
     `incomplete_teams` are the names and sizes of the teams that block the
     start because they are below the minimum line-up.
+    `missing` lists who is not at the event; a start then needs
+    `START_MISSING_ACK_FIELD` with the fingerprint of the list.
     """
 
     state: str
@@ -3254,6 +3372,7 @@ class StartGate:
     notices: tuple[str, ...] = ()
     coin_conflicts: tuple[str, ...] = ()
     incomplete_teams: tuple[str, ...] = ()
+    missing: StartCheck | None = None
 
 
 _START_OPEN = StartGate('open')
@@ -3293,6 +3412,12 @@ def start_gate(tournament: Tournament) -> StartGate:
         notices=notices,
         coin_conflicts=coin_conflicts,
         incomplete_teams=incomplete_teams,
+        missing=(
+            build_start_check(tournament)
+            if tournament.tournament_status
+            is TournamentStatus.REGISTRATION_CLOSED
+            else None
+        ),
     )
 
 

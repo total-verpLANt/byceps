@@ -19,6 +19,7 @@ from byceps.services.lan_tournament import (
     tournament_repository,
     tournament_seeding_service,
     tournament_service,
+    tournament_start_check_service,
 )
 from byceps.services.lan_tournament.models import ContestantType
 from byceps.services.lan_tournament.models.elimination_mode import (
@@ -41,6 +42,16 @@ ADMIN_URL = 'http://admin.acmecon.test/lan-tournaments'
 SITE_URL = 'http://www.acmecon.test/lan-tournaments'
 
 _counter = count(1)
+
+
+@pytest.fixture(autouse=True)
+def everybody_is_here(monkeypatch):
+    """The start check has tests of its own."""
+    monkeypatch.setattr(
+        tournament_start_check_service,
+        'get_missing_at_event',
+        lambda tournament: [],
+    )
 
 
 @pytest.fixture(scope='module')

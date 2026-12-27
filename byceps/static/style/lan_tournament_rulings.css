@@ -1,0 +1,199 @@
+/* Rulings, disputes and locks, for the site and the admin pages.
+   Sites set the --gv-* variables; the module dark theme sets --lt-*. */
+
+.lt-rule, .lt-note, .lt-names, .gv-dispute, .ltd-disp, .adm-note,
+.lt-stamp, .lt-match, .bracket-match-card, .bracket-list-item {
+  --r-line: var(--gv-line, var(--lt-border, #ccc));
+  --r-line-ui: var(--gv-line-ui, var(--lt-line, #999));
+  --r-sub: var(--gv-sub, var(--lt-muted, #666));
+  --r-ink: var(--gv-ink, var(--lt-text, #222));
+  --r-accent: var(--gv-orange, var(--lt-brand-blue, #1a87d7));
+  --r-raise: var(--gv-raise, var(--lt-card, #fafafa));
+  --r-panel: var(--gv-panel, var(--lt-panel, #fff));
+  --r-err: var(--gv-err, var(--lt-brand-danger, #c0392b));
+  --r-warn: var(--gv-warn, var(--lt-brand-warning, #9a6b00));
+  --r-ok: var(--gv-ok, var(--lt-brand-success, #1e8e3e));
+}
+
+/* decision and dispute form */
+
+.lt-rule { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--r-line); }
+.lt-rule h3 { margin: 0 0 4px; }
+.lt-rule .lead, .lt-rule .hint { color: var(--r-sub); font-size: 14px; margin: 0; }
+.lt-rule .lead { margin-bottom: 16px; max-width: 70ch; }
+.lt-rule fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+.lt-rule legend, .lt-rule .lbl { display: block; padding: 0; margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+.lt-rule .opts { display: grid; gap: 8px; }
+.lt-rule .o3 { grid-template-columns: repeat(3, 1fr); }
+.lt-rule .o2 { grid-template-columns: repeat(2, 1fr); }
+.lt-rule .o4 { grid-template-columns: repeat(2, 1fr); }
+.lt-rule .opt { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--r-line); border-radius: 4px; min-height: 44px; cursor: pointer; background: var(--r-raise); }
+.lt-rule .opt:has(:checked) { border-color: var(--r-accent); box-shadow: inset 0 0 0 1px var(--r-accent); }
+.lt-rule .opt input { margin: 3px 0 0; flex: 0 0 auto; }
+.lt-rule .opt b { display: block; line-height: 1.35; }
+.lt-rule .opt small { display: block; color: var(--r-sub); font-size: 13px; line-height: 1.4; margin-top: 2px; }
+.lt-rule .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lt-rule textarea { width: 100%; min-height: 74px; }
+.lt-rule .scores { display: flex; gap: 16px; flex-wrap: wrap; }
+.lt-rule .scores input { width: 125px; }
+.lt-rule .scores + .lbl, .lt-rule [data-decision] + .lbl { margin-top: 14px; }
+.lt-rule .foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.lt-rule .ok { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; }
+.lt-orga-panel .lt-rule h3 { font-family: var(--gv-heading, inherit); text-transform: uppercase; font-weight: 400; font-size: 19px; }
+
+details.lt-rule > summary { display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 44px; cursor: pointer; list-style: none; }
+details.lt-rule > summary::-webkit-details-marker { display: none; }
+details.lt-rule > summary::after { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+details.lt-rule[open] > summary::after { content: ""; transform: translateY(2px) rotate(225deg); }
+details.lt-rule[open] > summary { margin-bottom: 14px; }
+details.lt-rule > * { box-sizing: border-box; }
+.adm > .lt-rule, .lt-orga-panel > h2 + .lt-rule { border-top: 0; margin-top: 0; padding-top: 0; }
+.lt-rule [data-scope] > .lt-coin-ack { margin-top: 12px; }
+
+/* A site may put the orga panel into a narrow side column. */
+.lt-orga-panel .lt-rule { container-type: inline-size; }
+@container (max-width: 480px) {
+  .lt-rule .o3, .lt-rule .o2, .lt-rule .o4, .lt-rule .two { grid-template-columns: 1fr; }
+}
+
+/* Conditional fields. Without :has() every field shows with a plain label. */
+.lt-rule__only, .lt-rule__optional, .lt-rule__required,
+.lt-rule .lt-rule__danger { display: none; }
+
+@supports selector(:has(*)) {
+  .lt-rule:has(input[name="kind"]:checked) .lt-rule__plain:not(.lt-rule__plain--side),
+  .lt-rule:has(input[name="kind"][value="random_defwin"]:checked) .lt-rule__plain--side,
+  .lt-rule:has(input[name="side"]:checked) .lt-rule__plain--side { display: none; }
+
+  .lt-rule:has(input[name="kind"][value="defwin"]:checked) .lt-rule__only[data-kinds="defwin"]:not([data-n]),
+  .lt-rule:has(input[name="kind"][value="disqualification"]:checked) .lt-rule__only[data-kinds="disqualification"],
+  .lt-rule:has(input[name="kind"][value="random_defwin"]:checked) .lt-rule__only[data-kinds="random_defwin"],
+  .lt-rule:has(input[name="side"][data-n="1"]:checked) .lt-rule__only[data-n="1"],
+  .lt-rule:has(input[name="side"][data-n="2"]:checked) .lt-rule__only[data-n="2"],
+  .lt-rule:has(input[name="kind"][value="disqualification"]:checked) .lt-rule__required,
+  .lt-rule:has(input[name="reason"][value="other"]:checked) .lt-rule__required,
+  .lt-rule:has(input[name="kind"][value="defwin"]:checked):not(:has(input[name="reason"][value="other"]:checked)) .lt-rule__optional { display: inline; }
+
+  .lt-rule:has(input[name="kind"][value="disqualification"]:checked) .lt-rule__danger { display: inline-block; }
+  .lt-rule:not(:has(input[name="scope"][value="tournament"]:checked)) [data-scope="tournament"] { display: none; }
+  .lt-rule:not(:has(input[name="decision"][value="correct"]:checked)) [data-decision="correct"] { display: none; }
+
+  /* Last, so it wins over the rules above. */
+  .lt-rule:has(input[name="kind"][value="defwin"]:checked) [data-kinds]:not([data-kinds~="defwin"]),
+  .lt-rule:has(input[name="kind"][value="disqualification"]:checked) [data-kinds]:not([data-kinds~="disqualification"]),
+  .lt-rule:has(input[name="kind"][value="random_defwin"]:checked) [data-kinds]:not([data-kinds~="random_defwin"]) { display: none; }
+}
+
+/* Text without spaces must wrap, not widen the page. */
+.lt-rule, .lt-note, .adm-note, .ltd-disp, .gv-result, .comment,
+.main-body-box > .row > div:first-child, #disqualified td:nth-child(-n+2) { overflow-wrap: anywhere; }
+.lt-note, .adm-note, .ltd-disp li > div,
+.main-body-box > .row > div:first-child { min-width: 0; }
+#disqualified td:first-child b { white-space: nowrap; }
+#disqualified table { min-width: 34rem; }
+
+/* lists of names */
+
+.lt-names { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lt-names li { margin: 0; padding: 8px 10px; border: 1px solid var(--r-line); border-radius: 4px; font-weight: 700; font-size: 14px; }
+.lt-names small { display: block; font-weight: 400; color: var(--r-sub); }
+.adm .lt-names li { background: #fff; }
+
+/* cards of a decision, a dispute and a lock */
+
+.lt-note { border: 1px solid var(--r-line); border-left: 3px solid var(--c, var(--r-accent)); border-radius: 4px; background: var(--r-panel); padding: 18px 22px; margin: 0 0 16px; }
+.lt-note.err { --c: var(--r-err); }
+.lt-note.warn { --c: var(--r-warn); }
+.lt-note h2, .lt-note h3 { font-family: var(--gv-heading, inherit); text-transform: uppercase; font-weight: 400; margin: 0 0 6px !important; font-size: 19px !important; }
+.lt-note p { margin: 0 0 6px; color: var(--r-sub); }
+.lt-note p b { color: var(--r-ink); }
+.lt-note p:last-child { margin: 0; }
+.lt-note blockquote { margin: 10px 0; padding: 0 0 0 12px; border-left: 2px solid var(--r-line-ui); color: var(--r-ink); }
+.lt-note .foot { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+.lt-note.warn .foot + p { margin-top: 12px; }
+.lt-notelock { color: var(--r-sub); font-size: 13px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--r-line); }
+
+.gv-dispute { margin-bottom: 0; }
+.gv-dispute summary { cursor: pointer; font-weight: 700; color: var(--r-accent); min-height: 44px; display: flex; align-items: center; }
+.gv-dispute textarea { box-sizing: border-box; width: 100%; max-width: 100%; height: 92px !important; margin: 4px 0 8px; }
+.gv-dispute .button { margin-top: 10px; min-height: 44px; }
+.gv-dispute > form > .button { margin: 10px 0 18px !important; }
+.gv-dispute + .lt-notelock { margin-top: 16px; }
+.gv-result > form > .button { margin-top: 12px; }
+/* A compact button has no side padding in a theme without a rule for it.
+   The weak selector lets a later theme rule for compact buttons win. */
+:where(.gv-result) .button.is-compact { padding: 0.625rem 1rem; }
+.gv-result .lt-notelock { margin-top: 0 !important; }
+
+/* the word that replaces a score */
+
+.gv-duel-score.word { text-transform: uppercase; text-align: center; color: var(--gv-orange, var(--lt-brand-blue, #1a87d7)); font-size: 40px !important; }
+.gv-duel.review { --gv-duel-line: var(--gv-err, var(--lt-brand-danger, #c0392b)) !important; --gv-duel-glow: #4a201c !important; }
+.gv-duel.review .gv-duel-state { color: var(--gv-err, var(--lt-brand-danger, #c0392b)) !important; }
+.match-score.word { letter-spacing: 0.3px; line-height: 1.15; text-align: center; color: var(--gv-orange, var(--lt-brand-blue, #1a87d7)); font-size: 15px !important; }
+.readiness-badge--review { color: var(--gv-err, var(--lt-brand-danger, #c0392b)) !important; }
+.readiness-badge--lock { color: var(--gv-warn, var(--lt-brand-warning, #9a6b00)) !important; }
+
+/* stamps of the server-rendered bracket */
+
+.lt-stamp { display: inline-block; padding: 0.15rem 0.45rem; margin-left: 0.5rem; border: 1px solid currentColor; border-radius: 3px; font-size: 0.7rem; font-weight: 700; color: var(--r-sub); }
+.lt-stamp.err { color: var(--r-err) !important; }
+.lt-stamp.warn { color: var(--r-warn) !important; }
+.lt-check { color: var(--gv-ok, var(--lt-brand-success, #1e8e3e)); font-weight: 700; }
+.bracket-match-card.lt-match--disputed, .bracket-list-item.lt-match--disputed { border-color: var(--r-err); }
+.bracket-match-card.lt-match--locked, .bracket-list-item.lt-match--locked { border-color: var(--r-warn); }
+
+/* client-side bracket; the id outranks the theme rules for the cards */
+
+#bracket-app .lt-match.match-disputed { border-color: var(--r-err); }
+#bracket-app .lt-match.match-locked { border-color: var(--r-warn); }
+#bracket-app .lt-match.match-disputed .lt-match-status,
+#bracket-app .lt-match.match-disputed .lt-match-readiness { color: var(--r-err); }
+#bracket-app .lt-match.match-locked .lt-match-status,
+#bracket-app .lt-match.match-locked .lt-match-readiness { color: var(--r-warn); }
+#bracket-app .lt-match .lt-team.lt-team--beaten { color: var(--r-sub); }
+#bracket-app .lt-match .lt-team .lt-score-pill.lt-score-pill--check { color: var(--r-ok); }
+
+/* open disputes on the dashboard */
+
+.ltd-disp { margin: 22px 0 26px; border: 1px solid var(--ltd-r-ink, #c0392b); border-radius: 4px; background: var(--ltd-surf, #fff); }
+.ltd-disp > header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; padding: 12px 16px; background: var(--ltd-r-bg, #fdecea); color: var(--ltd-r-ink, #9d2b20); }
+.ltd-disp > header h2 { margin: 0; font-size: 20px; }
+.ltd-disp > header p { margin: 0; font-size: 14px; }
+.ltd-disp ol { list-style: none; margin: 0; padding: 0; }
+.ltd-disp li { margin: 0; display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 18px; padding: 14px 16px; border-top: 1px solid var(--ltd-line, #ddd); align-items: center; }
+.ltd-disp .t b { display: block; font-size: 20px; line-height: 1.2; }
+.ltd-disp .t { font-size: 13px; color: var(--ltd-mute, #666); }
+.ltd-disp h3 { margin: 0 0 2px; font-size: 19px; }
+.ltd-disp .c { font-size: 14px; color: var(--ltd-mute, #666); margin: 0; }
+.ltd-disp q { display: block; margin: 6px 0 0; color: var(--ltd-ink, #222); }
+
+/* open disputes beside the link to the orga dashboard */
+
+.tournament-overview-actions .button .tag { margin-left: 0.5em; border-radius: 3px; }
+
+/* who is missing before the start */
+
+.lt-start-check__ok { display: flex; flex-basis: 100%; gap: 10px; align-items: flex-start; margin: 0 0 14px; }
+.lt-start-check__ok input { margin: 3px 0 0; flex: 0 0 auto; }
+
+/* admin note */
+
+.adm-note { border: 1px solid #ccc; border-left: 4px solid var(--c, #e0a800); background: #fff; border-radius: 4px; padding: 16px 20px; margin: 0 0 24px; }
+.adm-note h2, .adm-note h3 { margin: 0 0 6px; }
+.adm-note p { margin: 0 0 6px; }
+.adm-note .foot { margin-top: 14px; }
+.adm-note .foot + p { margin-top: 10px; }
+
+@media (max-width: 700px) {
+  .lt-rule .o3, .lt-rule .o2, .lt-rule .o4, .lt-rule .two { grid-template-columns: 1fr; }
+  .lt-names { grid-template-columns: 1fr 1fr; }
+  .ltd-disp li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lt-rule .scores { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .lt-rule .scores .form-group { width: 224px; max-width: 100%; }
+  .lt-rule .scores input { width: 100%; }
+  .lt-rule .foot .button, .lt-note .foot .button { width: 100%; }
+  .gv-duel-score.word { font-size: 22px !important; }
+  .lt-admin-list__table:has(.lt-rule) .lt-rule { width: calc(100vw - 90px); }
+  details.lt-rule > summary { display: flex; width: 100%; justify-content: center; }
+}

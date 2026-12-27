@@ -19,6 +19,10 @@
   <h1 class="title lt-seed-title">{{ _('Seeding') }} <small>{{ tournament.name }}</small></h1>
 
   {{ render_admin_subnav(tournament, 'seeding') }}
+  {%- if start_check|default(none) %}
+  {%- from 'admin/lan_tournament/_start_check.html' import render_start_check %}
+  {{ render_start_check(start_check, url_for('.remove_missing_players', tournament_id=tournament.id), return_to='seeding') }}
+  {%- endif %}
 
 {% include 'admin/lan_tournament/_seeding_board.html' %}
 {% endblock %}

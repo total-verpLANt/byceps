@@ -19979,3 +19979,104 @@ msgstr "Ein Team kann nach dem Start des Turniers nicht gelöscht werden. Entfer
 
 msgid "Match results can only be changed while the tournament is ongoing or completed."
 msgstr "Ergebnisse können nur geändert werden, während das Turnier läuft oder abgeschlossen ist."
+
+msgid "Missing players can be removed only before the start."
+msgstr "Fehlende Spieler können nur vor dem Start entfernt werden."
+
+msgid "Could not remove the player."
+msgstr "Der Spieler konnte nicht entfernt werden."
+
+msgid "Filter"
+msgstr "Filter"
+
+msgid "Bracket generated"
+msgstr "Turnierbaum generiert"
+
+msgid "Match pinned"
+msgstr "Partie angepinnt"
+
+msgid "Tournament paused"
+msgstr "Turnier pausiert"
+
+msgid "Internal note"
+msgstr "Interne Notiz"
+
+msgid "Results"
+msgstr "Ergebnisse"
+
+msgid "Apply filter"
+msgstr "Anwenden"
+
+msgid "Person"
+msgstr "Person"
+
+msgid "Defwin"
+msgstr "Defwin"
+
+msgid "Disqualified"
+msgstr "Disqualifiziert"
+
+#, python-format
+msgid "%(num)s of %(total)s is not here yet"
+msgid_plural "%(num)s of %(total)s are not here yet"
+msgstr[0] "%(num)s von %(total)s ist noch nicht vor Ort"
+msgstr[1] "%(num)s von %(total)s sind noch nicht vor Ort"
+
+msgid "Their ticket is not checked in at the entrance."
+msgstr "Ihr Ticket ist am Einlass nicht eingecheckt."
+
+msgid "Ticket not checked in"
+msgstr "Ticket nicht eingecheckt"
+
+#, python-format
+msgid "Remove this player"
+msgid_plural "Remove these %(num)s"
+msgstr[0] "Diese Person entfernen"
+msgstr[1] "Diese %(num)s entfernen"
+
+msgid "Then waiting players move up and the seeding has to be generated again."
+msgstr "Danach rücken Wartende nach und die Setzliste muss neu generiert werden."
+
+msgid "Then waiting players move up."
+msgstr "Danach rücken Wartende nach."
+
+#, python-format
+msgid "Start anyway. The name is then in the log."
+msgid_plural "Start anyway. The %(num)s names are then in the log."
+msgstr[0] "Trotzdem starten. Der Name steht dann im Protokoll."
+msgstr[1] "Trotzdem starten. Die %(num)s Namen stehen dann im Protokoll."
+
+msgid "Not everybody is at the event. Confirm the start with the names shown."
+msgstr "Noch nicht alle sind vor Ort. Bestätige den Start mit den angezeigten Namen."
+
+msgid "The list of missing players has changed. Check it and confirm again."
+msgstr "Die Liste der fehlenden Spieler hat sich geändert. Prüfe sie und bestätige erneut."
+
+#, python-format
+msgid "%(num)s player has been removed."
+msgid_plural "%(num)s players have been removed."
+msgstr[0] "%(num)s Person wurde entfernt."
+msgstr[1] "%(num)s Personen wurden entfernt."
+
+#, python-format
+msgid "%(num)s player is at the event now and stays."
+msgid_plural "%(num)s players are at the event now and stay."
+msgstr[0] "%(num)s Person ist inzwischen vor Ort und bleibt."
+msgstr[1] "%(num)s Personen sind inzwischen vor Ort und bleiben."
+
+#, python-format
+msgid "%(name)s could not be removed: %(error)s"
+msgstr "%(name)s konnte nicht entfernt werden: %(error)s"
+
+msgid "Nobody has been removed."
+msgstr "Es wurde niemand entfernt."
+
+msgid "Disqualification"
+msgstr "Disqualifikation"
+
+msgid "Decide"
+msgstr "Entscheiden"
+
+#, python-format
+msgid "by %(name)s"
+msgstr "von %(name)s"

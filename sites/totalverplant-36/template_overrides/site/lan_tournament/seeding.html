@@ -5,7 +5,13 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_seeding.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_rulings.css') }}">
 {% include 'site/lan_tournament/_bote_seeding_style.html' %}
+<style>
+  /* This page has no module theme tokens: map the box to the paper palette. */
+  .seeding-page .lt-start-check { --gv-panel: var(--paperLite); --gv-line: var(--paperDark); --gv-sub: var(--inkMute); --gv-ink: var(--ink); margin-top: 16px; }
+  .seeding-page .lt-start-check .button { padding: 10px 18px; }
+</style>
 {%- endblock %}
 
 {% block body %}
@@ -24,6 +30,10 @@
   </header>
 
   {{ render_tournament_subnav(tournament, '') }}
+  {%- if start_check|default(none) %}
+  {%- from 'site/lan_tournament/_start_check.html' import render_start_check %}
+  {{ render_start_check(start_check, url_for('.orga_remove_missing_players', tournament_id=tournament.id), return_to='seeding') }}
+  {%- endif %}
 
 {% include 'site/lan_tournament/_seeding_board.html' %}
 </div>
