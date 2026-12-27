@@ -31,7 +31,11 @@
   font-size: 1.12rem;
 }
 
-.gv-prompt a.gv-btn:hover {
+.gv-copy .gv-prompt .gv-actionRow {
+  margin: 0;
+}
+
+.gv-prompt a.gv-btn.gv-primary:hover {
   color: var(--gv-on-orange);
 }
 

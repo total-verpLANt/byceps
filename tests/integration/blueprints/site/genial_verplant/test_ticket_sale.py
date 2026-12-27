@@ -412,7 +412,7 @@ def test_open_order_replaces_purchase_button(
     assert '35,00' not in panel
 
 
-def test_ticket_manager_sees_no_purchase_button(
+def test_ticket_manager_can_buy_more(
     make_sale_product,
     make_ticket,
     buyer,
@@ -423,11 +423,43 @@ def test_ticket_manager_sees_no_purchase_button(
 ):
     make_sale_product()
     make_ticket(make_user(), user_manager=buyer)
+    client = client_of(buyer)
 
-    panel = find_panel(fetch(client_of(buyer)))
+    panel = find_panel(fetch(client))
+
+    assert find_targets(panel) == ['/tickets/mine', '/shop/order']
+    assert 'class="gv-btn" href="/shop/order"' in panel
+    assert '<div class="gv-actionRow">' in panel
+    assert f'<strong>{SHOWN_PRICE}</strong>' in panel
+
+    hero = find_hero(fetch(client, '/'))
+    assert hero.index('Meine Tickets</a>') < hero.index('Ticket kaufen</a>')
+    assert hero.index('Ticket kaufen</a>') < hero.index('Zeitplan</a>')
+    assert f'<strong>{SHOWN_PRICE}</strong>' in hero
+
+    for url in ('/dashboard', '/shop/orders'):
+        html = fetch(client, url)
+        assert 'href="/tickets/mine"' in html
+        assert 'Ticket kaufen</a>' not in html
+
+
+def test_ticket_holder_without_open_sale_sees_only_tickets(
+    make_sale_product,
+    make_ticket,
+    buyer,
+    client_of,
+    upcoming_party,
+    tickets_page,
+):
+    make_sale_product(total_quantity=0)
+    make_ticket(buyer)
+    client = client_of(buyer)
+
+    panel = find_panel(fetch(client))
 
     assert find_targets(panel) == ['/tickets/mine']
-    assert '35,00' not in panel
+    assert '<p>' not in panel
+    assert 'Ticket kaufen</a>' not in find_hero(fetch(client, '/'))
 
 
 def test_sold_out_sale_has_no_button_on_tickets_page(
@@ -502,9 +534,13 @@ def test_homepage_sold_out(make_sale_product, capacity, anonymous):
     assert 'data-gv-meter' in html
 
 
-def render_action(sale=None, *, on_tickets_page=False, macro='action'):
+def render_action(
+    sale=None, *, on_tickets_page=False, offer_more=False, macro='action'
+):
     """Call a macro of `_gv_sale.html` as an importer without context does."""
-    args = 'sale' if macro != 'action' else f'sale, {on_tickets_page}'
+    args = 'sale'
+    if macro == 'action':
+        args = f'sale, {on_tickets_page}, {offer_more}'
     return render_template_string(
         f"{{% from 'layout/_gv_sale.html' import {macro} %}}"
         f'{{{{ {macro}({args}) }}}}',
@@ -536,7 +572,11 @@ def make_sale(state='none', phase='before', order=False, ticket=False):
         (make_sale('open', 'running', True, True),  '/lan',          False, None),
         (make_sale('open', 'over',    True, True),  '/galleries/',   False, None),
         (make_sale('open', order=True, ticket=True), ORDER,          False, None),
-        (make_sale('open', ticket=True),            '/tickets/mine', False, None),
+        (make_sale('open', ticket=True),            '/tickets/mine', False, '35,00'),
+        (make_sale('announced', ticket=True),       '/tickets/mine', False, None),
+        (make_sale('sold_out', ticket=True),        '/tickets/mine', False, None),
+        (make_sale('closed', ticket=True),          '/tickets/mine', False, None),
+        (make_sale('none', ticket=True),            '/tickets/mine', False, None),
         (make_sale('open'),                         '/shop/order',   False, '35,00'),
         (make_sale('announced'),                    '/tickets-info', False, 'Verkaufsstart'),
         (make_sale('sold_out'),                     '/tickets-info', False, 'Ausverkauft'),
@@ -556,6 +596,32 @@ def test_first_matching_row_wins(
     assert find_targets(action) == [target]
     assert ('data-gv-ics' in action) == calendar
     assert (line in summary) if line else (summary == '')
+
+
+# fmt: off
+@pytest.mark.parametrize(
+    ('sale', 'targets'),
+    [
+        (make_sale('open', ticket=True),              ['/tickets/mine', '/shop/order']),
+        (make_sale('announced', ticket=True),         ['/tickets/mine']),
+        (make_sale('sold_out', ticket=True),          ['/tickets/mine']),
+        (make_sale('closed', ticket=True),            ['/tickets/mine']),
+        (make_sale('none', ticket=True),              ['/tickets/mine']),
+        (make_sale('open', order=True, ticket=True),  [ORDER]),
+        (make_sale('open', 'running', ticket=True),   ['/lan']),
+        (make_sale('open', 'over', ticket=True),      ['/galleries/']),
+        (make_sale('open'),                           ['/shop/order']),
+    ],
+)
+# fmt: on
+def test_ticket_holder_is_offered_more_on_opt_in(
+    gv_app, gv_site, sale, targets
+):
+    with site_request(gv_app, gv_site):
+        action = render_action(sale, offer_more=True)
+
+    assert find_targets(action) == targets
+    assert action.count('gv-primary') == 1
 
 
 def test_tickets_page_omits_its_own_link_and_calendar(gv_app, gv_site):
