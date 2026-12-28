@@ -835,6 +835,20 @@ The party tab "Match dashboard" (right after "Tournaments") links the list. It i
 
 ---
 
+### Projector Screens (Admin)
+
+Every route needs `lan_tournament.administrate`. A screen of another party than the one in the URL is `404`. Each POST checks `csrf_token` (`403` without a valid one), and each change is written to the audit log.
+
+| Method | URL (below `/lan-tournaments`) | Endpoint | Purpose |
+|--------|--------------------------------|----------|---------|
+| GET | `/for_party/<party_id>/screens` | `screens_for_party` | List the screens with their public URLs and the latest 20 logged changes of the party's screens. Query `screen=<screen_id>` selects one; without it, the first |
+| POST | `/for_party/<party_id>/screens` | `create_screen` | Create a screen. Field `name` |
+| POST | `/for_party/<party_id>/screens/<screen_id>/settings` | `change_screen_settings` | Change the settings (fields below) |
+| POST | `/for_party/<party_id>/screens/<screen_id>/rename` | `rename_screen` | Rename the screen. Fields `name` and `expected_revision`. The URL of the screen stays |
+| POST | `/for_party/<party_id>/screens/<screen_id>/delete` | `delete_screen` | Delete the screen. Its public URL stops working |
+
+Settings fields: `mode` (`show`, `matches` or `bracket`), `all_tournaments` (present for all), `tournament_id` (repeated), `view` (repeated: `now`, `results`, `starts`, `winners`, `standings`), `seconds` (5 to 120), `bracket_tournament_id` and `expected_revision`. Success is a `303`. A refused value is `400`, a stale revision `409`.
+
 ## Site URLs (User-Facing)
 
 ### Tournament Discovery and Viewing
@@ -1262,6 +1276,27 @@ Endpoints: `lan_tournament.orga_dashboard`, `orga_dashboard_poll`, `orga_dashboa
 **Discoverability**: the site index (generic and `totalverplant-36`) shows an "Orga-Dashboard" button to a logged-in viewer with an assignment. It uses the same check as the routes, so link and route cannot disagree. Admin: the party tab "Match dashboard", see Orga Dashboard (Admin).
 
 ---
+
+### Projector Screens (Public)
+
+No login. The screen must belong to the party of the site; otherwise `404`. Both routes only read, answer in German and send `Cache-Control: no-store`.
+
+| Method | URL (below `/lan-tournaments`) | Endpoint | Purpose |
+|--------|--------------------------------|----------|---------|
+| GET | `/screens/<slug>` | `projector_screen` | Full-screen page of a screen |
+| GET | `/screens/<slug>/state` | `projector_screen_state` | JSON: `revision`, `seconds`, `now` and `pages` (`key` and rendered `html`) |
+
+### Orga Projector Screen Settings (Site)
+
+Login required. Allowed are holders of `lan_tournament.administrate` and users with an orga assignment in the site's party; others get `403`. Orgas change the settings of all screens; only admins create, rename and delete them.
+
+| Method | URL (below `/lan-tournaments`) | Endpoint | Purpose |
+|--------|--------------------------------|----------|---------|
+| GET | `/orga/screens` | `orga_screens` | Settings of the party's first screen |
+| GET | `/orga/screens/<slug>` | `orga_screen` | Settings of one screen |
+| POST | `/orga/screens/<slug>` | `orga_change_screen_settings` | Change the settings. Fields as on the admin route, plus `csrf_token` |
+
+Success is a `303`. An invalid CSRF token is `403`, a refused value `400`, a stale revision `409`.
 
 ## Orga Dashboard Reference
 

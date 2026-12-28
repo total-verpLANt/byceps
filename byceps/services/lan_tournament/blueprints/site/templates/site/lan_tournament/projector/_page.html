@@ -1,0 +1,193 @@
+{%- macro long_class(text, limit=24) %}{% if text|length > limit %} ltp-long{% endif %}{% endmacro -%}
+<section class="ltp-page ltp-kind-{{ page.kind }}" data-page-key="{{ page.key }}">
+{% if page.kind != 'idle' %}
+  <header class="ltp-head">
+    <h2 class="ltp-title ltp-clamp{{ long_class(page.title) }}">{{ page.title }}</h2>
+    {% if page.subtitle %}<p class="ltp-sub ltp-clamp">{{ page.subtitle }}</p>{% endif %}
+  </header>
+{% endif %}
+  <div class="ltp-body">
+  {% if page.kind == 'now' %}
+    <div class="ltp-now">
+    {% for match in page.body %}
+      <div class="ltp-card{% if match.sides|map('length')|select('gt', 24)|list %} ltp-long{% endif %}">
+        <div class="ltp-meta">
+          <span class="ltp-el">{{ match.tournament }}, {{ match.label }}</span>
+          {% if match.both_ready %}<span class="ltp-mk ltp-ok">{{ _('Both ready') }}</span>{% endif %}
+        </div>
+        <div class="ltp-versus">
+        {% if match.sides %}
+          {% for side in match.sides %}
+          <div class="ltp-clamp">{% if not loop.first %}<em>{{ _('vs') }}</em> {% endif %}{{ side }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="ltp-clamp">{{ _('%(count)s entrants, lobby complete', count=match.player_count) }}</div>
+        {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+
+  {% elif page.kind == 'results' %}
+    <div class="ltp-res">
+    {% for row in page.body %}
+      <div class="ltp-row">
+        {% set age = row.days_ago(now) %}
+        <time>
+          {%- if age >= 7 -%}
+          {{ row.at|dateformat('dd.MM.') }}
+          {%- else -%}
+          {% if age > 0 %}{{ row.at|dateformat('EE') }} {% endif %}{{ row.at|timeformat('HH:mm') }}
+          {%- endif -%}
+        </time>
+        <span class="ltp-t ltp-clamp">{{ row.tournament }}</span>
+        <span class="ltp-a ltp-clamp{% if row.winner == 'left' %} ltp-win{% endif %}">{{ row.left }}</span>
+        {% set digits = row.left_score ~ row.right_score %}
+        <span class="ltp-s{% if not row.word %}{{ long_class(digits, 8) }}{% if digits|length > 12 %} ltp-xlong{% endif %}{% endif %}">
+          {%- if row.word -%}
+          <span class="ltp-mk{% if row.disputed %} ltp-warn{% endif %}">{{ row.word }}</span>
+          {%- elif row.left_score is not none and row.right_score is not none -%}
+          {{ row.left_score }} : {{ row.right_score }}
+          {%- else -%}
+          –
+          {%- endif -%}
+        </span>
+        <span class="ltp-b ltp-clamp{% if row.winner == 'right' %} ltp-win{% endif %}">{{ row.right }}</span>
+      </div>
+    {% endfor %}
+    </div>
+
+  {% elif page.kind == 'starts' %}
+    <div class="ltp-nxt">
+    {% for group in page.body %}
+      <div class="ltp-group ltp-span-{{ group.entries|length }}">
+        {% set ahead = group.days_ahead(now) %}
+        <time><small>{% if ahead == 0 %}{{ _('Today') }}{% else %}{{ group.at|dateformat('EE' if ahead < 7 else 'dd.MM.') }}{% endif %}</small>{{ group.at|timeformat('HH:mm') }}</time>
+        <ul>
+        {% for entry in group.entries %}
+          <li>
+            <div>
+              <b class="ltp-clamp{{ long_class(entry.name) }}">{{ entry.name }}</b>
+              <span class="ltp-i ltp-el">{{ entry.mode }}</span>
+            </div>
+            <span class="ltp-mk{% if entry.tone %} ltp-{{ entry.tone }}{% endif %}">{{ entry.state }}</span>
+          </li>
+        {% endfor %}
+        </ul>
+      </div>
+    {% endfor %}
+    </div>
+
+  {% elif page.kind == 'winners' %}
+    {% set podium = page.body %}
+    <div class="ltp-podi">
+    {% for name in [podium.first, podium.second, podium.third] %}
+      {% if name is not none %}
+      <div class="ltp-place ltp-place-{{ loop.index }}">
+        <i>{{ loop.index }}.</i>
+        <b class="ltp-clamp{{ long_class(name, 20) }}">{{ name }}</b>
+        {% if loop.first and podium.entrants %}<span>{{ _('%(count)s entrants', count=podium.entrants) }}</span>{% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    </div>
+
+  {% elif page.kind == 'bracket' %}
+    {% set columns = page.body %}
+    {% set dense = columns|map(attribute='matches')|map('length')|max > 4 %}
+    <div class="ltp-br{% if dense %} ltp-br-dense{% endif %}">
+    {% set ns = namespace(fed=false) %}
+    {% for column in columns %}
+      {% set main = column.matches|rejectattr('is_third_place')|list %}
+      {% set extra = column.matches|selectattr('is_third_place')|list %}
+      {% set joining = main|selectattr('joins_next')|list|length %}
+      {% set pairs = false %}
+      {% if not loop.last %}
+        {% set following = columns[loop.index].matches|rejectattr('is_third_place')|list %}
+        {% set pairs = joining > 0 and joining == 2 * following|length %}
+      {% endif %}
+      <div class="ltp-col{% if ns.fed %} ltp-fed{% endif %}">
+        <h3 class="ltp-el">{{ column.heading }}</h3>
+        <div class="ltp-col-body">
+        {% for chunk in main|batch(2 if pairs else 1) %}
+          <div class="{% if pairs and chunk|length == 2 %}ltp-pair{% if chunk[0].is_dead %} ltp-no-top{% endif %}{% if chunk[1].is_dead %} ltp-no-bottom{% endif %}{% else %}ltp-single{% endif %}">
+          {% for match in chunk %}
+            {% if match.is_dead %}
+            <div class="ltp-bm ltp-main ltp-dead" aria-hidden="true"><p></p><p></p></div>
+            {% else %}
+            <div class="ltp-bm ltp-main{% if match.live %} ltp-live{% endif %}{% if match.joins_next and not pairs %} ltp-join{% endif %}{% if match.is_unfed %} ltp-unfed{% endif %}">
+              {% if match.word %}<span class="ltp-word">{{ match.word }}</span>{% endif %}
+              {% for side in match.sides %}
+              <p class="ltp-{{ side.state }}"><span class="ltp-clamp{{ long_class(side.name, 20) }}">{{ side.name }}</span>{% if side.score is not none %}<span class="ltp-score">{{ side.score }}</span>{% endif %}</p>
+              {% endfor %}
+            </div>
+            {% endif %}
+          {% endfor %}
+          </div>
+        {% endfor %}
+        {% for match in extra if not match.is_dead %}
+          <div class="ltp-extra">
+            <div class="ltp-bm{% if match.live %} ltp-live{% endif %}">
+              <span class="ltp-word">{{ match.word }}</span>
+              {% for side in match.sides %}
+              <p class="ltp-{{ side.state }}"><span class="ltp-clamp{{ long_class(side.name, 20) }}">{{ side.name }}</span>{% if side.score is not none %}<span class="ltp-score">{{ side.score }}</span>{% endif %}</p>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+        </div>
+      </div>
+      {% set ns.fed = joining > 0 %}
+    {% endfor %}
+    </div>
+
+  {% elif page.kind == 'table' %}
+    {% set tables = page.body %}
+    {% set tall = tables|map(attribute='rows')|map('length')|max > 5 %}
+    <div class="ltp-tabs{% if tables|length > 1 %} ltp-tabs-split{% endif %}{% if tables|length > 2 %} ltp-tabs-quad{% endif %}{% if tall %} ltp-tabs-tall{% endif %}">
+    {% for table in tables %}
+      <div>
+        {% if table.heading %}<h3 class="ltp-el">{{ table.heading }}</h3>{% endif %}
+        <table>
+          <thead>
+            <tr>{% for column in table.columns %}<th>{{ column }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+          {% for row in table.rows %}
+            <tr{% if loop.index <= table.qualified_count %} class="ltp-q"{% endif %}>
+              {% for cell in row %}<td>{% if loop.index == 2 %}<span class="ltp-el">{{ cell }}</span>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+    </div>
+
+  {% elif page.kind == 'idle' %}
+    {% set idle = page.body %}
+    <div class="ltp-idle">
+      <b class="ltp-idle-title ltp-clamp"><span>{% include 'site/lan_tournament/projector/_idle_title.html' %}</span></b>
+      {% set length = idle.names|join(', ')|length %}
+      <span class="ltp-idle-text{% if length > 800 %} ltp-size-xs{% elif length > 350 %} ltp-size-s{% elif length > 120 %} ltp-size-m{% endif %}">
+      {%- if idle.starts_at and idle.names -%}
+        {%- set names = idle.names|list -%}
+        {%- if names|length > 1 -%}
+          {%- set listed = _('%(names)s and %(last)s', names=names[:-1]|join(', '), last=names[-1]) -%}
+        {%- else -%}
+          {%- set listed = names[0] -%}
+        {%- endif -%}
+        {%- set ahead = idle.days_ahead(now) -%}
+        {%- if ahead == 0 -%}
+          {{ _('Today at %(time)s: %(names)s', time=idle.starts_at|timeformat('HH:mm'), names=listed) }}
+        {%- else -%}
+          {{ _('%(day)s at %(time)s: %(names)s', day=idle.starts_at|dateformat('EEEE' if ahead < 7 else 'EEEE, d. MMMM'), time=idle.starts_at|timeformat('HH:mm'), names=listed) }}
+        {%- endif -%}
+      {%- else -%}
+        {{ _('There is nothing to show here right now.') }}
+      {%- endif -%}
+      </span>
+    </div>
+  {% endif %}
+  </div>
+</section>

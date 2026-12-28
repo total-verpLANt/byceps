@@ -1,0 +1,31 @@
+/* Projector screen of genial verpLANt. Values from the tokens of gv-base.css,
+   which the stand-alone screen does not load. */
+
+.ltp-screen {
+  --ltp-bg: #101010;
+  --ltp-panel: #1b1b1a;
+  --ltp-ink: #faf8f1;
+  --ltp-muted: #bcbcb7;
+  --ltp-line: #393937;
+  --ltp-rule: #7a7a75;
+  --ltp-accent: #ff9815;
+  --ltp-on-accent: #110f0b;
+  --ltp-ok: #7bd88f;
+  --ltp-warn: #ffcf5c;
+  --ltp-font: 'Reddit Sans', Arial, sans-serif;
+  --ltp-font-display: Anton, Impact, sans-serif;
+}
+
+.ltp-screen .ltp-idle-title {
+  font-size: 17cqh;
+}
+
+.ltp-screen .ltp-idle-title em {
+  color: var(--ltp-accent);
+  font-style: normal;
+}
+
+/* Reddit Sans needs more room than the fallback, or descenders are cut. */
+.ltp-screen .ltp-i {
+  line-height: 1.3;
+}

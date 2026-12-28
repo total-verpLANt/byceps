@@ -1,0 +1,79 @@
+{#- Settings form of the selected projector screen. The fields must match
+    `common/lan_tournament/_projector_form.html`, the form of the orgas. #}
+{%- set f = projector_form %}
+<form class="ltp-settings" method="post" autocomplete="off" action="{{ url_for('.change_screen_settings', party_id=party.id, screen_id=screen.id) }}" data-ltp-form data-ltp-settings{% if has_unsaved_changes %} data-ltp-unsaved{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ f['csrf_token'] }}">
+  <input type="hidden" name="expected_revision" value="{{ f['expected_revision'] }}">
+
+  <fieldset>
+    <legend>{{ _('What should the screen show?') }}</legend>
+    <div class="ltp-modes">
+      {%- for value, label, hint in [
+          ('show', _('Rotating show'), _('Changes between the chosen views')),
+          ('matches', _('Matches'), _('Only “Up now” for all chosen tournaments')),
+          ('bracket', _('Bracket'), _('One tournament, all the time'))] %}
+      <label>
+        <input type="radio" name="mode" value="{{ value }}" aria-describedby="ltp-form-mode-{{ value }}"{% if f['mode'] == value %} checked{% endif %}>
+        <span><b>{{ label }}</b><small id="ltp-form-mode-{{ value }}">{{ hint }}</small></span>
+      </label>
+      {%- endfor %}
+    </div>
+  </fieldset>
+
+  <fieldset data-ltp-modes="bracket">
+    <legend><label for="ltp-form-bracket">{{ _('Tournament') }}</label></legend>
+    <select class="ltp-input" id="ltp-form-bracket" name="bracket_tournament_id" aria-describedby="ltp-form-bracket-hint">
+      <option value="">{{ _('Please choose') }}</option>
+      {%- for tournament in f['tournaments'] %}
+      <option value="{{ tournament['id'] }}"{% if f['bracket_tournament_id'] == tournament['id'] %} selected{% endif %}>{{ tournament['name'] }}</option>
+      {%- endfor %}
+    </select>
+    <p class="ltp-hint" id="ltp-form-bracket-hint">{{ _('Groups and leaderboards appear as a table.') }}</p>
+  </fieldset>
+
+  <div class="ltp-pair">
+    <fieldset data-ltp-modes="show" aria-describedby="ltp-form-views-hint">
+      <legend>{{ _('Views') }}</legend>
+      {%- for value, label in [
+          ('now', _('Up now')),
+          ('results', _('Latest results')),
+          ('starts', _('Next starts')),
+          ('winners', _('Winners')),
+          ('standings', _('Bracket or table'))] %}
+      <label class="ltp-check">
+        <input type="checkbox" name="view" value="{{ value }}"{% if value in f['views'] %} checked{% endif %}>
+        <span>{{ label }}</span>
+      </label>
+      {%- endfor %}
+      <p class="ltp-hint" id="ltp-form-views-hint">{{ _('Empty views are skipped.') }}</p>
+    </fieldset>
+
+    <fieldset data-ltp-modes="show matches">
+      <legend>{{ _('Tournaments') }}</legend>
+      <label class="ltp-check">
+        <input type="checkbox" name="all_tournaments" value="1" aria-describedby="ltp-form-all-hint" data-ltp-all{% if f['all_tournaments'] %} checked{% endif %}>
+        <span>{{ _('All running') }}<small id="ltp-form-all-hint">{{ _('New tournaments are added on their own') }}</small></span>
+      </label>
+      <div class="ltp-selection" data-ltp-selection>
+        {%- for tournament in f['tournaments'] %}
+        <label class="ltp-check">
+          <input type="checkbox" name="tournament_id" value="{{ tournament['id'] }}"{% if tournament['selected'] %} checked{% endif %}>
+          <span>{{ tournament['name'] }}</span>
+        </label>
+        {%- endfor %}
+      </div>
+    </fieldset>
+  </div>
+
+  <fieldset data-ltp-modes="show matches">
+    <legend>{{ _('Timing') }}</legend>
+    {%- set seconds_input %}<input class="ltp-input" type="number" id="ltp-form-seconds" name="seconds" min="5" max="120" step="1" inputmode="numeric" required value="{{ f['seconds'] }}">{% endset %}
+    <label class="ltp-seconds">{{ _('Next view every %(seconds)s seconds', seconds=seconds_input) }}</label>
+  </fieldset>
+
+  <div class="ltp-save" data-ltp-save data-saved="{{ _('Everything saved') }}" data-unsaved="{{ _('Unsaved changes') }}">
+    <span role="status"></span>
+    <a class="button ltp-quiet" href="{{ url_for('.screens_for_party', party_id=party.id, screen=screen.id) }}" data-ltp-discard hidden>{{ _('Discard') }}</a>
+    <button type="submit" class="button color-info">{{ _('Save') }}</button>
+  </div>
+</form>

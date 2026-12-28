@@ -662,6 +662,11 @@ def test_orga_routes_are_exactly_the_listed_ones():
     }
 
     assert orga_endpoints == {
+        # party-scoped: any orga of the party
+        'orga_screens',
+        'orga_screen',
+        'orga_change_screen_settings',
+        # tournament-scoped
         'orga_confirm_match_with_scores',
         'orga_unconfirm_match',
         'orga_correct_match_result',

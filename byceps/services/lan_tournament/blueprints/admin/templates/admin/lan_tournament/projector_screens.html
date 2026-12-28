@@ -1,0 +1,187 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% set current_page_party = party %}
+{% set current_tab = 'screens' %}
+{% set page_title = [_('Projector screens'), party.title] %}
+
+{% block head %}
+{{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_audit_log.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_projector_admin.css') }}">
+{%- endblock %}
+
+{% macro render_name_dialog(id, title, action, value, hint, label, revision=none) %}
+{%- set failed = open_dialog == id %}
+<dialog class="ltp-dialog" id="ltp-dialog-{{ id }}" aria-labelledby="ltp-dialog-{{ id }}-title"{% if failed %} open data-ltp-reopen{% endif %}>
+  <form method="post" autocomplete="off" action="{{ action }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {%- if revision %}
+    <input type="hidden" name="expected_revision" value="{{ revision }}">
+    {%- endif %}
+    <h2 id="ltp-dialog-{{ id }}-title">{{ title }}</h2>
+    <label for="ltp-{{ id }}-name">{{ _('Name') }}</label>
+    <input type="text" id="ltp-{{ id }}-name" name="name" value="{{ value }}" maxlength="{{ max_name_length }}" required spellcheck="false" aria-describedby="{% if failed %}ltp-{{ id }}-error {% endif %}ltp-{{ id }}-hint"{% if failed %} aria-invalid="true"{% endif %}>
+    {%- if failed %}
+    <p class="ltp-error" id="ltp-{{ id }}-error" role="alert">{{ notice }}</p>
+    {%- endif %}
+    <p class="ltp-hint" id="ltp-{{ id }}-hint">{{ hint }}</p>
+    <div>
+      <button type="button" class="button" data-ltp-close>{{ _('Cancel') }}</button>
+      <button type="submit" class="button color-info">{{ label }}</button>
+    </div>
+  </form>
+</dialog>
+{%- endmacro %}
+
+{% block body %}
+<div class="ltp-page">
+
+  <div class="ltp-top">
+    <h1 class="title">{{ _('Projector screens') }}</h1>
+    {%- if rows %}
+    <button type="button" class="button color-info" data-ltp-dialog="ltp-dialog-create">+ {{ _('New screen') }}</button>
+    {%- endif %}
+  </div>
+
+  {%- if notice and not open_dialog %}
+  <div class="notification color-danger" role="alert">{{ notice }}</div>
+  {%- endif %}
+
+  {%- if screen %}
+  {%- set urls = (rows|selectattr('id', 'equalto', screen.id)|first)['urls'] %}
+  {%- if not urls %}
+  <div class="notification color-info">{{ _('No website is set up for this party, so the screens have no public address yet.') }}</div>
+  {%- endif %}
+
+  <div class="ltp-columns">
+    <nav class="ltp-card ltp-list" aria-label="{{ _('Projector screens') }}">
+      <ul>
+        {%- for row in rows %}
+        <li><a href="{{ url_for('.screens_for_party', party_id=party.id, screen=row['id']) }}"{% if screen.id == row['id'] %} aria-current="true"{% endif %}><b>{{ row['name'] }}</b><small>{{ row['mode_label'] }}</small></a></li>
+        {%- endfor %}
+      </ul>
+    </nav>
+
+    <section class="ltp-card" aria-labelledby="ltp-screen-name">
+      <div class="ltp-head">
+        <div>
+          <h2 class="title" id="ltp-screen-name">{{ screen.name }}</h2>
+          {%- if urls %}
+          <p class="ltp-address">{{ _('Public address') }}
+            {%- for url in urls %}<br><a href="{{ url }}" target="_blank" rel="noopener">{{ url|replace('https://', '', 1) }}</a>{% endfor %}</p>
+          <div class="ltp-actions">
+            <a class="button" href="{{ urls[0] }}" target="_blank" rel="noopener">{{ _('Open screen') }}</a>
+            <button type="button" class="button" aria-live="polite" data-ltp-copy="{{ urls[0] }}" data-copied="{{ _('Copied') }}" data-failed="{{ _('Please copy it by hand') }}">{{ _('Copy address') }}</button>
+          </div>
+          {%- endif %}
+          <div class="ltp-actions is-quiet">
+            <button type="button" class="button ltp-quiet" data-ltp-dialog="ltp-dialog-rename">{{ _('Rename') }}</button>
+            <button type="button" class="button ltp-quiet is-destructive" data-ltp-dialog="ltp-dialog-delete">{{ _('Delete') }}</button>
+          </div>
+        </div>
+        {%- if urls %}
+        <figure>
+          <div class="ltp-preview" data-ltp-preview>
+            <iframe src="{{ urls[0] }}" title="{{ _('Preview') }}" width="1920" height="1080" tabindex="-1" inert sandbox="allow-scripts allow-same-origin"></iframe>
+          </div>
+          <figcaption>{{ _('This is what the screen shows right now.') }}</figcaption>
+        </figure>
+        {%- endif %}
+      </div>
+      {% include 'admin/lan_tournament/_projector_settings.html' %}
+    </section>
+  </div>
+  {%- else %}
+  <div class="ltp-card ltp-empty">
+    <h2 class="title">{{ _('No screen yet') }}</h2>
+    <p>{{ _('A screen is a public page for a projector, for example “Hall” or “Stage”.') }}</p>
+    <button type="button" class="button color-info" data-ltp-dialog="ltp-dialog-create">+ {{ _('New screen') }}</button>
+  </div>
+  {%- endif %}
+
+  <details class="ltp-card ltp-changes">
+    <summary>{{ _('Latest changes') }}</summary>
+    {%- if changes %}
+    <div class="scr">
+      <table class="a-tbl">
+        <thead>
+          <tr>
+            <th>{{ _('Logged at') }}</th>
+            <th>{{ _('Person') }}</th>
+            <th>{{ _('Action') }}</th>
+            <th>{{ _('Details') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for change in changes %}
+          <tr>
+            <td class="a-when">{{ change.occurred_at|dateformat }}<br><small class="dimmed">{{ change.occurred_at|timeformat('medium') }}</small></td>
+            <td>{{ change.person }}</td>
+            <td><b>{{ change.label }}</b>{% if change.subject %}: {{ change.subject }}{% endif %}</td>
+            <td>
+              {%- if change.details %}
+              <details>
+                <summary>{{ _('Details') }}</summary>
+                <dl>
+                  {%- for term, value in change.details %}
+                  <dt>{{ term }}</dt><dd>{{ value }}</dd>
+                  {%- endfor %}
+                </dl>
+              </details>
+              {%- endif %}
+            </td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    {%- else %}
+    <p class="dimmed">{{ _('No changes yet.') }}</p>
+    {%- endif %}
+  </details>
+
+  {{ render_name_dialog(
+      'create',
+      _('New screen'),
+      url_for('.create_screen', party_id=party.id),
+      new_name,
+      _('The public address is made from the name. It stays, even if you rename the screen later.'),
+      _('Create'),
+  ) }}
+
+  {%- if screen %}
+  {{ render_name_dialog(
+      'rename',
+      _('Rename “%(name)s”', name=screen.name),
+      url_for('.rename_screen', party_id=party.id, screen_id=screen.id),
+      rename_name,
+      _('The public address stays the same.'),
+      _('Rename'),
+      revision,
+  ) }}
+
+  <dialog class="ltp-dialog" id="ltp-dialog-delete" aria-labelledby="ltp-dialog-delete-title" aria-describedby="ltp-dialog-delete-text">
+    <form method="post" autocomplete="off" action="{{ url_for('.delete_screen', party_id=party.id, screen_id=screen.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <h2 id="ltp-dialog-delete-title">{{ _('Delete “%(name)s”?', name=screen.name) }}</h2>
+      <p id="ltp-dialog-delete-text">{{ _('The public address will stop working. A projector that shows it gets no new data.') }}</p>
+      <div>
+        <button type="button" class="button" data-ltp-close autofocus>{{ _('Cancel') }}</button>
+        <button type="submit" class="button is-destructive">{{ _('Delete') }}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="ltp-dialog" id="ltp-dialog-discard" aria-labelledby="ltp-dialog-discard-title" aria-describedby="ltp-dialog-discard-text">
+    <h2 id="ltp-dialog-discard-title">{{ _('Discard changes?') }}</h2>
+    <p id="ltp-dialog-discard-text">{{ _('The changes to “%(name)s” are not saved yet.', name=screen.name) }}</p>
+    <div>
+      <button type="button" class="button" data-ltp-close autofocus>{{ _('Cancel') }}</button>
+      <button type="button" class="button is-destructive" data-ltp-confirm-discard>{{ _('Discard') }}</button>
+    </div>
+  </dialog>
+  {%- endif %}
+
+</div>
+<script src="{{ url_for('static', filename='behavior/lan_tournament_projector_form.js') }}" defer></script>
+<script src="{{ url_for('static', filename='behavior/lan_tournament_projector_admin.js') }}" defer></script>
+{%- endblock %}

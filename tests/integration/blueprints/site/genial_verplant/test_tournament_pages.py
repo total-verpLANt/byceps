@@ -5,6 +5,8 @@ tests.integration.blueprints.site.genial_verplant.test_tournament_pages
 
 import pytest
 
+from byceps.services.lan_tournament import tournament_projector_service
+
 from .conftest import BASE
 from .test_pages import assert_page, assert_rule
 
@@ -44,6 +46,18 @@ TOURNAMENT_PAGES = [
         '/lan-tournaments/orga-dashboard',
         'orga',
         _static('/orga-dashboard'),
+    ),
+    (
+        'orga-screens',
+        '/lan-tournaments/orga/screens',
+        'orga',
+        _static('/orga/screens'),
+    ),
+    (
+        'orga-screen',
+        '/lan-tournaments/orga/screens/<slug>',
+        'orga',
+        lambda lan: f'{BASE}/orga/screens/{lan.screen.slug}',
     ),
     ('requests', '/lan-tournaments/requests', 'player', _static('/requests')),
     (
@@ -156,6 +170,19 @@ TOURNAMENT_PAGES = [
     ],
     # fmt: on
 ]
+
+
+@pytest.fixture(scope='module', autouse=True)
+def projector_screen(lan, gv_party):
+    lan.screen = tournament_projector_service.create_screen(
+        gv_party.id, 'Stage GV', initiator_id=lan.orga.id
+    ).unwrap()
+
+    yield
+
+    tournament_projector_service.delete_screen(
+        gv_party.id, lan.screen.id, initiator_id=lan.orga.id
+    ).unwrap()
 
 
 @pytest.mark.parametrize(

@@ -21411,3 +21411,310 @@ msgstr "Die Nummer verschwindet aus der Liste."
 
 msgid "No matching pizza in the list."
 msgstr "Keine passende Pizza in der Liste."
+
+#, python-format
+msgid "%(count)s places left"
+msgstr "Noch %(count)s Plätze"
+
+msgid "1 place left"
+msgstr "Noch 1 Platz"
+
+#, python-format
+msgid "%(count)s teams"
+msgstr "%(count)s Teams"
+
+#, python-format
+msgid "%(size)s vs %(size)s"
+msgstr "%(size)s gegen %(size)s"
+
+msgid "1 vs 1"
+msgstr "1 gegen 1"
+
+#, python-format
+msgid "up to %(count)s players"
+msgstr "bis %(count)s Spieler"
+
+#, python-format
+msgid "up to %(count)s teams"
+msgstr "bis %(count)s Teams"
+
+msgid "Check-in open"
+msgstr "Check-in offen"
+
+msgid "Full"
+msgstr "Voll"
+
+msgid "First place advances"
+msgstr "Der erste Platz kommt weiter"
+
+#, python-format
+msgid "The top %(count)s advance"
+msgstr "Die ersten %(count)s kommen weiter"
+
+msgid "Latest results"
+msgstr "Letzte Ergebnisse"
+
+msgid "Next starts"
+msgstr "Nächste Starts"
+
+msgid "Sign-up and check-in on the website"
+msgstr "Anmeldung und Check-in auf der Website"
+
+msgid "Under review"
+msgstr "Wird geprüft"
+
+msgid "Winners"
+msgstr "Sieger"
+
+msgid "Goals"
+msgstr "Tore"
+
+#, python-format
+msgid "%(count)s entrants, lobby complete"
+msgstr "%(count)s Teilnehmer, Lobby vollständig"
+
+#, python-format
+msgid "%(count)s entrants"
+msgstr "%(count)s Teilnehmer"
+
+msgid "Today"
+msgstr "Heute"
+
+#, python-format
+msgid "Today at %(time)s: %(names)s"
+msgstr "Heute um %(time)s Uhr: %(names)s"
+
+#, python-format
+msgid "%(day)s at %(time)s: %(names)s"
+msgstr "%(day)s um %(time)s Uhr: %(names)s"
+
+#, python-format
+msgid "%(names)s and %(last)s"
+msgstr "%(names)s und %(last)s"
+
+msgid "There is nothing to show here right now."
+msgstr "Gerade gibt es hier nichts zu zeigen."
+
+msgid "Data is {minutes} minutes old"
+msgstr "Stand vor {minutes} Minuten"
+
+msgid "Projector screen not found."
+msgstr "Beamer-Bildschirm nicht gefunden."
+
+msgid "The screen was changed in the meantime. Please reload."
+msgstr "Der Bildschirm wurde inzwischen geändert. Bitte lade die Seite neu."
+
+msgid "The name must have 1 to 40 characters and no control characters."
+msgstr "Der Name muss 1 bis 40 Zeichen lang sein und darf keine Steuerzeichen enthalten."
+
+msgid "A screen with this name exists already."
+msgstr "Ein Bildschirm mit diesem Namen existiert bereits."
+
+msgid "This party has the maximum number of screens."
+msgstr "Diese Party hat die maximale Anzahl an Bildschirmen erreicht."
+
+msgid "The time per view must be 5 to 120 seconds."
+msgstr "Die Zeit pro Ansicht muss zwischen 5 und 120 Sekunden liegen."
+
+msgid "Choose at least one view."
+msgstr "Wähle mindestens eine Ansicht."
+
+msgid "Choose at least one tournament of this party."
+msgstr "Wähle mindestens ein Turnier dieser Party."
+
+msgid "Choose a tournament of this party for the bracket."
+msgstr "Wähle für den Turnierbaum ein Turnier dieser Party."
+
+msgid "The form contained an invalid value. Please reload the page."
+msgstr "Das Formular enthielt einen ungültigen Wert. Bitte lade die Seite neu."
+
+msgid "Rotating show"
+msgstr "Wechselnde Show"
+
+msgid "Changes between the chosen views"
+msgstr "Wechselt zwischen den gewählten Ansichten"
+
+msgid "Only “Up now” for all chosen tournaments"
+msgstr "Nur „Jetzt dran“ für alle gewählten Turniere"
+
+msgid "One tournament, all the time"
+msgstr "Ein Turnier, dauerhaft"
+
+msgid "Groups and leaderboards appear as a table."
+msgstr "Gruppen und Bestenlisten erscheinen als Tabelle."
+
+msgid "All running"
+msgstr "Alle laufenden"
+
+msgid "New tournaments are added on their own"
+msgstr "Neue Turniere kommen von selbst dazu"
+
+msgid "Seconds per view"
+msgstr "Sekunden je Ansicht"
+
+msgid "Views"
+msgstr "Ansichten"
+
+msgid "Bracket or table"
+msgstr "Turnierbaum oder Tabelle"
+
+msgid "Empty views are skipped."
+msgstr "Leere Ansichten werden übersprungen."
+
+msgid "Projector screens"
+msgstr "Beamer-Bildschirme"
+
+msgid "Public address"
+msgstr "Öffentliche Adresse"
+
+msgid "New screen"
+msgstr "Neuer Bildschirm"
+
+msgid "There are no screens yet. An admin has to create one."
+msgstr "Es gibt noch keine Bildschirme. Ein Admin muss zuerst einen anlegen."
+
+msgid "No website is set up for this party, so the screens have no public address yet."
+msgstr "Für diese Party ist keine Website eingerichtet, daher haben die Bildschirme noch keine öffentliche Adresse."
+
+msgid "Rename"
+msgstr "Umbenennen"
+
+#, python-format
+msgid "The screen “%(name)s” has been created."
+msgstr "Der Bildschirm „%(name)s“ wurde angelegt."
+
+#, python-format
+msgid "The screen “%(name)s” has been renamed."
+msgstr "Der Bildschirm „%(name)s“ wurde umbenannt."
+
+#, python-format
+msgid "The screen “%(name)s” has been deleted."
+msgstr "Der Bildschirm „%(name)s“ wurde gelöscht."
+
+#, python-format
+msgid "Saved. “%(name)s” shows the change at the next switch."
+msgstr "Gespeichert. „%(name)s“ zeigt die Änderung beim nächsten Wechsel."
+
+msgid "Projector screen created"
+msgstr "Beamer-Bildschirm angelegt"
+
+msgid "Projector screen renamed"
+msgstr "Beamer-Bildschirm umbenannt"
+
+msgid "Projector screen settings changed"
+msgstr "Einstellungen des Beamer-Bildschirms geändert"
+
+msgid "Projector screen deleted"
+msgstr "Beamer-Bildschirm gelöscht"
+
+msgid "Previous name"
+msgstr "Vorheriger Name"
+
+msgid "Previous tournaments"
+msgstr "Vorherige Turniere"
+
+msgid "Previous views"
+msgstr "Vorherige Ansichten"
+
+msgid "Previous seconds per view"
+msgstr "Vorherige Sekunden je Ansicht"
+
+msgid "Bracket tournament"
+msgstr "Turnier im Turnierbaum"
+
+msgid "Previous bracket tournament"
+msgstr "Vorheriges Turnier im Turnierbaum"
+
+#, python-format
+msgid "%(num)s tournament"
+msgid_plural "%(num)s tournaments"
+msgstr[0] "%(num)s Turnier"
+msgstr[1] "%(num)s Turniere"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Latest changes"
+msgstr "Letzte Änderungen"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "No changes yet."
+msgstr "Noch keine Änderungen."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "What should the screen show?"
+msgstr "Was soll der Bildschirm zeigen?"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Timing"
+msgstr "Wechsel"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+#, python-format
+msgid "Next view every %(seconds)s seconds"
+msgstr "Alle %(seconds)s Sekunden zur nächsten Ansicht"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Everything saved"
+msgstr "Alles gespeichert"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Unsaved changes"
+msgstr "Nicht gespeicherte Änderungen"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Open screen"
+msgstr "Bildschirm öffnen"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Copy address"
+msgstr "Adresse kopieren"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Copied"
+msgstr "Kopiert"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Please copy it by hand"
+msgstr "Bitte von Hand kopieren"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "This is what the screen shows right now."
+msgstr "So sieht der Bildschirm gerade aus."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "No screen yet"
+msgstr "Noch kein Bildschirm"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "A screen is a public page for a projector, for example “Hall” or “Stage”."
+msgstr "Ein Bildschirm ist eine öffentliche Seite für einen Beamer, zum Beispiel „Halle“ oder „Bühne“."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "The public address is made from the name. It stays, even if you rename the screen later."
+msgstr "Aus dem Namen entsteht die öffentliche Adresse. Sie bleibt, auch wenn du ihn später umbenennst."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+#, python-format
+msgid "Rename “%(name)s”"
+msgstr "„%(name)s“ umbenennen"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "The public address stays the same."
+msgstr "Die öffentliche Adresse bleibt gleich."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+#, python-format
+msgid "Delete “%(name)s”?"
+msgstr "„%(name)s“ löschen?"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "The public address will stop working. A projector that shows it gets no new data."
+msgstr "Die öffentliche Adresse funktioniert dann nicht mehr. Ein Beamer, der sie zeigt, bekommt keine neuen Daten."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+msgid "Discard changes?"
+msgstr "Änderungen verwerfen?"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/projector_screens.html
+#, python-format
+msgid "The changes to “%(name)s” are not saved yet."
+msgstr "Die Änderungen an „%(name)s“ sind noch nicht gespeichert."

@@ -22,6 +22,9 @@
     {%- if may_view_orga_dashboard|default(false) %}
   <a class="gv-box" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}{{ gv_dispute_count() }}</a>
     {%- endif %}
+    {%- if may_change_projector_screens|default(false) %}
+  <a class="gv-box" href="{{ url_for('.orga_screens') }}">{{ _('Projector screens') }}</a>
+    {%- endif %}
   {%- endif %}
 </nav>
 {%- endmacro %}
@@ -40,6 +43,9 @@
       <a class="button is-outlined" href="{{ url_for('.propose_form') }}">{{ _('Propose a tournament') }}</a>
       {%- if may_view_orga_dashboard|default(false) %}
       <a class="button color-primary" href="{{ url_for('.orga_dashboard') }}">{{ _('Orga dashboard') }}{{ gv_dispute_count() }}</a>
+      {%- endif %}
+      {%- if may_change_projector_screens|default(false) %}
+      <a class="button is-outlined" href="{{ url_for('.orga_screens') }}">{{ _('Projector screens') }}</a>
       {%- endif %}
     </div>
   </div>

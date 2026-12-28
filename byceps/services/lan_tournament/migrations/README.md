@@ -1362,6 +1362,35 @@ sides are lost.
 Deployment requires human approval: apply 037 (and any rollback) on the target
 database yourself, after a backup.
 
+### 038_projector_screens.sql
+
+Adds the table `lan_tournament_projector_screens`: the named projector screens
+of a party and their settings. `party_id`, the tournament IDs and `updated_by`
+are stored without foreign keys. The slug is unique per party, and so is the
+name, ignoring case. No existing table changes.
+
+The script is idempotent. **Apply 038 before the new code is deployed**: without
+the table, the projector screens and their settings pages fail. The old code
+runs on the new schema.
+
+**Expected output** after applying:
+
+```sql
+SELECT indexname
+FROM pg_indexes
+WHERE tablename = 'lan_tournament_projector_screens'
+ORDER BY indexname;
+-- lan_tournament_projector_screens_pkey
+-- uq_lan_tournament_projector_screens_name
+-- uq_lan_tournament_projector_screens_slug
+```
+
+**Rollback:** roll back the code first, then run `rollback_038.sql`. The screens
+and their settings are lost.
+
+Deployment requires human approval: apply 038 (and any rollback) on the target
+database yourself, after a backup.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:
@@ -1509,7 +1538,7 @@ WHERE tc.constraint_type = 'FOREIGN KEY'
 ORDER BY tc.table_name, kcu.column_name;
 ```
 
-**Expected** (with all scripts up to 037 applied): `delete_rule` is `NO ACTION` for every row except these.
+**Expected** (with all scripts up to 038 applied): `delete_rule` is `NO ACTION` for every row except these.
 
 | table_name | column_name | foreign_table_name | delete_rule |
 |------------|-------------|--------------------|-------------|

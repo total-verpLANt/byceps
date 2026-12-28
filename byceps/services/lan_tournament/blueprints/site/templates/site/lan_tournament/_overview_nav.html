@@ -20,6 +20,9 @@
         {%- set open_disputes = lan_tournament_open_dispute_count() %}
         {%- if open_disputes %}{% from 'macros/misc.html' import render_tag %} {{ render_tag(open_disputes, class='color-warning') }}{% endif %}</a>
       {%- endif %}
+      {%- if may_change_projector_screens|default(false) %}
+      <a class="button is-outlined" href="{{ url_for('.orga_screens') }}">{{ _('Projector screens') }}</a>
+      {%- endif %}
     </div>
     {% endif %}
   </div>

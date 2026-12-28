@@ -6946,4 +6946,5 @@ def _flash_dashboard_success(action, snapshot) -> None:
 
 
 # Route modules that register on `blueprint`.
+from . import projector_views  # noqa: E402, F401
 from . import ruling_views  # noqa: E402, F401

@@ -757,6 +757,7 @@ def test_error_pages(site_data, who, url, status, title):
 
 
 def test_every_get_route_is_covered(gv_app):
+    from .test_projector import SCREEN_RULES
     from .test_tournament_pages import TOURNAMENT_PAGES
 
     routes = {
@@ -769,6 +770,8 @@ def test_every_get_route_is_covered(gv_app):
     }
     # Standalone document, rendered by `test_pizza`.
     covered.add(BEAMERSHOW_RULE)
+    # Projector screens, rendered by `test_projector`.
+    covered |= SCREEN_RULES
 
     assert routes - covered - SKIPPED_RULES == set()
     assert (covered | SKIPPED_RULES) - routes == set()

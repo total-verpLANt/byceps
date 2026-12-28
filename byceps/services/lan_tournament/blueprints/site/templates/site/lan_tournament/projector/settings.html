@@ -1,0 +1,81 @@
+{% extends 'layout/site/lan_tournament.html' %}
+{% set page_title = _('Projector screens') %}
+
+{% block head %}
+{{ super() }}
+<style>
+  .ltp-settings .button,
+  .ltp-settings .ltp-form-input {
+    min-height: 44px;
+  }
+  .ltp-settings-screens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .ltp-settings-screens .button {
+    display: inline-flex;
+    align-items: center;
+  }
+  .ltp-settings-url {
+    overflow-wrap: anywhere;
+  }
+  .ltp-settings .ltp-form-group {
+    min-width: 0;
+    margin: 0 0 1.5rem;
+  }
+  .ltp-settings .ltp-form-label,
+  .ltp-settings .ltp-form-hint {
+    display: block;
+  }
+  .ltp-settings .ltp-form-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.75rem 0;
+  }
+  .ltp-settings .ltp-form-choice input {
+    flex: none;
+  }
+</style>
+{%- endblock %}
+
+{% block body %}
+<div class="ltp-settings">
+
+  <h1 class="title">{{ _('Projector screens') }}</h1>
+
+  {%- if notice %}
+  <div class="notification color-danger ltp-settings-notice" role="alert">{{ notice }}</div>
+  {%- endif %}
+
+  {%- if screens %}
+  <nav class="ltp-settings-screens" aria-label="{{ _('Projector screens') }}">
+    {%- for s in screens %}
+    {%- set current = screen and screen.id == s.id %}
+    <a class="button {{ 'color-primary' if current else 'is-outlined' }}" href="{{ url_for('.orga_screen', slug=s.slug) }}"{% if current %} aria-current="page"{% endif %}>{{ s.name }}</a>
+    {%- endfor %}
+  </nav>
+  {%- else %}
+  <p class="dimmed ltp-settings-empty">{{ _('There are no screens yet. An admin has to create one.') }}</p>
+  {%- endif %}
+
+  {%- if screen %}
+  <h2 class="title">{{ screen.name }}</h2>
+  <p class="ltp-settings-url">{{ _('Public address') }}: <a href="{{ public_url }}" target="_blank" rel="noopener">{{ public_url }}</a></p>
+  <div class="box ltp-settings-form">
+    <form method="post" autocomplete="off" action="{{ url_for('.orga_change_screen_settings', slug=screen.slug) }}">
+      {% include 'common/lan_tournament/_projector_form.html' %}
+    </form>
+  </div>
+  {%- endif %}
+
+</div>
+{%- endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='behavior/lan_tournament_projector_form.js') }}" defer></script>
+{%- endblock %}

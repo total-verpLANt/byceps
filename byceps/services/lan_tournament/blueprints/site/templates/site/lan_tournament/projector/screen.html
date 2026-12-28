@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ screen_name }}</title>
+  {% include 'site/lan_tournament/projector/_head.html' %}
+  <script src="{{ url_for('static', filename='behavior/lan_tournament_projector.js') }}" defer></script>
+</head>
+<body class="ltp-document">
+<div class="ltp-screen" data-projector
+     data-state-url="{{ state_url }}"
+     data-seconds="{{ seconds }}"
+     data-now="{{ now.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+     data-time-zone="{{ time_zone }}"
+     data-age-text="{{ _('Data is {minutes} minutes old') }}">
+  <div class="ltp-in">
+    <div class="ltp-stage" data-projector-stage>
+      {% for page in pages %}
+      {% include 'site/lan_tournament/projector/_page.html' %}
+      {% endfor %}
+    </div>
+    <footer class="ltp-bars" data-projector-bars>
+      {%- if pages|length > 1 %}{% for page in pages %}<i{% if loop.first %} class="ltp-on"{% endif %}></i>{% endfor %}{% endif -%}
+    </footer>
+    <div class="ltp-corner">
+      <time data-projector-clock>{{ now|timeformat('HH:mm') }}</time>
+      <span class="ltp-age" data-projector-age></span>
+      <span class="ltp-party">{{ party_title }}</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

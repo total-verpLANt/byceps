@@ -10417,4 +10417,5 @@ def metrics():
 from . import audit_views  # noqa: E402, F401
 from . import disqualification_views  # noqa: E402, F401
 from . import load_views  # noqa: E402, F401
+from . import projector_views  # noqa: E402, F401
 from . import ruling_views  # noqa: E402, F401

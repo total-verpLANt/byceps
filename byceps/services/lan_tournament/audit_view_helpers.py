@@ -202,6 +202,10 @@ EVENT_GROUPS: dict[str, EventGroup] = {
         area=lambda: gettext('Status'),
         event_types=(
             'coin-settings-changed',
+            'projector-screen-created',
+            'projector-screen-deleted',
+            'projector-screen-renamed',
+            'projector-screen-settings-changed',
             'scheduled-action-run',
             'template-created',
             'template-deleted',
@@ -266,6 +270,12 @@ EVENT_LABELS: dict[str, Callable[[], str]] = {
     'team-admin-created': lambda: gettext('Team created by an admin'),
     'team-deleted': lambda: gettext('Team deleted'),
     'coin-settings-changed': lambda: gettext('Coin settings changed'),
+    'projector-screen-created': lambda: gettext('Projector screen created'),
+    'projector-screen-deleted': lambda: gettext('Projector screen deleted'),
+    'projector-screen-renamed': lambda: gettext('Projector screen renamed'),
+    'projector-screen-settings-changed': lambda: gettext(
+        'Projector screen settings changed'
+    ),
     'template-created': lambda: gettext('Template created'),
     'template-deleted': lambda: gettext('Template deleted'),
     'tournament-config-exported': lambda: gettext('Configuration exported'),
@@ -328,6 +338,7 @@ _DETAIL_LABELS: dict[str, Callable[[], str]] = {
     'actor_role': lambda: gettext('Acting as'),
     'auto_release_suspended': lambda: gettext('Automatic release suspended'),
     'automatic': lambda: gettext('Automatic'),
+    'bracket_tournament_id': lambda: gettext('Bracket tournament'),
     'by': lambda: gettext('Edited by'),
     'cascaded_retracted_scores': lambda: gettext('Following results removed'),
     'candidate_user_id': lambda: gettext('Substitute'),
@@ -370,9 +381,15 @@ _DETAIL_LABELS: dict[str, Callable[[], str]] = {
     'new_values': lambda: gettext('New values'),
     'note': lambda: gettext('Note'),
     'number': lambda: gettext('Request number'),
+    'old_bracket_tournament_id': lambda: gettext('Previous bracket tournament'),
     'old_default_coins': lambda: gettext('Previous coins per user'),
     'old_enabled': lambda: gettext('Coins were active'),
+    'old_mode': lambda: gettext('Previous mode'),
+    'old_name': lambda: gettext('Previous name'),
+    'old_seconds_per_view': lambda: gettext('Previous seconds per view'),
     'old_status': lambda: gettext('Previous status'),
+    'old_tournament_ids': lambda: gettext('Previous tournaments'),
+    'old_views': lambda: gettext('Previous views'),
     'outcome': lambda: gettext('Outcome'),
     'outdated': lambda: gettext('Decision was outdated'),
     'outgoing_user_id': lambda: gettext('Original player'),
@@ -399,6 +416,7 @@ _DETAIL_LABELS: dict[str, Callable[[], str]] = {
     'scope': lambda: gettext('Tie scope'),
     'score': lambda: gettext('Score'),
     'scores': lambda: gettext('Score'),
+    'seconds_per_view': lambda: gettext('Seconds per view'),
     'seed_code': lambda: gettext('Seed code'),
     'side': lambda: gettext('Side'),
     'source': lambda: gettext('Origin of the substitution'),
@@ -409,12 +427,14 @@ _DETAIL_LABELS: dict[str, Callable[[], str]] = {
     'tier_count': lambda: gettext('Tiers'),
     'to': lambda: gettext('New mode'),
     'to_tier': lambda: gettext('New tier'),
+    'tournament_ids': lambda: gettext('Tournaments'),
     'tournament_name': lambda: gettext('Tournament name'),
     'tournament_status': lambda: gettext('Tournament status'),
     'trigger': lambda: gettext('Triggered by action'),
     'triggered_by': lambda: gettext('Triggered by'),
     'user_id': lambda: gettext('User'),
     'user_ids': lambda: gettext('Users'),
+    'views': lambda: gettext('Views'),
 }
 
 # Keys of the mappings inside a data value.
@@ -436,6 +456,20 @@ _FIELD_LABELS: dict[str, Callable[[], str]] = {
     'special_rules': lambda: gettext('Special rules'),
     'notes': lambda: gettext('Notes'),
     'desired_template': lambda: gettext('Desired template'),
+}
+
+_SCREEN_MODE_LABELS: dict[str, Callable[[], str]] = {
+    'show': lambda: gettext('Rotating show'),
+    'matches': lambda: gettext('Matches'),
+    'bracket': lambda: gettext('Bracket'),
+}
+
+_SCREEN_VIEW_LABELS: dict[str, Callable[[], str]] = {
+    'now': lambda: gettext('Up now'),
+    'results': lambda: gettext('Latest results'),
+    'starts': lambda: gettext('Next starts'),
+    'winners': lambda: gettext('Winners'),
+    'standings': lambda: gettext('Bracket or table'),
 }
 
 # The words for stored codes, by the data key that holds the code.
@@ -468,7 +502,9 @@ _VALUE_LABELS: dict[str, dict[str, Callable[[], str]]] = {
     'mode': {
         'manual': lambda: gettext('Manual'),
         'automatic': lambda: gettext('Automatic'),
+        **_SCREEN_MODE_LABELS,
     },
+    'old_mode': _SCREEN_MODE_LABELS,
     'new_status': {
         'DRAFT': lambda: gettext('Draft'),
         'REGISTRATION_OPEN': lambda: gettext('Registration open'),
@@ -588,6 +624,7 @@ _HIDDEN_KEYS = frozenset(
         'revision',
         'revoked_at',
         'scores_applied',
+        'screen_id',
         'submission_id',
         'substitution_id',
         'template_id',
@@ -640,6 +677,9 @@ _USER_SUBJECT_EVENTS = frozenset(
 )
 _NAME_SUBJECT_EVENTS = frozenset(
     {
+        'projector-screen-created',
+        'projector-screen-deleted',
+        'projector-screen-settings-changed',
         'team-admin-created',
         'template-created',
         'template-deleted',
@@ -678,10 +718,21 @@ def rank_actions(samples: Mapping[str, TournamentLogEntry]) -> dict[str, int]:
 
 
 def build_audit_names(
-    tournament: Tournament, entries: Sequence[TournamentLogEntry]
+    tournament: Tournament | None, entries: Sequence[TournamentLogEntry]
 ) -> AuditNames:
     """Look up every name the entries need, with a fixed number of queries."""
     mentioned = {found for entry in entries for found in _uuids_in(entry.data)}
+    if tournament is None:
+        # Entries of no tournament name no contestant and no match.
+        return AuditNames(
+            users=user_service.get_users_indexed_by_id(
+                {e.initiator_id for e in entries if e.initiator_id}
+            ),
+            contestants={},
+            matches={},
+            release_codes={},
+        )
+
     participants = tournament_repository.get_participants_for_tournament(
         tournament.id, include_removed=True
     )
@@ -1073,8 +1124,13 @@ def _details(
         # The match line names the phase.
         shown |= {'phase'}
 
+    # "All tournaments", "no views" and "no bracket" are values of a setting.
+    empty_is_news = event_type == 'projector-screen-settings-changed'
+
     for key, value in data.items():
-        if key in shown or value is None or value in ('', [], {}):
+        if key in shown:
+            continue
+        if not empty_is_news and (value is None or value in ('', [], {})):
             continue
         # A free-for-all result has no score.
         if (
@@ -1115,6 +1171,15 @@ def _detail_value(
             return label()
     elif key == 'round':
         return str(_round_number(value))
+    elif key in ('tournament_ids', 'old_tournament_ids'):
+        # The page has no tournament names at hand, so they are counted.
+        if value is None:
+            return gettext('All running')
+        return _tournament_count(len(value))
+    elif key in ('bracket_tournament_id', 'old_bracket_tournament_id'):
+        return '\u2013' if value is None else _tournament_count(1)
+    elif key in ('views', 'old_views'):
+        return ', '.join(_screen_view_name(v) for v in value) or '\u2013'
     elif key == 'phase':
         return gettext('Playoffs') if value == 2 else gettext('Group phase')
     elif key == 'internal_note' and value == 'present':
@@ -1151,6 +1216,15 @@ def _detail_value(
         # The matches are gone, so only their number can be said.
         return str(len(value))
     return _coded_value(key, value, names)
+
+
+def _tournament_count(count: int) -> str:
+    return ngettext('%(num)s tournament', '%(num)s tournaments', count)
+
+
+def _screen_view_name(view: Any) -> str:
+    label = _lookup(_SCREEN_VIEW_LABELS, view)
+    return label() if label is not None else str(view)
 
 
 def _match_name(match_id: str, names: AuditNames) -> str:
