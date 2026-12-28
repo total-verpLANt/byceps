@@ -1,14 +1,14 @@
 {#- Title row and sub-tabs of the tournament list pages.
 
-    Needs `party` and the result of `_list_head_context`. `list_title` and
-    `list_count` may replace the heading and its number. -#}
+    Needs `party` and the result of `_list_head_context`. `list_count` may
+    replace the number of the heading. -#}
 {% from 'macros/admin.html' import render_extra_in_heading %}
 {% from 'admin/lan_tournament/_icons.html' import lt_icon %}
 {%- set can_create = g.user.has_permission('lan_tournament.create') %}
 {%- set can_view = g.user.has_permission('lan_tournament.view') %}
 <div class="row row--space-between block lt-admin-list__head">
   <div>
-    <h1 class="title">{{ list_title|default(_('LAN Tournaments')) }} {{ render_extra_in_heading(list_count|default(list_counts[list_tab])) }}</h1>
+    <h1 class="title">{{ _('LAN Tournaments') }} {{ render_extra_in_heading(list_count|default(list_counts[list_tab])) }}</h1>
   </div>
   {%- if can_create or can_view %}
   <div class="button-row is-right-aligned lt-admin-list__actions">
@@ -100,6 +100,8 @@
   </form>
 </dialog>
 {%- endif %}
+
+{% include 'admin/lan_tournament/_email_setup_notice.html' %}
 
 <nav class="lt-admin-list__tabs block">
   {%- for tab, endpoint, label, allowed in [

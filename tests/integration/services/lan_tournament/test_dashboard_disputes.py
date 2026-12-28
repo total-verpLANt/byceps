@@ -81,6 +81,11 @@ GLOBAL_NAME = 'lan_tournament_open_dispute_count'
 COUNT_QUERY = re.compile(
     r'count\(\*\).*FROM lan_tournament_match_rulings', re.S | re.I
 )
+# The count over the whole party, not the one of single tournaments.
+PARTY_COUNT_QUERY = re.compile(
+    r'count\(\*\)(?!.*tournament_id IN).*FROM lan_tournament_match_rulings',
+    re.S | re.I,
+)
 
 
 # -------------------------------------------------------------------- setup
@@ -635,7 +640,7 @@ def test_count_in_navigation_without_disputes(
     ]
     assert _dashboard_tabs(
         _page(admin_app, admin, f'{ADMIN}/for_party/{PARTY_ID}')
-    ) == ['Dashboard']
+    ) == ['Match-Dashboard']
 
 
 def test_count_in_navigation_of_the_admin(
@@ -647,8 +652,8 @@ def test_count_in_navigation_of_the_admin(
         html = _page(admin_app, admin, url)
 
     # Every dispute of the party, none of the other one.
-    assert _dashboard_tabs(html) == ['Dashboard 3']
-    assert len([s for s in executed if COUNT_QUERY.search(s)]) == 1
+    assert _dashboard_tabs(html) == ['Match-Dashboard 3']
+    assert len([s for s in executed if PARTY_COUNT_QUERY.search(s)]) == 1
 
     with _statements() as executed:
         html = _page(admin_app, viewer, url)

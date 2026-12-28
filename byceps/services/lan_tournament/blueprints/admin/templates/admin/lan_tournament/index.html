@@ -3,8 +3,8 @@
 {% from 'macros/misc.html' import render_tag %}
 {% from 'admin/lan_tournament/_icons.html' import lt_icon %}
 {% set current_page_party = party %}
-{% set current_tab = 'supervised' if assignment_filter == 'mine' else 'tournaments' %}
-{% set heading = _('Tournaments supervised by me') if assignment_filter == 'mine' else _('LAN Tournaments') %}
+{% set current_tab = 'tournaments' %}
+{% set heading = _('LAN Tournaments') %}
 {% set page_title = [heading, party.title] %}
 
 {% block head %}
@@ -17,11 +17,37 @@
 {% block body %}
 <div class="lt-admin-list">
 
-  {%- set list_title = _('Tournaments supervised by me') if assignment_filter == 'mine' else _('LAN Tournaments') %}
   {%- set list_count = filtered_count %}
   {% include 'admin/lan_tournament/_list_head.html' %}
 
-  {% include 'lan_tournament/_category_filter.html' %}
+  {%- if tournaments %}
+  <div class="lt-admin-list__numbers block" role="group" aria-label="{{ _('Tournament numbers') }}">
+    {%- for status, number, label in [
+      ('', stats.tournament_count, _('Tournaments')),
+      ('ONGOING', stats.ongoing_count, _('Ongoing')),
+      ('REGISTRATION_OPEN', stats.registration_open_count, _('Registration open')),
+    ] %}
+    <button type="button" class="lt-admin-list__number{% if status %} lt-admin-list__number--{{ status|lower }}{% endif %}" data-list-number="{{ status }}" disabled><b>{{ number }}</b> <span>{{ label }}</span></button>
+    {%- endfor %}
+    <div class="lt-admin-list__number"><b>{{ stats.total_participant_count }}</b> <span>{{ _('Registrations') }}</span></div>
+  </div>
+  {%- endif %}
+
+  {%- set show_switch = assignment_filter|default('all') == 'mine' or lan_tournament_has_orga_assignments(party.id) %}
+  {%- if categories|default([]) or show_switch %}
+  <div class="lt-admin-list__filters block">
+    {% include 'lan_tournament/_category_filter.html' %}
+    {%- if show_switch %}
+    {%- set category_args = {'category': category_filter.value} if category_filter|default(none) else {} %}
+    <nav class="lt-admin-list__switch" aria-label="{{ _('Orga assignment') }}">
+      {%- for value, label in [('all', _('All tournaments')), ('mine', _('Supervised by me'))] %}
+      {%- set active = value == assignment_filter|default('all') %}
+      <a class="button{% if active %} color-primary{% endif %}" href="{{ url_for('.index', party_id=party.id, assignment=value, **category_args) }}"{% if active %} aria-current="true"{% endif %}>{{ label }}</a>
+      {%- endfor %}
+    </nav>
+    {%- endif %}
+  </div>
+  {%- endif %}
 
   {% if not filtered_count and total_count %}{% include 'lan_tournament/_category_empty.html' %}{% endif %}
 
@@ -97,8 +123,11 @@
                 <strong>{{ tournament.name }}</strong>
               </a>
               <div class="lt-admin-list__format">
-                {%- if row.size_label %}{{ row.size_label }}{% elif row.size_msgid %}{{ _(row.size_msgid) }}{% endif %}
-                {%- if row.mode_label %}{% if row.size_label or row.size_msgid %} · {% endif %}{{ row.mode_short_label }}{% endif -%}
+                {{- [
+                  tournament.game,
+                  row.size_label or (_(row.size_msgid) if row.size_msgid else ''),
+                  row.mode_short_label if row.mode_label else '',
+                ]|select|join(' · ') -}}
               </div>
               <div class="lt-admin-list__mobile">
                 {%- if tournament.start_time %}{{ tournament.start_time|dateformat('EE') }} {{ tournament.start_time|timeformat('short') }} · {% endif %}{{ row.count }}/{{ row.maximum or '∞' -}}

@@ -333,7 +333,6 @@ def world(party, people, superuser, created):
 
     base = '/lan-tournaments'
     pages = [
-        f'{base}/for_party/{party.id}/overview',
         f'{base}/for_party/{party.id}',
         f'{base}/for_party/{party.id}/coins',
         f'{base}/for_party/{party.id}/load',

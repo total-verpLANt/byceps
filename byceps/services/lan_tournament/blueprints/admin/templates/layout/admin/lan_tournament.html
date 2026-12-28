@@ -43,34 +43,23 @@
   {%- endif %}
   {%- set open_dispute_count = lan_tournament_open_dispute_count(party.id) %}
   {%- if open_dispute_count %}
-    {%- set dashboard_tab_label = _('Dashboard') ~ ' ' ~ render_tag(open_dispute_count, class='color-warning') %}
+    {%- set dashboard_tab_label = _('Match dashboard') ~ ' ' ~ render_tag(open_dispute_count, class='color-warning') %}
   {%- else %}
-    {%- set dashboard_tab_label = _('Dashboard') %}
+    {%- set dashboard_tab_label = _('Match dashboard') %}
   {%- endif %}
 {{
   render_main_tabs(
     Navigation()
-      .add_item(
-        url_for('lan_tournament_admin.overview', party_id=party.id),
-        _('Overview'),
-        id='overview',
-        required_permission='lan_tournament.view')
-      .add_item(
-        url_for('lan_tournament_admin.dashboard_for_party', party_id=party.id),
-        dashboard_tab_label,
-        id='dashboard',
-        required_permission='lan_tournament.administrate')
       .add_item(
         url_for('lan_tournament_admin.index', party_id=party.id, assignment='all'),
         _('Tournaments'),
         id='tournaments',
         required_permission='lan_tournament.view')
       .add_item(
-        url_for('lan_tournament_admin.index', party_id=party.id, assignment='mine'),
-        _('Tournaments I supervise'),
-        id='supervised',
-        required_permission='lan_tournament.view',
-        precondition=lan_tournament_has_orga_assignments(party.id))
+        url_for('lan_tournament_admin.dashboard_for_party', party_id=party.id),
+        dashboard_tab_label,
+        id='dashboard',
+        required_permission='lan_tournament.administrate')
       .add_item(
         url_for('lan_tournament_admin.requests_for_party', party_id=party.id),
         requests_tab_label,

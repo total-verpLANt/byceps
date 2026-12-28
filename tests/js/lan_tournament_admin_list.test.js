@@ -112,9 +112,10 @@ test('the drag script stands still while the list is locked', () => {
 });
 
 // The page as far as `init()` and the drag script need it.
-function fakeListPage(names) {
+function fakeListPage(names, {statuses = [], numbers = []} = {}) {
   const posted = [];
   const listeners = {};
+  const windowListeners = {};
   let drag = null;
   const node = (attributes = {}) => ({
     attributes,
@@ -137,6 +138,7 @@ function fakeListPage(names) {
   body.rows = names.map((name, index) => {
     const element = node({
       'data-tournament-id': name, 'data-name': name, 'data-position': index,
+      'data-status': statuses[index],
     });
     element.parentNode = body;
     return element;
@@ -146,6 +148,14 @@ function fakeListPage(names) {
     body.rows.push(element);
   };
   body.querySelectorAll = () => body.rows.slice();
+  const groupCount = node();
+  body.querySelector = (selector) =>
+    selector === '.lt-admin-list__category small' ? groupCount : null;
+  const buttons = numbers.map((value) => Object.assign(
+    node({'data-list-number': value}), {
+      disabled: true,
+      addEventListener(type, listener) { this[type] = listener; },
+    }));
 
   const control = (value) => Object.assign(node(), {
     value,
@@ -171,6 +181,8 @@ function fakeListPage(names) {
   const page = node();
   page.querySelector = (selector) =>
     selector === '[data-list-root]' ? root : null;
+  page.querySelectorAll = (selector) =>
+    selector === '[data-list-number]' ? buttons : [];
 
   const context = {
     module: {exports: {}},
@@ -182,7 +194,9 @@ function fakeListPage(names) {
       })[selector] || null,
       querySelectorAll: () => [body],
     },
-    window: {addEventListener() {}},
+    window: {
+      addEventListener(type, listener) { windowListeners[type] = listener; },
+    },
     Sortable: {create: (group, options) => { drag = options; return {option() {}}; }},
     fetch: (url, options) => {
       posted.push(JSON.parse(options.body).tournament_ids);
@@ -201,6 +215,20 @@ function fakeListPage(names) {
 
   return {
     posted,
+    buttons,
+    status: parts['[data-list-status]'],
+    groupCount: () => groupCount.textContent,
+    pressed: () => buttons.map((b) => b.attributes['aria-pressed']),
+    visible: () => body.rows.filter((r) => !r.hidden)
+      .map((r) => r.attributes['data-name']),
+    choose(value) {
+      parts['[data-list-status]'].value = value;
+      listeners.status();
+    },
+    comeBack(value) {
+      parts['[data-list-status]'].value = value;
+      windowListeners.pageshow();
+    },
     order: () => body.rows.map((r) => r.attributes['data-name']),
     search(text) {
       search.value = text;
@@ -231,6 +259,72 @@ test('a dragged order survives a search and a second drag', () => {
 
   assert.deepStrictEqual(
     list.posted.at(-1), ['Bravo', 'Charlie', 'Alpha', 'Echo', 'Delta']);
+});
+
+// The numbers "Tournaments", DRAFT and ONGOING above a list of two.
+function fakeNumbersPage() {
+  return fakeListPage(['Alpha', 'Bravo'], {
+    statuses: ['DRAFT', 'ONGOING'], numbers: ['', 'DRAFT', 'ONGOING'],
+  });
+}
+
+test('a number sets the status filter and is marked', () => {
+  const list = fakeNumbersPage();
+
+  assert.deepStrictEqual(list.buttons.map((b) => b.disabled),
+    [false, false, false]);
+  assert.deepStrictEqual(list.pressed(), ['true', 'false', 'false']);
+
+  list.buttons[1].click();
+
+  assert.strictEqual(list.status.value, 'DRAFT');
+  assert.deepStrictEqual(list.visible(), ['Alpha']);
+  assert.deepStrictEqual(list.pressed(), ['false', 'true', 'false']);
+});
+
+test('the active number clears the filter', () => {
+  const list = fakeNumbersPage();
+
+  list.buttons[1].click();
+  list.buttons[1].click();
+
+  assert.strictEqual(list.status.value, '');
+  assert.deepStrictEqual(list.visible(), ['Alpha', 'Bravo']);
+  assert.deepStrictEqual(list.pressed(), ['true', 'false', 'false']);
+});
+
+test('the group heading counts the shown rows', () => {
+  const list = fakeNumbersPage();
+  assert.strictEqual(list.groupCount(), 2);
+
+  list.buttons[1].click();
+  assert.strictEqual(list.groupCount(), 1);
+
+  list.buttons[1].click();
+  list.search('Alpha');
+  assert.strictEqual(list.groupCount(), 1);
+
+  list.search('');
+  assert.strictEqual(list.groupCount(), 2);
+});
+
+test('a status restored on the way back filters again', () => {
+  const list = fakeNumbersPage();
+
+  list.comeBack('DRAFT');
+
+  assert.deepStrictEqual(list.visible(), ['Alpha']);
+  assert.deepStrictEqual(list.pressed(), ['false', 'true', 'false']);
+});
+
+test('changing the select marks the matching number', () => {
+  const list = fakeNumbersPage();
+
+  list.choose('DRAFT');
+  assert.deepStrictEqual(list.pressed(), ['false', 'true', 'false']);
+
+  list.choose('COMPLETED');
+  assert.deepStrictEqual(list.pressed(), ['false', 'false', 'false']);
 });
 
 // A page with one button that opens the import dialog, as far as `init()`.

@@ -541,7 +541,6 @@ def _site_paths(scene):
 def _admin_paths(scene):
     party_paths = [
         f'/for_party/{PARTY_ID}',
-        f'/for_party/{PARTY_ID}/overview',
         f'/for_party/{PARTY_ID}/dashboard?view=all&scope=all',
         f'/for_party/{PARTY_ID}/dashboard/poll?view=all&scope=all',
         f'/for_party/{PARTY_ID}/load',

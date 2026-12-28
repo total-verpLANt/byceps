@@ -17,15 +17,15 @@ This guide documents all available URLs for the LAN Tournament module, covering 
 - **URL**: `/lan-tournaments/for_party/<party_id>`
 - **Method**: GET
 - **Permission**: `lan_tournament.view`
-- **Description**: Lists all tournaments for a specific party/event
+- **Query**: `category` (`ALL` by default, or a category name) and `assignment` (`all` by default, or `mine` for the tournaments the viewer supervises); another value is `400`. `selected=<tournament_id>` fills the side pane (`404` for an ID that the list does not hold)
+- **Description**: Lists all tournaments for a specific party/event with their numbers (tournaments, registrations and tournaments per status), which follow `category` and `assignment`. Holders of `lan_tournament.administrate` also get a notice if notification email templates are missing
 - **Example**: `/lan-tournaments/for_party/lanparty-2024-q1`
 
-#### Tournament Overview
+#### Tournament Overview (redirect)
 - **URL**: `/lan-tournaments/for_party/<party_id>/overview`
 - **Method**: GET
 - **Permission**: `lan_tournament.view`
-- **Query**: `category` (`ALL` by default, or a category name; another value is `400`)
-- **Description**: Overview of the party's tournaments with statistics, participant and team counts, and the state of the notification email templates
+- **Description**: Redirects old links to the tournament list (`302`). A valid `category` and `assignment=mine` are kept; anything else is dropped
 
 #### Reorder Tournaments
 - **URL**: `/lan-tournaments/for_party/<party_id>/sort`
@@ -38,7 +38,7 @@ This guide documents all available URLs for the LAN Tournament module, covering 
 - **URL**: `/lan-tournaments/for_party/<party_id>/setup_email_templates`
 - **Method**: POST
 - **Permission**: `lan_tournament.administrate`
-- **Description**: Creates the missing notification email snippets (match ready, tournament request accepted and rejected) for the brand of the party, then redirects to the overview
+- **Description**: Creates the missing notification email snippets (match ready, tournament request accepted and rejected) for the brand of the party, then redirects to the tournament list
 
 #### View Tournament
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>`
@@ -786,7 +786,7 @@ A tournament of another game format redirects to the tournament with a flash.
 
 The due matches of a party across its tournaments, for holders of `lan_tournament.administrate`. A scoped orga without that permission is refused here and uses the site dashboard. The party always comes from the URL. Every answer carries `Cache-Control: private, no-store`. Query parameters, JSON answers, error codes, the form contract and the `return=` context are described once in the Orga Dashboard Reference; the site routes behave the same way (see Orga Dashboard (Site)).
 
-The party tab "Dashboard" (right after "Übersicht") links the list. It is shown only to holders of `lan_tournament.administrate`.
+The party tab "Match dashboard" (right after "Tournaments") links the list. It is shown only to holders of `lan_tournament.administrate`.
 
 #### Dashboard List
 - **URL**: `/lan-tournaments/for_party/<party_id>/dashboard`
@@ -1259,7 +1259,7 @@ Endpoints: `lan_tournament.orga_dashboard`, `orga_dashboard_poll`, `orga_dashboa
 
 **Check chain of a POST**, in this fixed order: session (JSON `401` `session_expired`; native: login redirect), collection (no assignment: `403` `access_revoked`), dashboard CSRF token (`403` `csrf_invalid`), match lookup (one `404` `unavailable` for a malformed ID, a missing match, another party's match and a match outside the viewer's assignments), form validation (`422` `invalid`), then the service, which checks authority, revision and episode again under the tournament lock. A revoked viewer with a valid token reads `access_revoked`; a viewer with authority and a bad token reads `csrf_invalid`.
 
-**Discoverability**: the site index (generic and `totalverplant-36`) shows an "Orga-Dashboard" button to a logged-in viewer with an assignment. It uses the same check as the routes, so link and route cannot disagree. Admin: the party tab "Dashboard", see Orga Dashboard (Admin).
+**Discoverability**: the site index (generic and `totalverplant-36`) shows an "Orga-Dashboard" button to a logged-in viewer with an assignment. It uses the same check as the routes, so link and route cannot disagree. Admin: the party tab "Match dashboard", see Orga Dashboard (Admin).
 
 ---
 
@@ -1476,7 +1476,7 @@ Currently, there are no dedicated REST API endpoints. All interactions happen th
 
 ### Orga: Watching the Dashboard
 1. Scoped orga (site): open the "Orga-Dashboard" button on `/lan-tournaments/` → `/lan-tournaments/orga-dashboard`
-2. Administrator (admin): open the party tab "Dashboard" → `/lan-tournaments/for_party/<party_id>/dashboard` (add `scope=all` for every tournament of the party)
+2. Administrator (admin): open the party tab "Match dashboard" → `/lan-tournaments/for_party/<party_id>/dashboard` (add `scope=all` for every tournament of the party)
 3. Open a match or tournament from a row; the page carries `return=` and offers the way back to the same list and row
 4. Pin a match, or acknowledge a yellow or red delay with an optional comment; the other orgas see both on their next poll
 5. Change the thresholds of the party (Maintenance tab, permission `lan_tournament.maintain`) → `/lan-tournaments/for_party/<party_id>/maintenance/dashboard-thresholds`

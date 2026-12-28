@@ -21,7 +21,6 @@ PAGES = TEMPLATES / 'admin/lan_tournament'
 @pytest.mark.parametrize(
     'name',
     [
-        'overview.html',
         'coins.html',
         'participants_for_tournament.html',
         'view_team.html',

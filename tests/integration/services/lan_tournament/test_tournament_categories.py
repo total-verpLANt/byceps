@@ -324,11 +324,10 @@ def test_reorder_full_payload_preserves_categories(
     }
 
 
-@pytest.mark.parametrize('suffix', ['', '/overview'])
 def test_admin_grouping_uses_position_and_includes_drafts(
-    client, make_party, brand, suffix
+    client, make_party, brand
 ):
-    party = make_party(brand, title=f'Grouped dashboard {suffix}')
+    party = make_party(brand, title='Grouped dashboard')
     for name, category, position in [
         ('A late', TournamentCategory.MAIN, 9),
         ('Fun first', TournamentCategory.FUN, 0),
@@ -343,7 +342,7 @@ def test_admin_grouping_uses_position_and_includes_drafts(
             position=position,
             tournament_status=TournamentStatus.DRAFT,
         ).unwrap()
-    response = client.get(f'{BASE_URL}/for_party/{party.id}{suffix}')
+    response = client.get(f'{BASE_URL}/for_party/{party.id}')
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert re.findall(r'data-tournament-category="([A-Z_]+)"', html) == [
@@ -354,12 +353,9 @@ def test_admin_grouping_uses_position_and_includes_drafts(
         < html.index('A late')
         < html.index('Fun first')
     )
-    if not suffix:
-        assert html.count('data-tournament-id=') == 5
-        assert html.count('data-tournament-group=') == 4
-        assert 'lan_tournament_sort.js' in html
-    else:
-        assert 'lan_tournament_sort.js' not in html
+    assert html.count('data-tournament-id=') == 5
+    assert html.count('data-tournament-group=') == 4
+    assert 'lan_tournament_sort.js' in html
 
 
 def test_viewer_sees_grouped_drafts_but_cannot_edit_or_reorder(

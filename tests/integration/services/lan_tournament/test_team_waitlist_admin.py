@@ -348,19 +348,19 @@ def test_prioritize_still_needs_reason(admin_app, world, administrator, action):
     assert entry.prioritized_at is None
 
 
-def test_overview_counts_teams(admin_app, world, administrator):
+def test_list_counts_teams(admin_app, world, administrator):
     _full_with_waiting_team(world)
     unlimited = _tournament(world, max_teams=None)
     _team(unlimited, 'Only Team', world.user('Only'), world.user('Other'))
-    url = f'{BASE}/for_party/{world.party.id}/overview'
+    url = f'{BASE}/for_party/{world.party.id}'
 
     cells = re.findall(
-        r'<td class="centered">\s*(.*?)\s*</td>',
+        r'<td class="lt-admin-list__registrations">(.*?)</td>',
         _page(admin_app, administrator, url),
         re.S,
     )
 
-    assert sorted(cells) == ['1 / 1 teams', '1 team']
+    assert sorted(map(_text, cells)) == ['1 / 1 Teams', '1 / ∞ Teams']
 
 
 def test_dialog_lists_waiting_teams_and_not_as_out(

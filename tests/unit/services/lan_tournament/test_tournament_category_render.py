@@ -153,11 +153,10 @@ def test_public_all_hidden_has_no_category_heading(path):
 
 
 @pytest.mark.parametrize('can_update', [False, True])
-@pytest.mark.parametrize('template', ['index', 'overview'])
-def test_admin_filter_available_for_readers_and_editors(can_update, template):
+def test_admin_filter_available_for_readers_and_editors(can_update):
     path = Path(
         'byceps/services/lan_tournament/blueprints/admin/templates'
-        f'/admin/lan_tournament/{template}.html'
+        '/admin/lan_tournament/index.html'
     )
     env = _make_env(
         {
@@ -167,6 +166,7 @@ def test_admin_filter_available_for_readers_and_editors(can_update, template):
     )
     env.globals['render_extra_in_heading'] = str
     env.globals['lt_icon'] = lambda name: ''
+    env.globals['lan_tournament_has_orga_assignments'] = lambda party_id: False
     main = _tournament('Main cup', TournamentCategory.MAIN, 0)
     draft = _tournament(
         'Stage draft',
@@ -178,9 +178,7 @@ def test_admin_filter_available_for_readers_and_editors(can_update, template):
         heading='LAN Tournaments',
         assignment_filter='all',
         category_filter=None,
-        category_filter_endpoint='.index'
-        if template == 'index'
-        else '.overview',
+        category_filter_endpoint='.index',
         category_filter_args={'party_id': 'party'},
         categories=[TournamentCategory.MAIN, TournamentCategory.STAGE],
         filtered_count=2,
@@ -213,9 +211,7 @@ def test_admin_filter_available_for_readers_and_editors(can_update, template):
     assert 'aria-current="true"' in html
     assert 'Main cup' in html and 'Stage draft' in html
     assert 'data-tournament-category="FUN"' not in html
-    assert ('class="drag-handle"' in html) == (
-        can_update and template == 'index'
-    )
+    assert ('class="drag-handle"' in html) == can_update
 
 
 def test_public_category_keeps_choices_from_unfiltered_visible_stock():

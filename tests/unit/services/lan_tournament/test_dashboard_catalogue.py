@@ -440,7 +440,7 @@ MUTANT_MSGIDS = (
     'dashboard_ack_conflict',              # an error constant
     'lobby_roster_incomplete',             # an `Err` literal
     'Return target',                       # a form label
-    'Dashboard',                           # the admin tab
+    'Match dashboard',                     # the admin tab
     'Tournament office',                   # the totalverplant wrapper
     'Yellow from (minutes)',               # the Wartung card
     'Please log in.',                      # a route flash
@@ -538,7 +538,7 @@ SOURCE_MUTANTS = [
 DESIGN_COPY = [
     # Title, entry, shells.
     ('Orga dashboard', 'Orga-Dashboard'),
-    ('Dashboard', 'Dashboard'),
+    ('Match dashboard', 'Match-Dashboard'),
     ('Tournaments', 'Turniere'),
     ('Tournament office', 'Turnierbüro'),
     ('only for orgas', 'nur für Orgas'),
@@ -1014,7 +1014,7 @@ def test_extraction_reaches_every_dashboard_surface():
     # A msgid of every kind is in the extraction.
     assert {
         'Orga dashboard',  # helpers and every wrapper
-        'Dashboard',  # the admin tab
+        'Match dashboard',  # the admin tab
         'only for orgas',  # the site and totalverplant wrappers
         'Tournament office',  # the totalverplant wrapper
         # The totalverplant sub line.

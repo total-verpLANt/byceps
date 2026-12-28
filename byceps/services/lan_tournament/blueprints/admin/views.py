@@ -445,7 +445,7 @@ if not getattr(item_service.get_party_items, '_lan_tournament_patched', False):
             MoreItem(
                 label=gettext('LAN Tournaments'),
                 icon='trophy',
-                url=url_for('lan_tournament_admin.overview', party_id=party.id),
+                url=url_for('lan_tournament_admin.index', party_id=party.id),
                 required_permission='lan_tournament.view',
             )
         )
@@ -457,48 +457,12 @@ if not getattr(item_service.get_party_items, '_lan_tournament_patched', False):
 
 @blueprint.get('/for_party/<party_id>/overview')
 @permission_required('lan_tournament.view')
-@templated
 def overview(party_id):
-    """Show tournament overview dashboard for a party."""
+    """Redirect old links to the tournament list."""
     party = _get_party_or_404(party_id)
-    try:
-        category_filter = parse_category(request.args.get('category', 'ALL'))
-    except ValueError:
-        abort(400)
-    tournaments = tournament_service.get_tournaments_for_party(party.id)
-    participant_counts = (
-        tournament_service.get_participant_counts_for_tournaments(
-            [t.id for t in tournaments]
-        )
+    return redirect_to(
+        '.index', party_id=party.id, **_list_filter_args(request.args)
     )
-    stats = tournament_stats_service.get_stats_for_party(
-        tournaments, participant_counts
-    )
-    team_counts = tournament_team_service.get_team_counts_for_tournaments(
-        [t.id for t in tournaments]
-    )
-
-    brand = brand_service.get_brand(party.brand_id)
-    email_templates_configured = tournament_notification_service.email_templates_exist(brand)
-
-    return {
-        'party': party,
-        'tournaments': tournaments,
-        'tournament_groups': group_tournaments_by_category(tournaments),
-        'stats': stats,
-        'participant_counts': participant_counts,
-        'team_counts': team_counts,
-        'email_templates_configured': email_templates_configured,
-        'categories': available_categories(tournaments),
-        'category_filter': category_filter,
-        'category_filter_endpoint': '.overview',
-        'category_filter_args': {'party_id': party.id},
-        'filtered_count': sum(
-            1
-            for t in tournaments
-            if category_filter is None or t.category == category_filter
-        ),
-    }
 
 
 @blueprint.get('/for_party/<party_id>')
@@ -594,6 +558,16 @@ def index(party_id):
         'total_count': total_count,
         'party_total': len(all_tournaments),
         'filtered_count': len(visible),
+        'stats': tournament_stats_service.get_stats_for_party(
+            visible,
+            {t.id: participant_counts.get(t.id, 0) for t in visible},
+        ),
+        'email_templates_configured': (
+            not g.user.has_permission('lan_tournament.administrate')
+            or tournament_notification_service.email_templates_exist(
+                brand_service.get_brand(party.brand_id)
+            )
+        ),
         **head,
     }
 
@@ -5518,7 +5492,7 @@ def setup_email_templates_for_party(party_id):
             gettext('Tournament notification email templates already exist.')
         )
 
-    return redirect_to('.overview', party_id=party.id)
+    return redirect_to('.index', party_id=party.id)
 
 
 # -------------------------------------------------------------------- #

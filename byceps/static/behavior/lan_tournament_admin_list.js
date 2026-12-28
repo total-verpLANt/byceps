@@ -733,7 +733,11 @@
     var heading = page.querySelector('.lt-admin-list__head .title small');
     var category = root.getAttribute('data-list-category');
     var groups = all(root, 'tbody[data-tournament-group]').map(function (body) {
-      return {body: body, categoryHidden: body.hidden};
+      return {
+        body: body,
+        categoryHidden: body.hidden,
+        count: body.querySelector('.lt-admin-list__category small')
+      };
     });
     var total = Number(foot.getAttribute('data-total')) ||
       all(root, '[data-tournament-id]').length;
@@ -741,6 +745,14 @@
     var request = 0;
     var pendingRow = null;
     var paneError = root.querySelector('[data-list-pane-error]');
+    var numbers = all(page, '[data-list-number]');
+
+    function markNumbers(value) {
+      numbers.forEach(function (button) {
+        button.setAttribute('aria-pressed',
+          String(button.getAttribute('data-list-number') === value));
+      });
+    }
 
     function isShown(row) {
       return !row.hidden && !row.parentNode.hidden;
@@ -840,6 +852,8 @@
       };
       var shown = 0;
 
+      markNumbers(status.value);
+
       // While the list is in stored order, a drag may have changed it.
       if (appliedOrder === 'standard') {
         rows().forEach(function (row, index) {
@@ -857,6 +871,9 @@
           visible += row.element.hidden ? 0 : 1;
         });
         group.body.hidden = group.categoryHidden || !visible;
+        if (group.count) {
+          group.count.textContent = visible;
+        }
         shown += group.categoryHidden ? 0 : visible;
       });
 
@@ -961,10 +978,20 @@
     });
 
     controls.hidden = false;
+    numbers.forEach(function (button) {
+      button.disabled = false;
+      button.addEventListener('click', function () {
+        var value = button.getAttribute('data-list-number');
+        status.value = status.value === value ? '' : value;
+        apply();
+      });
+    });
     search.addEventListener('input', apply);
     status.addEventListener('change', apply);
     sort.addEventListener('change', apply);
     apply();
+    // On the way back, the browser restores the fields after this script.
+    window.addEventListener('pageshow', apply);
     reopenParticipation();
   }
 

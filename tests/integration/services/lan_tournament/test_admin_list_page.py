@@ -339,7 +339,7 @@ def test_supervised_foot_counts_all_tournaments_of_the_party(world):
 
     assert 'data-total="2"' in html
     assert '1 of 2 tournaments' in html
-    assert 'Tournaments supervised by me' in html
+    assert 'aria-current="true">Supervised by me</a>' in html
 
 
 def test_template_cards_name_one_tournament_of_a_category(world):

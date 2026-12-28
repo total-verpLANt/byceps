@@ -690,7 +690,7 @@ def test_find_missing_snippets_uses_one_bulk_fetch_not_per_pair_lookups(
     mock_snippet_service,
 ):
     """The missing set is computed from a single scope-wide fetch; the
-    per-name finder (20 queries on every admin overview render) is
+    per-name finder (20 queries on every admin list render) is
     never called.
     """
     from byceps.services.lan_tournament.tournament_notification_service import (
@@ -819,24 +819,19 @@ def test_create_functions_content_dicts_cover_every_required_pair(
 
 
 # --------------------------------------------------------------------- #
-# setup notice/button -- overview.html fragment
+# setup notice/button -- _email_setup_notice.html
 # --------------------------------------------------------------------- #
 
 
-_OVERVIEW_TEMPLATE = pathlib.Path(
+_NOTICE_TEMPLATE = pathlib.Path(
     'byceps/services/lan_tournament/blueprints/admin/templates'
-    '/admin/lan_tournament/overview.html'
+    '/admin/lan_tournament/_email_setup_notice.html'
 )
 
 
 @pytest.fixture(scope='module')
 def setup_notice_env():
-    src = _OVERVIEW_TEMPLATE.read_text()
-    start = src.index('{# Email template setup #}')
-    end = src.index('{# Tournament list #}', start)
-    fragment = src[start:end]
-
-    template = "{% from 'macros/icons.html' import render_icon %}\n" + fragment
+    template = _NOTICE_TEMPLATE.read_text()
 
     e = Environment(
         undefined=StrictUndefined,
@@ -885,6 +880,11 @@ def test_setup_button_hidden_after_setup(setup_notice_env):
         '<form action="/setup_email_templates_for_party" method="post">'
         not in after
     )
+
+    other = _render_setup_notice(
+        setup_notice_env, configured=False, can_administrate=False
+    )
+    assert '<form' not in other
 
 
 # --------------------------------------------------------------------- #

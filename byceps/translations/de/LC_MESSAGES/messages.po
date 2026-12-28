@@ -21283,3 +21283,12 @@ msgstr "Diese Seite ist nicht mehr im Turnier und kann das Match nicht gewinnen.
 msgid "This page is out of date. Check the pairings and start again."
 msgstr ""
 "Diese Seite ist veraltet. Prüfe die Paarungen und starte erneut."
+
+msgid "Match dashboard"
+msgstr "Match-Dashboard"
+
+msgid "Supervised by me"
+msgstr "Von mir betreut"
+
+msgid "Tournament numbers"
+msgstr "Turnierzahlen"

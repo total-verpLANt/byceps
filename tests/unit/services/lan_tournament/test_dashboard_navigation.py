@@ -84,7 +84,14 @@ def admin_layout():
     return env.get_template('layout')
 
 
-def _render_tabs(app, template, *, permissions, current_tab='overview'):
+def _render_tabs(
+    app,
+    template,
+    *,
+    permissions,
+    current_tab='tournaments',
+    has_assignments=False,
+):
     """Return `(label, href, is_current)` of each tab the user sees."""
     with app.test_request_context('/'):
         # `Navigation` reads the real Flask `g`.
@@ -99,7 +106,9 @@ def _render_tabs(app, template, *, permissions, current_tab='overview'):
             Navigation=Navigation,
             lan_tournament_pending_request_count=lambda party_id: 0,
             lan_tournament_open_dispute_count=lambda party_id: 0,
-            lan_tournament_has_orga_assignments=lambda party_id: False,
+            lan_tournament_has_orga_assignments=lambda party_id: (
+                has_assignments
+            ),
         )
 
     return [
@@ -120,15 +129,13 @@ def _labels(tabs):
 # fmt: off
 _ADMIN_TAB_CASES = [
     # permissions,                 tab labels the user sees
-    ({_ADMINISTRATE},              ['Dashboard']),
-    ({_VIEW, _ADMINISTRATE},       ['Overview', 'Dashboard', 'Tournaments',
+    ({_ADMINISTRATE},              ['Match dashboard']),
+    ({_VIEW, _ADMINISTRATE},       ['Tournaments', 'Match dashboard',
                                     'Coins', 'Player load']),
-    ({_VIEW},                      ['Overview', 'Tournaments', 'Coins',
-                                    'Player load']),
+    ({_VIEW},                      ['Tournaments', 'Coins', 'Player load']),
     ({_VIEW, _REQUEST_VIEW, _MAINTAIN},
-                                   ['Overview', 'Tournaments',
-                                    'Tournament requests', 'Coins',
-                                    'Player load', 'Maintenance']),
+                                   ['Tournaments', 'Tournament requests',
+                                    'Coins', 'Player load', 'Maintenance']),
     ({_REQUEST_VIEW},              ['Tournament requests']),
     ({_MAINTAIN},                  ['Maintenance']),
     (set(),                        []),
@@ -145,13 +152,12 @@ def test_admin_dashboard_tab_is_administrate_only(
     assert _labels(tabs) == expected
 
 
-def test_admin_dashboard_tab_follows_overview(app, admin_layout):
+def test_admin_match_dashboard_follows_tournaments(app, admin_layout):
     tabs = _render_tabs(app, admin_layout, permissions=_EVERYTHING)
 
     assert _labels(tabs) == [
-        'Overview',
-        'Dashboard',
         'Tournaments',
+        'Match dashboard',
         'Tournament requests',
         'Coins',
         'Player load',
@@ -160,15 +166,29 @@ def test_admin_dashboard_tab_follows_overview(app, admin_layout):
     dashboard = tabs[1]
     assert dashboard[1] == f'{_ADMIN_DASHBOARD}@{_PARTY_ID}'
     assert [href for _, href, _ in tabs].count(dashboard[1]) == 1
-    coins = tabs[4]
+    coins = tabs[3]
     assert coins[1] == f'lan_tournament_admin.coins_for_party@{_PARTY_ID}'
+
+
+def test_admin_tabs_have_no_supervised_tab(app, admin_layout):
+    tabs = _render_tabs(
+        app, admin_layout, permissions=_EVERYTHING, has_assignments=True
+    )
+
+    assert _labels(tabs) == [
+        'Tournaments',
+        'Match dashboard',
+        'Tournament requests',
+        'Coins',
+        'Player load',
+        'Maintenance',
+    ]
 
 
 # fmt: off
 _CURRENT_TAB_CASES = [
     # current_tab,    marked tab
-    ('overview',      'Overview'),
-    ('dashboard',     'Dashboard'),
+    ('dashboard',     'Match dashboard'),
     ('tournaments',   'Tournaments'),
     ('requests',      'Tournament requests'),
     ('coins',         'Coins'),
@@ -376,5 +396,5 @@ def test_the_navigation_labels_have_german():
     with _CATALOGUE.open('rb') as file:
         catalogue = read_po(file)
 
-    assert catalogue.get('Dashboard').string == 'Dashboard'
+    assert catalogue.get('Match dashboard').string == 'Match-Dashboard'
     assert catalogue.get('Orga dashboard').string == 'Orga-Dashboard'

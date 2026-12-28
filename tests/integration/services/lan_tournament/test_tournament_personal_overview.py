@@ -1132,7 +1132,7 @@ def test_get_category_links_preserve_stock_and_assignment_scope(
             assert client.get(path + '?category=invalid').status_code == 400
 
 
-def test_admin_supervised_tab_on_layout_pages_and_empty_filters(
+def test_admin_supervised_switch_and_empty_filters(
     setup, make_admin, admin_app
 ):
     party, _, _ = setup
@@ -1150,18 +1150,17 @@ def test_admin_supervised_tab_on_layout_pages_and_empty_filters(
     log_in_user(admin.id)
     root = f'/lan-tournaments/for_party/{party.id}'
     with http_client(admin_app, user_id=admin.id) as client:
+        mine_link = f'href="{root}?assignment=mine"'
+        assert mine_link in client.get(root).get_data(as_text=True)
+        # The switch belongs to the list; the tabs have no such entry.
         for path in [
-            root,
-            root + '/overview',
             root + '/requests',
             root + '/maintenance',
             f'/lan-tournaments/tournaments/{t.id}',
         ]:
             response = client.get(path)
             assert response.status_code == 200
-            assert f'href="{root}?assignment=mine"' in response.get_data(
-                as_text=True
-            )
+            assert mine_link not in response.get_data(as_text=True)
         html = client.get(root + '?assignment=mine&category=MAIN').get_data(
             as_text=True
         )
@@ -1171,10 +1170,10 @@ def test_admin_supervised_tab_on_layout_pages_and_empty_filters(
             'drag-handle' not in html and 'lan_tournament_sort.js' not in html
         )
         assert 'data-overview-filters' not in html
-        assert (
-            client.get(root + '/overview?category=invalid').status_code == 400
-        )
+        assert client.get(root + '?category=invalid').status_code == 400
         tournament_orga_service.revoke_orga(t.id, admin.id, admin.id).unwrap()
         html = client.get(root + '?assignment=mine').get_data(as_text=True)
         assert html.count('no-data-message') == 1
-        assert f'href="{root}?assignment=mine"' not in html
+        # The switch stays as the way back to all tournaments.
+        assert 'class="lt-admin-list__switch"' in html
+        assert mine_link not in client.get(root).get_data(as_text=True)

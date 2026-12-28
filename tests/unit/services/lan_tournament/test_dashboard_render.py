@@ -1556,10 +1556,10 @@ def test_the_admin_wrapper_sits_in_the_party_layout(env, german):
     assert tabs.attrs['data-tab'] == 'dashboard'
     assert tabs.attrs['data-party'] == 'Pixelnacht 36'
     assert page.one('title').text == (
-        'Orga-Dashboard | LAN-Turniere | Pixelnacht 36'
+        'Match-Dashboard | LAN-Turniere | Pixelnacht 36'
     )
     main = page.one('main')
-    assert main.one('h1', 'title').text == 'Orga-Dashboard'
+    assert main.one('h1', 'title').text == 'Match-Dashboard'
     assert main.one('div', 'subtitle').text == (
         'Pixelnacht 36 · 2. Oktober 2026 – 5. Oktober 2026'
     )
@@ -1734,6 +1734,7 @@ def test_the_panel_and_wrappers_use_no_translation_call_and_no_unsafe_output():
         text = wrapper.read_text(encoding='utf-8')
         calls = set(re.findall(r"_\('([^']+)'\)", text))
         assert calls <= {
+            'Match dashboard',
             'Orga dashboard',
             'LAN Tournaments',
             'Tournaments',

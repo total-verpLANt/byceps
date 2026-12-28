@@ -246,7 +246,7 @@ def test_party_navigation_composes_real_lan_and_pizza_in_fresh_process(order):
                 'shop_sold_products_admin.index',
                 'timetable_admin.view',
                 'tourney_tourney_admin.index',
-                'lan_tournament_admin.overview',
+                'lan_tournament_admin.index',
                 'pizza_delivery_admin.index_for_party',
             )
             for endpoint in endpoints:
@@ -289,7 +289,7 @@ def test_party_navigation_composes_real_lan_and_pizza_in_fresh_process(order):
                         'chair_planning_admin.index', party_id=party_id
                     )
                     lan_url = url_for(
-                        'lan_tournament_admin.overview', party_id=party_id
+                        'lan_tournament_admin.index', party_id=party_id
                     )
                     pizza_url = url_for(
                         'pizza_delivery_admin.index_for_party',
@@ -394,7 +394,7 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                             'chair_planning_admin.index', party_id=party_id
                         )
                         lan_url = url_for(
-                            'lan_tournament_admin.overview', party_id=party_id
+                            'lan_tournament_admin.index', party_id=party_id
                         )
                         pizza_url = url_for(
                             'pizza_delivery_admin.index_for_party',
@@ -405,9 +405,7 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                         ) == '/more/parties/' + party_id
 
                     assert chair_url == '/chair_planning/for_party/' + party_id
-                    assert lan_url == (
-                        '/lan-tournaments/for_party/' + party_id + '/overview'
-                    )
+                    assert lan_url == '/lan-tournaments/for_party/' + party_id
                     assert pizza_url == '/pizza-deliveries/parties/' + party_id
                     assert items == repeated
                     assert items[0].url == chair_url
