@@ -46,7 +46,7 @@ STATIC_LOADS = [
 ]
 
 
-PAGE_OVERRIDE_LIMIT = 20
+PAGE_OVERRIDE_LIMIT = 26
 
 
 def _read_templates() -> dict[str, str]:

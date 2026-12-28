@@ -211,6 +211,30 @@ def test_guest_sees_products_and_login(make_sale_product, make_client, gv_app):
     assert '<form' not in main
 
 
+def test_guest_can_create_an_account(
+    make_sale_product, make_client, gv_app, gv_site
+):
+    make_sale_product()
+    client = make_client(gv_app)
+    client.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'de'
+    link = '<a class="gv-btn" href="/users/create">Konto erstellen</a>'
+
+    main = _main(fetch(client, '/shop/order'))
+
+    assert link in main
+    assert main.index('Zum Anmelden') < main.index(link)
+
+    allowed = site_service.get_site(gv_site.id).user_account_creation_enabled
+    update_site(gv_site.id, user_account_creation_enabled=False)
+    try:
+        main = _main(fetch(client, '/shop/order'))
+    finally:
+        update_site(gv_site.id, user_account_creation_enabled=allowed)
+
+    assert 'Konto erstellen' not in main
+    assert 'Zum Anmelden' in main
+
+
 def test_binding_button_text(
     make_sale_product, buyer, client_of, upcoming_party
 ):

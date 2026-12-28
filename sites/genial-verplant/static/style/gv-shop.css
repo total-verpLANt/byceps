@@ -248,6 +248,10 @@
   margin: 0;
 }
 
+[data-gv-subpage] .gv-shop .gv-paper > .gv-btn:not(.gv-primary, :hover) {
+  background: none;
+}
+
 [data-gv-subpage] .gv-shop-hint {
   margin: 14px 0 0;
   font-size: 0.875rem;

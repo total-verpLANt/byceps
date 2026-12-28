@@ -267,13 +267,38 @@
   text-align: right;
 }
 
-/* cancellation choices carry an inline max-content width */
-.gv-bp-shop_orders .main-body-box > div[style] {
-  width: auto !important;
+/* a long product name must not break the amount */
+[data-gv-subpage] .gv-order-summary .gv-pair > b {
+  flex: none;
+  white-space: nowrap;
 }
 
-.gv-bp-shop_orders .main-body-box > div[style] .button {
-  white-space: normal;
+.gv-order-total {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  padding-top: 16px;
+}
+
+.gv-order-total strong {
+  font-family: var(--gv-heading);
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.gv-refund-fields {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  margin-bottom: 16px;
+}
+
+/* the id outweighs the full-width rule for inputs in common.css */
+#gv-content input.gv-amount {
+  width: 6rem;
 }
 
 

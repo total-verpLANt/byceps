@@ -97,6 +97,9 @@
       </template>
       <template data-gv-tax-template><p></p></template>
       <a class="gv-btn gv-primary" href="{{ url_for('authn_login.log_in_form', next=url_for('.order_form')) }}">Zum Anmelden {{ icon('arrow') }}</a>
+      {%- if g.site.user_account_creation_enabled %}
+      <a class="gv-btn" href="{{ url_for('user_creation.create_form') }}">Konto erstellen</a>
+      {%- endif %}
       <small>Zum Bestellen meldest du dich an.</small>
     </section>
   </div>

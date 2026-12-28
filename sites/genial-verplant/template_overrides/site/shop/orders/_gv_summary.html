@@ -1,0 +1,7 @@
+<section class="gv-paper gv-order-summary">
+  <h2>Deine Bestellung</h2>
+  {%- for line_item in order.line_items|sort(attribute='product_number') %}
+  <div class="gv-pair"><span>{{ line_item.quantity }} × {{ line_item.name }}</span> <b>{{ line_item.line_amount|moneyformat }}</b></div>
+  {%- endfor %}
+  <div class="gv-order-total"><b>Gesamt</b> <strong>{{ order.total_amount|moneyformat }}</strong></div>
+</section>

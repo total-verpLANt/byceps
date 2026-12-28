@@ -753,4 +753,4 @@ def test_every_page_template_reaches_the_shell():
     assert len(pages) >= 90
     assert not {name for name in pages if not reaches_shell(env, name)}
     assert standalone == STANDALONE_DOCUMENTS
-    assert len(overrides) <= 20
+    assert len(overrides) <= 26

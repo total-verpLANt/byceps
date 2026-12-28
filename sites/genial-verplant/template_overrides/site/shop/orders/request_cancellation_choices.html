@@ -1,0 +1,26 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/_gv_icons.html' import icon %}
+{% set simple_layout = true %}
+{% set current_page = 'shop_orders' %}
+{% set page_title = ['Tickets zurückgeben', order.order_number] %}
+
+{% block body %}
+
+{% include 'site/shop/orders/_request_cancellation_head.html' %}
+
+  <div class="gv-split">
+    <section>
+      <div class="main-body-box">
+
+        <div class="block">Du kannst hier die Rückgabe deiner Tickets anfragen. Dabei hast du die Möglichkeit, einen Teil des Betrages zu spenden.</div>
+
+        <a class="gv-line" href="{{ url_for('.donate_everything_form', order_id=order.id) }}"><b>Den gesamten Bestellbetrag spenden</b>{{ icon('arrow') }}</a>
+        <a class="gv-line" href="{{ url_for('.request_partial_refund', order_id=order.id) }}"><b>Einen Teil des Bestellbetrags spenden</b>{{ icon('arrow') }}</a>
+        <a class="gv-line" href="{{ url_for('.request_full_refund', order_id=order.id) }}"><b>Nichts spenden</b>{{ icon('arrow') }}</a>
+
+      </div>
+    </section>
+{% include 'site/shop/orders/_gv_summary.html' %}
+  </div>
+
+{%- endblock %}
