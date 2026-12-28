@@ -86,7 +86,7 @@
             <td class="drag-handle">&#9776;</td>
             {%- endif %}
             <td>
-              <a class="lt-admin-list__link disguised" href="{{ url_for('.index', party_id=party.id, selected=tournament.id, **link_args|default({})) }}" data-list-select data-pane-url="{{ url_for('.pane', tournament_id=tournament.id) }}"{% if current %} aria-current="true"{% endif %}>
+              <a class="lt-admin-list__link disguised" href="{{ url_for('.index', party_id=party.id, selected=tournament.id, **link_args|default({})) }}" data-list-select data-pane-url="{{ url_for('.pane', tournament_id=tournament.id, **link_args|default({})) }}"{% if current %} aria-current="true"{% endif %}>
                 <span class="lt-admin-list__tile">
                   {%- if tournament.image_url %}
                   <img src="{{ tournament.image_url }}" alt="" loading="lazy">

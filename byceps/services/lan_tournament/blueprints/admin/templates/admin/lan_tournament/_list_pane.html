@@ -45,9 +45,7 @@
         <button type="button" class="button lt-admin-list__close" data-list-close data-list-needs-js hidden aria-label="{{ _('Close') }}">{{ lt_icon('close') }}</button>
         <h2 class="lt-admin-list__dialog-title" id="lt-admin-list-actions-title">{{ tournament.name }}</h2>
         <ul class="lt-admin-list__options">
-          {%- if g.user.has_permission('lan_tournament.administrate') %}
-          <li><a class="button lt-admin-list__option" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ lt_icon('cup') }} <span>{{ _('Change status') }}</span></a></li>
-          {%- endif %}
+          <li><a class="button lt-admin-list__option" href="{{ url_for('.view', tournament_id=tournament.id) }}">{{ lt_icon('cup') }} <span>{{ _('Open tournament page') }}</span></a></li>
           {%- if g.user.has_permission('lan_tournament.create') %}
           <li>
             <form action="{{ url_for('.save_as_template', tournament_id=tournament.id) }}" method="post">
@@ -67,6 +65,10 @@
       </dialog>
     </details>
   </div>
+
+  {%- if pane.status %}
+  {% include 'admin/lan_tournament/_list_status.html' %}
+  {%- endif %}
 
   <h3>{{ _('Tournament details') }}</h3>
   <dl class="lt-admin-list__facts">

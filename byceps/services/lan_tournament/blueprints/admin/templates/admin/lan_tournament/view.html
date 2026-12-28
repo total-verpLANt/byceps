@@ -213,26 +213,9 @@
         {%- endfor %}
       </span>
       {%- elif start_gate.state == 'confirm' %}
-      {#- A coin conflict makes the gate `confirm` as well, with an unchanged layout. #}
-      {%- set coin_conflicts = start_gate.coin_conflicts|default(()) %}
-      {%- set layout_confirm = layout_changed if layout_changed is not none else not coin_conflicts %}
       <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post" class="lt-start-gate" data-lt-start-gate="confirm">
-        {%- if layout_confirm %}
-        <p class="lt-start-gate__why">{{ _('The seeding was changed after the bracket was generated. Starting uses the generated layout; later seeding changes are dropped.') }}
-          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a></p>
-        {%- endif %}
-        {%- if coin_conflicts %}
-        <p class="lt-start-gate__why">{{ _('Participants have more coins bound than they own: %(names)s.', names=coin_conflicts|join(', ')) }}</p>
-        {%- endif %}
-        {%- for text in (start_gate.notices if start_gate else ()) %}
-        <p class="lt-start-gate__why">{{ text }}</p>
-        {%- endfor %}
-        {%- if layout_confirm %}
-        <label class="lt-start-gate__confirm"><input type="checkbox" name="confirm_generated_layout" value="1" required> {{ _('Start with the generated layout') }}</label>
-        {%- endif %}
-        {%- if coin_conflicts %}
-        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_coin_conflicts" value="1" required> {{ _('Start despite the coin conflicts') }}</label>
-        {%- endif %}
+        {%- from 'admin/lan_tournament/_status_fields.html' import start_ack_fields %}
+        {{ start_ack_fields(tournament, start_gate, layout_changed) }}
         {%- if missing %}{% from 'admin/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
         <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
       </form>
@@ -803,16 +786,8 @@
       </form>
       <form action="{{ url_for('.complete', tournament_id=tournament.id) }}" method="post" data-action="complete-tournament"{% if unfinished_play|default(none) %} class="lt-start-gate"{% endif %}>
         {%- if unfinished_play|default(none) %}
-        {%- if unfinished_play.open_match_count %}
-        <p class="lt-start-gate__why">{{ ngettext('%(num)s match has no confirmed result yet.', '%(num)s matches have no confirmed result yet.', unfinished_play.open_match_count) }}</p>
-        {%- endif %}
-        {%- if unfinished_play.playoffs_pending %}
-        <p class="lt-start-gate__why">{{ _('The playoffs have not been released yet.') }}</p>
-        {%- endif %}
-        {%- if unfinished_play.open_dispute_count %}
-        <p class="lt-start-gate__why">{{ ngettext('%(num)s dispute is still open.', '%(num)s disputes are still open.', unfinished_play.open_dispute_count) }}</p>
-        {%- endif %}
-        <label class="lt-start-gate__confirm"><input type="checkbox" name="ack_open_matches" value="1" required> {{ _('Complete anyway') if unfinished_play.is_played else _('Complete anyway, without the open results') }}</label>
+        {%- from 'admin/lan_tournament/_status_fields.html' import complete_ack_fields %}
+        {{ complete_ack_fields(unfinished_play) }}
         {%- endif %}
         <button type="submit" class="button color-success">{{ _('Complete') }}</button>
       </form>

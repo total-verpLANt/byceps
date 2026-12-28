@@ -1,0 +1,161 @@
+{#- Status block of the list pane; needs `pane` with `status` set. -#}
+{%- from 'admin/lan_tournament/_icons.html' import lt_icon %}
+{%- from 'admin/lan_tournament/_status_fields.html' import start_ack_fields, complete_ack_fields %}
+{%- from 'admin/lan_tournament/_start_check.html' import render_start_check, render_start_check_confirm %}
+{%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+{%- set tournament = pane.tournament %}
+{%- set status = pane.status %}
+{%- set state = tournament.tournament_status.name %}
+{%- set step = {'DRAFT': 0, 'REGISTRATION_OPEN': 1, 'REGISTRATION_CLOSED': 2, 'ONGOING': 3, 'PAUSED': 3, 'COMPLETED': 4}[state] %}
+
+{%- macro return_fields() %}
+<input type="hidden" name="return_to" value="list">
+{%- for name, value in pane.filter_args.items() %}
+<input type="hidden" name="{{ name }}" value="{{ value }}">
+{%- endfor %}
+{%- endmacro %}
+
+{%- macro direct(endpoint, label, button_class, wrapper_class='') %}
+<form class="{{ wrapper_class }}" method="post" action="{{ url_for(endpoint, tournament_id=tournament.id) }}">
+  {{- return_fields() }}
+  <button type="submit" class="button {{ button_class }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{%- macro dialog(name, label, button_class, title, wrapper_class='') %}
+<details class="lt-admin-list__more {{ wrapper_class }}" data-list-dialog="{{ name }}">
+  <summary class="button {{ button_class }}">{{ label }}</summary>
+  <dialog open class="lt-admin-list__dialog" aria-labelledby="lt-list-{{ name }}-title">
+    <button type="button" class="button lt-admin-list__close" data-list-close data-list-needs-js hidden aria-label="{{ _('Close') }}">{{ lt_icon('close') }}</button>
+    <h2 class="lt-admin-list__dialog-title" id="lt-list-{{ name }}-title">{{ title }}</h2>
+    {{- caller() }}
+  </dialog>
+</details>
+{%- endmacro %}
+
+{%- macro foot(label, color) %}
+<div class="lt-admin-list__dialog-foot">
+  <button type="button" class="button" data-list-close data-list-needs-js hidden>{{ _('Go back') }}</button>
+  <button type="submit" class="button color-{{ color }}">{{ label }}</button>
+</div>
+{%- endmacro %}
+
+{%- macro cancel() %}
+{%- call dialog('cancel', _('Cancel tournament'), 'lt-admin-list__cancel', _('Cancel Tournament?')) %}
+<form class="lt-admin-list__dialog-body" method="post" action="{{ url_for('.cancel', tournament_id=tournament.id) }}">
+  {{- return_fields() }}
+  <p>{{ _('You are about to cancel the tournament "%(name)s".', name=tournament.name) }}</p>
+  <p><strong>{{ _('This action is irreversible. A cancelled tournament cannot be reopened.') }}</strong></p>
+  {{- foot(_('Yes, cancel tournament'), 'danger') }}
+</form>
+{%- endcall %}
+{%- endmacro %}
+
+<div class="lt-admin-list__status" data-list-status-block>
+  <h3>{{ _('Change status') }}</h3>
+  <ol class="lt-admin-list__steps" aria-label="{{ _('Status') }}">
+    {%- for index in range(5) %}
+    <li{% if index <= step %} class="lt-admin-list__step--done"{% endif %}{% if index == step %} aria-current="step"{% endif %}><span></span>{% if index == step %}<b>{{ _(pane.row.status_msgid) }}</b>{% endif %}</li>
+    {%- endfor %}
+  </ol>
+  <div class="lt-admin-list__status-actions">
+    {%- if state == 'DRAFT' %}
+    {{- direct('.open_registration', _('Open registration'), 'color-info', 'lt-admin-list__wide') }}
+    {{- cancel() }}
+
+    {%- elif state == 'REGISTRATION_OPEN' %}
+    {{- direct('.close_registration', _('Close registration'), 'color-warning', 'lt-admin-list__wide') }}
+    {{- cancel() }}
+
+    {%- elif state == 'REGISTRATION_CLOSED' %}
+    {%- set gate = status.start_gate %}
+    {%- set missing = gate.missing|default(none) %}
+    {%- set notices = gate.notices|default(()) %}
+    {%- set blocked = gate.state == 'blocked' %}
+    {%- if blocked %}
+    <div class="lt-admin-list__wide">
+      <button type="button" class="button color-success" disabled aria-describedby="lt-list-start-why">{{ _('Start tournament') }}</button>
+    </div>
+    {%- elif gate.state == 'confirm' or missing %}
+    {%- call dialog('start', _('Start tournament'), 'color-success', _('Start the tournament?'), 'lt-admin-list__wide') %}
+    <div class="lt-admin-list__dialog-body">
+      {{- start_ack_fields(tournament, gate, status.layout_changed, 'lt-list-start-form') }}
+      {%- if missing %}
+      {{- render_start_check(missing, url_for('.remove_missing_players', tournament_id=tournament.id), 'list', pane.filter_args) }}
+      {{- render_start_check_confirm(missing, 'lt-list-start-form') }}
+      {%- endif %}
+      <form id="lt-list-start-form" method="post" action="{{ url_for('.start', tournament_id=tournament.id) }}">
+        {{- return_fields() }}
+        {{- foot(_('Start tournament'), 'success') }}
+      </form>
+    </div>
+    {%- endcall %}
+    {%- else %}
+    {{- direct('.start', _('Start tournament'), 'color-success', 'lt-admin-list__wide') }}
+    {%- endif %}
+    {%- if missing or blocked or notices %}
+    <div class="lt-admin-list__status-note">
+      {%- if missing %}
+      <p>{{ ngettext('%(num)s of %(total)s is not here yet', '%(num)s of %(total)s are not here yet', missing.missing|length, total=missing.total) }}</p>
+      {%- endif %}
+      {%- if blocked %}
+      <p id="lt-list-start-why">{{ _(gate.reason) }}
+        {%- if gate.incomplete_teams|default(()) %}
+        {{ gate.incomplete_teams|join(', ') }}
+        <a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
+        {%- else %}
+        <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a>
+        {%- endif %}</p>
+      {%- endif %}
+      {%- for text in notices %}
+      <p>{{ text }}</p>
+      {%- endfor %}
+    </div>
+    {%- endif %}
+    {{- direct('.open_registration', _('Reopen registration'), '', 'lt-admin-list__wide') }}
+    {{- cancel() }}
+
+    {%- elif state == 'ONGOING' %}
+    {%- set unfinished = status.unfinished_play %}
+    {%- call dialog('complete', _('Complete'), 'color-success', _('Complete Tournament?'), 'lt-admin-list__wide') %}
+    <form class="lt-admin-list__dialog-body" method="post" action="{{ url_for('.complete', tournament_id=tournament.id) }}">
+      {{- return_fields() }}
+      {%- if unfinished %}
+      {{- complete_ack_fields(unfinished) }}
+      {%- endif %}
+      <p class="lt-admin-list__consequence"><strong>{{ _('A completed tournament can only be reopened by an administrator.') }}</strong></p>
+      {{- foot(_('Yes, complete tournament'), 'warning') }}
+    </form>
+    {%- endcall %}
+    {%- if unfinished and (unfinished.open_match_count or unfinished.playoffs_pending or unfinished.open_dispute_count) %}
+    <div class="lt-admin-list__status-note">
+      {%- if unfinished.open_match_count %}
+      <p>{{ ngettext('%(num)s match has no confirmed result yet.', '%(num)s matches have no confirmed result yet.', unfinished.open_match_count) }}</p>
+      {%- endif %}
+      {%- if unfinished.playoffs_pending %}
+      <p>{{ _('The playoffs have not been released yet.') }}</p>
+      {%- endif %}
+      {%- if unfinished.open_dispute_count %}
+      <p>{{ ngettext('%(num)s dispute is still open.', '%(num)s disputes are still open.', unfinished.open_dispute_count) }}</p>
+      {%- endif %}
+    </div>
+    {%- endif %}
+    {{- direct('.pause', _('Pause'), '') }}
+    {{- cancel() }}
+
+    {%- elif state == 'PAUSED' %}
+    {{- direct('.resume', _('Resume'), 'color-success', 'lt-admin-list__wide') }}
+    {{- cancel() }}
+
+    {%- elif state == 'COMPLETED' %}
+    {%- call dialog('reopen', _('Reopen'), 'color-warning', _('Reopen the tournament?'), 'lt-admin-list__wide') %}
+    <form class="lt-admin-list__dialog-body" method="post" action="{{ url_for('.reopen', tournament_id=tournament.id) }}">
+      {{- return_fields() }}
+      <p>{{ _('Reopening clears the recorded winner and returns the tournament to ongoing.') }}</p>
+      {{- ack_coin_overbook(status.coin_stake, 'reopen', status.coin_ack_form, 'lt-list-coin-ack') }}
+      {{- foot(_('Reopen'), 'warning') }}
+    </form>
+    {%- endcall %}
+    {%- endif %}
+  </div>
+</div>

@@ -21123,3 +21123,15 @@ msgid "%(num)s entry"
 msgid_plural "%(num)s entries"
 msgstr[0] "%(num)s Eintrag"
 msgstr[1] "%(num)s Einträge"
+
+msgid "Cancel tournament"
+msgstr "Turnier abbrechen"
+
+msgid "Open tournament page"
+msgstr "Turnierseite öffnen"
+
+msgid "Start the tournament?"
+msgstr "Turnier starten?"
+
+msgid "Reopen the tournament?"
+msgstr "Turnier wieder öffnen?"

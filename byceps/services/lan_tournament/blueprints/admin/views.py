@@ -568,7 +568,11 @@ def index(party_id):
         'list_rows': list_rows,
         'link_args': link_args,
         'selected_id': selected.id if selected else None,
-        'pane': _list_pane_context(selected) if selected else None,
+        'pane': (
+            _list_pane_context(selected, _list_filter_args(request.args))
+            if selected
+            else None
+        ),
         'assignment_filter': assignment_filter,
         'categories': available_categories(tournaments),
         'category_filter_endpoint': '.index',
@@ -593,14 +597,18 @@ def pane(tournament_id):
     response = make_response(
         render_template(
             'admin/lan_tournament/_list_pane.html',
-            pane=_list_pane_context(tournament),
+            pane=_list_pane_context(
+                tournament, _list_filter_args(request.args)
+            ),
         )
     )
     response.headers['Cache-Control'] = 'no-store'
     return response
 
 
-def _list_pane_context(tournament: Tournament) -> dict[str, Any]:
+def _list_pane_context(
+    tournament: Tournament, filter_args: dict[str, str] | None = None
+) -> dict[str, Any]:
     """Return what `_list_pane.html` shows about one tournament."""
     row = build_list_row(
         tournament,
@@ -640,7 +648,66 @@ def _list_pane_context(tournament: Tournament) -> dict[str, Any]:
             tournament_details_domain_service.build_public_details(tournament)
         ),
         'simulation': build_simulation_config(tournament),
+        'status': _status_context(tournament),
+        'filter_args': filter_args or {},
     }
+
+
+def _status_context(tournament: Tournament) -> dict[str, Any] | None:
+    """Return what the status block of the list pane needs."""
+    status = tournament.tournament_status
+    if (
+        not g.user.has_permission('lan_tournament.administrate')
+        or status is None
+        or status is TournamentStatus.CANCELLED
+    ):
+        return None
+
+    gate = None
+    layout_changed = False
+    if status is TournamentStatus.REGISTRATION_CLOSED:
+        gate = start_gate(tournament)
+        layout_changed = _start_layout_changed(tournament, gate)
+
+    return {
+        'start_gate': gate,
+        'layout_changed': layout_changed,
+        'unfinished_play': (
+            tournament_service.find_unfinished_play(tournament)
+            if status is TournamentStatus.ONGOING
+            else None
+        ),
+        **_coin_context(_reopen_coin_stake(tournament)),
+    }
+
+
+def _start_layout_changed(tournament: Tournament, gate) -> bool:
+    """Tell if the board differs from the generated layout."""
+    # A coin conflict makes the gate `confirm` as well: the layout
+    # paragraph needs its own test.
+    return (
+        gate.state == 'confirm'
+        and tournament_seeding_service.peek_initial_generation_status(
+            tournament.id
+        )
+        is tournament_seeding_service.GenerationStatus.DIFFERS
+    )
+
+
+def _reopen_coin_stake(
+    tournament: Tournament,
+) -> dict[str, list[dict]] | None:
+    """Return the coin stake of a reopen, if this admin can reopen."""
+    # A reopen binds the coins of everybody again.
+    if (
+        tournament.tournament_status is not TournamentStatus.COMPLETED
+        or not g.user.has_permission('lan_tournament.administrate')
+    ):
+        return None
+    return _coin_stake(
+        tournament,
+        lambda: {'reopen': {p.user_id for p in _coin_roster(tournament)}},
+    )
 
 
 def _is_team_entry_list(tournament: Tournament) -> bool:
@@ -855,6 +922,7 @@ def _may_promote(tournament: Tournament, places_free: int | None) -> bool:
 
 
 _PARTICIPATION_RETURN = 'participation'
+_LIST_RETURN = 'list'
 
 
 def _from_participation_dialog() -> bool:
@@ -868,6 +936,40 @@ def _redirect_to_participation(tournament: Tournament):
         party_id=tournament.party_id,
         selected=tournament.id,
         participation=1,
+    )
+
+
+def _list_filter_args(values) -> dict[str, str]:
+    """Return the list filters in `values` that differ from the default."""
+    filter_args = {}
+    with suppress(ValueError):
+        category = parse_category(values.get('category', 'ALL'))
+        if category is not None:
+            filter_args['category'] = category.value
+    with suppress(ValueError):
+        if parse_assignment(values.get('assignment', 'all')) == 'mine':
+            filter_args['assignment'] = 'mine'
+    return filter_args
+
+
+def _redirect_after_status_action(tournament: Tournament):
+    """Go back to the list if the form came from there."""
+    if request.form.get('return_to') != _LIST_RETURN:
+        return redirect_to('.view', tournament_id=tournament.id)
+
+    filter_args = _list_filter_args(request.form)
+    # The list answers 404 for a selection outside of its filter.
+    if (
+        'assignment' in filter_args
+        and tournament.id
+        not in tournament_orga_service.get_tournament_ids_for_orga(g.user.id)
+    ):
+        del filter_args['assignment']
+    return redirect_to(
+        '.index',
+        party_id=tournament.party_id,
+        selected=tournament.id,
+        **filter_args,
     )
 
 
@@ -1102,26 +1204,8 @@ def view(tournament_id):
         ffa_gf_eligible = offer is not None and offer['state'] == 'ready'
 
     gate = start_gate(tournament)
-    # A coin conflict makes the gate `confirm` as well: the layout
-    # paragraph needs its own test.
-    layout_changed = (
-        gate.state == 'confirm'
-        and tournament_seeding_service.peek_initial_generation_status(
-            tournament.id
-        )
-        is tournament_seeding_service.GenerationStatus.DIFFERS
-    )
-
-    # A reopen binds the coins of everybody again.
-    coin_stake = None
-    if (
-        tournament.tournament_status is TournamentStatus.COMPLETED
-        and g.user.has_permission('lan_tournament.administrate')
-    ):
-        coin_stake = _coin_stake(
-            tournament,
-            lambda: {'reopen': {p.user_id for p in _coin_roster(tournament)}},
-        )
+    layout_changed = _start_layout_changed(tournament, gate)
+    coin_stake = _reopen_coin_stake(tournament)
 
     scheduled_actions = tournament_schedule_service.get_actions(tournament.id)
     now = datetime.now(UTC)
@@ -4731,10 +4815,9 @@ def remove_missing_players(tournament_id):
             for category, message in removal_messages(outcome):
                 flashes[category](message)
 
-    return redirect_to(
-        '.seeding' if request.form.get('return_to') == 'seeding' else '.view',
-        tournament_id=tournament.id,
-    )
+    if request.form.get('return_to') == 'seeding':
+        return redirect_to('.seeding', tournament_id=tournament.id)
+    return _redirect_after_status_action(tournament)
 
 
 @blueprint.post('/tournaments/<tournament_id>/pause')
@@ -4797,7 +4880,7 @@ def _change_status(
                         error=gettext(error_message),
                     )
                 )
-                return redirect_to('.view', tournament_id=tournament.id)
+                return _redirect_after_status_action(tournament)
             case Ok(missing):
                 pass
 
@@ -4834,7 +4917,7 @@ def _change_status(
                 )
             )
 
-    return redirect_to('.view', tournament_id=tournament.id)
+    return _redirect_after_status_action(tournament)
 
 
 @blueprint.post('/tournaments/<tournament_id>/generate_bracket')

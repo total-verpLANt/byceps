@@ -858,6 +858,221 @@
   font-weight: 600;
 }
 
+/* status block of the pane */
+
+.lt-admin-list__status {
+  border-bottom: 1px solid var(--lt-list-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 19px;
+  padding-bottom: 19px;
+}
+
+.lt-admin-list__steps {
+  display: flex;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lt-admin-list__steps > li {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+}
+
+.lt-admin-list__steps > li[aria-current] {
+  flex-grow: 2.4;
+}
+
+.lt-admin-list__steps span {
+  background-color: #e4e9f2;
+  border-radius: 3px;
+  height: 6px;
+}
+
+.lt-admin-list__steps > .lt-admin-list__step--done > span {
+  background-color: var(--lt-list-bar);
+}
+
+.lt-admin-list__steps b {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.lt-admin-list__status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lt-admin-list__status-actions > * {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.lt-admin-list__status-actions > .lt-admin-list__wide {
+  flex-basis: 100%;
+}
+
+.lt-admin-list__status .button:not(.lt-admin-list__close) {
+  line-height: 1.3;
+  margin: 0;
+  min-height: 32px;
+  padding: 6px 12px;
+}
+
+.lt-admin-list__status-actions > * > :is(.button, summary) {
+  display: block;
+  text-align: center;
+  width: 100%;
+}
+
+.lt-admin-list__status .button:is(.color-info, .color-success, .color-warning, .color-danger) {
+  color: #333333;
+}
+
+.lt-admin-list__status .button.color-info {
+  background-color: #88ccff;
+  border-color: #1199ff;
+}
+
+.lt-admin-list__status .button.color-success {
+  background-color: #99ee88;
+  border-color: #55cc00;
+}
+
+.lt-admin-list__status .button.color-warning {
+  background-color: #ffe777;
+  border-color: #ffcc11;
+}
+
+.lt-admin-list__status .button.color-danger {
+  background-color: #ff9999;
+  border-color: #ff2222;
+}
+
+.lt-admin-list__status .button:is(.color-info, .color-success, .color-warning, .color-danger):not([disabled]):hover {
+  filter: brightness(0.95);
+}
+
+.lt-admin-list__status .button[disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.lt-admin-list__status .button.lt-admin-list__cancel {
+  background-color: #ffffff;
+  border-color: var(--lt-list-edge);
+  color: #a13430;
+}
+
+.lt-admin-list__status .button.lt-admin-list__cancel:hover {
+  background-color: #fff5f4;
+}
+
+.lt-admin-list__status-actions > .lt-admin-list__status-note {
+  color: #6b6b6b;
+  flex-basis: 100%;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.lt-admin-list__status-note p {
+  margin: 0;
+}
+
+.lt-admin-list__status .lt-admin-list__dialog-body {
+  clear: both;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lt-admin-list__dialog-body > * {
+  margin: 0;
+}
+
+/* The consequence stands above the acknowledgement. */
+.lt-admin-list__dialog-body:has(> .lt-admin-list__consequence) > .lt-start-gate__confirm {
+  order: 1;
+}
+
+.lt-admin-list__consequence ~ .lt-admin-list__dialog-foot {
+  order: 2;
+}
+
+.lt-admin-list__status .lt-start-gate__confirm,
+.lt-admin-list__status .lt-start-check__ok {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+
+.lt-admin-list__status :is(.lt-start-gate__confirm, .lt-start-check__ok) input {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.lt-admin-list__dialog-foot {
+  border-top: 1px solid var(--lt-list-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 16px;
+}
+
+.lt-admin-list__status .adm-note {
+  align-items: center;
+  background-color: var(--lt-list-well);
+  border: 1px solid var(--lt-list-edge);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0;
+  padding: 16px;
+}
+
+.lt-admin-list__status .adm-note > * {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.lt-admin-list__status .adm-note h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.lt-admin-list__status .adm-note .lt-names li {
+  background-color: transparent;
+}
+
+.lt-admin-list__status .adm-note > .foot {
+  flex: none;
+}
+
+.lt-admin-list__status .adm-note > .foot .button {
+  background-color: #ffffff;
+}
+
+.lt-admin-list__status .adm-note > .foot + p {
+  color: #5f5f5f;
+  flex: 1 1 240px;
+  font-size: 0.8125rem;
+}
+
+.lt-admin-list__status .lt-coin-ack {
+  overflow-wrap: normal;
+}
+
 /* templates and drafts */
 
 .lt-admin-list > .notification.color-info {
