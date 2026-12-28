@@ -265,13 +265,14 @@ Proposals that site users sent. All routes need `lan_tournament.request_view`. T
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/close_registration`
 - **Method**: POST
 - **Permission**: `lan_tournament.administrate`
+- **Form Fields**: `return_to=seeding` (optional) goes to the seeding board after the registration closed, for a format with a seeding; `return_to=list` goes back to the list, otherwise to the tournament page
 - **Description**: Changes status to REGISTRATION_CLOSED, no more participants allowed
 
 #### Start Tournament
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/start`
 - **Method**: POST
 - **Permission**: `lan_tournament.administrate`
-- **Form Fields**: `confirm_generated_layout` (optional; required when the seeding board changed after the bracket was generated, so the start uses the generated layout)
+- **Form Fields**: `confirm_generated_layout` (optional; required when the seeding board changed after the bracket was generated, so the start uses the generated layout); `generated_code` (optional; the generated seed code the page showed, the start is refused if the matches were generated from another code since; empty counts as absent)
 - **Description**: Changes status to ONGOING, tournament is now active. A tournament without a seeding draft (generated before the seeding board existed) starts without a confirmation
 
 #### Pause Tournament
@@ -339,7 +340,7 @@ All routes: `lan_tournament.administrate`. A seeding target is `initial` (defaul
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/seeding/generate`
 - **Method**: POST
 - **Form Fields**: `version`, `target`
-- **Description**: Generates the bracket, the groups or the lobbies from the draft. The only entry for initial generation, for regenerating the playoffs after their release and for creating a later FFA round. Refused while the draft has problems or is stale. Refused for the initial target while a match with two contestants has a confirmed result. Consumes the draft version: a second submit with the same version is refused with the flash 'changed by another orga'. When the matches already follow the current code, nothing is regenerated (notice flash)
+- **Description**: Generates the bracket, the groups or the lobbies from the draft. The only entry for initial generation, for regenerating the playoffs after their release and for creating a later FFA round. Refused while the draft has problems or is stale. Refused for the initial target while a match with two contestants has a confirmed result. Consumes the draft version: a second submit with the same version is refused with the flash 'changed by another orga'. When the matches already follow the current code, nothing is regenerated (notice flash). The admin route redirects to the tournament page after generating (or finding unchanged) the initial target; a refusal and the other targets stay on the board
 
 #### Qualification
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>/qualification`

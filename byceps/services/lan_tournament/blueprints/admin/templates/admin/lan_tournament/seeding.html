@@ -5,6 +5,9 @@
 {% set page_title = [_('LAN'), party.title, _('Tournaments'), tournament.name, _('Seeding')] %}
 
 {% block head %}{{ super() }}
+  {%- if start_flow|default(none) %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_start_flow.css') }}">
+  {%- endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_seeding.css') }}">
 {%- endblock %}
 
@@ -19,6 +22,12 @@
   <h1 class="title lt-seed-title">{{ _('Seeding') }} <small>{{ tournament.name }}</small></h1>
 
   {{ render_admin_subnav(tournament, 'seeding') }}
+  {%- if start_flow|default(none) %}
+  {%- from 'admin/lan_tournament/_start_flow.html' import stepper %}
+  <div class="lt-flow lt-seed-flow">
+  {{ stepper(start_flow) }}
+  </div>
+  {%- endif %}
   {%- if start_check|default(none) %}
   {%- from 'admin/lan_tournament/_start_check.html' import render_start_check %}
   {{ render_start_check(start_check, url_for('.remove_missing_players', tournament_id=tournament.id), return_to='seeding') }}

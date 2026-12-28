@@ -558,6 +558,29 @@
     }
 
     // -------------------------------------------------------------- //
+    // sticky bar
+
+    // A focused control stops above what sticks to the bottom; the heights
+    // come from the page, as texts wrap differently per width and language.
+    function fitStickyBar() {
+      var bar = rootEl.querySelector('.lt-flow-bar--sticky');
+      if (!bar || !window.getComputedStyle) return;
+      var barHeight =
+        window.getComputedStyle(bar).position === 'sticky'
+          ? bar.offsetHeight
+          : 0;
+      var covered = barHeight;
+      var hint = rootEl.querySelector('.lt-seed-hintbar');
+      if (hint) {
+        hint.style.bottom = barHeight + 'px';
+        covered += hint.offsetHeight;
+      }
+      document.documentElement.style.scrollPaddingBottom = covered
+        ? covered + 12 + 'px'
+        : '';
+    }
+
+    // -------------------------------------------------------------- //
     // selection (tap to choose)
 
     function isLocked() {
@@ -580,6 +603,7 @@
       }
       var hint = rootEl.querySelector('.lt-seed-hintbar');
       if (hint !== null) hint.parentNode.removeChild(hint);
+      fitStickyBar();
     }
 
     function buttonFor(mode, key) {
@@ -643,6 +667,7 @@
       } else {
         rootEl.appendChild(hint);
       }
+      fitStickyBar();
     }
 
     function cancelSelection() {
@@ -815,7 +840,7 @@
         if (options.tierNotice) {
           showTierNotice(before, after, options.move);
         }
-        if (options.reseedNotice) {
+        if (options.reseedNotice && before.stale_leavers.length > 0) {
           showReseedNotice(before);
         }
         if (options.separate) {
@@ -1191,11 +1216,9 @@
       if (plain && !native) event.preventDefault();
     });
 
-    // A page restored from the back-forward cache keeps its sent marks.
+    // A page restored from the back-forward cache shows an old state.
     window.addEventListener('pageshow', function (event) {
-      if (!event.persisted) return;
-      var sent = rootEl.querySelectorAll('[data-lt-sent]');
-      for (var i = 0; i < sent.length; i++) sent[i].removeAttribute('data-lt-sent');
+      if (event.persisted) window.location.reload();
     });
 
     // -------------------------------------------------------------- //
@@ -1224,8 +1247,12 @@
       );
       showTab(known !== null ? state.tab : defaultTab());
       setupSortables();
+      fitStickyBar();
     }
 
+    if (window.addEventListener) {
+      window.addEventListener('resize', fitStickyBar);
+    }
     attach();
   }
 

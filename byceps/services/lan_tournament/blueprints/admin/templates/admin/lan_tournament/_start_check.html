@@ -8,7 +8,7 @@
     <li>{{ player.user.screen_name or _('Unknown') }}<small>{% if player.team_name %}{{ player.team_name }} · {% endif %}{{ _('No ticket') if player.reason == 'no_ticket' else _('Ticket not checked in') }}</small></li>
     {%- endfor %}
   </ul>
-  <form method="post" action="{{ remove_url }}" class="foot">
+  <form method="post" action="{{ remove_url }}" class="foot" style="max-width: 100%">
     {%- for player in start_check.missing %}
     <input type="hidden" name="user_id" value="{{ player.user.id }}">
     {%- endfor %}
@@ -18,7 +18,14 @@
     {%- for name, value in (hidden_fields or {}).items() %}
     <input type="hidden" name="{{ name }}" value="{{ value }}">
     {%- endfor %}
-    <button type="submit" class="button">{{ ngettext('Remove this player', 'Remove these %(num)s', start_check.missing|length) }}</button>
+    <details class="lt-start-check__remove">
+      <summary class="button">{{ ngettext('Remove this player', 'Remove these %(num)s', start_check.missing|length) }}</summary>
+      <p style="margin: 8px 0">{{ _('Remove %(num)s of %(total)s participants from the tournament?', num=start_check.missing|length, total=start_check.total) }}</p>
+      {%- if start_check.missing|length == start_check.total %}
+      <p style="margin: 8px 0"><strong>{{ _('These are all participants.') }}</strong></p>
+      {%- endif %}
+      <button type="submit" class="button color-danger">{{ _('Yes, remove') }}</button>
+    </details>
   </form>
   <p>{{ _('Then waiting players move up and the seeding has to be generated again.') if start_check.has_seeding else _('Then waiting players move up.') }}</p>
 </div>

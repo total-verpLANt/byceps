@@ -55,7 +55,9 @@ def players(make_user):
 
 @pytest.fixture(scope='module')
 def admin(make_admin):
-    user = make_admin({'admin.access', 'lan_tournament.administrate'})
+    user = make_admin(
+        {'admin.access', 'lan_tournament.administrate', 'lan_tournament.view'}
+    )
     log_in_user(user.id)
     return user
 

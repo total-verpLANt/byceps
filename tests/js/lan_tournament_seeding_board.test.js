@@ -124,6 +124,7 @@ const STRINGS = {
   selected: '%(name)s selected.',
   saved_reload: 'Saved. Reload the page to see the board.',
   reload: 'Reload',
+  notice_reseeded: '%(names)s removed.',
   failed: 'Not saved.'
 };
 
@@ -173,7 +174,7 @@ function fillRoot(rootEl, data) {
   rootEl.appendChild(list);
 }
 
-function harness(pages) {
+function harness(pages, first) {
   const posts = [];
   const log = { reloads: 0 };
   const body = new FakeElement('body');
@@ -225,7 +226,7 @@ function harness(pages) {
     if (page === undefined) return Promise.reject(new TypeError('offline'));
     return Promise.resolve({ text: () => Promise.resolve(JSON.stringify(page)) });
   };
-  fillRoot(rootEl, board(1, ['A', 'B', 'C', 'D']));
+  fillRoot(rootEl, first || board(1, ['A', 'B', 'C', 'D']));
   initBoard(rootEl);
   return {
     rootEl: rootEl,
@@ -311,3 +312,19 @@ test('a save whose refresh succeeds sends the next action with the new version',
     [['1', '0', '1'], ['2', '0', '2']]
   );
 });
+
+for (const [leavers, expected] of [[[], ''], [['E', 'F'], '✓E, F removed.']]) {
+  test('a re-seed names who left: ' + (leavers.join(', ') || 'nobody'), async () => {
+    const names = ['A', 'B', 'C', 'D'];
+    const h = harness(
+      [board(2, names)],
+      Object.assign(board(1, names), { stale_leavers: leavers })
+    );
+    h.submit({ action: 'reseed_keep_tiers' });
+    await settle();
+
+    const banners = h.rootEl.querySelector('[data-lt-seed-banners]');
+    assert.strictEqual(h.posts.length, 1);
+    assert.strictEqual(banners.textContent, expected);
+  });
+}

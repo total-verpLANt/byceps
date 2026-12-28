@@ -1,0 +1,393 @@
+/* lan_tournament: guided start flow (stepper, step box, action bar) */
+
+.lt-flow {
+  background: #fff;
+  border: 1px solid #cdd6de;
+  border-radius: 4px;
+  color: #263342;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+/* for screen readers only */
+.lt-flow-sr {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.lt-flow-checks li {
+  position: relative;
+}
+
+.lt-start-check__remove > summary {
+  display: inline-block;
+  list-style: none;
+}
+
+.lt-start-check__remove > summary::-webkit-details-marker {
+  display: none;
+}
+
+
+
+/* stepper */
+
+.lt-flow-steps {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  overflow-wrap: normal;
+  padding: 17px 24px;
+}
+
+.lt-flow .lt-flow-steps {
+  background: #fbfcfd;
+  border-bottom: 1px solid #dfe5eb;
+  border-radius: 4px 4px 0 0;
+}
+
+.lt-flow-steps li {
+  align-items: center;
+  color: #647183;
+  display: flex;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  gap: 9px;
+  margin: 0;
+  position: relative;
+}
+
+.lt-flow-steps li + li {
+  flex: 1;
+}
+
+.lt-flow-steps li + li::before {
+  background: #d7dfe7;
+  content: '';
+  flex: 1;
+  height: 1px;
+  margin-right: 5px;
+}
+
+.lt-flow-steps b {
+  border: 1px solid #cbd3db;
+  border-radius: 50%;
+  display: grid;
+  flex: none;
+  font-size: 0.75rem;
+  height: 25px;
+  place-items: center;
+  width: 25px;
+}
+
+.lt-flow-steps li.is-current {
+  color: #006dbb;
+  font-weight: 700;
+}
+
+.lt-flow-steps li.is-current b {
+  background: #006dbb;
+  border-color: #006dbb;
+  color: #fff;
+}
+
+.lt-flow-steps li.is-done b {
+  background: #dff4e9;
+  border-color: #dff4e9;
+  color: #147848;
+}
+
+
+/* panel of the current step */
+
+.lt-flow-panel {
+  padding: 22px 24px;
+}
+
+.lt-flow-panel h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.lt-flow-panel h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+
+.lt-flow-panel p {
+  margin: 4px 0 0;
+}
+
+.lt-flow-panel .lt-flow-planned {
+  color: #647183;
+  font-size: 0.8125rem;
+  margin-top: 10px;
+}
+
+.lt-flow-panel .lt-start-check {
+  margin-top: 1rem;
+}
+
+.lt-flow-grid {
+  display: grid;
+  gap: 32px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  margin-top: 22px;
+}
+
+
+/* start conditions */
+
+.lt-flow-checks {
+  border: 1px solid #d7dde3;
+  border-radius: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lt-flow-checks li {
+  align-items: baseline;
+  display: flex;
+  font-weight: 550;
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+}
+
+.lt-flow-checks li + li {
+  border-top: 1px solid #e4e9ed;
+}
+
+.lt-flow-checks li::before {
+  flex: none;
+  font-weight: 700;
+  text-align: center;
+  width: 1.25em;
+}
+
+.lt-flow-checks li.is-ok::before {
+  color: #147848;
+  content: '✓';
+}
+
+.lt-flow-checks li.is-warn {
+  background: #fff7e2;
+}
+
+.lt-flow-checks li.is-warn::before {
+  color: #855500;
+  content: '!';
+}
+
+.lt-flow-checks li.is-err {
+  background: #fdecec;
+}
+
+.lt-flow-checks li.is-err::before {
+  color: #b12424;
+  content: '✕';
+}
+
+
+/* round 1 cards */
+
+.lt-flow-cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+}
+
+.lt-flow-card {
+  background: #fff;
+  border: 1px solid #cbd6e0;
+  border-radius: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lt-flow-card > * {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.lt-flow-card > * + * {
+  border-top: 1px solid #e2e8ee;
+}
+
+.lt-flow-card ul,
+.lt-flow-card ol {
+  list-style: none;
+}
+
+.lt-flow-card li {
+  margin: 0;
+}
+
+
+/* action bar */
+
+.lt-flow-bar {
+  align-items: center;
+  background: #fafbfc;
+  border-top: 1px solid #dee4ea;
+  color: #263342;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 16px 24px;
+}
+
+.lt-flow .lt-flow-bar {
+  border-radius: 0 0 4px 4px;
+}
+
+.lt-flow-bar--sticky {
+  bottom: 0;
+  position: sticky;
+  z-index: 3;
+}
+
+.lt-flow-bar__hint {
+  color: #647183;
+  font-size: 0.8125rem;
+}
+
+.lt-flow-bar__actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.lt-flow-bar__actions form {
+  margin: 0;
+}
+
+.lt-flow-bar__hint:empty {
+  display: none;
+}
+
+.lt-flow-bar__actions:has(> .lt-flow-start) {
+  flex-basis: 100%;
+}
+
+.lt-flow-bar .lt-flow-start {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.lt-flow-start > form,
+.lt-flow-start__row {
+  align-self: stretch;
+}
+
+.lt-flow-start__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+
+/* collapsed details */
+
+.lt-flow-details {
+  border: 1px solid #d7dde3;
+  border-radius: 4px;
+  margin: 1rem 0;
+  padding: 0 1rem;
+}
+
+.lt-flow-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.75rem 0;
+}
+
+.lt-flow-details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+
+@media (max-width: 850px) {
+  .lt-flow-grid {
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lt-flow-steps {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 600px) {
+  .lt-flow-steps,
+  .lt-flow-panel,
+  .lt-flow-bar {
+    padding: 14px;
+  }
+
+  /* only the current step shows its label; the rest stays for screen readers */
+  .lt-flow-steps li:not(.is-current) span {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .lt-flow-bar__actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .lt-flow-bar__actions > * {
+    width: 100%;
+  }
+
+  .lt-flow-start__row {
+    flex-direction: column;
+  }
+
+  .lt-flow-bar__actions .button,
+  .lt-flow-bar__actions button {
+    align-items: center;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+    width: 100%;
+  }
+}
+
+
+.lt-flow-card > .is-bye {
+  color: #647183;
+  font-style: italic;
+}
+
+
+/* a low viewport, as at 200 % zoom, has no room for a sticky bar */
+@media (max-height: 480px) {
+  .lt-flow-bar--sticky {
+    position: static;
+  }
+}

@@ -3,6 +3,8 @@
 {% from 'macros/misc.html' import render_notification_block, render_tag %}
 {% from 'admin/lan_tournament/_subnav.html' import render_admin_subnav %}
 {% from 'macros/lan_tournament.html' import render_match_ref %}
+{% from 'admin/lan_tournament/_start_flow.html' import stepper %}
+{% from 'admin/lan_tournament/_overview_details.html' import render_basic_info, render_counts, render_ffa_configuration, render_ruleset %}
 {% set current_page_party = party %}
 {% set current_tab = 'tournaments' %}
 {% set page_title = [_('Tournament'), party.title] %}
@@ -10,6 +12,7 @@
 {% block head %}
 {{ super() }}
 <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_match_admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_start_flow.css') }}">
 <style>
   .lt-start-gate {
     display: inline-flex;
@@ -42,7 +45,7 @@
     object-fit: cover;
   }
 
-  /* Confirmation modal (shared by cancel + complete) */
+  /* Confirmation modal (cancel, complete, delete) */
   .confirm-modal-overlay {
     display: none;
     position: fixed;
@@ -62,6 +65,9 @@
     max-width: 480px;
     width: 90%;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+  }
+  .confirm-modal {
+    overflow-wrap: anywhere;
   }
   .confirm-modal h3 {
     margin-top: 0;
@@ -87,6 +93,7 @@
     margin-bottom: 12px;
   }
   main:has([data-wiz-overview]) > .notification {
+    overflow-wrap: anywhere;
     padding: 12px 16px;
   }
   main:has([data-wiz-overview]) > .notification:not(:last-child) {
@@ -137,13 +144,13 @@
   main > .box[data-wiz-overview]:not(:last-child) {
     margin-bottom: 20px;
   }
-  [data-wiz-overview] .lt-tv-thumb {
+  .lt-flow-details .lt-tv-thumb {
     aspect-ratio: 16 / 9;
     max-width: 640px;
     overflow: hidden;
     width: 100%;
   }
-  [data-wiz-overview] .lt-tv-thumb > img {
+  .lt-flow-details .lt-tv-thumb > img {
     height: 100%;
     max-width: none;
     object-fit: cover;
@@ -197,48 +204,6 @@
   {%- endif %}
 {%- endmacro %}
 
-{% macro render_start_control(tournament, start_gate, layout_changed, missing) %}
-      {%- if start_gate.state == 'blocked' %}
-      <span class="lt-start-gate" data-lt-start-gate="blocked">
-        <button type="button" class="button color-success" disabled aria-describedby="start-gate-why">{{ _('Start tournament') }}</button>
-        <span class="lt-start-gate__why" id="start-gate-why">{{ _(start_gate.reason) }}
-          {%- if start_gate.incomplete_teams|default(()) %}
-          {{ start_gate.incomplete_teams|join(', ') }}
-          <a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
-          {%- else %}
-          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a>
-          {%- endif %}</span>
-        {%- for text in (start_gate.notices if start_gate else ()) %}
-        <p class="lt-start-gate__why">{{ text }}</p>
-        {%- endfor %}
-      </span>
-      {%- elif start_gate.state == 'confirm' %}
-      <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post" class="lt-start-gate" data-lt-start-gate="confirm">
-        {%- from 'admin/lan_tournament/_status_fields.html' import start_ack_fields %}
-        {{ start_ack_fields(tournament, start_gate, layout_changed) }}
-        {%- if missing %}{% from 'admin/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
-        <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
-      </form>
-      {%- else %}
-      {%- for text in (start_gate.notices if start_gate else ()) %}
-      <p class="lt-start-gate__why">{{ text }}</p>
-      {%- endfor %}
-      <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post">
-        {%- if missing %}{% from 'admin/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
-        <button type="submit" class="button color-success">{{ _('Start tournament') }}</button>
-      </form>
-      {%- endif %}
-{%- endmacro %}
-
-
-{% macro count_range(min, max) -%}
-{%- if min is not none and max is not none %}{{ min }} – {{ max }}
-{%- elif max is not none %}{{ _('max. %(n)s', n=max) }}
-{%- elif min is not none %}{{ _('min. %(n)s', n=min) }}
-{%- else %}–
-{%- endif %}
-{%- endmacro %}
-
 {% block body %}
 
   {%- set status_name = tournament.tournament_status.name if tournament.tournament_status else none %}
@@ -258,16 +223,11 @@
           <button type="submit" class="button">{{ render_icon('download') }} <span>{{ _('Export configuration') }}</span></button>
         </form>
         {%- endif %}
-        {%- if status_name == 'DRAFT' and g.user.has_permission('lan_tournament.administrate') %}
-        <form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post" data-overview-open-registration>
-          <button type="submit" class="button color-primary">{{ _('Open registration') }}</button>
-        </form>
-        {%- endif %}
       </div>
     </div>
   </div>
 
-  {#- Game, format, participants and start at a glance, with the image. -#}
+  {#- Game, format, participants and start at a glance. -#}
   {%- set contestant_names = {'SOLO': _('Solo'), 'TEAM': _('Teams')} %}
   {%- set elimination_names = {
     'SINGLE_ELIMINATION': _('Single knockout'),
@@ -292,12 +252,12 @@
   {%- if tournament.contestant_type %}{% set unused = format_parts.append(contestant_names.get(tournament.contestant_type.name, tournament.contestant_type.name)) %}{% endif %}
   {%- if tournament.game_format %}{% set unused = format_parts.append(format_label) %}{% endif %}
   {%- if tournament.elimination_mode %}{% set unused = format_parts.append(elimination_names.get(tournament.elimination_mode.name, tournament.elimination_mode.name)) %}{% endif %}
+  {%- if is_team_tournament %}
+    {%- set places_text = _('%(count)s of %(max)s teams', count=team_count, max=tournament.max_teams) if tournament.max_teams is not none else team_count %}
+  {%- else %}
+    {%- set places_text = _('%(count)s of %(max)s players', count=participant_count, max=tournament.max_players) if tournament.max_players is not none else participant_count %}
+  {%- endif %}
   <div class="box block" data-wiz-overview>
-    {%- if tournament.image_url %}
-    <div class="lt-tv-thumb block">
-      <img class="lt-admin-tournament-image" src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
-    </div>
-    {%- endif %}
     <div class="grid">
       <div class="box">
         <div class="data-label">{{ _('Game') }}</div>
@@ -308,39 +268,12 @@
         <div class="data-value">{{ format_parts|join(' · ') }}</div>
       </div>
       <div class="box">
+        {%- if is_team_tournament %}
+        <div class="data-label"><a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a></div>
+        {%- else %}
         <div class="data-label">{{ _('Participants') }}</div>
-        <div class="data-value">
-          {%- set participant_parts = [] %}
-          {%- if tournament.contestant_type and tournament.contestant_type.name == 'SOLO' and (tournament.min_players is not none or tournament.max_players is not none) %}
-            {%- if tournament.min_players is none %}
-              {%- set unused = participant_parts.append(_('max. %(n)s players', n=tournament.max_players)) %}
-            {%- elif tournament.max_players is none %}
-              {%- set unused = participant_parts.append(_('min. %(n)s players', n=tournament.min_players)) %}
-            {%- else %}
-              {%- set unused = participant_parts.append(_('%(min)s to %(max)s players', min=tournament.min_players, max=tournament.max_players)) %}
-            {%- endif %}
-          {%- elif tournament.contestant_type and tournament.contestant_type.name == 'TEAM' %}
-            {%- if tournament.min_teams is not none or tournament.max_teams is not none %}
-              {%- if tournament.min_teams is none %}
-                {%- set unused = participant_parts.append(_('max. %(n)s teams', n=tournament.max_teams)) %}
-              {%- elif tournament.max_teams is none %}
-                {%- set unused = participant_parts.append(_('min. %(n)s teams', n=tournament.min_teams)) %}
-              {%- else %}
-                {%- set unused = participant_parts.append(_('%(min)s to %(max)s teams', min=tournament.min_teams, max=tournament.max_teams)) %}
-              {%- endif %}
-            {%- endif %}
-            {%- if tournament.min_players_in_team is not none or tournament.max_players_in_team is not none %}
-              {%- if tournament.min_players_in_team is none %}
-                {%- set unused = participant_parts.append(_('max. %(n)s per team', n=tournament.max_players_in_team)) %}
-              {%- elif tournament.max_players_in_team is none %}
-                {%- set unused = participant_parts.append(_('min. %(n)s per team', n=tournament.min_players_in_team)) %}
-              {%- else %}
-                {%- set unused = participant_parts.append(_('%(min)s to %(max)s per team', min=tournament.min_players_in_team, max=tournament.max_players_in_team)) %}
-              {%- endif %}
-            {%- endif %}
-          {%- endif %}
-          {{ participant_parts|join(' · ') or _('no limit') }}
-        </div>
+        {%- endif %}
+        <div class="data-value">{{ places_text }}</div>
       </div>
       <div class="box">
         <div class="data-label">{{ _('Starts at') }}</div>
@@ -368,25 +301,83 @@
   </div>
   {%- endif %}
 
-  {%- if scheduled_actions|default(none) %}
-  <section class="box block" data-scheduled-actions>
-    <h2>{{ _('Planned actions') }}</h2>
+  {%- set has_late = scheduled_actions|default(none) and scheduled_actions|selectattr('is_late')|list %}
+  {%- if has_late %}
+  {%- include 'admin/lan_tournament/_scheduled_actions.html' %}
+  {%- endif %}
+
+  {%- set flow = start_flow|default(none) %}
+  {%- if teams_below_minimum and not (flow and flow.current == 'check') %}
+  {%- call render_notification_block(category='warning', icon='warning') %}
+    {{ _('The following teams are below the minimum team size:') }}
     <ul>
-      {%- for action in scheduled_actions %}
-      <li>
-        <b>{{ action.kind_label }}</b>:
-        {{ action.due_at|dateformat }}, {{ action.due_at|timeformat('short') }}
-        — {{ action.outcome_label or _('planned') }}
-        {%- if action.publishes %}
-        <div>{{ _('The tournament is then published and opened.') }}</div>
-        {%- endif %}
-        {%- if action.is_late %}
-        <div class="notification color-warning" role="alert">{{ _('More than 5 minutes overdue. Maybe the worker is not running.') }}</div>
-        {%- endif %}
-      </li>
-      {%- endfor %}
+    {%- for team, count in teams_below_minimum %}
+      <li>{{ team.name }} ({{ count }} {{ _('member') if count == 1 else _('members') }})</li>
+    {%- endfor %}
     </ul>
-  </section>
+  {%- endcall %}
+  {%- endif %}
+
+  {%- if flow %}
+  <article class="lt-flow">
+    {{ stepper(flow) }}
+    {%- include 'admin/lan_tournament/_start_panels.html' %}
+  </article>
+  {%- else %}
+
+  {%- if tournament.tournament_status and tournament.tournament_status.name == 'COMPLETED' and winner_name %}
+  <div class="winner-banner block">
+    <div class="winner-banner-inner">
+      {{ render_icon('trophy', color='#FFD700') }}
+      <span class="winner-banner-label">{{ _('Champion') }}</span>
+      <span class="winner-banner-name">{{ winner_name }}</span>
+    </div>
+    {%- if runner_up_name or bronze_name %}
+    <div class="podium-runners">
+      {%- if runner_up_name %}
+      <div class="podium-entry podium-silver">
+        {{ render_icon('trophy', color='#C0C0C0') }}
+        <span class="podium-rank">{{ _('2nd') }}</span>
+        <span class="podium-name">{{ runner_up_name }}</span>
+      </div>
+      {%- endif %}
+      {%- if bronze_name %}
+      <div class="podium-entry podium-bronze">
+        {{ render_icon('trophy', color='#CD7F32') }}
+        <span class="podium-rank">{{ _('3rd') }}</span>
+        <span class="podium-name">{{ bronze_name }}</span>
+      </div>
+      {%- endif %}
+    </div>
+    {%- endif %}
+  </div>
+  {%- endif %}
+
+  {# FFA-DE Pool Status #}
+  {%- if ffa_de_pool_status %}
+  <div class="box block">
+    <div class="data-label">{{ _('Double Elimination Pool Status') }}</div>
+    <div class="data-value" style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem;">
+      <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600; background: #d4edda; color: #155724;">
+        {{ render_icon('arrow-up') }} {{ _('Winners Pool') }}: {{ ffa_de_pool_status.wb_count }}
+      </span>
+      <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600; background: #fff3cd; color: #856404;">
+        {{ render_icon('arrow-down') }} {{ _('Losers Pool') }}: {{ ffa_de_pool_status.lb_count }}
+      </span>
+      <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600; background: #f8d7da; color: #721c24;">
+        {{ render_icon('disabled') }} {{ _('Eliminated') }}: {{ ffa_de_pool_status.eliminated_count }}
+      </span>
+    </div>
+    {%- if ffa_gf_eligible and g.user.has_permission('lan_tournament.administrate') %}
+    <div style="margin-top: 1rem;">
+      <form action="{{ url_for('.generate_ffa_grand_final_action', tournament_id=tournament.id) }}" method="post" style="display: inline;">
+        <button type="submit" class="button color-warning" style="font-weight: 600;">
+          {{ render_icon('trophy') }} {{ _('Generate Grand Final') }}
+        </button>
+      </form>
+    </div>
+    {%- endif %}
+  </div>
   {%- endif %}
 
   <section class="box block" data-match-readiness-overview>
@@ -452,335 +443,11 @@
     {%- endif %}
   </section>
 
-  {# Basic info #}
-  <div class="row row--space-between row--wrap block">
-
-    <div class="box">
-      <div class="data-label">{{ _('Game') }}</div>
-      <div class="data-value">{{ tournament.game|default(_('not set'), true) }}</div>
-    </div>
-
-    <div class="box column--grow">
-      <div class="data-label">{{ _('Description') }}</div>
-      <div class="data-value">{{ tournament.description|default(_('not set'), true) }}</div>
-    </div>
-
-  </div>
-
-  {# Details grid #}
-  <div class="grid block">
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Contestant type') }}</div>
-        <div class="data-value">
-          {%- if tournament.contestant_type %}
-            {{ tournament.contestant_type.name|title }}
-          {%- else %}
-            {{ _('not set') }}
-          {%- endif %}
-        </div>
-      </div>
-    </div>
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Tournament mode') }}</div>
-        <div class="data-value">
-          {%- if tournament.game_format and tournament.elimination_mode %}
-            {{ format_label }} / {{ elimination_names.get(tournament.elimination_mode.name, tournament.elimination_mode.name) }}
-          {%- elif tournament.game_format %}
-            {{ format_label }}
-          {%- else %}
-            {{ _('not set') }}
-          {%- endif %}
-        </div>
-      </div>
-    </div>
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Start') }}</div>
-        <div class="data-value">
-          {%- if tournament.start_time %}
-            {{ tournament.start_time|dateformat }}, {{ tournament.start_time|timeformat('short') }}
-          {%- else %}
-            {{ _('not set') }}
-          {%- endif %}
-        </div>
-      </div>
-    </div>
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Status') }}</div>
-        <div class="data-value">
-          {%- if tournament.tournament_status %}
-            {{ status_tag(tournament.tournament_status.name) }}
-          {%- else %}
-            {{ _('not set') }}
-          {%- endif %}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  {%- if tournament.tournament_status and tournament.tournament_status.name == 'COMPLETED' and winner_name %}
-  <div class="winner-banner block">
-    <div class="winner-banner-inner">
-      {{ render_icon('trophy', color='#FFD700') }}
-      <span class="winner-banner-label">{{ _('Champion') }}</span>
-      <span class="winner-banner-name">{{ winner_name }}</span>
-    </div>
-    {%- if runner_up_name or bronze_name %}
-    <div class="podium-runners">
-      {%- if runner_up_name %}
-      <div class="podium-entry podium-silver">
-        {{ render_icon('trophy', color='#C0C0C0') }}
-        <span class="podium-rank">{{ _('2nd') }}</span>
-        <span class="podium-name">{{ runner_up_name }}</span>
-      </div>
-      {%- endif %}
-      {%- if bronze_name %}
-      <div class="podium-entry podium-bronze">
-        {{ render_icon('trophy', color='#CD7F32') }}
-        <span class="podium-rank">{{ _('3rd') }}</span>
-        <span class="podium-name">{{ bronze_name }}</span>
-      </div>
-      {%- endif %}
-    </div>
-    {%- endif %}
-  </div>
-  {%- endif %}
-
-  {# Participant & team summaries #}
-  <div class="grid block">
-    {%- if is_team_tournament %}
-    {# Team tournament: Teams box first, Participants second #}
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Teams') }}</div>
-        <div class="data-value" style="font-size: 1.5rem; font-weight: bold">{{ team_count }}</div>
-        <div class="mt">
-          <a class="button button--compact" href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('View all') }}</a>
-        </div>
-      </div>
-    </div>
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Participants') }}</div>
-        <div class="data-value" style="font-size: 1.5rem; font-weight: bold">{{ participant_count }}</div>
-        <div class="mt">
-          <a class="button button--compact" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ _('View all') }}</a>
-        </div>
-      </div>
-    </div>
-    {%- else %}
-    {# Solo tournament: Participants box only #}
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Participants') }}</div>
-        <div class="data-value" style="font-size: 1.5rem; font-weight: bold">{{ participant_count }}</div>
-        <div class="mt">
-          <a class="button button--compact" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ _('View all') }}</a>
-        </div>
-      </div>
-    </div>
-    {%- endif %}
-  </div>
-
-  {%- if is_team_tournament and teams %}
-  <div class="box block">
-    <div class="data-label">{{ _('Registered teams') }}</div>
-    <table class="index mt">
-      <thead>
-        <tr>
-          <th>{{ _('Name') }}</th>
-          <th>{{ _('Tag') }}</th>
-          <th>{{ _('Players') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {%- set _size = tournament.max_players_in_team %}
-        {%- for team in teams %}
-        {%- set _count = member_counts.get(team.id, 0) %}
-        <tr>
-          <td><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></td>
-          <td>{{ team.tag|default('–', true) }}</td>
-          <td>{% if _size %}{{ [_count, _size]|min }} / {{ _size }}{% else %}{{ _count }}{% endif %}</td>
-        </tr>
-        {%- endfor %}
-      </tbody>
-    </table>
-  </div>
-  {%- endif %}
-
-  {# Player/team constraints #}
-  {%- if tournament.contestant_type %}
-  <div class="grid block">
-    {%- if tournament.contestant_type.name == 'SOLO' %}
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Players') }}</div>
-        <div class="data-value">
-          {{ count_range(tournament.min_players, tournament.max_players) }}
-        </div>
-      </div>
-    </div>
-    {%- elif tournament.contestant_type.name == 'TEAM' %}
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Teams') }}</div>
-        <div class="data-value">
-          {{ count_range(tournament.min_teams, tournament.max_teams) }}
-        </div>
-      </div>
-    </div>
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Players per team') }}</div>
-        <div class="data-value">
-          {{ count_range(tournament.min_players_in_team, tournament.max_players_in_team) }}
-        </div>
-      </div>
-    </div>
-    {%- endif %}
-  </div>
-  {%- endif %}
-
-  {%- if teams_below_minimum %}
-  {%- call render_notification_block(category='warning', icon='warning') %}
-    {{ _('The following teams are below the minimum team size:') }}
-    <ul>
-    {%- for team, count in teams_below_minimum %}
-      <li>{{ team.name }} ({{ count }} {{ _('member') if count == 1 else _('members') }})</li>
-    {%- endfor %}
-    </ul>
-  {%- endcall %}
-  {%- endif %}
-
-  {# FFA Configuration #}
-  {%- if ffa_phase is defined and ffa_phase %}
-  <div class="grid block">
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Points by placement') }}</div>
-        <div class="data-value">
-          {%- if tournament.point_table %}
-            {{ tournament.point_table|join(', ') }}
-          {%- else %}
-            {{ _('not set') }}
-          {%- endif %}
-        </div>
-      </div>
-    </div>
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Group size') }}</div>
-        <div class="data-value">
-          {{ tournament.group_size_min|default('–', true) }} – {{ tournament.group_size_max|default('–', true) }}
-        </div>
-      </div>
-    </div>
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Advancement count') }}</div>
-        <div class="data-value">{{ tournament.advancement_count|default('–', true) }}</div>
-      </div>
-    </div>
-    {%- if ffa_mode is defined and ffa_mode and ffa_mode.name == 'DOUBLE_ELIMINATION' %}
-    <div class="column">
-      <div class="box column-cell--grow">
-        <div class="data-label">{{ _('Points carry to losers') }}</div>
-        <div class="data-value">
-          {%- if tournament.points_carry_to_losers %}
-            {{ _('Yes') }}
-          {%- else %}
-            {{ _('No') }}
-          {%- endif %}
-        </div>
-      </div>
-    </div>
-    {%- endif %}
-  </div>
-  {%- endif %}
-
-  {# FFA-DE Pool Status #}
-  {%- if ffa_de_pool_status %}
-  <div class="box block">
-    <div class="data-label">{{ _('Double Elimination Pool Status') }}</div>
-    <div class="data-value" style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem;">
-      <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600; background: #d4edda; color: #155724;">
-        {{ render_icon('arrow-up') }} {{ _('Winners Pool') }}: {{ ffa_de_pool_status.wb_count }}
-      </span>
-      <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600; background: #fff3cd; color: #856404;">
-        {{ render_icon('arrow-down') }} {{ _('Losers Pool') }}: {{ ffa_de_pool_status.lb_count }}
-      </span>
-      <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600; background: #f8d7da; color: #721c24;">
-        {{ render_icon('disabled') }} {{ _('Eliminated') }}: {{ ffa_de_pool_status.eliminated_count }}
-      </span>
-    </div>
-    {%- if ffa_gf_eligible and g.user.has_permission('lan_tournament.administrate') %}
-    <div style="margin-top: 1rem;">
-      <form action="{{ url_for('.generate_ffa_grand_final_action', tournament_id=tournament.id) }}" method="post" style="display: inline;">
-        <button type="submit" class="button color-warning" style="font-weight: 600;">
-          {{ render_icon('trophy') }} {{ _('Generate Grand Final') }}
-        </button>
-      </form>
-    </div>
-    {%- endif %}
-  </div>
-  {%- endif %}
-
-  {# Ruleset #}
-  {%- if tournament.ruleset %}
-  <div class="box block">
-    <div class="data-label">{{ _('Ruleset') }}</div>
-    <div class="data-value" style="white-space: pre-wrap;">{{ tournament.ruleset }}</div>
-  </div>
-  {%- endif %}
-
   {# Status transition buttons #}
-  {%- if g.user.has_permission('lan_tournament.administrate') and tournament.tournament_status %}
+  {%- if g.user.has_permission('lan_tournament.administrate') and tournament.tournament_status and tournament.tournament_status.name in ('ONGOING', 'PAUSED', 'COMPLETED') %}
   <h2>{{ _('Actions') }}</h2>
-  {%- set _missing = start_gate.missing|default(none) if tournament.tournament_status.name == 'REGISTRATION_CLOSED' and start_gate else none %}
-  {%- if _missing %}
-  {%- from 'admin/lan_tournament/_start_check.html' import render_start_check %}
-  {{ render_start_check(_missing, url_for('.remove_missing_players', tournament_id=tournament.id)) }}
   <div class="button-row block">
-    {{ render_start_control(tournament, start_gate, layout_changed|default(none), _missing) }}
-  </div>
-  {%- endif %}
-  <div class="button-row block">
-    {%- if tournament.tournament_status.name == 'DRAFT' %}
-      <form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post">
-        <button type="submit" class="button color-info">{{ _('Open registration') }}</button>
-      </form>
-      <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
-        <button type="submit" class="button color-danger">{{ _('Cancel') }}</button>
-      </form>
-
-    {%- elif tournament.tournament_status.name == 'REGISTRATION_OPEN' %}
-      <form action="{{ url_for('.close_registration', tournament_id=tournament.id) }}" method="post">
-        <button type="submit" class="button color-warning">{{ _('Close registration') }}</button>
-      </form>
-      <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
-        <button type="submit" class="button color-danger">{{ _('Cancel') }}</button>
-      </form>
-
-    {%- elif tournament.tournament_status.name == 'REGISTRATION_CLOSED' %}
-      <form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post">
-        <button type="submit" class="button color-info">{{ _('Reopen registration') }}</button>
-      </form>
-      {%- if requires_bracket %}
-      {%- if has_bracket %}
-      <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}" class="button color-warning" id="regenerate-bracket-link">{{ render_icon('arrange') }} {{ _('Regenerate bracket') }}</a>
-      {%- else %}
-      <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}" class="button">{{ render_icon('arrange') }} {{ _('Generate bracket') }}</a>
-      {%- endif %}
-      {%- endif %}
-      {%- if not _missing %}{{ render_start_control(tournament, start_gate, layout_changed|default(none), none) }}{% endif %}
-      <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
-        <button type="submit" class="button color-danger">{{ _('Cancel') }}</button>
-      </form>
-
-    {%- elif tournament.tournament_status.name == 'ONGOING' %}
+    {%- if tournament.tournament_status.name == 'ONGOING' %}
       <form action="{{ url_for('.pause', tournament_id=tournament.id) }}" method="post">
         <button type="submit" class="button color-warning">{{ _('Pause') }}</button>
       </form>
@@ -791,31 +458,19 @@
         {%- endif %}
         <button type="submit" class="button color-success">{{ _('Complete') }}</button>
       </form>
-      <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
-        <button type="submit" class="button color-danger">{{ _('Cancel') }}</button>
-      </form>
 
     {%- elif tournament.tournament_status.name == 'PAUSED' %}
       <form action="{{ url_for('.resume', tournament_id=tournament.id) }}" method="post">
         <button type="submit" class="button color-success">{{ _('Resume') }}</button>
       </form>
-      <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
-        <button type="submit" class="button color-danger">{{ _('Cancel') }}</button>
-      </form>
 
-    {%- elif tournament.tournament_status.name == 'COMPLETED' %}
+    {%- else %}
       {#- The only way out of COMPLETED, and admin-only: an orga can
           complete a tournament from the site but cannot undo it. -#}
       <form action="{{ url_for('.reopen', tournament_id=tournament.id) }}" method="post" id="reopen-tournament-form" data-action="reopen-tournament">
         <button type="submit" class="button color-warning">{{ _('Reopen') }}</button>
       </form>
       <p class="dimmed">{{ _('Reopening clears the recorded winner and returns the tournament to ongoing.') }}</p>
-    {%- endif %}
-
-    {%- if can_delete and g.user.has_permission('lan_tournament.delete') %}
-      <form action="{{ url_for('.delete', tournament_id=tournament.id) }}" method="post" style="margin-left: auto;">
-        <button type="submit" class="button color-danger" data-action="delete-tournament">{{ render_icon('delete') }} {{ _('Delete') }}</button>
-      </form>
     {%- endif %}
   </div>
   {#- The box sits outside the button row and joins the reopen form by its id. #}
@@ -824,11 +479,59 @@
   {{ ack_coin_overbook(coin_stake, 'reopen', coin_ack_form, 'coin-ack-reopen', 'reopen-tournament-form') }}
   {%- endif %}
   {%- endif %}
+  {%- endif %}
+
+  {%- if g.user.has_permission('lan_tournament.administrate') and tournament.tournament_status %}
+  {%- set may_cancel = tournament.tournament_status.name not in ('COMPLETED', 'CANCELLED') %}
+  {%- set may_delete = can_delete and g.user.has_permission('lan_tournament.delete') %}
+  {%- if may_cancel or may_delete %}
+  <h2>{{ _('More actions') }}</h2>
+  <div class="button-row block">
+    {%- if tournament.tournament_status.name == 'REGISTRATION_CLOSED' %}
+    <form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post">
+      <button type="submit" class="button color-info">{{ _('Reopen registration') }}</button>
+    </form>
+    {%- endif %}
+    {%- if may_cancel %}
+    <form action="{{ url_for('.cancel', tournament_id=tournament.id) }}" method="post" data-action="cancel-tournament">
+      <button type="submit" class="button color-danger">{{ _('Cancel') }}</button>
+    </form>
+    {%- endif %}
+    {%- if may_delete %}
+    <form action="{{ url_for('.delete', tournament_id=tournament.id) }}" method="post" style="margin-left: auto;" data-action="delete-tournament">
+      <button type="submit" class="button color-danger">{{ render_icon('delete') }} {{ _('Delete') }}</button>
+    </form>
+    {%- endif %}
+  </div>
+  {%- endif %}
+  {%- endif %}
+
+  <details class="lt-flow-details">
+    <summary>{{ _('Details') }}</summary>
+
+    {%- if tournament.image_url %}
+    <div class="lt-tv-thumb block">
+      <img class="lt-admin-tournament-image" src="{{ tournament.image_url }}" alt="{{ tournament.image_alt_text or '' }}">
+    </div>
+    {%- endif %}
+
+    {%- if not has_late %}
+    {%- include 'admin/lan_tournament/_scheduled_actions.html' %}
+    {%- endif %}
+
+  {{ render_basic_info(tournament) }}
+
+  {{ render_counts(tournament, is_team_tournament, participant_count|default(none), team_count|default(none), teams|default(none), member_counts|default(none)) }}
+
+  {{ render_ffa_configuration(tournament, ffa_phase|default(none), ffa_mode|default(none)) }}
+
+  {{ render_ruleset(tournament) }}
+  </details>
 
   {# Cancel confirmation modal #}
   <div id="cancel-modal-overlay" class="confirm-modal-overlay">
-    <div class="confirm-modal confirm-modal--danger">
-      <h3>{{ render_icon('warning') }} {{ _('Cancel Tournament?') }}</h3>
+    <div class="confirm-modal confirm-modal--danger" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title">
+      <h3 id="cancel-modal-title">{{ render_icon('warning') }} {{ _('Cancel Tournament?') }}</h3>
       <p>{{ _('You are about to cancel the tournament "%(name)s".', name=tournament.name) }}</p>
       <p><strong>{{ _('This action is irreversible. A cancelled tournament cannot be reopened.') }}</strong></p>
       <div class="button-row">
@@ -840,8 +543,8 @@
 
   {# Complete confirmation modal #}
   <div id="complete-modal-overlay" class="confirm-modal-overlay">
-    <div class="confirm-modal confirm-modal--warning">
-      <h3>{{ render_icon('warning') }} {{ _('Complete Tournament?') }}</h3>
+    <div class="confirm-modal confirm-modal--warning" role="dialog" aria-modal="true" aria-labelledby="complete-modal-title">
+      <h3 id="complete-modal-title">{{ render_icon('warning') }} {{ _('Complete Tournament?') }}</h3>
       <p>{{ _('You are about to complete the tournament "%(name)s".', name=tournament.name) }}</p>
       <p><strong>{{ _('A completed tournament can only be reopened by an administrator.') }}</strong></p>
       <div class="button-row">
@@ -850,6 +553,21 @@
       </div>
     </div>
   </div>
+
+  {%- if may_delete|default(false) %}
+  {# Delete confirmation modal #}
+  <div id="delete-modal-overlay" class="confirm-modal-overlay">
+    <div class="confirm-modal confirm-modal--danger" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <h3 id="delete-modal-title">{{ render_icon('warning') }} {{ _('Delete tournament?') }}</h3>
+      <p>{{ _('You are about to delete the tournament "%(name)s".', name=tournament.name) }}</p>
+      <p><strong>{{ _('Participants, matches and results are deleted as well. This cannot be undone.') }}</strong></p>
+      <div class="button-row">
+        <button type="button" class="button" id="delete-modal-dismiss">{{ _('Go back') }}</button>
+        <button type="button" class="button color-danger" id="delete-modal-confirm">{{ _('Yes, delete tournament') }}</button>
+      </div>
+    </div>
+  </div>
+  {%- endif %}
 
 {%- endblock %}
 
@@ -863,13 +581,23 @@
     var dismissBtn = document.getElementById(dismissId);
     if (!overlay || !confirmBtn || !dismissBtn) return;
 
+    var dialog = overlay.querySelector('[role="dialog"]');
     var pendingForm = null;
+    var opener = null;
+
+    function close() {
+      overlay.classList.remove('is-active');
+      pendingForm = null;
+      if (opener) opener.focus();
+    }
 
     forms.forEach(function(form) {
       form.addEventListener('submit', function(event) {
         event.preventDefault();
         pendingForm = form;
+        opener = event.submitter || document.activeElement;
         overlay.classList.add('is-active');
+        dismissBtn.focus();
       });
     });
 
@@ -877,27 +605,29 @@
       if (pendingForm) pendingForm.submit();
     });
 
-    dismissBtn.addEventListener('click', function() {
-      overlay.classList.remove('is-active');
-      pendingForm = null;
-    });
+    dismissBtn.addEventListener('click', close);
 
     overlay.addEventListener('click', function(event) {
-      if (event.target === overlay) {
-        overlay.classList.remove('is-active');
-        pendingForm = null;
-      }
+      if (event.target === overlay) close();
     });
 
     document.addEventListener('keydown', function(event) {
-      if (event.key === 'Escape' && overlay.classList.contains('is-active')) {
-        overlay.classList.remove('is-active');
-        pendingForm = null;
+      if (!overlay.classList.contains('is-active')) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      } else if (event.key === 'Tab') {
+        var buttons = dialog.querySelectorAll('button');
+        var at = Array.prototype.indexOf.call(buttons, document.activeElement);
+        var step = event.shiftKey ? -1 : 1;
+        event.preventDefault();
+        buttons[at < 0 ? 0 : (at + step + buttons.length) % buttons.length].focus();
       }
     });
   }
 
   setupConfirmModal('cancel-tournament', 'cancel-modal-overlay', 'cancel-modal-confirm', 'cancel-modal-dismiss');
   setupConfirmModal('complete-tournament', 'complete-modal-overlay', 'complete-modal-confirm', 'complete-modal-dismiss');
+  setupConfirmModal('delete-tournament', 'delete-modal-overlay', 'delete-modal-confirm', 'delete-modal-dismiss');
 </script>
 {%- endblock %}

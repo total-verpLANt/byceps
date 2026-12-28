@@ -488,6 +488,57 @@ def test_apply_action_locked_after_start(make_world, status):
     assert readonly.generation is svc.GenerationStatus.LOCKED
 
 
+@pytest.mark.parametrize('withdrawal', [False, True])
+def test_locked_board_shows_the_generated_layout(make_world, withdrawal):
+    world = make_world()
+    generated = svc.get_board(TOURNAMENT_ID).unwrap()
+    key = (TOURNAMENT_ID, 'initial')
+    stored = world.seedings[key]
+    world.seedings[key] = replace(stored, generated_seed_code=stored.seed_code)
+    changed = svc.apply_action(
+        TOURNAMENT_ID, 'initial', svc.Swap(0, 3),
+        expected_version=generated.version, initiator_id=INITIATOR,
+    ).unwrap()  # fmt: skip
+    assert svc.get_board(TOURNAMENT_ID).unwrap().state == changed.state
+
+    world.tournament = replace(
+        world.tournament, tournament_status=TournamentStatus.ONGOING
+    )
+    if withdrawal:
+        world.active.pop(2)
+
+    board = svc.get_board(TOURNAMENT_ID).unwrap()
+    assert board.generation is svc.GenerationStatus.LOCKED
+    assert board.state.layout == generated.state.layout
+    assert board.code == generated.code
+    assert board.fix_count == 0
+
+
+def test_locked_board_keeps_a_draft_the_generated_code_does_not_fit(
+    make_world,
+):
+    """Cancelled after a roster change and a re-seed, before a new generation."""
+    world = make_world()
+    stored = svc.get_board(TOURNAMENT_ID).unwrap()
+    key = (TOURNAMENT_ID, 'initial')
+    world.seedings[key] = replace(
+        world.seedings[key], generated_seed_code=world.seedings[key].seed_code
+    )
+    world.active.pop(2)
+    reseeded = svc.apply_action(
+        TOURNAMENT_ID, 'initial', svc.ReseedKeepTiers(),
+        expected_version=stored.version, initiator_id=INITIATOR,
+    ).unwrap()  # fmt: skip
+    world.tournament = replace(
+        world.tournament, tournament_status=TournamentStatus.CANCELLED
+    )
+
+    board = svc.get_board(TOURNAMENT_ID).unwrap()
+
+    assert board.state.layout == reseeded.state.layout
+    assert board.code == reseeded.code
+
+
 def test_board_after_start_without_draft_errs(make_world):
     make_world(_tournament(status=TournamentStatus.ONGOING))
 
@@ -1816,3 +1867,110 @@ def test_start_notices_skip_the_blocker_without_playoff_groups():
 
     assert svc.PROBLEM_PLAYOFF_GROUPS_TEAMS not in msgids
     assert svc.PROBLEM_PLAYOFF_GROUPS_PLAYERS not in msgids
+
+
+DE = GameFormat.ONE_V_ONE, EliminationMode.DOUBLE_ELIMINATION
+
+
+def _generated(world):
+    """Draw the draft and mark its code as generated."""
+    svc.get_board(TOURNAMENT_ID).unwrap()
+    key = (TOURNAMENT_ID, 'initial')
+    seeding = world.seedings[key]
+    world.seedings[key] = replace(
+        seeding, generated_seed_code=seeding.seed_code
+    )
+
+
+def test_peek_of_a_fresh_draft_finds_nothing_and_writes_nothing(make_world):
+    world = make_world()
+    _generated(world)
+    before = dict(world.seedings)
+    make_world.logs.reset_mock()
+    make_world.repo.reset_mock()
+
+    peek = svc.peek_initial_draft(TOURNAMENT_ID)
+
+    assert peek == svc.InitialDraftPeek()
+    assert world.seedings == before
+    make_world.logs.assert_not_called()
+    make_world.repo.commit_session.assert_not_called()
+    make_world.repo.lock_tournament_for_update.assert_not_called()
+
+
+def test_peek_without_a_draft_draws_none(make_world):
+    world = make_world()
+
+    assert svc.peek_initial_draft(TOURNAMENT_ID) == svc.InitialDraftPeek()
+    assert world.seedings == {}
+
+
+def test_peek_tells_a_stale_draft_before_an_outdated_generation(make_world):
+    world = make_world()
+    _generated(world)
+    world.active.append(_pid(9))
+
+    peek = svc.peek_initial_draft(TOURNAMENT_ID)
+
+    assert (peek.stale, peek.outdated, peek.shortage) == (True, False, None)
+
+
+def test_peek_tells_an_outdated_generation_of_a_current_draft(make_world):
+    world = make_world()
+    _generated(world)
+    world.active.append(_pid(9))
+    board = svc.get_board(TOURNAMENT_ID).unwrap()
+    svc.apply_action(
+        TOURNAMENT_ID,
+        'initial',
+        svc.ReseedKeepTiers(),
+        expected_version=board.version,
+        initiator_id=INITIATOR,
+    ).unwrap()
+
+    peek = svc.peek_initial_draft(TOURNAMENT_ID)
+
+    assert (peek.stale, peek.outdated) == (False, True)
+
+
+def test_peek_judges_the_current_roster_not_the_stored_draft(make_world):
+    world = make_world(_tournament(DE), n=3)
+    svc.get_board(TOURNAMENT_ID).unwrap()
+    assert svc.peek_initial_draft(TOURNAMENT_ID).shortage == (
+        domain.PROBLEM_DE_SIZE,
+        {},
+    )
+
+    world.active.append(_pid(4))
+
+    peek = svc.peek_initial_draft(TOURNAMENT_ID)
+    assert (peek.stale, peek.shortage) == (True, None)
+
+
+@pytest.mark.parametrize('n', [0, 1])
+def test_peek_needs_two_contestants(make_world, n):
+    make_world(n=n)
+
+    assert svc.peek_initial_draft(TOURNAMENT_ID).shortage == (
+        svc.ERR_TOO_FEW,
+        {},
+    )
+
+
+@pytest.mark.parametrize(
+    ('n', 'msgid'),
+    [(3, svc.PROBLEM_PLAYOFF_GROUPS_PLAYERS), (4, None)],
+)
+def test_peek_shortage_of_playoff_groups(make_world, n, msgid):
+    make_world(
+        _tournament(
+            RR,
+            playoff_group_count=2,
+            playoff_game_format=GameFormat.ONE_V_ONE,
+        ),
+        n=n,
+    )
+
+    shortage = svc.peek_initial_draft(TOURNAMENT_ID).shortage
+
+    assert shortage == (None if msgid is None else (msgid, {'n': n}))

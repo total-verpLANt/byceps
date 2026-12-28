@@ -427,33 +427,37 @@ def test_full_admin_still_sees_the_controls(admin_app, superuser, world):
 
 
 @pytest.mark.parametrize(
-    ('contestant_type', 'limits', 'tile', 'overview'),
+    ('contestant_type', 'limits', 'tile', 'per_team', 'facts'),
     [
         (
             ContestantType.SOLO,
             {'max_players': 16},
             'max. 16',
-            'max. 16 players',
+            None,
+            '0 of 16 players',
         ),
-        (ContestantType.SOLO, {'min_players': 4}, 'min. 4', 'min. 4 players'),
+        (ContestantType.SOLO, {'min_players': 4}, 'min. 4', None, '0'),
         (
             ContestantType.SOLO,
             {'min_players': 4, 'max_players': 16},
             '4 – 16',
-            '4 to 16 players',
+            None,
+            '0 of 16 players',
         ),
-        (ContestantType.SOLO, {}, '–', 'no limit'),
+        (ContestantType.SOLO, {}, '–', None, '0'),
         (
             ContestantType.TEAM,
             {'max_teams': 8, 'min_players_in_team': 2},
             'max. 8',
-            'max. 8 teams · min. 2 per team',
+            'min. 2',
+            '0 of 8 teams',
         ),
         (
             ContestantType.TEAM,
             {'min_teams': 2, 'max_players_in_team': 5},
             'min. 2',
-            'min. 2 teams · max. 5 per team',
+            'max. 5',
+            '0',
         ),
     ],
 )
@@ -465,7 +469,8 @@ def test_counts_name_only_the_limits_that_are_set(
     contestant_type,
     limits,
     tile,
-    overview,
+    per_team,
+    facts,
 ):
     tournament = _tournament(
         party,
@@ -490,4 +495,15 @@ def test_counts_name_only_the_limits_that_are_set(
         'Players' if contestant_type == ContestantType.SOLO else 'Teams'
     )
     assert tile in values(tile_label)
-    assert overview in values('Participants')
+    if per_team is not None:
+        assert values('Players per team') == [per_team]
+    # The facts bar stands first; the count tile has the same label.
+    facts_label = 'Participants'
+    if contestant_type == ContestantType.TEAM:
+        facts_label = (
+            f'<a href="/lan-tournaments/tournaments/{tournament.id}/teams">'
+            'Teams</a>'
+        )
+    assert values(facts_label)[0] == facts
+    shown = values(tile_label) + values(facts_label)
+    assert not [text for text in shown if 'None' in text or '– –' in text]

@@ -1,0 +1,16 @@
+{%- macro stepper(flow) %}
+<ol class="lt-flow-steps" aria-label="{{ _('Steps to the start') }}">
+  {%- for step in flow.steps %}
+  <li class="is-{{ step.state }}"{% if step.state == 'current' %} aria-current="step"{% endif %}><b aria-hidden="true">{{ '✓' if step.state == 'done' else loop.index }}</b><span>{{ step.label }}</span>
+    {%- if step.state != 'current' %}<span class="lt-flow-sr">{{ _('Step done') if step.state == 'done' else _('Step open') }}</span>{% endif %}</li>
+  {%- endfor %}
+</ol>
+{%- endmacro %}
+
+{#- `caller()` holds the controls; exactly one of them carries `data-lt-flow-next`. -#}
+{%- macro action_bar(hint='', sticky=false) %}
+<div class="lt-flow-bar{% if sticky %} lt-flow-bar--sticky{% endif %}">
+  <span class="lt-flow-bar__hint">{{ hint }}</span>
+  <div class="lt-flow-bar__actions">{{ caller() }}</div>
+</div>
+{%- endmacro %}

@@ -2,8 +2,8 @@
 tests.integration.services.lan_tournament.test_tournament_overview_header
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Drives the admin overview header: the status tag, the tiles and the
-"Open registration" button that posts the existing status transition.
+Drives the admin overview header and draft panel: the status tag, the tiles
+and the "Open registration" button that posts the status transition.
 """
 
 from datetime import datetime
@@ -116,15 +116,14 @@ def test_overview_shows_the_draft_tag_and_the_tiles(
     overview = overview[: overview.index('lt-admin-list__tabs')]
     assert 'Chess.com' in overview
     assert re.search(r'Solo · 1v1 · \S', overview)
-    # An unset minimum reads as a dash, not as "– – 16".
-    assert re.search(r'–\s+\w+\s+16\s+\w+', overview)
-    assert '– –' not in overview
+    # The count tile reads "0 of 16 players".
+    assert re.search(r'0\s+\w+\s+16\s+\w+', overview)
     assert re.search(
         r'10:00\s*<span class="dimmed">\(Europe/Berlin, ', overview
     )
 
 
-def test_header_posts_the_status_transition_with_the_permission(
+def test_panel_posts_the_status_transition_with_the_permission(
     administrator_client, party
 ):
     tournament = _draft(party, 'Overview opens')
@@ -134,10 +133,12 @@ def test_header_posts_the_status_transition_with_the_permission(
     )
     form = re.search(
         r'<form action="([^"]+)" method="post" data-overview-open-registration>'
-        r'\s*<button type="submit" class="button color-primary">[^<]+</button>',
-        _header(html),
+        r'\s*<button type="submit" class="button color-primary" data-lt-flow-next>'
+        r'[^<]+</button>',
+        html,
     )
     assert form is not None
+    assert 'data-overview-open-registration' not in _header(html)
     assert form.group(1).endswith(
         f'/tournaments/{tournament.id}/open_registration'
     )

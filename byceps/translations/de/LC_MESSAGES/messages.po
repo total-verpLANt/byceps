@@ -21135,3 +21135,143 @@ msgstr "Turnier starten?"
 
 msgid "Reopen the tournament?"
 msgstr "Turnier wieder öffnen?"
+
+msgid "Steps to the start"
+msgstr "Schritte bis zum Start"
+
+msgid "Check the start"
+msgstr "Start prüfen"
+
+msgid "The tournament is a draft"
+msgstr "Das Turnier ist ein Entwurf"
+
+msgid "Open the registration to publish it."
+msgstr "Öffne die Anmeldung, um es zu veröffentlichen."
+
+msgid "Registration is open"
+msgstr "Die Anmeldung läuft"
+
+msgid "After you close the registration, the first seeding is drawn."
+msgstr "Nach dem Schließen der Anmeldung wird die erste Setzliste ausgelost."
+
+msgid "After you close the registration, you check the start."
+msgstr "Nach dem Schließen der Anmeldung prüfst du den Start."
+
+msgid "Prepare the seeding"
+msgstr "Setzliste vorbereiten"
+
+msgid "Check the tournament start"
+msgstr "Turnierstart prüfen"
+
+msgid "Everything is generated. Check the pairings and who is here."
+msgstr "Alles ist generiert. Prüfe die Paarungen und die Anwesenheit."
+
+msgid "Check who is here, then start the tournament."
+msgstr "Prüfe die Anwesenheit und starte dann das Turnier."
+
+msgid "Start conditions"
+msgstr "Startbedingungen"
+
+msgid "First round"
+msgstr "Erste Runde"
+
+#, python-format
+msgid "%(num)s participant"
+msgid_plural "%(num)s participants"
+msgstr[0] "%(num)s Teilnehmer"
+msgstr[1] "%(num)s Teilnehmer"
+
+#, python-format
+msgid "fewer than the planned minimum of %(min)s"
+msgstr "weniger als das geplante Minimum von %(min)s"
+
+msgid "Everybody is here"
+msgstr "Alle sind vor Ort"
+
+msgid "Seeding and generated matches agree"
+msgstr "Setzliste und generierte Partien stimmen überein"
+
+msgid "The seeding was changed after the generation"
+msgstr "Die Setzliste wurde nach dem Generieren geändert"
+
+msgid "No coin conflicts"
+msgstr "Keine Coin-Konflikte"
+
+msgid "Participants have more coins bound than they own"
+msgstr "Teilnehmer haben mehr Coins gebunden, als sie besitzen"
+
+msgid "All teams are complete"
+msgstr "Alle Teams sind vollständig"
+
+msgid "Some teams are too small"
+msgstr "Einige Teams sind zu klein"
+
+msgid "Change seeding"
+msgstr "Setzliste ändern"
+
+msgid "Continue to the start check"
+msgstr "Weiter zur Startprüfung"
+
+msgid "Use the generated seeding"
+msgstr "Generierte Setzliste verwenden"
+
+#, python-format
+msgid "%(count)s of %(max)s players"
+msgstr "%(count)s von %(max)s Spielern"
+
+#, python-format
+msgid "%(count)s of %(max)s teams"
+msgstr "%(count)s von %(max)s Teams"
+
+msgid "The matches were generated again after you opened this page. Check the pairings and start again."
+msgstr "Die Partien wurden neu generiert, nachdem du diese Seite geöffnet hast. Prüfe die Paarungen und starte noch einmal."
+
+msgid "The seeding is out of date. Re-seed, then generate."
+msgstr "Die Setzliste ist veraltet. Setze neu und generiere dann."
+
+msgid "The seeding is up to date. Now generate the matches again."
+msgstr "Die Setzliste ist aktuell. Generiere jetzt die Partien neu."
+
+msgid "Reopen the registration and add participants."
+msgstr "Öffne die Anmeldung wieder und trage weitere Teilnehmer ein."
+
+msgid "Next planned action"
+msgstr "Nächste geplante Aktion"
+
+msgid "Delete tournament?"
+msgstr "Turnier löschen?"
+
+#, python-format
+msgid "You are about to delete the tournament \"%(name)s\"."
+msgstr "Du bist dabei, das Turnier „%(name)s“ zu löschen."
+
+msgid "Participants, matches and results are deleted as well. This cannot be undone."
+msgstr "Teilnehmer, Partien und Ergebnisse werden mitgelöscht. Das lässt sich nicht rückgängig machen."
+
+msgid "Yes, delete tournament"
+msgstr "Ja, Turnier löschen"
+
+#, python-format
+msgid "Remove %(num)s of %(total)s participants from the tournament?"
+msgstr "%(num)s von %(total)s Teilnehmern aus dem Turnier entfernen?"
+
+msgid "These are all participants."
+msgstr "Das sind alle Teilnehmer."
+
+msgid "Yes, remove"
+msgstr "Ja, entfernen"
+
+msgid "Step done"
+msgstr "Erledigt"
+
+msgid "Step open"
+msgstr "Noch offen"
+
+msgid "Condition met"
+msgstr "Erfüllt"
+
+msgid "Condition with a warning"
+msgstr "Warnung"
+
+msgid "Condition blocks the start"
+msgstr "Verhindert den Start"

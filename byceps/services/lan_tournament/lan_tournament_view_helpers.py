@@ -3324,6 +3324,7 @@ def separation_message(
 
 START_CONFIRM_FIELD = 'confirm_generated_layout'
 START_COIN_ACK_FIELD = 'ack_coin_conflicts'
+START_GENERATED_CODE_FIELD = 'generated_code'
 COMPLETE_ACK_FIELD = 'ack_open_matches'
 
 START_NOT_GENERATED_ERROR = (
@@ -3462,6 +3463,8 @@ class StartGate:
     start because they are below the minimum line-up.
     `missing` lists who is not at the event; a start then needs
     `START_MISSING_ACK_FIELD` with the fingerprint of the list.
+    `seeding_reason` is the msgid that the seeding must solve before the
+    start, also when another reason wins in `reason`.
     """
 
     state: str
@@ -3470,6 +3473,7 @@ class StartGate:
     coin_conflicts: tuple[str, ...] = ()
     incomplete_teams: tuple[str, ...] = ()
     missing: StartCheck | None = None
+    seeding_reason: str | None = None
 
 
 _START_OPEN = StartGate('open')
@@ -3491,10 +3495,11 @@ def start_gate(tournament: Tournament) -> StartGate:
         )
     ) + _check_in_notices(tournament)
     incomplete_teams = _incomplete_team_labels(tournament)
+    seeding_gate = _start_gate_state(tournament)
     gate = (
         StartGate('blocked', tournament_service.TEAMS_INCOMPLETE_START_ERROR)
         if incomplete_teams
-        else _start_gate_state(tournament)
+        else seeding_gate
     )
     coin_conflicts: tuple[str, ...] = ()
     if (
@@ -3515,6 +3520,7 @@ def start_gate(tournament: Tournament) -> StartGate:
             is TournamentStatus.REGISTRATION_CLOSED
             else None
         ),
+        seeding_reason=seeding_gate.reason,
     )
 
 
@@ -3717,15 +3723,18 @@ def _coin_conflict_names(tournament: Tournament) -> tuple[str, ...]:
     return tuple(sorted(names))
 
 
-def _start_gate_state(tournament: Tournament) -> StartGate:
+def needs_seeding(tournament: Tournament) -> bool:
+    """Tell if the tournament is seeded before it starts."""
     game_format = tournament.game_format
+    return game_format is not None and (
+        game_format.requires_bracket_generation or game_format.uses_placements
+    )
+
+
+def _start_gate_state(tournament: Tournament) -> StartGate:
     if (
         tournament.tournament_status is not TournamentStatus.REGISTRATION_CLOSED
-        or game_format is None
-        or not (
-            game_format.requires_bracket_generation
-            or game_format.uses_placements
-        )
+        or not needs_seeding(tournament)
     ):
         return _START_OPEN
     if not tournament_match_service.has_matches(tournament.id):

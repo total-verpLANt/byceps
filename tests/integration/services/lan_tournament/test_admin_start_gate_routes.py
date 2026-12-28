@@ -335,7 +335,7 @@ def test_the_service_refuses_an_unconfirmed_start_of_a_changed_board(
     assert _writes(tournament) == before
 
 
-def test_a_board_without_generation_disables_the_start(
+def test_a_board_without_generation_offers_the_seeding(
     client, admin, make_tournament
 ):
     tournament = make_tournament()
@@ -346,10 +346,10 @@ def test_a_board_without_generation_disables_the_start(
     assert 'data-lt-start-gate="blocked"' in html
     start = html.index('data-lt-start-gate="blocked"')
     gate = html[start : start + 900]
-    assert 'disabled' in gate
     assert 'Generate brackets first.' in gate
     assert f'/tournaments/{tournament.id}/seeding' in gate
     assert f'/tournaments/{tournament.id}/start' not in html
+    assert html.count('data-lt-flow-next') == 1
 
     response = client.post(_url(tournament, '/start'))
 
@@ -403,8 +403,18 @@ def test_a_roster_change_after_the_generation_disables_the_start(
     html = client.get(_url(tournament)).get_data(as_text=True)
 
     assert 'data-lt-start-gate="blocked"' in html
-    assert 'The roster changed after generation.' in html
+    assert 'The seeding is out of date. Re-seed, then generate.' in html
     assert f'/tournaments/{tournament.id}/start"' not in html
+
+    client.post(_url(tournament, '/start'))
+    refused = client.get(_url(tournament)).get_data(as_text=True)
+
+    assert 'The roster changed after generation.' in refused
+    db.session.rollback()
+    assert (
+        tournament_repository.get_tournament(tournament.id).tournament_status
+        is TournamentStatus.REGISTRATION_CLOSED
+    )
 
 
 def test_a_legacy_tournament_without_a_board_keeps_the_plain_start(

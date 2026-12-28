@@ -379,6 +379,60 @@ def peek_initial_generation_status(
     )
 
 
+def peek_generated_code(tournament_id: TournamentID) -> str | None:
+    """Return the code of the generated initial seeding, `None` without a draft.
+
+    Read-only: it takes no lock and never draws a draft.
+    """
+    seeding = tournament_seeding_repository.find_seeding(
+        tournament_id, INITIAL_TARGET
+    )
+    return seeding.generated_seed_code if seeding is not None else None
+
+
+@dataclass(frozen=True)
+class InitialDraftPeek:
+    """What the overview needs to know about the initial seeding.
+
+    `outdated` means the current draft fits, but the generated code does
+    not. `shortage` is the msgid and params of a roster too small for the
+    format.
+    """
+
+    stale: bool = False
+    outdated: bool = False
+    shortage: tuple[str, Mapping[str, Any]] | None = None
+
+
+def peek_initial_draft(tournament_id: TournamentID) -> InitialDraftPeek:
+    """Return what holds the initial seeding back.
+
+    Read-only: it takes no lock and never draws a draft.
+    """
+    tournament = tournament_repository.get_tournament(tournament_id)
+    roster = _roster(tournament)
+    format_result = _format_for(tournament, roster)
+    shortage = _roster_shortage(tournament, roster, format_result)
+    seeding = tournament_seeding_repository.find_seeding(
+        tournament_id, INITIAL_TARGET
+    )
+    if seeding is None:
+        return InitialDraftPeek(shortage=shortage)
+
+    state_result = _current_state(
+        seeding,
+        roster,
+        format_result.unwrap() if format_result.is_ok() else None,
+        check_structure=True,
+    )
+    stale = state_result.is_ok() and state_result.unwrap()[1] is not None
+    return InitialDraftPeek(
+        stale=stale,
+        outdated=not stale and bool(start_violations(tournament_id)),
+        shortage=shortage,
+    )
+
+
 def apply_action(
     tournament_id: TournamentID,
     target: str,
@@ -2243,6 +2297,21 @@ def _has_confirmed_result(tournament_id: TournamentID) -> bool:
     return any(len(contestants.get(match.id, ())) >= 2 for match in confirmed)
 
 
+def _as_generated(
+    seeding: TournamentSeeding, roster: _Roster
+) -> TournamentSeeding:
+    """Return the seeding with the generated code, if that still decodes."""
+    code = seeding.generated_seed_code
+    if code is None or code == seeding.seed_code:
+        return seeding
+    snapshot_ids = tuple(e.id for e in seeding.roster_snapshot)
+    if any(
+        _decode_state(code, ids).is_ok() for ids in (roster.ids, snapshot_ids)
+    ):
+        return replace(seeding, seed_code=code)
+    return seeding
+
+
 def _board(
     view: _TargetView, seeding: TournamentSeeding
 ) -> Result[SeedingBoard, str]:
@@ -2255,6 +2324,8 @@ def _board(
     locked = _is_locked(view)
     if format_result.is_err() and not locked:
         return Err(format_result.unwrap_err())
+    if locked:
+        seeding = _as_generated(seeding, roster)
 
     state_result = _current_state(
         seeding,
@@ -2725,6 +2796,43 @@ def _problems(
             }
         )
     return msgids, params
+
+
+def _roster_shortage(
+    tournament: Tournament,
+    roster: _Roster,
+    format_result: Result[tuple[SeedingFormat, int], str],
+) -> tuple[str, Mapping[str, Any]] | None:
+    """Return why a fresh draw of the roster cannot be generated."""
+    if format_result.is_err():
+        error = format_result.unwrap_err()
+        return (error, {}) if error == ERR_TOO_FEW else None
+
+    fmt, param = format_result.unwrap()
+    state = domain.initial_state(
+        fmt,
+        param,
+        roster.ids,
+        tier_count=_initial_tier_count(fmt, len(roster.ids), param),
+        draw_seed=0,
+    )
+    msgids, params = _problems(
+        state, roster, teams=_is_team_tournament(tournament)
+    )
+    size_problems = (
+        domain.PROBLEM_DE_SIZE,
+        PROBLEM_PLAYOFF_GROUPS_TEAMS,
+        PROBLEM_PLAYOFF_GROUPS_PLAYERS,
+        domain.PROBLEM_SMALL_GROUP,
+    )
+    return next(
+        (
+            (msgid, msgid_params)
+            for msgid, msgid_params in zip(msgids, params, strict=True)
+            if msgid in size_problems
+        ),
+        None,
+    )
 
 
 def _lobby_minimum(view: _TargetView, state: SeedingState) -> int | None:

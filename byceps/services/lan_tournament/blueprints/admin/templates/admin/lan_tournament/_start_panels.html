@@ -1,0 +1,179 @@
+{#- The panel and the action bar of the current step. Included by the overview, only while `start_flow` is given. -#}
+{%- from 'admin/lan_tournament/_start_flow.html' import action_bar %}
+{%- from 'macros/lan_tournament.html' import render_match_ref %}
+
+{#- Confirmations and notices first, then one row: the seeding link and the start button. -#}
+{%- macro change_seeding_link(seeding_url) %}
+{%- if seeding_url %}
+<a class="button" href="{{ seeding_url }}">{{ _('Change seeding') }}</a>
+{%- endif %}
+{%- endmacro %}
+
+{%- macro planned_line(action) %}
+{%- if action %}
+  <p class="lt-flow-planned">{{ _('Next planned action') }}: {{ action.kind_label }}, {{ action.due_at|dateformat }}, {{ action.due_at|timeformat('short') }}</p>
+{%- endif %}
+{%- endmacro %}
+
+{%- macro generated_code_field(code) %}
+{%- if code %}<input type="hidden" name="generated_code" value="{{ code }}">{% endif %}
+{%- endmacro %}
+
+{%- macro render_start_control(tournament, start_gate, layout_changed, missing, seeding_url, code=none) %}
+      {%- if start_gate.state == 'blocked' %}
+      <div class="lt-start-gate lt-flow-start" data-lt-start-gate="blocked">
+        <span class="lt-start-gate__why" id="start-gate-why">{{ _(start_gate.reason) }}
+          {%- if start_gate.incomplete_teams|default(()) %}
+          {{ start_gate.incomplete_teams|join(', ') }}
+          <a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>
+          {%- else %}
+          <a href="{{ url_for('.seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a>
+          {%- endif %}</span>
+        {%- for text in (start_gate.notices if start_gate else ()) %}
+        <p class="lt-start-gate__why">{{ text }}</p>
+        {%- endfor %}
+        <div class="lt-flow-start__row">
+          {{- change_seeding_link(seeding_url) }}
+          <button type="button" class="button color-success" disabled aria-describedby="start-gate-why" data-lt-flow-next>{{ _('Start tournament') }}</button>
+        </div>
+      </div>
+      {%- elif start_gate.state == 'confirm' %}
+      <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post" class="lt-start-gate lt-flow-start" data-lt-start-gate="confirm">
+        {%- from 'admin/lan_tournament/_status_fields.html' import start_ack_fields %}
+        {{ start_ack_fields(tournament, start_gate, layout_changed) }}
+        {{- generated_code_field(code) }}
+        {%- if missing %}{% from 'admin/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
+        <div class="lt-flow-start__row">
+          {{- change_seeding_link(seeding_url) }}
+          <button type="submit" class="button color-success" data-lt-flow-next>{{ _('Start tournament') }}</button>
+        </div>
+      </form>
+      {%- else %}
+      <div class="lt-flow-start">
+        {%- for text in (start_gate.notices if start_gate else ()) %}
+        <p class="lt-start-gate__why">{{ text }}</p>
+        {%- endfor %}
+        <form action="{{ url_for('.start', tournament_id=tournament.id) }}" method="post">
+          {{- generated_code_field(code) }}
+          {%- if missing %}{% from 'admin/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
+          <div class="lt-flow-start__row">
+            {{- change_seeding_link(seeding_url) }}
+            <button type="submit" class="button color-success" data-lt-flow-next>{{ _('Start tournament') }}</button>
+          </div>
+        </form>
+      </div>
+      {%- endif %}
+{%- endmacro %}
+
+{%- set missing = start_gate.missing|default(none) if start_flow.current in ('seeding', 'check') else none %}
+{%- set planned = next_planned_action|default(none) %}
+
+{%- if start_flow.current == 'draft' %}
+<div class="lt-flow-panel">
+  <h2>{{ _('The tournament is a draft') }}</h2>
+  <p>{{ _('Open the registration to publish it.') }}</p>
+  {{- planned_line(planned) }}
+</div>
+{%- call action_bar() %}
+<form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post" data-overview-open-registration>
+  <button type="submit" class="button color-primary" data-lt-flow-next>{{ _('Open registration') }}</button>
+</form>
+{%- endcall %}
+
+{%- elif start_flow.current == 'registration' %}
+<div class="lt-flow-panel">
+  <h2>{{ _('Registration is open') }}</h2>
+  <p>{{ _('After you close the registration, the first seeding is drawn.') if start_flow.has_seeding else _('After you close the registration, you check the start.') }}</p>
+  {%- if is_team_tournament %}
+  <p><a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a>: {{ places_text }}</p>
+  {%- else %}
+  <p><a href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ _('Participants') }}</a>: {{ places_text }}</p>
+  {%- endif %}
+  {{- planned_line(planned) }}
+</div>
+{%- call action_bar() %}
+<form action="{{ url_for('.close_registration', tournament_id=tournament.id) }}" method="post">
+  {%- if start_flow.has_seeding %}
+  <input type="hidden" name="return_to" value="seeding">
+  {%- endif %}
+  <button type="submit" class="button color-primary" data-lt-flow-next>{{ _('Close registration') }}</button>
+</form>
+{%- endcall %}
+
+{%- elif start_flow.current == 'seeding' %}
+{%- set step = seeding_step|default(none) %}
+<div class="lt-flow-panel">
+  <h2>{{ _('Prepare the seeding') }}</h2>
+  <div data-lt-start-gate="blocked">
+    <p>{{ step.text if step else _(start_gate.seeding_reason) }}</p>
+    {%- for text in start_gate.notices if not step or text not in step.text %}
+    <p>{{ text }}</p>
+    {%- endfor %}
+    {%- if start_gate.incomplete_teams %}
+    <p>{{ _(start_gate.reason) }} {{ start_gate.incomplete_teams|join(', ') }}
+      <a href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('Teams') }}</a></p>
+    {%- endif %}
+  </div>
+  {{- planned_line(planned) }}
+  {%- if missing %}
+  {%- from 'admin/lan_tournament/_start_check.html' import render_start_check %}
+  {{ render_start_check(missing, url_for('.remove_missing_players', tournament_id=tournament.id)) }}
+  {%- endif %}
+</div>
+{%- call action_bar() %}
+{%- if step and step.kind == 'players' %}
+<form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post">
+  <button type="submit" class="button color-primary" data-lt-flow-next>{{ _('Reopen registration') }}</button>
+</form>
+{%- else %}
+<a class="button color-primary" href="{{ url_for('.seeding', tournament_id=tournament.id) }}" data-lt-flow-next>{{ _('Open seeding') }}</a>
+{%- endif %}
+{%- endcall %}
+
+{%- elif start_flow.current == 'check' %}
+<div class="lt-flow-panel">
+  <h2>{{ _('Check the tournament start') }}</h2>
+  <p>{{ _('Everything is generated. Check the pairings and who is here.') if start_flow.has_seeding else _('Check who is here, then start the tournament.') }}</p>
+  {{- planned_line(planned) }}
+  <div class="{{ 'lt-flow-grid' if round_one or seed_code_display else 'block' }}">
+    <div>
+      <h3>{{ _('Start conditions') }}</h3>
+      <ul class="lt-flow-checks">
+        {%- for item in start_checklist %}
+        <li class="is-{{ item.state }}"><span class="lt-flow-sr">{{ {'ok': _('Condition met'), 'warn': _('Condition with a warning'), 'err': _('Condition blocks the start')}[item.state] }}: </span>{{ item.text }}</li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- if round_one or seed_code_display %}
+    <div>
+      {%- if round_one %}
+      <h3>{{ _('First round') }}</h3>
+      {%- endif %}
+      {%- if seed_code_display %}
+      <p class="block">{{ _('Seed code') }}: <code>{{ seed_code_display }}</code></p>
+      {%- endif %}
+      <div class="lt-flow-cards">
+        {%- for card in round_one[:32] %}
+        <div class="lt-flow-card">
+          <div><b>{% if card.match %}{{ render_match_ref(card.match) }}{% else %}{{ card.label }}{% endif %}</b></div>
+          {%- for entry in card.entries %}
+          <div{% if entry is none %} class="is-bye"{% endif %}>{{ _('Bye') if entry is none else entry }}</div>
+          {%- endfor %}
+        </div>
+        {%- endfor %}
+      </div>
+      {%- if round_one|length > 32 %}
+      <p><a href="{{ url_for('.matches_for_tournament', tournament_id=tournament.id) }}">{{ _('View all') }}</a></p>
+      {%- endif %}
+    </div>
+    {%- endif %}
+  </div>
+  {%- if missing %}
+  {%- from 'admin/lan_tournament/_start_check.html' import render_start_check %}
+  {{ render_start_check(missing, url_for('.remove_missing_players', tournament_id=tournament.id)) }}
+  {%- endif %}
+</div>
+{%- call action_bar() %}
+{{ render_start_control(tournament, start_gate, layout_changed|default(none), missing, url_for('.seeding', tournament_id=tournament.id) if start_flow.has_seeding else none, generated_code|default(none)) }}
+{%- endcall %}
+{%- endif %}

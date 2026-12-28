@@ -114,12 +114,12 @@ def test_admin_view_tile_names_the_mode_by_its_label(
 
     assert response.status_code == 200
     tile = re.search(
-        r'>Tournament mode</div>\s*<div class="data-value">(.*?)</div>',
+        r'>Format</div>\s*<div class="data-value">(.*?)</div>',
         response.get_data(as_text=True),
         re.S,
     )
     assert tile is not None
-    assert _squash(tile.group(1)) == f'1v1 / {label}'
+    assert _squash(tile.group(1)) == f'Solo · 1v1 · {label}'
 
 
 @pytest.mark.parametrize(('mode', 'label'), LIST_MODES, ids=str)

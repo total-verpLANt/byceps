@@ -31,11 +31,13 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 
 
-_TEMPLATE = (
+_TEMPLATES = (
     Path(__file__).resolve().parents[4]
     / 'byceps/services/lan_tournament/blueprints/admin/templates'
-    / 'admin/lan_tournament/view.html'
+    / 'admin/lan_tournament'
 )
+_VIEW = _TEMPLATES / 'view.html'
+_BOX = _TEMPLATES / '_scheduled_actions.html'
 
 NOW = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
@@ -59,8 +61,8 @@ def _action(kind, *, due_in=timedelta(hours=1), outcome=None):
 
 
 def _render(actions, *, status=TournamentStatus.REGISTRATION_OPEN):
-    """Render only the box, as it stands in the page template."""
-    source = _TEMPLATE.read_text()
+    """Render only the box, as it stands in its partial."""
+    source = _BOX.read_text()
     start = source.index('{%- if scheduled_actions|default(none) %}')
     end = source.index('</section>', start)
     end = source.index('{%- endif %}', end) + len('{%- endif %}')
@@ -266,9 +268,9 @@ def test_past_times_are_not_named():
 
 
 def _render_notice(names, *, may_edit):
-    source = _TEMPLATE.read_text()
+    source = _VIEW.read_text()
     start = source.index('{%- if unplanned_action_names|default(none) %}')
-    end = source.index('{%- if scheduled_actions|default(none) %}', start)
+    end = source.index('{%- set has_late = ', start)
     env = Environment(autoescape=True, undefined=StrictUndefined)
     env.globals['_'] = lambda msgid: msgid
     env.globals['url_for'] = lambda endpoint, **kw: f'/{endpoint}'

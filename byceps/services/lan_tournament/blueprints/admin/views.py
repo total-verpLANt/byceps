@@ -71,6 +71,7 @@ from byceps.util.views import (
 from byceps.services.lan_tournament import (
     editor_values,
     ruling_view_helpers,
+    seed_code,
     tournament_checkin_service,
     tournament_coin_history_service,
     tournament_coin_repository,
@@ -113,6 +114,13 @@ from byceps.services.lan_tournament import (
     tournament_template_service,
     tournament_waitlist_repository,
     tournament_waitlist_service,
+)
+from byceps.services.lan_tournament.start_flow_view_helpers import (
+    build_next_planned_action,
+    build_round_one,
+    build_seeding_step,
+    build_start_checklist,
+    build_start_flow,
 )
 from byceps.services.lan_tournament.table_view_helpers import (
     build_headers,
@@ -259,6 +267,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     is_walkover_match,
     match_filter_options,
     match_uses_placements,
+    needs_seeding,
     participant_rankings,
     parse_match_ids,
     phase_match_labels,
@@ -286,6 +295,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     COMPLETE_ACK_FIELD,
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
+    START_GENERATED_CODE_FIELD,
     tournament_form_data,
     tournament_status_label,
     seeding_board_payload,
@@ -1144,6 +1154,17 @@ def view(tournament_id):
 
     party = party_service.get_party(tournament.party_id)
 
+    # Read before the matches: a regeneration in between then refuses the
+    # start instead of passing unseen pairings.
+    generated_code = None
+    if (
+        tournament.tournament_status is TournamentStatus.REGISTRATION_CLOSED
+        and g.user.has_permission('lan_tournament.administrate')
+    ):
+        generated_code = tournament_seeding_service.peek_generated_code(
+            tournament.id
+        )
+
     # Check if tournament has bracket
     has_bracket = tournament_match_service.has_matches(tournament.id)
 
@@ -1207,13 +1228,53 @@ def view(tournament_id):
     layout_changed = _start_layout_changed(tournament, gate)
     coin_stake = _reopen_coin_stake(tournament)
 
+    start_flow = None
+    start_checklist = ()
+    round_one = ()
+    seed_code_display = None
+    seeding_step = None
+    if g.user.has_permission('lan_tournament.administrate'):
+        start_flow = build_start_flow(tournament, gate.seeding_reason)
+    if start_flow is not None and start_flow.current == 'seeding':
+        seeding_step = build_seeding_step(
+            gate.seeding_reason,
+            tournament_seeding_service.peek_initial_draft(tournament.id),
+        )
+    if start_flow is not None and start_flow.current == 'check':
+        start_checklist = build_start_checklist(
+            tournament,
+            gate,
+            contestant_count=(
+                team_count if is_team_tournament else participant_count
+            ),
+            # Also for a blocked gate, which `layout_changed` leaves out.
+            layout_changed=(
+                tournament_seeding_service.peek_initial_generation_status(
+                    tournament.id
+                )
+                is tournament_seeding_service.GenerationStatus.DIFFERS
+            ),
+            coins_enabled=tournament_coin_service.is_enabled(
+                tournament.party_id
+            ),
+        )
+        round_one = build_round_one(
+            tournament, match_data, teams_by_id, participants_by_id
+        )
+        if generated_code is not None:
+            seed_code_display = seed_code.format_seed_code(generated_code)
+
     scheduled_actions = tournament_schedule_service.get_actions(tournament.id)
     now = datetime.now(UTC)
+    next_planned_action = (
+        build_next_planned_action(tournament, scheduled_actions, now)
+        if start_flow is not None
+        else None
+    )
 
     return {
         'party': party,
         'tournament': tournament,
-        'has_bracket': has_bracket,
         'match_data': match_data,
         'readiness_by_match_id': readiness_by_match_id,
         'match_quantities': match_quantities,
@@ -1222,8 +1283,14 @@ def view(tournament_id):
         'match_labels': match_labels,
         'teams_by_id': teams_by_id,
         'participants_by_id': participants_by_id,
-        'requires_bracket': tournament.game_format.requires_bracket_generation if tournament.game_format else False,
         'start_gate': gate,
+        'start_flow': start_flow,
+        'start_checklist': start_checklist,
+        'round_one': round_one,
+        'seed_code_display': seed_code_display,
+        'seeding_step': seeding_step,
+        'next_planned_action': next_planned_action,
+        'generated_code': generated_code,
         'unfinished_play': (
             tournament_service.find_unfinished_play(
                 tournament, [entry['match'] for entry in match_data]
@@ -4890,6 +4957,11 @@ def _change_status(
         if new_status is TournamentStatus.ONGOING
         else _CoinAck()
     )
+    generated_code = (
+        request.form.get(START_GENERATED_CODE_FIELD)
+        if new_status is TournamentStatus.ONGOING
+        else None
+    )
     match tournament_service.change_status(
         tournament.id,
         new_status,
@@ -4901,6 +4973,11 @@ def _change_status(
         ack_coin_conflicts=coin_ack.conflicts,
         ack_open_matches=bool(request.form.get(COMPLETE_ACK_FIELD)),
         **({'missing_user_ids': missing} if missing else {}),
+        **(
+            {'expected_generated_code': generated_code}
+            if generated_code
+            else {}
+        ),
     ):
         case Ok((_, _event)):
             flash_success(
@@ -4909,6 +4986,12 @@ def _change_status(
                     status=tournament_status_label(new_status),
                 )
             )
+            if (
+                new_status is TournamentStatus.REGISTRATION_CLOSED
+                and request.form.get('return_to') == 'seeding'
+                and needs_seeding(tournament)
+            ):
+                return redirect_to('.seeding', tournament_id=tournament.id)
         case Err(error_message):
             flash_error(
                 gettext(
@@ -4953,17 +5036,53 @@ def seeding(tournament_id):
         case Ok(board):
             pass
 
+    is_initial = target == tournament_seeding_service.INITIAL_TARGET
+    # A restart deletes the matches but keeps the draft.
+    if (
+        is_initial
+        and board is not None
+        and board.generation
+        in (
+            tournament_seeding_service.GenerationStatus.MATCHES,
+            tournament_seeding_service.GenerationStatus.DIFFERS,
+        )
+        and not tournament_match_service.has_matches(tournament.id)
+    ):
+        board = dataclasses.replace(
+            board,
+            generation=tournament_seeding_service.GenerationStatus.NOT_GENERATED,
+        )
+
     coin_stake = (
         _coin_stake(tournament, lambda: _left_out_boxes(tournament))
         if target == tournament_seeding_service.PLAYOFF_TARGET
         else None
     )
+    start_shortage = None
+    if (
+        is_initial
+        and tournament.tournament_status is TournamentStatus.REGISTRATION_CLOSED
+    ):
+        shortage = tournament_seeding_service.peek_initial_draft(
+            tournament.id
+        ).shortage
+        if shortage is not None:
+            start_shortage = gettext(shortage[0], **shortage[1])
 
     return {
         'party': party,
         'tournament': tournament,
         'board': seeding_board_payload(board) if board is not None else None,
         'start_check': build_start_check(tournament),
+        'start_shortage': start_shortage,
+        'start_flow': (
+            build_start_flow(tournament, on_board=True) if is_initial else None
+        ),
+        # The generated code must still fit roster and structure.
+        'replay_possible': (
+            is_initial
+            and not tournament_seeding_service.start_violations(tournament.id)
+        ),
         **_coin_context(coin_stake),
         **seeding_audit_context(tournament.id, contestant_names(tournament.id)),
     }
@@ -5051,7 +5170,12 @@ def seeding_generate(tournament_id):
             flash_success(generation_flash(tournament, target, match_count))
         case Err(error_message):
             flash_error(gettext(error_message))
+            return redirect_to(
+                '.seeding', tournament_id=tournament.id, target=target
+            )
 
+    if target == tournament_seeding_service.INITIAL_TARGET:
+        return redirect_to('.view', tournament_id=tournament.id)
     return redirect_to('.seeding', tournament_id=tournament.id, target=target)
 
 

@@ -71,6 +71,41 @@
 </li>
 {%- endmacro %}
 
+{%- macro generate_form(url, board, why, is_ffa, flow_next=false) -%}
+        <form action="{{ url }}" method="post" class="lt-seed-inline">
+          <input type="hidden" name="target" value="{{ board.target }}">
+          <input type="hidden" name="version" value="{{ board.version }}">
+          <div class="lt-seed-row">
+            <span class="lt-seed-bw">
+              <button type="submit" class="button color-primary"{% if why %} disabled{% endif %}{% if flow_next %} data-lt-flow-next{% endif %}>
+                {%- if board.layout.kind == 'bracket' %}{{ _('Generate bracket from this code') }}
+                {%- elif is_ffa %}{{ _('Generate lobbies from this code') }}
+                {%- else %}{{ _('Generate groups from this code') }}{% endif -%}
+              </button>
+              {%- if why %}<span class="lt-seed-why">{{ why }}</span>{% endif %}
+            </span>
+          </div>
+        </form>
+{%- endmacro %}
+
+{%- macro regenerate_form(url, board, why, coin_stake, coin_ack_form, flow_next=false) -%}
+        <form action="{{ url }}" method="post" class="lt-seed-inline"
+              {%- if not why %} data-confirm-title="{{ _('Regenerate from this code?') }}" data-confirm-body="{{ _('The bracket is generated again from %(code)s. The previous code %(old)s stays in the audit trail. Until you regenerate, a start uses the generated state.', code=board.code_short, old=board.generated_code_short) }}" data-confirm-ok="{{ _('Regenerate') }}"{% endif %}>
+          <input type="hidden" name="target" value="{{ board.target }}">
+          <input type="hidden" name="version" value="{{ board.version }}">
+          {%- if board.target == 'playoff' and coin_stake|default(none) is not none %}
+          {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
+          {{ ack_coin_overbook(coin_stake, 'regenerate', coin_ack_form, 'coin-ack-regenerate') }}
+          {%- endif %}
+          <div class="lt-seed-row">
+            <span class="lt-seed-bw">
+              <button type="submit" class="button color-primary"{% if why %} disabled{% endif %}{% if flow_next %} data-lt-flow-next{% endif %}>{{ _('Regenerate from this code') }}</button>
+              {%- if why %}<span class="lt-seed-why">{{ why }}</span>{% endif %}
+            </span>
+          </div>
+        </form>
+{%- endmacro %}
+
 {%- if board is none %}
 <div class="lt-seed">
   <div class="lt-seed-tgt">
@@ -104,6 +139,12 @@
 {%- for row in audit_rows if gen.row is none and row.get('event_type') in ('bracket-generated', 'bracket-regenerated') and row.get('target') == board.target and row.get('seed_code') == board.generated_code %}{% set gen.row = row %}{% endfor %}
 {%- endif %}
 {%- set clashes = board.layout.matches|selectattr('same_group')|list if board.layout.kind == 'bracket' else [] %}
+{%- set in_bar = start_flow|default(none) is not none and board.target == 'initial' and board.generation in ('not_generated', 'matches', 'differs') %}
+{%- set shortage = start_shortage|default(none) if in_bar else none %}
+{%- set bar_reseed = in_bar and not shortage and board.stale %}
+{%- set generate_url = url_for('.seeding_generate', tournament_id=tournament.id) %}
+{%- set generate_why = (board.get('regenerate_refusal') or (_('Layout invalid: %(problem)s', problem=board.problems[0]) if invalid else (_('The seed code is outdated. Re-seed first.') if board.stale else ''))) %}
+{%- set regenerate_why = (board.get('regenerate_refusal') or (_('Layout invalid.') if no_code else (_('The seed code is outdated. Re-seed first.') if board.stale else ''))) %}
 
 <div class="lt-seed" data-lt-seed-root
      data-action-url="{{ action_url }}"
@@ -173,7 +214,7 @@
       <p>{{ _('Fingerprint in the code %(code)s, current roster %(current)s.', code=board.code_meta.fingerprint, current=board.code_meta.current_fingerprint) }}{% if board.generated_code %} {{ _('Starting the tournament is blocked as well.') }}{% endif %}</p>
       {%- endif %}
     </div>
-    {%- if not locked %}
+    {%- if not locked and not bar_reseed %}
     <div class="lt-seed-row">
       <form action="{{ action_url }}" method="post" class="lt-seed-inline">
         {{ hidden_fields(board, 'reseed_keep_tiers') }}
@@ -229,7 +270,7 @@
     {%- endif %}
 
 
-    {%- if invalid and board.generation != 'not_available' %}
+    {%- if invalid and board.generation != 'not_available' and not (in_bar and board.stale) %}
     {% call notice('err', _('Layout invalid. Generating is blocked.')) %}
     <div class="lt-seed-ntb">
       <ul>
@@ -568,21 +609,9 @@
         {%- if board.generation == 'not_generated' and seed_embedded is defined %}
         <p class="lt-seed-small">{{ _('The release generates the playoffs from this draft.') }}</p>
         {%- elif board.generation == 'not_generated' %}
-        {%- set why = (board.get('regenerate_refusal') or (_('Layout invalid: %(problem)s', problem=board.problems[0]) if invalid else (_('The seed code is outdated. Re-seed first.') if board.stale else ''))) %}
-        <form action="{{ url_for('.seeding_generate', tournament_id=tournament.id) }}" method="post" class="lt-seed-inline">
-          <input type="hidden" name="target" value="{{ board.target }}">
-          <input type="hidden" name="version" value="{{ board.version }}">
-          <div class="lt-seed-row">
-            <span class="lt-seed-bw">
-              <button type="submit" class="button color-primary"{% if why %} disabled{% endif %}>
-                {%- if board.layout.kind == 'bracket' %}{{ _('Generate bracket from this code') }}
-                {%- elif is_ffa %}{{ _('Generate lobbies from this code') }}
-                {%- else %}{{ _('Generate groups from this code') }}{% endif -%}
-              </button>
-              {%- if why %}<span class="lt-seed-why">{{ why }}</span>{% endif %}
-            </span>
-          </div>
-        </form>
+        {%- if not in_bar %}
+        {{ generate_form(generate_url, board, generate_why, is_ffa) }}
+        {%- endif %}
         {%- if board.target == 'initial' %}
         <p class="lt-seed-small">{{ _('Starting the tournament stays blocked until the initial placement is generated.') }}</p>
         {%- endif %}
@@ -601,24 +630,11 @@
         <div class="lt-seed-ntb">
           <p>{{ _('Generated') }}: <code>{{ board.generated_code_display }}</code><br>
           {{ _('Seeding board') }}: {% if board.code %}<code>{{ board.code }}</code>{% else %}{{ _('no valid code') }}{% endif %}
-          {%- if board.target == 'initial' %}<br>{{ _('Starting the tournament uses the generated state.') }}{% endif %}</p>
+          {%- if board.target == 'initial' and (start_flow|default(none) is none or replay_possible|default(false)) %}<br>{{ _('Starting the tournament uses the generated state.') }}{% endif %}</p>
         </div>
-        {%- set why = (board.get('regenerate_refusal') or (_('Layout invalid.') if no_code else (_('The seed code is outdated. Re-seed first.') if board.stale else ''))) %}
-        <form action="{{ url_for('.seeding_generate', tournament_id=tournament.id) }}" method="post" class="lt-seed-inline"
-              {%- if not why %} data-confirm-title="{{ _('Regenerate from this code?') }}" data-confirm-body="{{ _('The bracket is generated again from %(code)s. The previous code %(old)s stays in the audit trail. Until you regenerate, a start uses the generated state.', code=board.code_short, old=board.generated_code_short) }}" data-confirm-ok="{{ _('Regenerate') }}"{% endif %}>
-          <input type="hidden" name="target" value="{{ board.target }}">
-          <input type="hidden" name="version" value="{{ board.version }}">
-          {%- if board.target == 'playoff' and coin_stake|default(none) is not none %}
-          {%- from 'admin/lan_tournament/_coin_ack.html' import ack_coin_overbook %}
-          {{ ack_coin_overbook(coin_stake, 'regenerate', coin_ack_form, 'coin-ack-regenerate') }}
-          {%- endif %}
-          <div class="lt-seed-row">
-            <span class="lt-seed-bw">
-              <button type="submit" class="button color-primary"{% if why %} disabled{% endif %}>{{ _('Regenerate from this code') }}</button>
-              {%- if why %}<span class="lt-seed-why">{{ why }}</span>{% endif %}
-            </span>
-          </div>
-        </form>
+        {%- if not in_bar %}
+        {{ regenerate_form(generate_url, board, regenerate_why, coin_stake|default(none), coin_ack_form|default(none)) }}
+        {%- endif %}
         {% endcall %}
         {%- elif board.generation == 'locked' %}
         {% call notice('info', _('Locked')) %}
@@ -675,6 +691,39 @@
     <p>{{ _('No entries yet.') }}</p>
     {%- endif %}
   </section>
+{%- endif %}
+{%- if in_bar %}
+{%- from 'admin/lan_tournament/_start_flow.html' import action_bar %}
+  {%- if shortage %}
+    {%- set bar_hint = shortage ~ ' ' ~ _('Reopen the registration and add participants.') %}
+  {%- else %}
+    {%- set bar_hint = _('The seed code is outdated. Re-seed first.') if bar_reseed else '' %}
+  {%- endif %}
+  {% call action_bar(bar_hint, sticky=true) %}
+    {%- if shortage %}
+      <form action="{{ url_for('.open_registration', tournament_id=tournament.id) }}" method="post" class="lt-seed-inline">
+        <button type="submit" class="button color-primary" data-lt-flow-next>{{ _('Reopen registration') }}</button>
+      </form>
+    {%- elif bar_reseed %}
+      <form action="{{ action_url }}" method="post" class="lt-seed-inline">
+        {{ hidden_fields(board, 'reseed_keep_tiers') }}
+        <button type="submit" class="button color-primary" data-lt-flow-next>{{ _('Re-seed, keep tiers') }}</button>
+      </form>
+    {%- elif board.generation == 'not_generated' %}
+      {{ generate_form(generate_url, board, generate_why, is_ffa, flow_next=true) }}
+    {%- elif board.generation == 'differs' %}
+      {%- if replay_possible|default(false) %}
+      <form action="{{ action_url }}" method="post" class="lt-seed-inline">
+        {{ hidden_fields(board, 'replay') }}
+        <input type="hidden" name="code" value="{{ board.generated_code }}">
+        <button type="submit" class="button">{{ _('Use the generated seeding') }}</button>
+      </form>
+      {%- endif %}
+      {{ regenerate_form(generate_url, board, regenerate_why, coin_stake|default(none), coin_ack_form|default(none), flow_next=true) }}
+    {%- else %}
+      <a class="button color-primary" href="{{ url_for('.view', tournament_id=tournament.id) }}" data-lt-flow-next>{{ _('Continue to the start check') }}</a>
+    {%- endif %}
+  {% endcall %}
 {%- endif %}
 </div>
 {%- endif %}

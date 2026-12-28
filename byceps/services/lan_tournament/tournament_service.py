@@ -1298,6 +1298,10 @@ def _ffa_round_zero_stall(tournament: Tournament) -> bool:
     return tournament_match_service.ffa_stall_for(tournament, count) is not None
 
 
+START_PAIRINGS_CHANGED_ERROR = (
+    'The matches were generated again after you opened this page. '
+    'Check the pairings and start again.'
+)
 START_CONFIRM_REQUIRED_ERROR = (
     'Confirm that the generated layout is used before starting.'
 )
@@ -1404,6 +1408,7 @@ def change_status(
     ack_coin_conflicts: bool = False,
     ack_open_matches: bool = False,
     missing_user_ids: Collection[UserID] = (),
+    expected_generated_code: str | None = None,
 ) -> Result[tuple[Tournament, TournamentStatusChangedEvent], str]:
     """Change the tournament status.
 
@@ -1424,7 +1429,9 @@ def change_status(
     A start is refused while a team is below the minimum line-up. A
     completion with unplayed matches, unreleased playoffs or open
     disputes needs `ack_open_matches`. The log entry of a start records
-    `missing_user_ids`, the players who were not at the event.
+    `missing_user_ids`, the players who were not at the event. A start
+    with an `expected_generated_code` is refused if the initial seeding
+    has been generated from another code since.
     """
     tournament_repository.lock_tournament_for_update(tournament_id)
     tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
@@ -1517,6 +1524,13 @@ def change_status(
                 return Err(violations[0])
             return Err('Cannot start tournament: ' + '; '.join(violations))
         if has_board:
+            if (
+                expected_generated_code is not None
+                and expected_generated_code
+                != tournament_seeding_service.peek_generated_code(tournament_id)
+            ):
+                tournament_repository.rollback_session()
+                return Err(START_PAIRINGS_CHANGED_ERROR)
             refusal = _start_confirmation_refusal(
                 tournament_id, confirm_generated_layout
             )

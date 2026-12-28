@@ -1,0 +1,178 @@
+{% macro count_range(min, max) -%}
+{%- if min is not none and max is not none %}{{ min }} – {{ max }}
+{%- elif max is not none %}{{ _('max. %(n)s', n=max) }}
+{%- elif min is not none %}{{ _('min. %(n)s', n=min) }}
+{%- else %}–
+{%- endif %}
+{%- endmacro %}
+
+
+{% macro render_basic_info(tournament) %}
+  {# Basic info #}
+  <div class="row row--space-between row--wrap block">
+
+    <div class="box column--grow">
+      <div class="data-label">{{ _('Description') }}</div>
+      <div class="data-value">{{ tournament.description|default(_('not set'), true) }}</div>
+    </div>
+
+  </div>
+{%- endmacro %}
+
+
+{% macro render_counts(tournament, is_team_tournament, participant_count, team_count, teams, member_counts) %}
+  {# Participant & team summaries #}
+  <div class="grid block">
+    {%- if is_team_tournament %}
+    {# Team tournament: Teams box first, Participants second #}
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Teams') }}</div>
+        <div class="data-value" style="font-size: 1.5rem; font-weight: bold">{{ team_count }}</div>
+        <div class="mt">
+          <a class="button button--compact" href="{{ url_for('.teams_for_tournament', tournament_id=tournament.id) }}">{{ _('View all') }}</a>
+        </div>
+      </div>
+    </div>
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Participants') }}</div>
+        <div class="data-value" style="font-size: 1.5rem; font-weight: bold">{{ participant_count }}</div>
+        <div class="mt">
+          <a class="button button--compact" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ _('View all') }}</a>
+        </div>
+      </div>
+    </div>
+    {%- else %}
+    {# Solo tournament: Participants box only #}
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Participants') }}</div>
+        <div class="data-value" style="font-size: 1.5rem; font-weight: bold">{{ participant_count }}</div>
+        <div class="mt">
+          <a class="button button--compact" href="{{ url_for('.participants_for_tournament', tournament_id=tournament.id) }}">{{ _('View all') }}</a>
+        </div>
+      </div>
+    </div>
+    {%- endif %}
+  </div>
+
+  {%- if is_team_tournament and teams %}
+  <div class="box block">
+    <div class="data-label">{{ _('Registered teams') }}</div>
+    <table class="index mt">
+      <thead>
+        <tr>
+          <th>{{ _('Name') }}</th>
+          <th>{{ _('Tag') }}</th>
+          <th>{{ _('Players') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- set _size = tournament.max_players_in_team %}
+        {%- for team in teams %}
+        {%- set _count = member_counts.get(team.id, 0) %}
+        <tr>
+          <td><a href="{{ url_for('.view_team', team_id=team.id) }}">{{ team.name }}</a></td>
+          <td>{{ team.tag|default('–', true) }}</td>
+          <td>{% if _size %}{{ [_count, _size]|min }} / {{ _size }}{% else %}{{ _count }}{% endif %}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- endif %}
+
+  {# Player/team constraints #}
+  {%- if tournament.contestant_type %}
+  <div class="grid block">
+    {%- if tournament.contestant_type.name == 'SOLO' %}
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Players') }}</div>
+        <div class="data-value">
+          {{ count_range(tournament.min_players, tournament.max_players) }}
+        </div>
+      </div>
+    </div>
+    {%- elif tournament.contestant_type.name == 'TEAM' %}
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Teams') }}</div>
+        <div class="data-value">
+          {{ count_range(tournament.min_teams, tournament.max_teams) }}
+        </div>
+      </div>
+    </div>
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Players per team') }}</div>
+        <div class="data-value">
+          {{ count_range(tournament.min_players_in_team, tournament.max_players_in_team) }}
+        </div>
+      </div>
+    </div>
+    {%- endif %}
+  </div>
+  {%- endif %}
+{%- endmacro %}
+
+
+{% macro render_ffa_configuration(tournament, ffa_phase, ffa_mode) %}
+  {# FFA Configuration #}
+  {%- if ffa_phase %}
+  <div class="grid block">
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Points by placement') }}</div>
+        <div class="data-value">
+          {%- if tournament.point_table %}
+            {{ tournament.point_table|join(', ') }}
+          {%- else %}
+            {{ _('not set') }}
+          {%- endif %}
+        </div>
+      </div>
+    </div>
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Group size') }}</div>
+        <div class="data-value">
+          {{ tournament.group_size_min|default('–', true) }} – {{ tournament.group_size_max|default('–', true) }}
+        </div>
+      </div>
+    </div>
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Advancement count') }}</div>
+        <div class="data-value">{{ tournament.advancement_count|default('–', true) }}</div>
+      </div>
+    </div>
+    {%- if ffa_mode and ffa_mode.name == 'DOUBLE_ELIMINATION' %}
+    <div class="column">
+      <div class="box column-cell--grow">
+        <div class="data-label">{{ _('Points carry to losers') }}</div>
+        <div class="data-value">
+          {%- if tournament.points_carry_to_losers %}
+            {{ _('Yes') }}
+          {%- else %}
+            {{ _('No') }}
+          {%- endif %}
+        </div>
+      </div>
+    </div>
+    {%- endif %}
+  </div>
+  {%- endif %}
+{%- endmacro %}
+
+
+{% macro render_ruleset(tournament) %}
+  {# Ruleset #}
+  {%- if tournament.ruleset %}
+  <div class="box block">
+    <div class="data-label">{{ _('Ruleset') }}</div>
+    <div class="data-value" style="white-space: pre-wrap;">{{ tournament.ruleset }}</div>
+  </div>
+  {%- endif %}
+{%- endmacro %}

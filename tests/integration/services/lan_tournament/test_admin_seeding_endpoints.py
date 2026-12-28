@@ -369,7 +369,9 @@ def test_seeding_generate_redirects(client, make_tournament):
     )
 
     assert response.status_code == 302
-    assert response.headers['Location'].endswith('/seeding?target=initial')
+    assert response.headers['Location'].endswith(
+        f'/tournaments/{tournament.id}'
+    )
     matches = tournament_match_service.get_matches_for_tournament(tournament.id)
     assert len(matches) > 0
     assert (

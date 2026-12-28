@@ -61,6 +61,11 @@ form.lt-seed-inline:not(.lt-seed-segw) {
   display: contents;
 }
 
+main:has(.lt-seed) .breadcrumbs,
+.lt-seed-title {
+  overflow-wrap: anywhere;
+}
+
 .lt-seed-title small {
   color: var(--dimmed-color);
   font-size: 15px;
@@ -3253,4 +3258,86 @@ textarea.lt-seed-inp {
   line-height: 1.1;
   margin: 0;
   color: inherit;
+}
+
+/* start flow: stepper box and sticky action bar (admin board only) */
+
+.lt-seed-flow .lt-flow-steps {
+  border-bottom: 0;
+  border-radius: 4px;
+}
+
+.lt-seed .lt-flow-bar__hint:empty {
+  display: none;
+}
+
+/* the selection hint bar sits above the action bar, by the bar's height */
+.lt-seed:has(.lt-flow-bar--sticky) .lt-seed-hintbar {
+  bottom: 4.5rem;
+}
+
+.lt-seed:has(.lt-flow-bar--sticky .lt-seed-why) .lt-seed-hintbar {
+  bottom: 5.75rem;
+}
+
+@media (max-width: 600px) {
+  .lt-seed .lt-flow-bar__actions .lt-seed-bw {
+    width: 100%;
+  }
+
+  .lt-seed .lt-flow-bar__actions .lt-seed-bw > .button {
+    align-self: stretch;
+  }
+
+  .lt-seed:has(.lt-flow-bar--sticky) .lt-seed-hintbar {
+    bottom: 4.75rem;
+  }
+
+  .lt-seed:has(.lt-flow-bar--sticky form + form) .lt-seed-hintbar {
+    bottom: 8.25rem;
+  }
+
+  .lt-seed:has(.lt-flow-bar--sticky .lt-seed-why) .lt-seed-hintbar {
+    bottom: 6.5rem;
+  }
+
+  .lt-seed:has(.lt-flow-bar--sticky form + form .lt-seed-why) .lt-seed-hintbar {
+    bottom: 10rem;
+  }
+}
+
+/* a focused control stops above the sticky bar, which is as high as the offsets */
+@media (min-height: 481px) {
+  html:has(.lt-seed .lt-flow-bar--sticky) {
+    scroll-padding-bottom: 5rem;
+  }
+
+  html:has(.lt-seed .lt-flow-bar--sticky .lt-seed-why) {
+    scroll-padding-bottom: 6.25rem;
+  }
+
+  html:has(.lt-seed .lt-flow-bar--sticky):has(.lt-seed-hintbar) {
+    scroll-padding-bottom: 9rem;
+  }
+}
+
+@media (min-height: 481px) and (max-width: 600px) {
+  html:has(.lt-seed .lt-flow-bar--sticky) {
+    scroll-padding-bottom: 5.25rem;
+  }
+
+  html:has(.lt-seed .lt-flow-bar--sticky form + form) {
+    scroll-padding-bottom: 8.75rem;
+  }
+
+  html:has(.lt-seed .lt-flow-bar--sticky .lt-seed-why) {
+    scroll-padding-bottom: 7rem;
+  }
+}
+
+/* without the sticky bar the hint keeps its own place */
+@media (max-height: 480px) {
+  .lt-seed:has(.lt-flow-bar--sticky):has(.lt-seed-hintbar) .lt-seed-hintbar {
+    bottom: 0;
+  }
 }

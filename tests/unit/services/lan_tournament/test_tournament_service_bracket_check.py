@@ -849,3 +849,82 @@ def test_start_names_the_structure_change_over_a_bracket_violation(
         'The tournament structure changed after generation. '
         'Regenerate on the seeding board first.'
     )
+
+
+@pytest.mark.parametrize(
+    ('expected', 'refused'),
+    [('OLD', True), ('NEW', False), (None, False)],
+)
+def test_start_refuses_pairings_generated_after_the_page(
+    no_seeding_draft, expected, refused
+):
+    from byceps.services.lan_tournament import (
+        tournament_seeding_service,
+        tournament_service,
+    )
+
+    tournament = _create_tournament()
+    no_seeding_draft.find_seeding.return_value = SimpleNamespace(
+        generated_seed_code='NEW'
+    )
+    with (
+        patch.object(tournament_service, 'tournament_repository') as repo,
+        patch.object(tournament_service, 'create_log_entry') as audit,
+        patch.object(tournament_service, 'signals'),
+        patch.object(
+            tournament_service.tournament_match_service,
+            'validate_bracket_for_start',
+            return_value=[],
+        ),
+        patch.object(
+            tournament_seeding_service, 'start_violations', return_value=[]
+        ),
+        patch.object(
+            tournament_seeding_service,
+            'peek_initial_generation_status',
+            return_value=tournament_seeding_service.GenerationStatus.DIFFERS,
+        ) as probe,
+    ):
+        repo.get_tournament.return_value = tournament
+        repo.set_tournament_status_flush.return_value = Ok(None)
+
+        result = tournament_service.change_status(
+            tournament.id,
+            TournamentStatus.ONGOING,
+            confirm_generated_layout=True,
+            expected_generated_code=expected,
+        )
+
+        if not refused:
+            assert result.is_ok()
+            return
+        assert result.unwrap_err() == (
+            tournament_service.START_PAIRINGS_CHANGED_ERROR
+        )
+        probe.assert_not_called()
+        repo.rollback_session.assert_called_once()
+        repo.set_tournament_status_flush.assert_not_called()
+        repo.commit_session.assert_not_called()
+        audit.assert_not_called()
+
+
+def test_resume_ignores_the_generated_code_of_the_page(no_seeding_draft):
+    from byceps.services.lan_tournament import tournament_service
+
+    tournament = _create_tournament(tournament_status=TournamentStatus.PAUSED)
+    with (
+        patch.object(tournament_service, 'tournament_repository') as repo,
+        patch.object(tournament_service, 'create_log_entry'),
+        patch.object(tournament_service, 'signals'),
+    ):
+        repo.get_tournament.return_value = tournament
+        repo.set_tournament_status_flush.return_value = Ok(None)
+
+        result = tournament_service.change_status(
+            tournament.id,
+            TournamentStatus.ONGOING,
+            expected_generated_code='OLD',
+        )
+
+    assert result.is_ok()
+    no_seeding_draft.find_seeding.assert_not_called()

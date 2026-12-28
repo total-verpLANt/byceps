@@ -1101,7 +1101,11 @@ def test_detail_page_names_the_format_by_team_size(
     assert response.status_code == 200
     page = _flat(response.get_data(as_text=True))
     assert f'· {expected} · Single knockout' in page
-    assert f'{expected} / Single knockout' in page
+    contestants = 'Teams' if team else 'Solo'
+    assert (
+        f'>Format</div> <div class="data-value">{contestants} · {expected}'
+        ' · Single knockout</div>'
+    ) in page
     if team:
         assert '1v1' not in page
 
