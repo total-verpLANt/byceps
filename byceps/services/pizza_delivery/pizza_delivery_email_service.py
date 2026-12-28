@@ -100,24 +100,16 @@ def send_notification(
 
     footer = footer_result.unwrap()
 
-    # Escape curly braces in user-controlled values so they cannot
-    # interfere with str.format() placeholders (format string injection).
-    def _esc(value: str) -> str:
-        return value.replace('{', '{{').replace('}', '}}')
-
-    safe_number = _esc(entry.number)
-    safe_party_name = _esc(party.title)
-
     try:
         body = body_template.format(
-            number=safe_number,
-            party_name=safe_party_name,
+            number=entry.number,
+            party_name=party.title,
             footer=footer,
         )
 
         subject = subject_template.format(
-            number=safe_number,
-            party_name=safe_party_name,
+            number=entry.number,
+            party_name=party.title,
         )
     except (KeyError, ValueError) as exc:
         log.error(

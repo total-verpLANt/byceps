@@ -12,18 +12,7 @@
 
 {% block body %}
 
-  <div class="block row row--space-between">
-    <div>
-      <h1 class="title">{{ page_title }} {{ render_extra_in_heading(entries|length) }}</h1>
-    </div>
-  {%- if g.user.has_permission('ticketing.checkin') %}
-    <div>
-      <div class="button-row is-right-aligned">
-        <a class="button" href="{{ url_for('.create_form', party_id=party.id) }}">{{ render_icon('add') }} <span>{{ _('Add') }}</span></a>
-      </div>
-    </div>
-  {%- endif %}
-  </div>
+  <h1 class="title">{{ page_title }} {{ render_extra_in_heading(entries|length) }}</h1>
 
   {%- if not email_templates_configured %}
   <div class="box">
@@ -36,10 +25,54 @@
   </div>
   {%- endif %}
 
+  <div class="pizza-bar">
+    <form class="pizza-search" id="pizza-delivery-search" action="{{ url_for('.index_for_party', party_id=party.id) }}" method="get" role="search">
+      {{ render_icon('search') }}
+      <input type="text" name="q" value="{{ search }}" maxlength="20" autocomplete="off" spellcheck="false"{% if not guest_error %} autofocus{% endif %}
+        aria-label="{{ _('Search number or guest') }}" aria-describedby="pizza-delivery-hint" placeholder="{{ _('Search number or guest') }}">
+      <button type="button" data-pizza-clear aria-label="{{ _('Clear search') }}" hidden>&times;</button>
+    </form>
+    {%- if entries %}
+    <form class="pizza-selection" id="pizza-delivery-selection" action="{{ url_for('.deliver_selected', party_id=party.id) }}" method="post"
+      data-label-count="{{ _('Mark %(count)s selected as delivered', count='{count}') }}"
+      data-label="{{ _('Delivered') }}"
+      data-title-one="{{ _('Deliver 1 pizza?') }}"
+      data-title-many="{{ _('Deliver %(count)s pizzas?', count='{count}') }}"
+      data-text="{{ _('%(numbers)s. Linked guests get a mail.', numbers='{numbers}') }}">
+      <span class="dimmed" data-pizza-pending>{{ _('%(count)s pending', count=pending_count) }}</span>
+      <button type="submit" class="button color-info">{{ _('Mark selected as delivered') }}</button>
+    </form>
+    {%- endif %}
+  </div>
+  <p class="pizza-hint dimmed" id="pizza-delivery-hint" aria-live="polite"
+    data-deliver="{{ _('Enter selects “Delivered” for %(number)s.', number='{number}') }}"
+    data-add="{{ _('Enter selects “Add”.') }}"
+    data-delivered="{{ _('%(number)s is already delivered.', number='{number}') }}"></p>
+
+  <form class="pizza-add" id="pizza-delivery-add" action="{{ url_for('.create', party_id=party.id) }}" method="post"{% if not can_add %} hidden{% endif %}>
+    <input type="hidden" name="number" value="{{ search }}">
+    {%- set number_slot %}<strong data-pizza-add-number>{{ search }}</strong>{% endset %}
+    <p>{{ _('Number %(number)s is not in the list yet.', number=number_slot) }}</p>
+    <label>{{ _('Guest (optional)') }}
+      <input type="text" name="username" value="{{ guest }}" maxlength="40" autocomplete="off" spellcheck="false"
+        {%- if guest_error %} autofocus aria-invalid="true" aria-describedby="pizza-delivery-guest-error"{% endif %}>
+    </label>
+    <button type="submit" class="button color-info">{{ render_icon('add') }} <span>{{ _('Add') }}</span></button>
+    {%- if guest_error %}
+    <p class="pizza-add-error" id="pizza-delivery-guest-error" role="alert">{{ guest_error }}</p>
+    {%- endif %}
+  </form>
+
   {%- if entries %}
-  <table class="itemlist is-wide is-vcentered" data-pizza-delivery-sortable>
+  <form id="pizza-delivery-deliver" action="{{ url_for('.deliver_by_number', party_id=party.id) }}" method="post"></form>
+
+  {#- Browsers restore checkboxes by position, which shifts with each delivery. #}
+  <table class="itemlist is-wide is-vcentered" data-pizza-delivery-sortable{% if not matching_ids %} hidden{% endif %}>
     <thead>
       <tr>
+        <th class="pizza-select">
+          <label><input type="checkbox" autocomplete="off" data-pizza-delivery-select-all aria-label="{{ _('Select all pending entries') }}"></label>
+        </th>
         <th data-sort-key="number">{{ _('Number') }}</th>
         <th data-sort-key="user">{{ _('Linked User') }}</th>
         <th data-sort-key="status">{{ _('Status') }}</th>
@@ -50,46 +83,66 @@
     </thead>
     <tbody>
       {%- for entry in entries %}
-      <tr>
-        <td data-sort-value="{{ entry.number }}"><strong>{{ entry.number }}</strong></td>
-        <td data-sort-value="{{ users_by_id[entry.user_id].screen_name if entry.user_id and entry.user_id in users_by_id else '' }}">
-          {%- if entry.user_id and entry.user_id in users_by_id %}
-            {{ render_tag(users_by_id[entry.user_id].screen_name, class='color-success', icon='user') }}
+      {%- set guest_name = guests_by_entry_id.get(entry.id, '') %}
+      {%- set is_pending = entry.status == 'pending' %}
+      <tr data-number="{{ entry.number }}" data-guest="{{ guest_name }}"{% if is_pending %} data-pending{% endif %}{% if entry.id not in matching_ids %} hidden{% endif %}>
+        <td class="pizza-select">
+          {%- if is_pending %}
+          <label><input type="checkbox" autocomplete="off" name="number" value="{{ entry.number }}" form="pizza-delivery-selection" aria-label="{{ _('Select %(number)s', number=entry.number) }}"></label>
+          {%- endif %}
+        </td>
+        <td class="pizza-number" data-sort-value="{{ entry.number }}"><strong data-pizza-mark>{{ entry.number }}</strong></td>
+        <td class="pizza-guest" data-sort-value="{{ guest_name }}">
+          {%- if guest_name %}
+            {%- set guest_label %}<span data-pizza-mark>{{ guest_name }}</span>{% endset %}
+            {{ render_tag(guest_label, class='color-success', icon='user') }}
           {%- else %}
             {{ render_tag(_('not linked'), class='color-disabled') }}
           {%- endif %}
         </td>
-        <td data-sort-value="{{ '1' if entry.status == 'delivered' else '0' }}">
-          {%- if entry.status == 'delivered' %}
-            {{ render_tag(_('Delivered'), class='color-success') }}
-          {%- else %}
+        <td class="pizza-status" data-sort-value="{{ '0' if is_pending else '1' }}">
+          {%- if is_pending %}
             {{ render_tag(_('Pending'), class='color-info') }}
+          {%- else %}
+            {{ render_tag(_('Delivered'), class='color-success') }}
           {%- endif %}
         </td>
-        <td data-sort-value="{{ entry.updated_at.isoformat(timespec='microseconds') }}">{{ entry.updated_at|dateformat }} {{ entry.updated_at|timeformat }}</td>
-        <td data-sort-value="{{ users_by_id[entry.created_by_id].screen_name if entry.created_by_id in users_by_id else '' }}">
+        <td class="pizza-detail" data-sort-value="{{ entry.updated_at.isoformat(timespec='microseconds') }}">{{ entry.updated_at|dateformat }} {{ entry.updated_at|timeformat }}</td>
+        <td class="pizza-detail" data-sort-value="{{ users_by_id[entry.created_by_id].screen_name if entry.created_by_id in users_by_id else '' }}">
           {%- if entry.created_by_id in users_by_id %}
             {{ users_by_id[entry.created_by_id].screen_name }}
           {%- endif %}
         </td>
-        <td>
-          {%- if g.user.has_permission('ticketing.checkin') %}
-          <div class="button-row is-compact is-right-aligned">
-            <a class="button is-compact" href="{{ url_for('.edit_form', entry_id=entry.id) }}" title="{{ _('Edit') }}">{{ render_icon('edit') }}</a>
-            {%- if entry.status == 'pending' %}
-            <a class="button is-compact" href="{{ url_for('.deliver', entry_id=entry.id) }}" data-action="pizza-delivery-deliver" title="{{ _('Mark as delivered') }}">{{ render_icon('enabled') }}</a>
+        <td class="pizza-actions">
+          <div>
+            {%- if is_pending %}
+            <button type="submit" class="button" form="pizza-delivery-deliver" name="number" value="{{ entry.number }}">{{ _('Delivered') }}</button>
+            {%- else %}
+            <button type="button" class="button is-clear" data-pizza-method="POST" data-url="{{ url_for('.undeliver', entry_id=entry.id) }}"
+              data-title="{{ _('Revert pizza %(number)s?', number=entry.number) }}"
+              data-text="{{ _('It goes back to the pending pizzas.') }}{% if guest_name %} {{ _('A mail that was already sent cannot be recalled.') }}{% endif %}">{{ _('Reset') }}</button>
             {%- endif %}
-            {%- if entry.status == 'delivered' %}
-            <a class="button is-compact" href="{{ url_for('.undeliver', entry_id=entry.id) }}" data-action="pizza-delivery-undeliver" title="{{ _('Revert to pending') }}">{{ render_icon('disabled') }}</a>
-            {%- endif %}
-            <a class="button is-compact" href="{{ url_for('.delete', entry_id=entry.id) }}" data-action="pizza-delivery-delete">{{ render_icon('delete') }}</a>
+            <a class="button" href="{{ url_for('.edit_form', entry_id=entry.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit') }}: {{ entry.number }}">{{ render_icon('edit') }}</a>
+            <button type="button" class="button" title="{{ _('Delete') }}" aria-label="{{ _('Delete') }}: {{ entry.number }}" data-pizza-method="DELETE" data-url="{{ url_for('.delete', entry_id=entry.id) }}"
+              data-title="{{ _('Delete pizza %(number)s?', number=entry.number) }}"
+              data-text="{% if guest_name %}{{ _('%(guest)s follows this number and will not see it any more.', guest=guest_name) }}{% else %}{{ _('The number disappears from the list.') }}{% endif %}"
+              data-label="{{ _('Delete') }}">{{ render_icon('delete') }}</button>
           </div>
-          {%- endif %}
         </td>
       </tr>
       {%- endfor %}
     </tbody>
   </table>
+  <p class="box dimmed" id="pizza-delivery-no-match"{% if matching_ids %} hidden{% endif %}>{{ _('No matching pizza in the list.') }}</p>
+
+  <dialog class="pizza-ask" aria-labelledby="pizza-delivery-ask-title" aria-describedby="pizza-delivery-ask-text">
+    <h2 id="pizza-delivery-ask-title"></h2>
+    <p id="pizza-delivery-ask-text"></p>
+    <div>
+      <button type="button" class="button" data-pizza-ask-cancel>{{ _('Cancel') }}</button>
+      <button type="button" class="button" data-pizza-ask-confirm></button>
+    </div>
+  </dialog>
   {%- else %}
   <div class="box no-data-message">{{ _('No deliveries registered yet.') }}</div>
   {%- endif %}
@@ -98,11 +151,5 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='behavior/pizza_delivery_admin_sort.js') }}"></script>
-<script>
-onDomReady(() => {
-  confirmed_post_on_click_then_reload('[data-action="pizza-delivery-deliver"]', '{{ _('Mark this entry as delivered?') }}');
-  confirmed_post_on_click_then_reload('[data-action="pizza-delivery-undeliver"]', '{{ _('Revert this entry to pending?') }}');
-  confirmed_delete_on_click_then_reload('[data-action="pizza-delivery-delete"]', '{{ _('Delete this entry?') }}');
-});
-</script>
+<script src="{{ url_for('static', filename='behavior/pizza_delivery_admin_list.js') }}"></script>
 {% endblock %}

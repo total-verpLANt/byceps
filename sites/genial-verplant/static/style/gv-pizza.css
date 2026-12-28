@@ -466,6 +466,79 @@
 }
 
 
+/* release dialog; the classes beat the .gv-copy rules for h2, p and buttons */
+
+.gv-pz-ask {
+  width: min(440px, 93vw);
+  max-height: 92dvh;
+  padding: 22px 22px 24px;
+  overflow: auto;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  color: var(--gv-ink);
+}
+
+.gv-pz-ask::backdrop {
+  background: color-mix(in srgb, var(--gv-base) 80%, transparent);
+}
+
+.gv-pz-ask[open] {
+  animation: gv-pz-showAsk 0.19s ease-out both;
+}
+
+@keyframes gv-pz-showAsk {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gv-pz-ask h2 {
+  margin: 0 0 10px;
+  font-family: var(--gv-heading);
+  font-size: 2rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.13;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.gv-pz-ask h2 span {
+  color: var(--gv-orange);
+}
+
+.gv-pz-ask p {
+  max-width: none;
+  margin: 0 0 20px;
+  color: var(--gv-sub);
+}
+
+.gv-pz-ask-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .gv-pz-ask .gv-pz-ask-buttons .gv-btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-pz-ask[open] {
+    animation: none;
+  }
+}
+
+
 /* beamer headband: every size follows the height of the band */
 
 html:has(> .gv-pz-beamer),

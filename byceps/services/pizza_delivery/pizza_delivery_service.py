@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -15,6 +15,7 @@ from .errors import (
     DuplicateDeliveryNumberError,
     PizzaDeliveryEntryAlreadyClaimedError,
     PizzaDeliveryEntryAlreadyDeliveredError,
+    PizzaDeliveryEntryNotClaimedByUserError,
     PizzaDeliveryEntryNotDeliveredError,
     PizzaDeliveryEntryNotFoundError,
     PizzaDeliveryNumberNotFoundError,
@@ -139,8 +140,10 @@ def get_entries_for_party(
     party_id: PartyID,
     *,
     status: str | None = None,
+    limit: int | None = 200,
 ) -> list[PizzaDeliveryEntry]:
-    """Return up to 200 pizza delivery entries for the party.
+    """Return up to `limit` pizza delivery entries for the party, all if
+    `limit` is `None`.
 
     Delivered entries come newest call first (`delivered_at`, entries
     without one last); all others by `created_at` descending.
@@ -158,7 +161,7 @@ def get_entries_for_party(
     else:
         order_by = (DbPizzaDeliveryEntry.created_at.desc(),)
 
-    stmt = stmt.order_by(*order_by).limit(200)
+    stmt = stmt.order_by(*order_by).limit(limit)
 
     db_entries = db.session.execute(stmt).scalars().all()
 
@@ -219,7 +222,7 @@ def deliver_entry(
     initiator: User | None = None,
 ) -> Result[PizzaDeliveryEntry, PizzaDeliveryEntryNotFoundError | PizzaDeliveryEntryAlreadyDeliveredError]:
     """Mark a pizza delivery entry as delivered."""
-    db_entry = db.session.get(DbPizzaDeliveryEntry, entry_id)
+    db_entry = _find_db_entry_for_update(entry_id)
     if db_entry is None:
         return Err(PizzaDeliveryEntryNotFoundError(entry_id=entry_id))
 
@@ -247,6 +250,37 @@ def deliver_entry(
     return Ok(entry)
 
 
+def deliver_entry_by_number(
+    party_id: PartyID,
+    number: str,
+    *,
+    initiator: User | None = None,
+) -> Result[
+    PizzaDeliveryEntry,
+    PizzaDeliveryNumberNotFoundError
+    | PizzaDeliveryEntryNotFoundError
+    | PizzaDeliveryEntryAlreadyDeliveredError,
+]:
+    """Mark the party's entry with that number as delivered."""
+    number = number.strip().upper()
+
+    entry_id = db.session.execute(
+        select(DbPizzaDeliveryEntry.id).filter_by(
+            party_id=party_id, number=number
+        )
+    ).scalar_one_or_none()
+    if entry_id is None:
+        return Err(
+            PizzaDeliveryNumberNotFoundError(party_id=party_id, number=number)
+        )
+
+    match deliver_entry(entry_id, initiator=initiator):
+        case Ok(entry):
+            return Ok(entry)
+        case Err(error):
+            return Err(error)
+
+
 def undeliver_entry(
     entry_id: PizzaDeliveryEntryID,
     *,
@@ -256,7 +290,7 @@ def undeliver_entry(
     PizzaDeliveryEntryNotFoundError | PizzaDeliveryEntryNotDeliveredError,
 ]:
     """Revert a pizza delivery entry from delivered back to pending."""
-    db_entry = db.session.get(DbPizzaDeliveryEntry, entry_id)
+    db_entry = _find_db_entry_for_update(entry_id)
     if db_entry is None:
         return Err(PizzaDeliveryEntryNotFoundError(entry_id=entry_id))
 
@@ -359,6 +393,59 @@ def claim_entry_by_number(
     signals.entry_claimed.send(None, event=event)
 
     return Ok(entry)
+
+
+def release_entry(
+    entry_id: PizzaDeliveryEntryID,
+    party_id: PartyID,
+    user_id: UserID,
+    *,
+    initiator: User | None = None,
+) -> Result[
+    PizzaDeliveryEntry,
+    PizzaDeliveryEntryNotFoundError | PizzaDeliveryEntryNotClaimedByUserError,
+]:
+    """Unlink the user from an entry they claimed."""
+    db_entry = _find_db_entry_for_update(entry_id)
+    if db_entry is None or db_entry.party_id != party_id:
+        return Err(PizzaDeliveryEntryNotFoundError(entry_id=entry_id))
+
+    if db_entry.user_id != user_id:
+        return Err(
+            PizzaDeliveryEntryNotClaimedByUserError(
+                entry_id=entry_id, user_id=user_id
+            )
+        )
+
+    db_entry.user_id = None
+    db_entry.updated_at = datetime.now(UTC)
+    db.session.commit()
+
+    entry = _db_entity_to_entry(db_entry)
+
+    event = PizzaDeliveryEntryUpdatedEvent(
+        occurred_at=datetime.now(UTC),
+        initiator=initiator,
+        party_id=entry.party_id,
+        entry_id=entry.id,
+        number=entry.number,
+        user_id=None,
+    )
+    signals.entry_updated.send(None, event=event)
+
+    return Ok(entry)
+
+
+def _find_db_entry_for_update(
+    entry_id: PizzaDeliveryEntryID,
+) -> DbPizzaDeliveryEntry | None:
+    """Lock the entry's row and re-read it."""
+    return db.session.get(
+        DbPizzaDeliveryEntry,
+        entry_id,
+        with_for_update=True,
+        populate_existing=True,
+    )
 
 
 def _db_entity_to_entry(

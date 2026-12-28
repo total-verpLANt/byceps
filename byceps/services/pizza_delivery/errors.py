@@ -34,6 +34,12 @@ class PizzaDeliveryEntryAlreadyClaimedError:
 
 
 @dataclass(frozen=True)
+class PizzaDeliveryEntryNotClaimedByUserError:
+    entry_id: PizzaDeliveryEntryID
+    user_id: UserID
+
+
+@dataclass(frozen=True)
 class PizzaDeliveryNumberNotFoundError:
     party_id: PartyID
     number: str

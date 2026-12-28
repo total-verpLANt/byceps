@@ -9,10 +9,15 @@ from byceps.services.pizza_delivery.errors import (
 )
 from byceps.services.pizza_delivery.models import (
     PizzaDeliveryEntry,
+    PizzaDeliveryEntryID,
     PizzaDeliveryStatus,
 )
 from byceps.util.framework.blueprint import create_blueprint
-from byceps.util.framework.flash import FlashMessage, flash_success
+from byceps.util.framework.flash import (
+    FlashMessage,
+    flash_notice,
+    flash_success,
+)
 from byceps.util.views import login_required
 
 
@@ -138,6 +143,31 @@ def claim():
     # Only the board form posts `next`; never redirect to a client-given URL.
     if request.form.get('next') == 'board':
         return redirect(url_for('.board'))
+
+    return redirect(url_for('.my_status'))
+
+
+@blueprint.post('/entries/<uuid:entry_id>/release')
+@login_required
+def release(entry_id: PizzaDeliveryEntryID):
+    """Stop following a pizza number."""
+    if not g.party:
+        abort(404)
+
+    result = pizza_delivery_service.release_entry(
+        entry_id, g.party.id, g.user.id, initiator=g.user
+    )
+
+    if result.is_err():
+        # The same notice for every error, so it does not tell who follows.
+        flash_notice(gettext('You are not following this number.'))
+    else:
+        flash_success(
+            gettext(
+                'You are no longer following %(number)s.',
+                number=result.unwrap().number,
+            )
+        )
 
     return redirect(url_for('.my_status'))
 

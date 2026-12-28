@@ -1,9 +1,12 @@
-/* Reload the pizza board, but not while a number is being entered. */
+/* Reload a pizza page, but not while a number is being entered. */
 (() => {
   'use strict';
 
   const PERIOD = 30_000;
   const HOLD = 120_000;
+
+  // Only set while the script runs, so read it here.
+  const target = document.currentScript?.dataset.url;
 
   const field = document.getElementById('gv-pz-number');
   const loaded = Date.now();
@@ -23,6 +26,14 @@
   // The hold ends, so that a forgotten entry does not leave the board stale.
   window.setInterval(() => {
     const now = Date.now();
-    if (now - loaded >= PERIOD && now - used >= HOLD) window.location.reload();
+    if (now - loaded < PERIOD || now - used < HOLD) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    // A reload could send a form again; the target URL is fetched with GET.
+    if (target) {
+      window.location.replace(target);
+    } else {
+      window.location.reload();
+    }
   }, 1000);
 })();

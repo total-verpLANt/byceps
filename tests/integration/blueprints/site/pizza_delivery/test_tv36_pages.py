@@ -167,7 +167,7 @@ def test_board_lead_is_the_newest_call_and_pending_stays_off(
     assert lead_number(html) == 'NEW-1'
     assert html.index('MID-1') < html.index('OLD-1')
     assert 'WAITING-1' not in html
-    assert '3 Nummern aufgerufen' in html
+    assert '3 Pizzen zugestellt' in html
     assert re.search(r'Stand \d\d:\d\d Uhr', html)
 
 
@@ -200,14 +200,14 @@ def test_board_logged_out_offers_login_not_a_name(anonymous) -> None:
 
     assert 'Du wartest auf eine Pizza?' in html
     assert 'Anmelden' in html
-    assert 'Mein Abholschein' not in html
+    assert 'Meine Pizza' not in html
     assert 'id="pz-claim"' not in html
 
 
 def test_board_empty_state(anonymous) -> None:
     html = get_text(anonymous, '/pizza/')
 
-    assert 'Es wurden noch keine Lieferungen aufgerufen.' in html
+    assert 'Es wurden noch keine Pizzen zugestellt.' in html
     assert 'class="pz-empty"' in html
     assert 'class="pz-lead' not in html
 
@@ -218,7 +218,7 @@ def test_board_single_number_has_no_register(anonymous, entries) -> None:
     html = get_text(anonymous, '/pizza/')
 
     assert 'Bisher nur diese eine.' in html
-    assert 'Vorher aufgerufen' not in html
+    assert 'Vorher zugestellt' not in html
 
 
 def test_board_flash_for_called_number(reader, entries) -> None:
@@ -230,10 +230,10 @@ def test_board_flash_for_called_number(reader, entries) -> None:
 
     assert '<section class="pz-flash" role="status"' in html
     assert '<span>Eilmeldung</span>' in html
-    assert 'Deine Nummer wurde aufgerufen!' in html
-    assert 'Aufgerufen: MINE-1' in html  # tab title
+    assert 'Deine Pizza ist da!' in html
+    assert 'Zugestellt: MINE-1' in html  # tab title
     assert re.search(r'<li class="pz-no[^"]*pz-no--mine"><b>MINE-1', html)
-    assert 'Deine Pizza liegt an der Essensausgabe. Bitte abholen.' in html
+    assert 'Am Catering abholbereit.' in html
 
 
 def test_board_flash_names_every_called_number(reader, entries) -> None:
@@ -243,8 +243,8 @@ def test_board_flash_names_every_called_number(reader, entries) -> None:
 
     html = get_text(client, '/pizza/')
 
-    assert 'Deine Nummern wurden aufgerufen!' in html
-    assert 'Aufgerufen: MINE-A, MINE-B' in html
+    assert 'Deine Pizzen sind da!' in html
+    assert 'Zugestellt: MINE-A, MINE-B' in html
 
 
 def test_board_reader_strip_for_waiting_numbers(reader, entries) -> None:
@@ -253,7 +253,7 @@ def test_board_reader_strip_for_waiting_numbers(reader, entries) -> None:
 
     html = get_text(client, '/pizza/')
 
-    assert 'WAIT-1</b> ist noch nicht aufgerufen.' in html
+    assert 'WAIT-1</b> ist noch nicht zugestellt.' in html
     assert 'Du bekommst zusätzlich eine E-Mail.' in html
     assert '>Noch unterwegs</span>' in html
     assert 'class="pz-flash"' not in html
@@ -270,7 +270,7 @@ def test_board_reader_strip_lists_several_waiting_numbers(
     html = get_text(client, '/pizza/')
 
     assert re.search(
-        r'Noch nicht aufgerufen: <b class="pz-num">W-\d</b>, '
+        r'Noch nicht zugestellt: <b class="pz-num">W-\d</b>, '
         r'<b class="pz-num">W-\d</b> und <b class="pz-num">W-\d</b>\.',
         html,
     )
@@ -333,8 +333,8 @@ def test_my_status_puts_called_slips_first(reader, entries) -> None:
     assert 'coupon pz-slip pz-slip--ready' in html
     assert 'coupon pz-slip pz-slip--wait' in html
     assert '>Abholbereit</span>' in html and '>Noch unterwegs</span>' in html
-    assert 'Noch nicht aufgerufen. Wir melden uns.' in html
-    assert re.search(r'Aufgerufen um \d\d:\d\d Uhr\.', html)
+    assert 'Noch nicht zugestellt. Wir melden uns.' in html
+    assert re.search(r'Zugestellt um \d\d:\d\d Uhr\.', html)
     # Only a waiting slip has a "since" line: a called entry has no claim time.
     assert html.count('Verfolgt seit') == 1
     assert '2 Nummern verfolgt' in html
@@ -351,7 +351,7 @@ def test_claim_error_keeps_input_and_names_nobody(
     html = response.get_data(as_text=True)
 
     assert response.status_code == 422
-    assert 'Diese Nummer verfolgt schon jemand.' in html
+    assert 'Dieser Nummer folgt schon jemand.' in html
     assert 'aria-invalid="true"' in html
     assert 'value="TAKEN-1"' in html
     assert other.screen_name not in html
@@ -391,7 +391,8 @@ def test_claim_called_number_flashes_a_warning(reader, entries) -> None:
 
     html = get_text(client, response.location)
     assert (
-        'LATE-1 wurde schon aufgerufen. Geh sofort zur Essensausgabe.' in html
+        'LATE-1 ist schon zugestellt. Hol deine Pizza jetzt am Catering ab.'
+        in html
     )
     assert 'color-warning' in html
 
@@ -431,6 +432,6 @@ def test_beamershow_counts_the_numbers_beyond_the_band(
 def test_beamershow_empty_state(anonymous) -> None:
     html = get_text(anonymous, '/pizza/beamershow')
 
-    assert 'Es wurden noch keine Lieferungen aufgerufen.' in html
+    assert 'Es wurden noch keine Pizzen zugestellt.' in html
     assert 'Die erste Pizza ist unterwegs.' in html
     assert 'class="hb-row"' not in html

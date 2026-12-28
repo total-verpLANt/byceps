@@ -52,6 +52,6 @@ gv-pz-len-{{ 's' if number|length <= 6 else ('m' if number|length <= 12 else 'l'
     <p class="gv-pz-fine" id="gv-pz-number-hint">{{ _('On your order receipt. Up to 20 characters, upper or lower case.') }}</p>
   </div>
   <button class="gv-btn gv-primary" type="submit">{{ _('Follow number') }}</button>
-  <p class="gv-pz-fine">{{ _('Following only means we tell you when the number is called. It reserves nothing and does not prove the pizza is yours. Entered the wrong number? The orga team at the food counter will fix it.') }}</p>
+  <p class="gv-pz-fine">{{ _('Following only means we tell you when the number is called. It reserves nothing and does not prove the pizza is yours. Entered the wrong number? Release it under “My pickup slip”.') }}</p>
 </form>
 {%- endmacro -%}

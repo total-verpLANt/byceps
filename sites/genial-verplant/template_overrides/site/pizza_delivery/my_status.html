@@ -2,7 +2,14 @@
 {% from 'layout/_gv_icons.html' import icon %}
 {% from 'site/pizza_delivery/_pizza_macros.html' import claim_form, len_class, stamp with context %}
 {%- set current_page = 'pizza_delivery' %}
-{%- set page_title = _('My Pizza Delivery Status') %}
+{%- set page_title = _('My pickup slip') %}
+{%- set refreshing = request.args.get('refresh') != '0' %}
+
+{% block head %}
+{%- if refreshing %}
+<noscript><meta http-equiv="refresh" content="30; url={{ url_for('.my_status') }}"></noscript>
+{%- endif %}
+{%- endblock %}
 
 {% block body %}
 <h1 class="title">{{ _('My pickup slip') }}</h1>
@@ -10,6 +17,13 @@
 <p class="gv-standfirst">{{ _('Follow your pizza numbers here. Once one is called, you will see it here, on the board and in your inbox.') }}</p>
 <p class="gv-pz-meta">
   <span>{{ _('As of %(time)s', time=now|timeformat('HH:mm')) }}</span>
+  {%- if refreshing %}
+  <span title="{{ _('This page auto-refreshes every 30 seconds.') }}">{{ _('Refreshes every 30 s') }}</span>
+  <a class="gv-quick" href="{{ url_for('.my_status', refresh=0) }}">{{ _('Stop refreshing') }}</a>
+  {%- else %}
+  <span>{{ _('Refreshing paused') }}</span>
+  <a class="gv-quick" href="{{ url_for('.my_status') }}">{{ _('Resume refreshing') }}</a>
+  {%- endif %}
   <a class="gv-quick" href="{{ url_for('.board') }}">{{ icon('back') }} {{ _('Back to Board') }}</a>
 </p>
 
@@ -30,7 +44,7 @@
       <li>
         <article class="gv-pz-card gv-pz-slip gv-pz-slip--{{ 'ready' if is_ready else 'wait' }} {{ len_class(entry.number) }}">
           <p class="gv-pz-label">{{ _('Pickup slip · %(party)s', party=party.title) }}</p>
-          <p class="gv-pz-slip-number">{{ entry.number }}</p>
+          <p class="gv-pz-slip-number" id="gv-pz-slip-{{ loop.index }}">{{ entry.number }}</p>
           {#- A claim time is not stored; for a waiting entry the last change is the claim. #}
           {%- if not is_ready %}
           <p class="gv-pz-fine">{{ _('Following since %(time)s', time=entry.updated_at|timeformat('HH:mm')) }}</p>
@@ -43,6 +57,9 @@
             {{ _('Not called yet. We will let you know.') }}
             {%- endif -%}
           </p>
+          <form method="post" action="{{ url_for('.release', entry_id=entry.id) }}" data-gv-pz-release data-number="{{ entry.number }}"{% if is_ready %} data-ready{% endif %}>
+            <button class="gv-quick" type="submit" aria-describedby="gv-pz-slip-{{ loop.index }}">{{ _('Release number') }}</button>
+          </form>
         </article>
       </li>
       {%- endfor %}
@@ -52,5 +69,24 @@
     {{ claim_form(form_error, form_value) }}
   </aside>
 </div>
+{%- set number_slot %}<span data-gv-pz-ask-number></span>{% endset %}
+<dialog class="gv-pz-ask" aria-labelledby="gv-pz-ask-title" aria-describedby="gv-pz-ask-text">
+  <h2 id="gv-pz-ask-title">{{ _('Release %(number)s?', number=number_slot) }}</h2>
+  <div id="gv-pz-ask-text">
+    <p data-gv-pz-ask-wait>{{ _('You will not get a message any more. After that, somebody else can follow this number.') }}</p>
+    <p data-gv-pz-ask-ready hidden>{{ _('Your pizza is ready at the catering counter. After that, somebody else can follow this number.') }}</p>
+  </div>
+  <div class="gv-pz-ask-buttons">
+    <button class="gv-btn gv-primary" type="button" data-gv-pz-ask-release>{{ _('Release number') }}</button>
+    <button class="gv-btn" type="button" data-gv-pz-ask-keep>{{ _('Cancel') }}</button>
+  </div>
+</dialog>
+{%- endif %}
+{%- endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for_site_file('behavior/gv-pizza-release.js') }}"></script>
+{%- if refreshing %}
+    <script src="{{ url_for_site_file('behavior/gv-pizza.js') }}" data-url="{{ url_for('.my_status') }}"></script>
 {%- endif %}
 {%- endblock %}

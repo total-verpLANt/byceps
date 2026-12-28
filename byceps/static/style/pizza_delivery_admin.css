@@ -36,3 +36,287 @@ th[aria-sort="descending"] .pizza-sort-button::after {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+.pizza-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.pizza-search {
+  position: relative;
+  flex: 0 1 27.5rem;
+  min-width: 0;
+}
+
+.pizza-search .icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0.75rem;
+  margin-block: auto;
+  color: #777777;
+  pointer-events: none;
+}
+
+.pizza-search input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 2.75rem 0 2.5rem;
+  border: 1px solid #999999;
+  border-radius: var(--border-radius);
+  background-color: #ffffff;
+  font-size: 1.125rem;
+}
+
+.pizza-search button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  background: none;
+  color: #666666;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pizza-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+}
+
+.pizza-hint {
+  min-height: 1.5em;
+  margin: 0.375rem 0 0.75rem;
+}
+
+.pizza-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border: 1px solid var(--color-info-light);
+  border-radius: var(--border-radius);
+  background-color: #eef7ff;
+}
+
+.pizza-add p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+.pizza-add label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pizza-add input {
+  width: 11rem;
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid #999999;
+  border-radius: var(--border-radius);
+  background-color: #ffffff;
+  font-size: 1rem;
+}
+
+.pizza-add input[aria-invalid="true"] {
+  border: 2px solid #c62222;
+}
+
+.pizza-add .pizza-add-error {
+  flex-basis: 100%;
+  color: #b00000;
+}
+
+/* The label sets the height, so rows with and without a box are equal. */
+table[data-pizza-delivery-sortable] .pizza-select {
+  width: 2.75rem;
+  padding-block: 0;
+}
+
+.pizza-select label {
+  display: grid;
+  place-items: center;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.pizza-select input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}
+
+table[data-pizza-delivery-sortable] tr.is-selected td {
+  background-color: #e4f1fd;
+}
+
+.pizza-number {
+  font-size: 1rem;
+}
+
+[data-pizza-mark] mark {
+  background-color: #ffe99a;
+  color: #333333;
+  text-shadow: none;
+}
+
+table[data-pizza-delivery-sortable] .pizza-actions {
+  padding-block: 0.375rem;
+}
+
+.pizza-actions div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.pizza-actions .button {
+  justify-content: center;
+  min-height: 2.125rem;
+  padding-inline: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.pizza-actions .button:first-child {
+  min-width: 7rem;
+}
+
+.pizza-actions .button.is-clear {
+  color: var(--link-color);
+}
+
+.pizza-ask {
+  width: min(26.25rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: var(--border-radius);
+  background-color: #ffffff;
+  color: #333333;
+  box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.3);
+}
+
+.pizza-ask::backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+.pizza-ask h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.pizza-ask p {
+  margin: 0 0 1.5rem;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.pizza-ask div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.pizza-ask .button.is-destructive {
+  border-color: #a01818;
+  background-color: #c62222;
+  color: #ffffff;
+}
+
+.pizza-bar [hidden],
+.pizza-add[hidden],
+table[data-pizza-delivery-sortable][hidden],
+table[data-pizza-delivery-sortable] tr[hidden],
+#pizza-delivery-no-match[hidden] {
+  display: none;
+}
+
+@media (max-width: 45rem) {
+  .pizza-search {
+    flex-basis: 100%;
+  }
+
+  .pizza-add label,
+  .pizza-add label input,
+  .pizza-add .button {
+    flex: 1 1 auto;
+  }
+
+  .pizza-add .button {
+    justify-content: center;
+  }
+
+  table[data-pizza-delivery-sortable],
+  table[data-pizza-delivery-sortable] tbody {
+    display: block;
+  }
+
+  table[data-pizza-delivery-sortable] :is(thead, .pizza-detail) {
+    display: none;
+  }
+
+  table[data-pizza-delivery-sortable] tbody tr {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0;
+    padding: 0.625rem 0.75rem 0.625rem 0;
+  }
+
+  table[data-pizza-delivery-sortable] tbody tr:not(:first-child) {
+    border-top: 1px solid var(--table-border-color);
+  }
+
+  table.itemlist[data-pizza-delivery-sortable] > tbody > tr > td {
+    padding: 0;
+    border: 0;
+  }
+
+  table[data-pizza-delivery-sortable] tr.is-selected {
+    background-color: #e4f1fd;
+  }
+
+  table[data-pizza-delivery-sortable] td.pizza-select {
+    grid-row: 1 / 4;
+    width: auto;
+  }
+
+  .pizza-number {
+    grid-area: 1 / 2;
+    overflow-wrap: anywhere;
+  }
+
+  .pizza-status {
+    grid-area: 1 / 3;
+  }
+
+  .pizza-guest,
+  .pizza-actions {
+    grid-column: 2 / 4;
+  }
+
+  .pizza-actions div {
+    justify-content: flex-start;
+  }
+
+  .pizza-actions .button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

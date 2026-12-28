@@ -3,9 +3,13 @@ tests.integration.blueprints.site.genial_verplant.test_pizza
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+import re
+
 import pytest
 
 from byceps.services.pizza_delivery import pizza_delivery_service
+
+from .conftest import SEC_FETCH_SITE
 
 
 BEAMERSHOW_RULE = '/pizza/beamershow'
@@ -74,3 +78,57 @@ def test_board_refresh_is_scripted_and_can_be_paused(anonymous):
     assert 'behavior/gv-pizza.js' in running
     assert 'http-equiv="refresh"' not in paused
     assert 'behavior/gv-pizza.js' not in paused
+
+
+def test_my_status_refreshes_by_url(reader):
+    _, client = reader
+
+    running = client.get('/pizza/my-status').get_data(as_text=True)
+    paused = client.get('/pizza/my-status?refresh=0').get_data(as_text=True)
+    rejected = client.post(
+        '/pizza/claim', data={'number': 'NOPE-1'}, headers=SEC_FETCH_SITE
+    )
+
+    assert rejected.status_code == 422
+    meta = '<meta http-equiv="refresh" content="30; url=/pizza/my-status">'
+    for html in (running, rejected.get_data(as_text=True)):
+        assert f'<noscript>{meta}</noscript>' in html
+        assert html.count('http-equiv="refresh"') == 1
+        assert re.search(
+            r'behavior/gv-pizza\.js[^"]*" data-url="/pizza/my-status"', html
+        )
+        assert 'href="/pizza/my-status?refresh=0"' in html
+
+    assert 'http-equiv="refresh"' not in paused
+    assert 'behavior/gv-pizza.js' not in paused
+    assert 'href="/pizza/my-status?refresh=0"' not in paused
+
+
+def test_my_status_release_dialog(reader, entries):
+    _, client = reader
+
+    running = client.get('/pizza/my-status').get_data(as_text=True)
+    paused = client.get('/pizza/my-status?refresh=0').get_data(as_text=True)
+
+    for html in (running, paused):
+        assert len(re.findall(r'<dialog\b', html)) == 1
+        assert re.search(r'behavior/gv-pizza-release\.js', html)
+
+        forms = re.findall(
+            r'<form[^>]*action="/pizza/entries/[0-9a-f-]{36}/release"[^>]*>',
+            html,
+        )
+        assert len(forms) == 2
+        assert f'data-number="{CALLED_ESCAPED}" data-ready>' in forms[0]
+        assert f'data-number="{WAITING_ESCAPED}">' in forms[1]
+        assert '<B>&' not in html
+
+    dialog = running[running.index('<dialog') : running.index('</dialog>')]
+    assert '<span data-gv-pz-ask-number></span> freigeben?' in dialog
+    assert 'Du bekommst dann keine Nachricht mehr.' in dialog
+    assert re.search(
+        r'<p data-gv-pz-ask-ready hidden>Deine Pizza ist schon am Catering',
+        dialog,
+    )
+    assert 'Nummer freigeben' in dialog
+    assert 'Abbrechen' in dialog

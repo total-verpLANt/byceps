@@ -12,18 +12,25 @@ from byceps.services.pizza_delivery import (
     pizza_delivery_metrics_service,
     pizza_delivery_service,
 )
-from byceps.services.pizza_delivery.models import PizzaDeliveryEntryID
+from byceps.services.pizza_delivery.errors import (
+    PizzaDeliveryEntryAlreadyDeliveredError,
+)
+from byceps.services.pizza_delivery.models import (
+    PizzaDeliveryEntryID,
+    PizzaDeliveryStatus,
+)
 from byceps.services.user import user_service
 from byceps.util.framework.blueprint import create_blueprint
 from byceps.util.framework.flash import flash_error, flash_notice, flash_success
 from byceps.util.framework.templating import templated
+from byceps.util.result import Err, Ok
 from byceps.util.views import (
     permission_required,
     redirect_to,
     respond_no_content,
 )
 
-from .forms import CreateEntryForm, UpdateEntryForm
+from .forms import UpdateEntryForm
 
 
 blueprint = create_blueprint('pizza_delivery_admin', __name__)
@@ -55,11 +62,11 @@ if not getattr(item_service.get_party_items, '_pizza_delivery_patched', False):
 @blueprint.get('/parties/<party_id>')
 @permission_required('ticketing.checkin')
 @templated
-def index_for_party(party_id):
+def index_for_party(party_id, search=None, guest='', guest_error=None):
     """List pizza delivery entries for that party."""
     party = _get_party_or_404(party_id)
 
-    entries = pizza_delivery_service.get_entries_for_party(party.id)
+    entries = pizza_delivery_service.get_entries_for_party(party.id, limit=None)
 
     # Resolve usernames for linked entries.
     user_ids = [e.created_by_id for e in entries]
@@ -73,26 +80,36 @@ def index_for_party(party_id):
         pizza_delivery_email_service.email_templates_exist(brand)
     )
 
+    if search is None:
+        search = request.args.get('q', '').strip().upper()[:20]
+
+    guests_by_entry_id = {
+        entry.id: users_by_id[entry.user_id].screen_name or ''
+        for entry in entries
+        if entry.user_id in users_by_id
+    }
+    matching_ids = {
+        entry.id
+        for entry in entries
+        if search in entry.number
+        or search in guests_by_entry_id.get(entry.id, '').upper()
+    }
+
     return {
         'party': party,
         'entries': entries,
+        'pending_count': sum(
+            entry.status == PizzaDeliveryStatus.PENDING for entry in entries
+        ),
+        'search': search,
+        'matching_ids': matching_ids,
+        'can_add': bool(search)
+        and search not in {entry.number for entry in entries},
+        'guest': guest,
+        'guest_error': guest_error,
+        'guests_by_entry_id': guests_by_entry_id,
         'users_by_id': users_by_id,
         'email_templates_configured': email_templates_configured,
-    }
-
-
-@blueprint.get('/parties/<party_id>/create')
-@permission_required('ticketing.checkin')
-@templated
-def create_form(party_id, erroneous_form=None):
-    """Show form to create a pizza delivery entry."""
-    party = _get_party_or_404(party_id)
-
-    form = erroneous_form if erroneous_form else CreateEntryForm()
-
-    return {
-        'party': party,
-        'form': form,
     }
 
 
@@ -102,37 +119,46 @@ def create(party_id):
     """Create a pizza delivery entry."""
     party = _get_party_or_404(party_id)
 
-    form = CreateEntryForm(request.form)
-    if not form.validate():
-        return create_form(party.id, form)
+    number = _get_number_from_form()
+    if number is None:
+        return redirect_to('.index_for_party', party_id=party.id)
 
-    number = form.number.data.strip()
-    username = form.username.data.strip() if form.username.data else None
+    username = request.form.get('username', '').strip()
 
     user_id = None
     if username:
         user = user_service.find_user_by_screen_name(username)
         if user is None:
-            flash_error(gettext('User "%(username)s" not found.', username=username))
-            return create_form(party.id, form)
+            return index_for_party(
+                party.id,
+                search=number,
+                guest=username,
+                guest_error=gettext(
+                    'User "%(username)s" not found.', username=username
+                ),
+            )
         user_id = user.id
 
     result = pizza_delivery_service.create_entry(
         party.id, number, user_id, g.user.id, initiator=g.user
     )
 
-    if result.is_err():
+    if result.is_ok():
+        flash_success(
+            gettext(
+                'Delivery number "%(number)s" has been registered.',
+                number=number,
+            )
+        )
+    else:
         flash_error(
             gettext(
                 'Delivery number "%(number)s" already exists for this party.',
                 number=number,
             )
         )
-        return create_form(party.id, form)
 
-    flash_success(gettext('Delivery number "%(number)s" has been registered.', number=number))
-
-    return redirect_to('.index_for_party', party_id=party.id)
+    return redirect_to('.index_for_party', party_id=party.id, q=number)
 
 
 @blueprint.get('/entries/<uuid:entry_id>/edit')
@@ -220,26 +246,83 @@ def delete(entry_id):
     flash_success(gettext('Entry has been deleted.'))
 
 
-@blueprint.post('/entries/<uuid:entry_id>/deliver')
+@blueprint.post('/parties/<party_id>/deliver')
 @permission_required('ticketing.checkin')
-@respond_no_content
-def deliver(entry_id):
-    """Mark a pizza delivery entry as delivered."""
-    result = pizza_delivery_service.deliver_entry(
-        PizzaDeliveryEntryID(entry_id), initiator=g.user
+def deliver_by_number(party_id):
+    """Mark the entry with that number as delivered."""
+    party = _get_party_or_404(party_id)
+
+    number = _get_number_from_form()
+    if number is None:
+        return redirect_to('.index_for_party', party_id=party.id)
+
+    result = pizza_delivery_service.deliver_entry_by_number(
+        party.id, number, initiator=g.user
     )
 
-    if result.is_err():
-        flash_error(gettext('Could not mark entry as delivered.'))
-        return
+    match result:
+        case Ok(_):
+            _flash_delivered(number)
+        case Err(PizzaDeliveryEntryAlreadyDeliveredError()):
+            _flash_already_delivered(number)
+        case Err(_):
+            flash_error(
+                gettext('No longer there: %(numbers)s', numbers=number)
+            )
+            return redirect_to('.index_for_party', party_id=party.id, q=number)
 
-    entry = result.unwrap()
-    flash_success(
-        gettext(
-            'Pizza #%(number)s marked as delivered.',
-            number=entry.number,
+    return redirect_to('.index_for_party', party_id=party.id)
+
+
+@blueprint.post('/parties/<party_id>/deliver_selected')
+@permission_required('ticketing.checkin')
+def deliver_selected(party_id):
+    """Mark all selected entries as delivered."""
+    party = _get_party_or_404(party_id)
+
+    # Sorted, so overlapping selections lock rows in the same order.
+    numbers = sorted(set(request.form.getlist('number')))
+    if not numbers:
+        flash_notice(gettext('No pizzas selected.'))
+
+    delivered = []
+    skipped = []
+    missing = []
+    for number in numbers:
+        result = pizza_delivery_service.deliver_entry_by_number(
+            party.id, number, initiator=g.user
         )
-    )
+        match result:
+            case Ok(_):
+                delivered.append(number)
+            case Err(PizzaDeliveryEntryAlreadyDeliveredError()):
+                skipped.append(number)
+            case Err(_):
+                missing.append(number)
+
+    if delivered:
+        flash_success(
+            gettext(
+                'Marked as delivered: %(numbers)s',
+                numbers=_format_numbers(delivered),
+            )
+        )
+    if skipped:
+        flash_notice(
+            gettext(
+                'Already delivered, skipped: %(numbers)s',
+                numbers=_format_numbers(skipped),
+            )
+        )
+    if missing:
+        flash_error(
+            gettext(
+                'No longer there: %(numbers)s',
+                numbers=_format_numbers(missing),
+            )
+        )
+
+    return redirect_to('.index_for_party', party_id=party.id)
 
 
 @blueprint.post('/entries/<uuid:entry_id>/undeliver')
@@ -285,6 +368,44 @@ def setup_email_templates(party_id):
         )
 
     return redirect_to('.index_for_party', party_id=party.id)
+
+
+def _get_number_from_form() -> str | None:
+    """Return the normalized number, or `None` after flashing an error."""
+    number = request.form.get('number', '').strip().upper()
+
+    if not number:
+        flash_error(gettext('Please enter a pizza number.'))
+        return None
+
+    if len(number) > 20:
+        flash_error(gettext('Pizza number is too long.'))
+        return None
+
+    return number
+
+
+def _flash_delivered(number: str) -> None:
+    flash_success(
+        gettext('Pizza #%(number)s marked as delivered.', number=number)
+    )
+
+
+def _flash_already_delivered(number: str) -> None:
+    flash_notice(
+        gettext('Pizza #%(number)s is already delivered.', number=number)
+    )
+
+
+def _format_numbers(numbers: list[str], limit: int = 20) -> str:
+    """Join the first `limit` numbers and count the rest."""
+    text = ', '.join(numbers[:limit])
+
+    hidden = len(numbers) - limit
+    if hidden > 0:
+        text += f', +{hidden}'
+
+    return text
 
 
 def _get_party_or_404(party_id):
