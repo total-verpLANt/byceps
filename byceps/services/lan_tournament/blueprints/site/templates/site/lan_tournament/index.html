@@ -42,5 +42,5 @@
 
 {% block scripts %}
   {{ super() }}
-  <script src="{{ url_for('static', filename='behavior/lan_tournament_category_filter.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='behavior/lan_tournament_category_filter.js') }}" data-lt-swap defer></script>
 {% endblock %}

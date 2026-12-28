@@ -1,4 +1,8 @@
-(() => {
+((start) => {
+  start();
+  // The live updates replace the content of the page.
+  document.addEventListener('lt:swap', start);
+})(() => {
   'use strict';
 
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -146,4 +150,4 @@
     }
     apply();
   }
-})();
+});

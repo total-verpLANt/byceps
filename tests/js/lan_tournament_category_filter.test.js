@@ -13,7 +13,7 @@ function harness() {
   };
   const document = {
     querySelectorAll: () => [dropdown],
-    addEventListener(_event, listener) { this.click = listener; }
+    addEventListener(type, listener) { this[type] = listener; }
   };
   vm.runInNewContext(
     readFileSync('byceps/static/behavior/lan_tournament_category_filter.js', 'utf8'),
@@ -34,6 +34,14 @@ test('inside clicks preserve native operation; outside clicks close', () => {
   document.click({target: summary});
   assert.equal(dropdown.open, true);
   document.click({target: {}});
+  assert.equal(dropdown.open, false);
+});
+
+test('a dropdown of swapped content closes too', () => {
+  const {dropdown, document} = harness();
+  dropdown.keydown = null;
+  document['lt:swap']();
+  dropdown.keydown({key: 'Escape'});
   assert.equal(dropdown.open, false);
 });
 

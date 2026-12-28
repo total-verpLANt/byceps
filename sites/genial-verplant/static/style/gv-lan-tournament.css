@@ -1313,3 +1313,65 @@ body.gv-tour .gv-band .gv-band-title {
 :where(.gv-bp-lan_tournament) .gv-copy .gv-panel h3.gv-panel-title.gv-invites-title {
   margin-top: 28px;
 }
+
+/* live updates: notice bar. Visually hidden until shown, so that the status
+   text stays in the accessibility tree */
+
+:where(.gv-bp-lan_tournament) .lt-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+:where(.gv-bp-lan_tournament) .lt-live.is-shown {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 31; /* above the full screen bracket */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: fit-content;
+  max-width: 560px;
+  height: auto;
+  margin: 0 auto;
+  padding: 14px 18px;
+  overflow: visible;
+  clip-path: none;
+  border: 1px solid var(--gv-line);
+  border-left: 4px solid var(--gv-orange);
+  border-radius: var(--gv-radius);
+  background: var(--gv-panel);
+  color: var(--gv-ink);
+}
+
+:where(.gv-bp-lan_tournament) .lt-live.is-shown > p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+:where(.gv-bp-lan_tournament) .lt-live > .gv-btn {
+  min-height: 44px;
+}
+
+@media (max-width: 480px) {
+  :where(.gv-bp-lan_tournament) .lt-live.is-shown {
+    flex-direction: column;
+    align-items: stretch;
+    width: auto;
+  }
+}
+
+@media print {
+  :where(.gv-bp-lan_tournament) .lt-live,
+  :where(.gv-bp-lan_tournament) .lt-live.is-shown {
+    display: none;
+  }
+}

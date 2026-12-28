@@ -36,6 +36,7 @@ function element(className = '') {
 
 function load(ownEntrant, hash = '', globals = {}) {
   const created = [];
+  const listeners = {};
   const frames = [];
   const bracket = element();
   bracket.dataset.ownEntrant = ownEntrant;
@@ -65,13 +66,15 @@ function load(ownEntrant, hash = '', globals = {}) {
   };
 
   vm.runInNewContext(SOURCE, {
+    AbortController,
     document: {
+      body: element(),
       getElementById: (id) =>
         ({ 'bracket-app': bracket, 'bracket-data': data })[id] || null,
       createElement: create,
       createElementNS: create,
       querySelector: () => null,
-      addEventListener() {}
+      addEventListener(type, listener) { listeners[type] = listener; }
     },
     window: {
       location: { hash },
@@ -83,13 +86,14 @@ function load(ownEntrant, hash = '', globals = {}) {
     Option: function Option(text, value) { return { text, value }; }
   });
 
-  const byClass = (name) => created.find((node) => node.className === name);
+  const byClass = (name) => created.findLast((node) => node.className === name);
   const steps = created.filter((node) => node.className === 'gv-step');
   return {
-    follow: byClass('gv-follow'),
-    picker: byClass('gv-pick'),
+    get follow() { return byClass('gv-follow'); },
+    get picker() { return byClass('gv-pick'); },
     frames,
     scrolls,
+    swap: () => listeners['lt:swap'](),
     step: () => steps.forEach((button) => button.listeners.click())
   };
 }
@@ -120,6 +124,19 @@ test('#verfolgen follows the own team only if it is in the tree', () => {
   assert.equal(outside.picker.value, '');
   assert.equal(outside.follow.attributes['aria-pressed'], 'false');
   assert.equal(outside.frames.length, 0);
+});
+
+test('swapped content keeps the followed team and does not jump', () => {
+  const page = load('team-a', '#verfolgen');
+  const { picker } = page;
+  picker.value = 'team-b';
+  picker.listeners.change();
+
+  page.swap();
+
+  assert.notEqual(page.picker, picker);
+  assert.equal(page.picker.value, 'team-b');
+  assert.equal(page.frames.length, 1);
 });
 
 // #verfolgen scrolls on load, the round buttons scroll on a click.

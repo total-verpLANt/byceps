@@ -35,6 +35,7 @@ from byceps.services.lan_tournament import (
     tournament_dashboard_settings_service,
     tournament_details_domain_service,
     tournament_domain_service,
+    tournament_live_service,
     tournament_match_service,
     tournament_orga_service,
     tournament_participant_service,
@@ -335,6 +336,56 @@ def _find_own_match(tournament_id=None):
     )
 
 
+def _serves_own_page() -> bool:
+    """Tell if the page belongs to this blueprint, which has the checks."""
+    return getattr(request, 'blueprint', None) == blueprint.name
+
+
+def _own_live_check(party_id, tournament_id=None) -> dict | None:
+    from .live_views import build_live_check
+
+    if not _serves_own_page():
+        return None
+
+    return build_live_check(
+        url_for('.own_live_state', tournament_id=tournament_id),
+        tournament_live_service.get_own_state(
+            party_id, g.user.id, tournament_id
+        ),
+    )
+
+
+def _tournament_live_check(tournament, *, page_endpoint=None) -> dict | None:
+    from .live_views import build_live_check
+
+    if not _serves_own_page() or _is_over(tournament):
+        return None
+
+    page_url = (
+        url_for(page_endpoint, tournament_id=tournament.id)
+        if page_endpoint
+        else None
+    )
+    return build_live_check(
+        url_for('.tournament_live_state', tournament_id=tournament.id),
+        tournament_live_service.get_tournament_state(tournament),
+        page_url=page_url,
+    )
+
+
+def _match_live_check(tournament, match_id) -> dict | None:
+    from .live_views import build_live_check
+
+    if not _serves_own_page():
+        return None
+
+    return build_live_check(
+        url_for('.match_live_state', match_id=match_id),
+        tournament_live_service.get_match_state(tournament, match_id),
+        page_url=url_for('.view_match', match_id=match_id, **_return_args()),
+    )
+
+
 @blueprint.app_template_global('lan_tournament_decides_second_place')
 def _decides_second_place(match) -> bool:
     """Tell if the match is played for places 2 and 3."""
@@ -357,6 +408,9 @@ def index():
     """List all tournaments for the current party."""
     party = _get_current_party_or_404()
     category = _overview_category()
+    live_check = (
+        _own_live_check(party.id) if g.user.authenticated else None
+    )
 
     tournaments = tournament_service.get_tournaments_for_party(party.id)
 
@@ -415,6 +469,7 @@ def index():
         ),
         'waitlist_counts': waitlist_counts,
         'coins_enabled': coins_enabled,
+        **({'live_check': live_check} if live_check else {}),
     }
 
 
@@ -425,6 +480,7 @@ def my_tournaments():
     """Current solo and team participation, scoped to the logged-in user."""
     party = _get_current_party_or_404()
     category = _overview_category()
+    live_check = _own_live_check(party.id)
     context = tournament_personal_service.get_personal_overview(
         party.id, g.user.id
     )
@@ -494,6 +550,7 @@ def my_tournaments():
             if category is None or w.tournament.category == category
         ],
         'coin_balance': coin_balance,
+        'live_check': live_check,
     }
 
 
@@ -1447,6 +1504,16 @@ def view(tournament_id):
         abort(404)
 
     may_administrate = may_administrate_tournament(g.user, tournament.id)
+    live_check = None
+    if may_administrate:
+        # Their page counts open results of all matches.
+        live_check = _tournament_live_check(tournament)
+    elif g.user.authenticated and not _is_over(tournament):
+        live_check = _own_live_check(tournament.party_id, tournament.id)
+    if live_check:
+        # The read for the access checks may be older than the state.
+        tournament = _get_tournament_or_404(tournament.id)
+
     # Read before the matches: a regeneration in between then refuses the
     # start instead of passing unseen pairings.
     generated_code = None
@@ -1751,6 +1818,7 @@ def view(tournament_id):
         'dashboard_back_link': _dashboard_back_link(tournament),
         'own_invitations': _own_invitations(tournament),
         'active_tab': 'overview',
+        'live_check': live_check,
     }
 
 
@@ -3396,6 +3464,8 @@ def matches(tournament_id):
     ):
         abort(404)
 
+    live_check = _tournament_live_check(tournament)
+
     match_data, readiness_by_match_id = _site_match_projections(tournament)
     # Feeders may be rows the filter removes.
     all_matches = [entry['match'] for entry in match_data]
@@ -3481,6 +3551,7 @@ def matches(tournament_id):
         'team_members_by_team_id': team_members_by_team_id,
         'current_user_participant': current_user_participant,
         'active_tab': 'matches',
+        'live_check': live_check,
     }
 
 
@@ -3712,6 +3783,11 @@ def view_match(match_id):
     ):
         abort(404)
 
+    live_check = _match_live_check(tournament, match.id)
+    if live_check:
+        # The read for the access checks may be older than the state.
+        match = tournament_match_service.get_match(match_id_obj)
+
     contestants = tournament_match_service.get_contestants_for_match(
         match_id_obj
     )
@@ -3767,6 +3843,9 @@ def view_match(match_id):
     current_user_can_comment = may_administrate or is_contestant
     comment_form = MatchCommentForm() if current_user_can_comment else None
     orga_draft = _take_orga_input(match.id) if may_administrate else {}
+    if orga_draft and live_check:
+        # Kept input is shown only once, so no reload by itself.
+        live_check['held'] = True
     if comment_form is not None and 'comment' in orga_draft:
         comment_form.comment.data = orga_draft['comment']
 
@@ -3931,6 +4010,7 @@ def view_match(match_id):
         'revoke_form': MatchReadyRevokeForm(data=form_data),
         'dashboard_back_link': dashboard_back_link,
         'active_tab': 'matches',
+        'live_check': live_check,
         **_match_position_context(
             tournament,
             match,
@@ -5313,6 +5393,8 @@ def bracket(tournament_id):
     ):
         abort(404)
 
+    live_check = _tournament_live_check(tournament)
+
     may_administrate = may_administrate_tournament(g.user, tournament.id)
 
     match_data, readiness_by_match_id = _site_match_projections(tournament)
@@ -5505,6 +5587,7 @@ def bracket(tournament_id):
         'playoff_matches': playoff_matches,
         'playoff_lobby_rounds': playoff_lobby_rounds,
         'active_tab': 'bracket',
+        'live_check': live_check,
         'ffa_cut_ties': (
             ffa_cut_ties_payload(tournament.id) if may_administrate else []
         ),
@@ -5673,6 +5756,10 @@ def highscore(tournament_id, erroneous_form=None):
     ):
         abort(404)
 
+    live_check = _tournament_live_check(
+        tournament, page_endpoint='.highscore'
+    )
+
     party = party_service.get_party(tournament.party_id)
 
     leaderboard = []
@@ -5748,6 +5835,7 @@ def highscore(tournament_id, erroneous_form=None):
         and tournament_score_service.can_submit_score(tournament, g.user.id),
         'active_tab': 'highscore',
         'form': form,
+        'live_check': live_check,
         **(
             score_entries_context(tournament)
             if may_administrate_tournament(g.user, tournament.id)
@@ -6946,5 +7034,6 @@ def _flash_dashboard_success(action, snapshot) -> None:
 
 
 # Route modules that register on `blueprint`.
+from . import live_views  # noqa: E402, F401
 from . import projector_views  # noqa: E402, F401
 from . import ruling_views  # noqa: E402, F401

@@ -3019,7 +3019,11 @@ function createBracketInstance(config) {
  *  Auto-init from data island
  * =================================================================== */
 
-document.addEventListener('DOMContentLoaded', function() {
+var _ltPageInstance = null;
+
+function _ltStartPage() {
+  _ltPageInstance = null;
+
   var dataEl = document.getElementById('bracket-data');
   if (!dataEl) return;
 
@@ -3041,7 +3045,7 @@ document.addEventListener('DOMContentLoaded', function() {
   var rootEl = document.getElementById('bracket-app');
   if (!rootEl) return;
 
-  var instance = createBracketInstance({
+  var instance = _ltPageInstance = createBracketInstance({
     rootId: 'bracket-app',
     data: data,
     matchUrls: data.match_urls || {},
@@ -3058,13 +3062,19 @@ document.addEventListener('DOMContentLoaded', function() {
       initBracketViewSwitcher();
     }
   }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  _ltStartPage();
+  // The live updates replace the content of the page.
+  document.addEventListener('lt:swap', _ltStartPage);
 
   // Re-render on window resize (debounced)
   var resizeTimer;
   window.addEventListener('resize', function() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function() {
-      if (instance) instance.render();
+      if (_ltPageInstance) _ltPageInstance.render();
     }, 110);
   });
 });

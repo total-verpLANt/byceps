@@ -188,6 +188,7 @@ test('a bye says Freilos, never the ruling word', () => {
 test('the genial-verplant wording names the bye, not the ruling', () => {
   const window = {};
   vm.runInNewContext(GV_SOURCE, {
+    AbortController,
     window,
     document: {
       getElementById: () => null,

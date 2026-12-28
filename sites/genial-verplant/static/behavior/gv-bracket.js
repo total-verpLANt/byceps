@@ -1,4 +1,22 @@
-(() => {
+((start) => {
+  // Outlives the content, which the live updates replace.
+  const state = {
+    followed: '',
+    isMaxed: false,
+    scroll: new Map(),
+    view: '',
+    width: 0,
+  };
+  let controller;
+  const run = () => {
+    controller?.abort();
+    controller = new AbortController();
+    start(controller.signal, state);
+    state.isStarted = true;
+  };
+  run();
+  document.addEventListener('lt:swap', run);
+})((signal, state) => {
   'use strict';
 
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -135,6 +153,19 @@
       select.dispatchEvent(new Event('change', { bubbles: true }));
     };
 
+    let kept = state.view;
+    const restoreView = () => {
+      const select = kept && bracket.querySelector('.view-select');
+      if (!select) return;
+      const view = kept;
+      kept = '';
+      if ([...select.options].some((option) => option.value === view)) {
+        showView(view);
+        // Or the cups and round pickers would be added a second time.
+        observer.takeRecords();
+      }
+    };
+
     const updateViews = () => {
       const select = bracket.querySelector('.view-select');
       const single = tournament.elimination_mode === 'SINGLE_ELIMINATION';
@@ -183,7 +214,7 @@
     const ownId = bracket.dataset.ownEntrant || '';
     // Only an entrant of the displayed tree can be followed.
     const own = names.has(ownId) ? ownId : '';
-    let followed = '';
+    let followed = names.has(state.followed) ? state.followed : '';
     let jump = false;
 
     const follow = create('button', 'gv-follow', { type: 'button' });
@@ -229,6 +260,7 @@
 
     const setFollowed = (id) => {
       followed = id;
+      state.followed = id;
       mark();
     };
 
@@ -237,8 +269,8 @@
     );
     picker.addEventListener('change', () => setFollowed(picker.value));
 
-    if (own && window.location.hash === '#verfolgen') {
-      followed = own;
+    if (own && !state.isStarted && window.location.hash === '#verfolgen') {
+      setFollowed(own);
       jump = true;
     }
 
@@ -443,20 +475,20 @@
       const row = rowOf(event);
       if (row) showTip(row);
       else clearTip();
-    });
+    }, { signal });
     document.addEventListener('pointerout', (event) => {
       if (event.pointerType === 'touch' || !anchor) return;
       if (!event.relatedTarget || !anchor.contains(event.relatedTarget)) {
         clearTip();
       }
-    });
+    }, { signal });
     document.addEventListener(
       'pointerdown',
       (event) => {
         touch = event.pointerType === 'touch';
         if (!rowOf(event)) clearTip();
       },
-      true
+      { capture: true, signal }
     );
     // The first tap on a name shows the tip, the second one opens the match.
     document.addEventListener(
@@ -471,15 +503,15 @@
           clearTip();
         }
       },
-      true
+      { capture: true, signal }
     );
     document.addEventListener('focusin', (event) => {
       const row = rowOf(event);
       if (row && !touch && event.target.matches(':focus-visible')) showTip(row);
-    });
+    }, { signal });
     document.addEventListener('focusout', (event) => {
       if (anchor?.contains(event.target)) clearTip();
-    });
+    }, { signal });
     document.addEventListener(
       'keydown',
       (event) => {
@@ -498,7 +530,7 @@
           event.target.closest('a[href]')?.click();
         }
       },
-      true
+      { capture: true, signal }
     );
     document.addEventListener(
       'scroll',
@@ -508,10 +540,14 @@
         if (anchor.contains(document.activeElement)) placeTip();
         else clearTip();
       },
-      { capture: true, passive: true }
+      { capture: true, passive: true, signal }
     );
-    window.addEventListener?.('resize', clearTip);
-    document.addEventListener('visibilitychange', clearTip);
+    window.addEventListener?.('resize', clearTip, { signal });
+    document.addEventListener('visibilitychange', clearTip, { signal });
+    signal.addEventListener('abort', () => {
+      clearTip();
+      document.body.classList.remove('gv-locked');
+    });
 
     // Above the last card of a bracket side, if there is room for it.
     const addCup = (section, width, caption) => {
@@ -592,22 +628,20 @@
     const scrollers = () => all('.lt-bracket-scroll', bracket);
 
     // Phones resize when the address bar moves, so keep the visible round.
-    const kept = new Map();
-    let keptWidth = 0;
     const sideOf = (scroller) =>
       scroller.closest('.lt-bracket-section')?.dataset.bracketView || '';
 
     const keepScroll = () => {
-      keptWidth = bracket.clientWidth;
+      state.width = bracket.clientWidth;
       scrollers().forEach((element) =>
-        kept.set(sideOf(element), element.scrollLeft)
+        state.scroll.set(sideOf(element), element.scrollLeft)
       );
     };
 
     const restoreScroll = () => {
-      if (bracket.clientWidth !== keptWidth) return;
+      if (bracket.clientWidth !== state.width) return;
       scrollers().forEach((element) => {
-        element.scrollLeft = kept.get(sideOf(element)) || 0;
+        element.scrollLeft = state.scroll.get(sideOf(element)) || 0;
       });
     };
 
@@ -664,6 +698,7 @@
       clearTip();
       // A re-render leaves the new view select unbound.
       window.initBracketViewSwitcher?.();
+      restoreView();
       updateViews();
       decorate();
       mark();
@@ -676,20 +711,32 @@
     };
 
     // The renderer replaces the scrollers on resize and on a view change.
-    new MutationObserver(rendered).observe(bracket, { childList: true });
+    const observer = new MutationObserver(rendered);
+    observer.observe(bracket, { childList: true });
+    // Captured: the renderer replaces the select while it handles the change.
+    bracket.addEventListener(
+      'change',
+      (event) => {
+        if (event.target.matches('.view-select')) {
+          state.view = event.target.value;
+        }
+      },
+      { capture: true, signal }
+    );
     document.addEventListener(
       'scroll',
       () => {
         keepScroll();
         update();
       },
-      { capture: true, passive: true }
+      { capture: true, passive: true, signal }
     );
     rendered();
 
     const isMaxed = () => tree.classList.contains('gv-maxed');
 
     const setMaxed = (show) => {
+      state.isMaxed = show;
       tree.classList.toggle('gv-maxed', show);
       document.body.classList.toggle('gv-locked', show);
       toggle.textContent = show ? 'Verkleinern' : 'Vollbild';
@@ -709,6 +756,7 @@
     };
 
     toggle.addEventListener('click', () => setMaxed(!isMaxed()));
+    if (state.isMaxed) setMaxed(true);
 
     document.addEventListener('keydown', (event) => {
       if (!isMaxed()) return;
@@ -733,6 +781,6 @@
         event.preventDefault();
         first.focus();
       }
-    });
+    }, { signal });
   }
-})();
+});

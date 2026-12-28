@@ -21718,3 +21718,11 @@ msgstr "Änderungen verwerfen?"
 #, python-format
 msgid "The changes to “%(name)s” are not saved yet."
 msgstr "Die Änderungen an „%(name)s“ sind noch nicht gespeichert."
+
+#: byceps/services/lan_tournament/blueprints/site/templates/site/lan_tournament/_live_check.html
+msgid "There is a new state."
+msgstr "Neuer Stand."
+
+#: byceps/services/lan_tournament/blueprints/site/templates/site/lan_tournament/_live_check.html
+msgid "Refresh page"
+msgstr "Seite aktualisieren"

@@ -43,6 +43,7 @@ DYNAMIC_EXTENDS = {'layout/base_auto.html': SHELL}
 
 STANDALONE_DOCUMENTS = {
     'common/guest_server/view_printable_card.html',
+    'site/lan_tournament/projector/screen.html',
     'site/pizza_delivery/beamershow.html',
     'site/ticketing/view_printable_html.html',
 }

@@ -283,10 +283,7 @@ function initBracketFilter() {
 }
 
 
-/**
- * Init on DOM ready + debounced resize handler for pannable state.
- */
-document.addEventListener('DOMContentLoaded', function() {
+function startMatchPages() {
   initBracketViewSwitcher();
   initMatchFilter();
   initBracketFilter();
@@ -295,6 +292,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Enable pan on new-style brackets (client-side renderer)
   document.querySelectorAll('.lt-bracket-scroll').forEach(enableBracketPan);
+}
+
+
+/**
+ * Init on DOM ready + debounced resize handler for pannable state.
+ */
+document.addEventListener('DOMContentLoaded', function() {
+  startMatchPages();
+  // The live updates replace the content of the page.
+  document.addEventListener('lt:swap', startMatchPages);
 
   var resizeTimer;
   window.addEventListener('resize', function() {

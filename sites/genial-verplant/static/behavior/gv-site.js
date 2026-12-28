@@ -159,7 +159,7 @@
 
   // subnavigation rail: fade the edges that can be scrolled to
 
-  for (const rail of all('.gv-rail')) {
+  const startRail = (rail) => {
     const edges = () => {
       const left = rail.scrollLeft;
       const more = rail.scrollWidth - rail.clientWidth - left > 2;
@@ -177,12 +177,12 @@
     rail.addEventListener('scroll', edges, { passive: true });
     if (window.ResizeObserver) new ResizeObserver(edges).observe(rail);
     edges();
-  }
+  };
 
 
   // phone selects in place of the account tabs and the forum areas
 
-  for (const select of all('select[data-gv-goto]')) {
+  const startGoto = (select) => {
     select.addEventListener('change', () => {
       if (!select.value) return;
       const url = new URL(select.value, window.location.href);
@@ -190,15 +190,26 @@
         window.location.assign(url.href);
       }
     });
-    // A page restored by "back" must not keep the choice that left it.
-    window.addEventListener('pageshow', () => {
+    const box = select.closest('.gv-account-switch, .gv-area-switch');
+    if (box) box.hidden = false;
+  };
+
+  // A page restored by "back" must not keep the choice that left it.
+  window.addEventListener('pageshow', () => {
+    for (const select of all('select[data-gv-goto]')) {
       for (const option of select.options || []) {
         option.selected = option.defaultSelected;
       }
-    });
-    const box = select.closest('.gv-account-switch, .gv-area-switch');
-    if (box) box.hidden = false;
-  }
+    }
+  });
+
+  const startNavigation = () => {
+    all('.gv-rail').forEach(startRail);
+    all('select[data-gv-goto]').forEach(startGoto);
+  };
+  startNavigation();
+  // The live updates replace the content of tournament pages.
+  document.addEventListener('lt:swap', startNavigation);
 
 
   // controls of a content section; without JavaScript they stay hidden

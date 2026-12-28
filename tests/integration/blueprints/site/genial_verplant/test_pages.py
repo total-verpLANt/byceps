@@ -80,6 +80,9 @@ SKIPPED_RULES = {
     '/health',
     '/users/me.json',
     '/lan-tournaments/orga-dashboard/poll',
+    '/lan-tournaments/matches/<match_id>/live',
+    '/lan-tournaments/<tournament_id>/live',
+    '/lan-tournaments/mine/live',
     # redirects
     '/locale/set',
     '/chair_planning/',

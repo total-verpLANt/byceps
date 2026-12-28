@@ -1064,6 +1064,25 @@ Only team tournaments with the team search switched on. Every writer needs an op
 - **Description**: Displays tournament bracket visualization for public viewing
 - **Example**: `/lan-tournaments/01234567-89ab-cdef-0123-456789abcdef/bracket`
 
+#### Live State of a Match Page
+- **URL**: `/lan-tournaments/matches/<match_id>/live`
+- **Method**: GET
+- **Authentication**: Not required
+- **Description**: JSON `{"state": "<32 hex characters>"}`, `Cache-Control: private, no-store`. A new value means that the match page is out of date. `404` where the page is `404`
+
+#### Live State of a Tournament
+- **URL**: `/lan-tournaments/<tournament_id>/live`
+- **Method**: GET
+- **Authentication**: Not required
+- **Description**: As above, for the match list, the bracket, the highscore list and, for orgas and tournament admins, the tournament page. Those pages of a completed or cancelled tournament do not ask
+
+#### Live State of the Own Matches
+- **URL**: `/lan-tournaments/mine/live`
+- **Method**: GET
+- **Authentication**: Required; without login `401` with `{}`, no redirect
+- **Query**: `tournament_id` (optional): the own matches of one tournament only; `404` for a draft or a tournament of another party
+- **Description**: As above, for the overview, "My Tournaments" and the tournament page (without the right to administrate it). It includes the status of the shown tournaments, also of those without participation. The overview and the tournament page ask only for a logged-in user
+
 #### Submit Match Score
 - **URL**: `/lan-tournaments/matches/<match_id>/set_score`
 - **Method**: POST

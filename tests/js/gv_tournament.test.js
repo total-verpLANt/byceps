@@ -132,7 +132,8 @@ function page({ search = '', category = 'ALL', cards } = {}) {
   const document = {
     querySelector: (selector) => body.querySelector(selector),
     querySelectorAll: (selector) => body.querySelectorAll(selector),
-    createElement: (tag) => el(tag)
+    createElement: (tag) => el(tag),
+    addEventListener() {}
   };
   function Option(label, value) {
     const option = el('option');
