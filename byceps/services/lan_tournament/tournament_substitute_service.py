@@ -593,11 +593,21 @@ def return_original(
         return Err(SUBSTITUTION_STATUS_ERROR)
 
     substitute = _find_substitute(substitution)
+    leaving_substitute = None
+    substitute_stays = False
+    if (
+        substitute is not None
+        and substitute.removed_at is None
+        and str(substitute.team_id) == str(team.id)
+    ):
+        substitute_stays = _holds_newer_place(substitution)
+        if not substitute_stays:
+            leaving_substitute = substitute
     affected = tournament_participant_service._lock_roster_matches_flush(
         tournament_id,
         participant_ids=[
             original.id,
-            *([substitute.id] if substitute is not None else []),
+            *([leaving_substitute.id] if leaving_substitute else []),
         ],
         team_ids=[team.id],
     )
@@ -608,8 +618,8 @@ def return_original(
             for m in tournament_repository.get_participants_for_team(team.id)
         }
         leaving = {original.id}
-        if substitute is not None:
-            leaving.add(substitute.id)
+        if leaving_substitute is not None:
+            leaving.add(leaving_substitute.id)
         size = len(member_ids - leaving) + 1
         if size > tournament.max_team_roster:
             return Err(SUBSTITUTE_TEAM_FULL_ERROR)
@@ -630,19 +640,13 @@ def return_original(
     ).is_err():
         return Err(SUBSTITUTE_ORIGINAL_COINS_ERROR)
 
-    removed_substitute = None
-    if (
-        substitute is not None
-        and substitute.removed_at is None
-        and str(substitute.team_id) == str(team.id)
-    ):
+    if leaving_substitute is not None:
         tournament_participant_service._soft_remove_member_flush(
-            substitute, now=now
+            leaving_substitute, now=now
         )
-        removed_substitute = substitute
 
     handovers = _restore_captaincy_flush(
-        substitution, original, removed_substitute
+        substitution, original, leaving_substitute
     )
     tournament_participant_service._settle_substitutes_flush(
         tournament, team.id, bench_first_id=original.id
@@ -672,6 +676,7 @@ def return_original(
         team_id=updated.team_id,
         outgoing_user_id=updated.outgoing_user_id,
         candidate_user_id=updated.candidate_user_id,
+        substitute_stays=substitute_stays,
     )
     swap = _Swap(
         pending_invitations=refreshed.unwrap(), handovers=tuple(handovers)
@@ -1132,6 +1137,35 @@ def _find_substitute(
     return tournament_repository.find_participant_fresh(
         substitution.substitute_participant_id
     )
+
+
+def _holds_newer_place(substitution: Substitution) -> bool:
+    """Return whether the substitute has taken a later place, still held."""
+    return any(
+        other.id != substitution.id
+        and other.substitute_participant_id
+        == substitution.substitute_participant_id
+        and _activated_at(other) > _activated_at(substitution)
+        for other in (
+            tournament_substitute_repository.get_active_substitutions_for_tournament(
+                substitution.tournament_id
+            )
+        )
+    )
+
+
+def _activated_at(substitution: Substitution) -> datetime:
+    """Return when the substitute took the place.
+
+    A request takes effect on review, an admin offer on acceptance.
+    """
+    activated_at = (
+        substitution.reviewed_at or substitution.candidate_responded_at
+    )
+    if activated_at is None:
+        raise ValueError(f'Substitution "{substitution.id}" never took effect')
+
+    return activated_at
 
 
 def _restore_captaincy_flush(

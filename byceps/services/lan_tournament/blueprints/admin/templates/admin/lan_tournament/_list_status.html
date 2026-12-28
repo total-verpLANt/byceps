@@ -15,9 +15,16 @@
 {%- endfor %}
 {%- endmacro %}
 
-{%- macro direct(endpoint, label, button_class, wrapper_class='') %}
+{%- macro generated_code_field() %}
+{%- if status.generated_code %}
+<input type="hidden" name="generated_code" value="{{ status.generated_code }}">
+{%- endif %}
+{%- endmacro %}
+
+{%- macro direct(endpoint, label, button_class, wrapper_class='', is_start=false) %}
 <form class="{{ wrapper_class }}" method="post" action="{{ url_for(endpoint, tournament_id=tournament.id) }}">
   {{- return_fields() }}
+  {%- if is_start %}{{ generated_code_field() }}{% endif %}
   <button type="submit" class="button {{ button_class }}">{{ label }}</button>
 </form>
 {%- endmacro %}
@@ -86,12 +93,13 @@
       {%- endif %}
       <form id="lt-list-start-form" method="post" action="{{ url_for('.start', tournament_id=tournament.id) }}">
         {{- return_fields() }}
+        {{- generated_code_field() }}
         {{- foot(_('Start tournament'), 'success') }}
       </form>
     </div>
     {%- endcall %}
     {%- else %}
-    {{- direct('.start', _('Start tournament'), 'color-success', 'lt-admin-list__wide') }}
+    {{- direct('.start', _('Start tournament'), 'color-success', 'lt-admin-list__wide', is_start=true) }}
     {%- endif %}
     {%- if missing or blocked or notices %}
     <div class="lt-admin-list__status-note">

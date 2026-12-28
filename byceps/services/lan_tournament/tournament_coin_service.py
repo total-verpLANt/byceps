@@ -191,17 +191,22 @@ def get_short_balances(
 
 def has_conflicts(tournament: Tournament) -> tuple[UserID, ...]:
     """Return the participants of the tournament who hold more coins than
-    they own. Nobody has a conflict while coins are disabled.
+    they own, waiting teams left out. Nobody has a conflict while coins
+    are disabled.
     """
     settings = tournament_coin_repository.find_settings(tournament.party_id)
     if settings is None or not settings.enabled:
         return ()
 
+    waiting_team_ids = tournament_waitlist_repository.get_waiting_team_ids(
+        tournament.id
+    )
     user_ids = [
         p.user_id
         for p in tournament_repository.get_participants_for_tournament(
             tournament.id
         )
+        if p.team_id not in waiting_team_ids
     ]
     balances = _balances_of(
         tournament.party_id,

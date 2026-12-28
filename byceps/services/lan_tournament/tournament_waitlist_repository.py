@@ -101,6 +101,29 @@ def get_waiting_team_ids(tournament_id: TournamentID) -> set[TournamentTeamID]:
     return {team_id for team_id in team_ids if team_id is not None}
 
 
+def get_team_promotion_times(
+    tournament_id: TournamentID,
+) -> dict[TournamentTeamID, datetime]:
+    """Return when each promoted team of the tournament moved up."""
+    rows = db.session.execute(
+        select(
+            DbTournamentWaitlistEntry.team_id,
+            func.max(DbTournamentWaitlistEntry.closed_at),
+        )
+        .filter_by(
+            tournament_id=tournament_id,
+            close_reason=WaitlistCloseReason.PROMOTED.value,
+        )
+        .where(DbTournamentWaitlistEntry.team_id.is_not(None))
+        .group_by(DbTournamentWaitlistEntry.team_id)
+    ).tuples()
+    return {
+        team_id: closed_at
+        for team_id, closed_at in rows
+        if team_id is not None and closed_at is not None
+    }
+
+
 def find_open_entry(
     tournament_id: TournamentID, entry_id: WaitlistEntryID
 ) -> WaitlistEntry | None:

@@ -160,11 +160,12 @@ def remove_no_shows(
     """Remove the players who missed the check-in that ended at `due_at`.
 
     Only players who are no-shows at the first pass can be removed, so
-    a player who moves up from the waitlist meanwhile stays. Each
-    removal commits on its own; rule, end of the check-in, status and
-    matches are checked again before each one. A team that the removals
-    empty is deleted. Return how many players were removed; add those
-    whose removal failed to `failed`.
+    a player who moves up from the waitlist meanwhile stays, as does a
+    team that moved up after the check-in ended. Each removal commits on
+    its own; rule, end of the check-in, status and matches are checked
+    again before each one. A team that the removals empty is deleted.
+    Return how many players were removed; add those whose removal failed
+    to `failed`.
     """
     at_start: dict[TournamentParticipantID, TournamentParticipant] = {}
     target_ids: set[TournamentParticipantID] | None = None
@@ -179,6 +180,11 @@ def remove_no_shows(
                 break
 
             current = {p.id: p for p in _lock_participants(tournament_id)}
+            promoted_at = (
+                tournament_waitlist_repository.get_team_promotion_times(
+                    tournament_id
+                )
+            )
             if target_ids is None:
                 at_start = current
                 waiting_team_ids = (
@@ -189,7 +195,10 @@ def remove_no_shows(
                 target_ids = {
                     p.id
                     for p in schedule_domain.no_shows(
-                        tournament, list(current.values()), due_at
+                        tournament,
+                        list(current.values()),
+                        due_at,
+                        promoted_at,
                     )
                     if p.team_id not in waiting_team_ids
                 }
@@ -200,7 +209,7 @@ def remove_no_shows(
             candidates = [
                 p
                 for p in schedule_domain.no_shows(
-                    tournament, list(roster.values()), due_at
+                    tournament, list(roster.values()), due_at, promoted_at
                 )
                 if p.id in target_ids
                 and p.id not in tried

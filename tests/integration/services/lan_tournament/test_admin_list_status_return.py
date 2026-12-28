@@ -157,19 +157,14 @@ def test_missing_confirmation_from_the_list_returns_to_the_list(
         'get_missing_at_event',
         lambda tournament: [missing],
     )
-    change_calls = []
-    monkeypatch.setattr(
-        tournament_service,
-        'change_status',
-        lambda *args, **kwargs: change_calls.append(args),
-    )
     _messages(client)
 
     response = _post(client, tournament, 'start', {'return_to': 'list'})
 
     assert _target(response) == _list_target(tournament)
     assert 'Status change failed' in _messages(client)
-    assert change_calls == []
+    stored = tournament_repository.get_tournament(tournament.id, fresh=True)
+    assert stored.tournament_status is TournamentStatus.REGISTRATION_CLOSED
 
 
 def test_status_change_keeps_category_and_assignment(

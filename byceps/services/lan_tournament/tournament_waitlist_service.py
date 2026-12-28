@@ -452,8 +452,9 @@ def promote_after_free_slot_flush(
 
     Without a cap (`max_players`, `max_teams`) every eligible entry is
     promoted. An `automatic` pass does nothing if the tournament has the
-    automatic off. `only` restricts the pass to one entry, and then its
-    refusal is returned even if it was announced before.
+    automatic off. A reason is reported as skipped only once per entry.
+    `only` restricts the pass to one entry, and then its refusal is
+    returned even if it was announced before; do not dispatch it.
 
     Flush only: the caller holds the tournament lock and commits.
     """
@@ -540,6 +541,12 @@ def promote_after_free_slot_flush(
         )
         if refusal is not None:
             changed = entry.last_skip_reason != refusal
+            announce = changed and not tournament_log_service.has_skip_entry(
+                tournament.id,
+                'participant-promotion-skipped',
+                entry.id,
+                refusal,
+            )
             if changed:
                 _stage_log_entry(
                     'participant-promotion-skipped',
@@ -551,7 +558,7 @@ def promote_after_free_slot_flush(
                 tournament_waitlist_repository.set_entry_skip_flush(
                     entry.id, reason=refusal, at=now
                 )
-            if changed or only is not None:
+            if announce or only is not None:
                 skipped.append((entry, refusal))
             continue
 
@@ -649,6 +656,12 @@ def _promote_teams_flush(
         )
         if refusal is not None:
             changed = entry.last_skip_reason != refusal
+            announce = changed and not tournament_log_service.has_skip_entry(
+                tournament.id,
+                'team-promotion-skipped',
+                entry.id,
+                refusal,
+            )
             if changed:
                 _stage_team_log_entry(
                     'team-promotion-skipped',
@@ -661,7 +674,7 @@ def _promote_teams_flush(
                 tournament_waitlist_repository.set_entry_skip_flush(
                     entry.id, reason=refusal, at=now
                 )
-            if changed or only is not None:
+            if announce or only is not None:
                 skipped.append((entry, refusal))
             continue
 

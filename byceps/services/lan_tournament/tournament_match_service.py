@@ -143,6 +143,10 @@ _FFA_LOBBY_PARAM_MAX = 255
 
 MAX_MATCH_SCORE_ERROR = 'Score cannot exceed 999,999,999.'
 
+GONE_SIDE_WIN_ERROR = (
+    'This side is no longer in the tournament and cannot win the match.'
+)
+
 # A STATIC msgid, for the same reason as MAX_MATCH_SCORE_ERROR above.
 PLACEMENT_FORMAT_CONFIRM_ERROR = (
     'Free-for-all matches are decided by placements, not by scores.'
@@ -2648,6 +2652,27 @@ def _resolve_initiator_contestant(
     return None
 
 
+def _reporting_side(
+    tournament_id: TournamentID,
+    user_id: UserID,
+    contestants: list[TournamentMatchToContestant],
+) -> TournamentParticipantID | TournamentTeamID | None:
+    """Return the side that the user plays for in the match, if any."""
+    contestant = _resolve_initiator_contestant(
+        tournament_id, user_id, contestants
+    )
+    if contestant is None:
+        return None
+    return contestant.team_id or contestant.participant_id
+
+
+def _reported(
+    side_id: TournamentParticipantID | TournamentTeamID | None,
+) -> dict[str, Any]:
+    """Return the side argument for the confirmation; `None` is the default."""
+    return {} if side_id is None else {'reported_by_side_id': side_id}
+
+
 def get_user_match_role(
     tournament_id: TournamentID,
     user_id: UserID,
@@ -3249,6 +3274,7 @@ def _confirm_draw_impl(
     initiator_id: UserID,
     tournament: Tournament,
     *,
+    reported_by_side_id: TournamentParticipantID | TournamentTeamID | None,
     changed_at: datetime | None = None,
 ) -> Result[
     tuple[
@@ -3271,7 +3297,10 @@ def _confirm_draw_impl(
         )
 
     tournament_repository.confirm_match(
-        match_id, initiator_id, **_changed(changed_at),
+        match_id,
+        initiator_id,
+        **_reported(reported_by_side_id),
+        **_changed(changed_at),
     )
 
     completed = try_complete_plain_round_robin(
@@ -4353,20 +4382,42 @@ def _confirm_match_impl(
     if winner_result.is_err():
         return Err(winner_result.unwrap_err())
     winner = winner_result.unwrap()
+    reported_by_side_id = _reporting_side(
+        match.tournament_id, initiator_id, contestants
+    )
     if winner is None:
         return _confirm_draw_impl(
             match, match_id, initiator_id, tournament,
+            reported_by_side_id=reported_by_side_id,
             **_changed(changed_at),
         )
+    # A side that is out takes no place further down an elimination
+    # bracket; group and round-robin results stay correctable.
+    gone: set[str] = set()
+    if match.group_order is None and (
+        _elimination_mode_of(tournament, match) != EliminationMode.ROUND_ROBIN
+    ):
+        removed = tournament_repository.get_removed_contestant_ids(
+            tournament.id
+        )
+        gone = {
+            cid for c in contestants if (cid := contestant_id(c)) in removed
+        }
+    if contestant_id(winner) in gone:
+        return Err(GONE_SIDE_WIN_ERROR)
+    loser_gone = bool(gone)
     tournament_repository.confirm_match(
-        match_id, initiator_id, **_changed(changed_at),
+        match_id,
+        initiator_id,
+        **_reported(reported_by_side_id),
+        **_changed(changed_at),
     )
     now = datetime.now(UTC)
     advanced = _advance_winner(match, winner, now, changed_at=changed_at)
     if advanced.is_err():
         return Err(advanced.unwrap_err())
     adv_events = advanced.unwrap()
-    if match.loser_next_match_id is not None:
+    if match.loser_next_match_id is not None and not loser_gone:
         lb = _advance_loser_to_lb(
             match, contestants, winner, now,
             initiator_id=initiator_id,
@@ -4386,6 +4437,7 @@ def _confirm_match_impl(
         and _elimination_mode_of(tournament, match)
         == EliminationMode.DOUBLE_ELIMINATION
         and tournament.use_bracket_reset
+        and not loser_gone
         and _is_lb_champion_winner(match, winner)
     ):
         gf_m2_id, reset_events = _create_bracket_reset(
@@ -5455,7 +5507,14 @@ def _correct_result_in_place(
             plan.id_to_score, **_changed(changed_at)
         )
         tournament_repository.confirm_match(
-            match.id, initiator_id, **_changed(changed_at)
+            match.id,
+            initiator_id,
+            **_reported(
+                _reporting_side(
+                    match.tournament_id, initiator_id, plan.contestants
+                )
+            ),
+            **_changed(changed_at),
         )
         if dispute_resolution is not None:
             # Before the superseding, which would close the dispute too.

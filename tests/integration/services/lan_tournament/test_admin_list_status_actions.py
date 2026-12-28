@@ -582,7 +582,7 @@ def test_plain_start_has_no_dialog(client, admin, make_tournament):
     start = _Markup(_block(_fragment(client, tournament))).form('start')
 
     assert not start['in_dialog']
-    assert _field_names(start) == {'return_to'}
+    assert _field_names(start) == {'return_to', 'generated_code'}
 
 
 def test_complete_names_the_open_matches(client, admin, make_tournament):

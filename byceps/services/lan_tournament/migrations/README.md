@@ -1334,6 +1334,34 @@ back in this order:
 Deployment requires human approval: apply 036 (and any rollback) on the target
 database yourself, after a backup.
 
+### 037_add_match_reporting_side.sql
+
+Adds the nullable column `lan_tournament_matches.reported_by_side_id` (`UUID`,
+no foreign key): the team or participant the confirming user played for. There
+is no backfill. For a result confirmed before 037 the column is `NULL`, and the
+side is inferred from the current membership of the confirming user, as before.
+A `NULL` also stands for a confirmer who does not play in the match.
+
+The script is idempotent. **Apply 037 before the new code is deployed**: without
+the column, every match query of the new code fails. The old code runs on the
+new schema.
+
+**Expected output** after applying:
+
+```sql
+SELECT data_type, is_nullable
+FROM information_schema.columns
+WHERE table_name = 'lan_tournament_matches'
+    AND column_name = 'reported_by_side_id';
+-- uuid | YES
+```
+
+**Rollback:** roll back the code first, then run `rollback_037.sql`. The stored
+sides are lost.
+
+Deployment requires human approval: apply 037 (and any rollback) on the target
+database yourself, after a backup.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:
@@ -1481,7 +1509,7 @@ WHERE tc.constraint_type = 'FOREIGN KEY'
 ORDER BY tc.table_name, kcu.column_name;
 ```
 
-**Expected** (with all scripts up to 036 applied): `delete_rule` is `NO ACTION` for every row except these.
+**Expected** (with all scripts up to 037 applied): `delete_rule` is `NO ACTION` for every row except these.
 
 | table_name | column_name | foreign_table_name | delete_rule |
 |------------|-------------|--------------------|-------------|

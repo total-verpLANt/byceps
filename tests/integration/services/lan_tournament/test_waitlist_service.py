@@ -992,20 +992,17 @@ def test_skip_notifies_once_per_reason(
         tournament_waitlist_service.SKIP_ACCOUNT_INACTIVE
     )
 
-    # The reason changes back: the user is told again.
+    # The reason changes back: audited, but the user knows it already.
     user_command_service.unsuspend_account(waiting, admin_user, 'Test')
     _promote(tournament)
 
-    assert [m.reason for m in _mails(sent_mails, 'skipped')] == [
-        no_ticket,
-        no_ticket,
-    ]
+    assert [m.reason for m in _mails(sent_mails, 'skipped')] == [no_ticket]
     assert len(_audit(tournament, 'participant-promotion-skipped')) == 3
 
     # The same reason again stays quiet.
     _promote(tournament)
 
-    assert len(_mails(sent_mails, 'skipped')) == 2
+    assert len(_mails(sent_mails, 'skipped')) == 1
     assert len(_audit(tournament, 'participant-promotion-skipped')) == 3
 
 

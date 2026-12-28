@@ -678,7 +678,7 @@ def test_a_start_from_an_outdated_page_is_refused(
 
 
 @pytest.mark.parametrize('data', [{}, {'generated_code': ''}])
-def test_a_start_without_the_code_works_as_before(
+def test_a_start_without_the_code_is_refused(
     admin_app, client, make_tournament, data
 ):
     tournament = make_tournament()
@@ -686,7 +686,7 @@ def test_a_start_without_the_code_works_as_before(
 
     client.post(_url(tournament, '/start'), data=data)
 
-    assert _status(tournament) is TournamentStatus.ONGOING
+    assert _status(tournament) is TournamentStatus.REGISTRATION_CLOSED
 
 
 def test_the_overview_gets_the_next_planned_action(

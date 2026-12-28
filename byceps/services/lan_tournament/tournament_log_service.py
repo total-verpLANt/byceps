@@ -6,6 +6,7 @@ byceps.services.lan_tournament.tournament_log_service
 from collections.abc import Collection, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import (
     case,
@@ -94,6 +95,28 @@ def persist_log_entry(
         db.session.commit()
     else:
         db.session.flush()
+
+
+def has_skip_entry(
+    tournament_id: TournamentID,
+    event_type: str,
+    entry_id: UUID,
+    reason: str,
+) -> bool:
+    """Tell if the waitlist entry was skipped for this reason before."""
+    return bool(
+        db.session.scalar(
+            select(
+                exists().where(
+                    DbTournamentLogEntry.tournament_id == tournament_id,
+                    DbTournamentLogEntry.event_type == event_type,
+                    DbTournamentLogEntry.data['entry_id'].astext
+                    == str(entry_id),
+                    DbTournamentLogEntry.data['reason'].astext == reason,
+                )
+            )
+        )
+    )
 
 
 def get_entries_for_tournament(

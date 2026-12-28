@@ -35,6 +35,12 @@ log = logging.getLogger(__name__)
 
 REMOVAL_STATUS_ERROR = 'Missing players can be removed only before the start.'
 REMOVAL_FAILED_ERROR = 'Could not remove the player.'
+START_MISSING_ACK_REQUIRED_ERROR = (
+    'Not everybody is at the event. Confirm the start with the names shown.'
+)
+START_MISSING_CHANGED_ERROR = (
+    'The list of missing players has changed. Check it and confirm again.'
+)
 
 _PRE_START_STATUSES = frozenset(
     {TournamentStatus.REGISTRATION_OPEN, TournamentStatus.REGISTRATION_CLOSED}
@@ -51,6 +57,14 @@ class MissingPlayer:
     user: User
     team_name: str | None
     reason: MissingReason
+
+
+@dataclass(frozen=True)
+class MissingConfirmation:
+    """What the organizer confirmed about the missing players."""
+
+    acknowledged: bool
+    fingerprint: str | None
 
 
 @dataclass(frozen=True)
@@ -129,6 +143,21 @@ def fingerprint(missing: Collection[MissingPlayer]) -> str:
     """Return a short digest of who is missing and why, in any order."""
     lines = sorted(f'{m.user.id}:{m.reason}' for m in missing)
     return sha256('\n'.join(lines).encode()).hexdigest()[:16]
+
+
+def check_confirmation(
+    tournament: Tournament, confirmation: MissingConfirmation
+) -> Result[tuple[UserID, ...], str]:
+    """Return who is missing at a start, or refuse an unconfirmed one."""
+    missing = get_missing_at_event(tournament)
+    if not missing:
+        return Ok(())
+    if not confirmation.acknowledged:
+        return Err(START_MISSING_ACK_REQUIRED_ERROR)
+    if confirmation.fingerprint != fingerprint(missing):
+        return Err(START_MISSING_CHANGED_ERROR)
+
+    return Ok(tuple(m.user.id for m in missing))
 
 
 def remove_missing(

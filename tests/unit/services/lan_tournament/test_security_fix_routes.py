@@ -18,6 +18,9 @@ from byceps.services.lan_tournament.models.tournament_match import (
 from byceps.services.lan_tournament.models.tournament_status import (
     TournamentStatus,
 )
+from byceps.services.lan_tournament.tournament_start_check_service import (
+    MissingConfirmation,
+)
 from byceps.util import views as view_utils
 from byceps.util.result import Err, Ok
 
@@ -162,6 +165,16 @@ def _flashes(client):
         ]
 
 
+def _start_checks(new_status):
+    """Return what the routes pass on for a change into ONGOING."""
+    if new_status is not TournamentStatus.ONGOING:
+        return {}
+    return {
+        'expected_generated_code': '',
+        'missing_confirmation': MissingConfirmation(False, None),
+    }
+
+
 @pytest.mark.parametrize(
     'global_admin', [False, True], ids=['scoped-orga', 'global-admin']
 )
@@ -203,6 +216,7 @@ def test_scoped_orga_reopen_form_flag_is_ignored(
         allow_completed_reopen=False,
         ack_coin_conflicts=False,
         ack_open_matches=False,
+        **_start_checks(statuses[action]),
     )
     if global_admin:
         env.is_orga.assert_not_called()
@@ -301,6 +315,7 @@ def test_admin_reopen_alone_passes_explicit_opt_in(
         coin_overbook_reason=None,
         ack_coin_conflicts=False,
         ack_open_matches=False,
+        **_start_checks(expected_status),
     )
     status_title = {
         TournamentStatus.DRAFT: 'Draft',

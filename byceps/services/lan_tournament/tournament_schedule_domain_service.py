@@ -7,7 +7,7 @@ Pure rules for sign-up times, check-in and reminders.
 Each datetime argument may be naive (read as UTC) or aware.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
 from . import tournament_request_domain_service
@@ -132,21 +132,31 @@ def no_shows(
     tournament: Tournament,
     participants: Sequence[TournamentParticipant],
     due_at: datetime,
+    promoted_at: Mapping[TournamentTeamID, datetime] | None = None,
 ) -> list[TournamentParticipant]:
     """Return the players who missed the check-in that ended at `due_at`.
 
     Only active players who joined before `due_at` count, also when a
-    team is judged. `created_at` may be naive UTC or aware.
+    team is judged; a member of a team in `promoted_at` joins no earlier
+    than the team moved up. Times may be naive UTC or aware.
     """
     if not has_checkin(tournament):
         return []
 
     cutoff = _utc(due_at)
+    promoted_at = promoted_at or {}
+
+    def joined_at(participant: TournamentParticipant) -> datetime:
+        times = [participant.created_at]
+        team_id = participant.team_id
+        if team_id is not None and team_id in promoted_at:
+            times.append(promoted_at[team_id])
+        return max(map(_utc, times))
+
     eligible = [
         participant
         for participant in participants
-        if participant.removed_at is None
-        and _utc(participant.created_at) < cutoff
+        if participant.removed_at is None and joined_at(participant) < cutoff
     ]
 
     teams: dict[TournamentTeamID, list[TournamentParticipant]] = {}

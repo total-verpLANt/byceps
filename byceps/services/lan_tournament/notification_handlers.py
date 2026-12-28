@@ -226,7 +226,8 @@ def _on_substitution_activated(sender, *, event=None) -> None:
 
 
 def _on_substitution_returned(sender, *, event=None) -> None:
-    if event is None:
+    # The mail says that the substitute no longer plays for the team.
+    if event is None or event.substitute_stays:
         return
     tournament_notification_service.send_substitute_returned_email(
         event.tournament_id, event.substitution_id

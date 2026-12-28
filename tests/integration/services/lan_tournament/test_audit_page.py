@@ -27,6 +27,7 @@ from byceps.services.lan_tournament import (
     tournament_ruling_repository,
     tournament_ruling_service,
     tournament_service,
+    tournament_start_check_service,
 )
 from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
     DbTournamentLogEntry,
@@ -519,7 +520,7 @@ def _detail_terms(page):
 
 
 def test_written_entries_show_no_raw_key(
-    admin_app, party, players, administrator
+    admin_app, party, players, administrator, monkeypatch
 ):
     initiator = administrator
 
@@ -601,11 +602,23 @@ def test_written_entries_show_no_raw_key(
         assert tournament_participant_service.admin_add_participant(
             started.id, user.id, initiator=initiator
         ).is_ok()
+    absent = tournament_start_check_service.MissingPlayer(
+        user=players[0],
+        team_name=None,
+        reason=tournament_start_check_service.MissingReason.NO_TICKET,
+    )
+    monkeypatch.setattr(
+        tournament_start_check_service,
+        'get_missing_at_event',
+        lambda _: [absent],
+    )
     assert tournament_service.change_status(
         started.id,
         TournamentStatus.ONGOING,
         initiator.id,
-        missing_user_ids=[players[0].id],
+        missing_confirmation=tournament_start_check_service.MissingConfirmation(
+            True, tournament_start_check_service.fingerprint([absent])
+        ),
     ).is_ok()
 
     written = {

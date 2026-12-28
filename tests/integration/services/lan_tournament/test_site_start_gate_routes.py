@@ -250,7 +250,11 @@ def test_a_confirmed_start_uses_the_generated_layout(
     _change_board(tournament, orga)
 
     response = _post(
-        site_app, orga, _start(tournament), confirm_generated_layout='1'
+        site_app,
+        orga,
+        _start(tournament),
+        confirm_generated_layout='1',
+        generated_code=generated_code,
     )
 
     assert response.status_code == 302
@@ -310,7 +314,13 @@ def test_a_confirmed_resume_starts(site_app, orga, make_tournament):
     layout = _layout(tournament)
     url = f'{BASE_URL}/orga/tournaments/{tournament.id}/resume'
 
-    response = _post(site_app, orga, url, confirm_generated_layout='1')
+    response = _post(
+        site_app,
+        orga,
+        url,
+        confirm_generated_layout='1',
+        generated_code=svc.peek_generated_code(tournament.id),
+    )
 
     assert response.status_code == 302
     assert _status(tournament) is TournamentStatus.ONGOING

@@ -1386,6 +1386,20 @@ def get_participants_for_tournament(
     return [_db_participant_to_participant(p) for p in db_participants]
 
 
+def get_removed_contestant_ids(tournament_id: TournamentID) -> set[str]:
+    """Return the IDs of the removed participants and teams."""
+    return {
+        str(id_)
+        for model in (DbTournamentParticipant, DbTournamentTeam)
+        for id_ in db.session.scalars(
+            select(model.id).where(
+                model.tournament_id == tournament_id,
+                model.removed_at.is_not(None),
+            )
+        )
+    }
+
+
 def get_contestant_ids_removed_since_phase_start(
     tournament_id: TournamentID, phase: int, *, teams: bool
 ) -> frozenset[str]:
@@ -2020,6 +2034,7 @@ def confirm_match(
     confirmed_by: UserID,
     *,
     changed_at: datetime | None = None,
+    reported_by_side_id: UUID | None = None,
 ) -> None:
     """Set the confirmed_by field on a match.
 
@@ -2038,6 +2053,7 @@ def confirm_match(
     if db_match.confirmed_by is None:
         db_match.confirmed_at = _naive_utc(changed_at)
     db_match.confirmed_by = confirmed_by
+    db_match.reported_by_side_id = reported_by_side_id
     db.session.flush()
 
 
@@ -2057,6 +2073,7 @@ def unconfirm_match(
     )
     db_match.confirmed_by = None
     db_match.confirmed_at = None
+    db_match.reported_by_side_id = None
     if reset_readiness:
         clear_match_readiness_flush(match_id, increment_revision=True)
         suppress_match_invitations_flush(match_id, reason='readiness_reset')
@@ -2159,6 +2176,7 @@ def _db_match_to_match(
         next_match_id=db_match.next_match_id,
         confirmed_by=db_match.confirmed_by,
         confirmed_at=db_match.confirmed_at,
+        reported_by_side_id=db_match.reported_by_side_id,
         created_at=db_match.created_at,
         bracket=_safe_bracket_lookup(db_match.bracket),
         loser_next_match_id=db_match.loser_next_match_id,

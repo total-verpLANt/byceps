@@ -263,7 +263,11 @@ def test_a_confirmed_start_uses_the_generated_layout(
     _change_board(tournament, admin)
 
     response = client.post(
-        _url(tournament, '/start'), data={'confirm_generated_layout': '1'}
+        _url(tournament, '/start'),
+        data={
+            'confirm_generated_layout': '1',
+            'generated_code': generated_code,
+        },
     )
 
     assert response.status_code == 302
@@ -304,7 +308,11 @@ def test_a_confirmed_start_by_another_route_starts(
     layout = _layout(tournament)
 
     response = client.post(
-        _url(tournament, f'/{action}'), data={'confirm_generated_layout': '1'}
+        _url(tournament, f'/{action}'),
+        data={
+            'confirm_generated_layout': '1',
+            'generated_code': svc.peek_generated_code(tournament.id),
+        },
     )
 
     assert response.status_code == 302

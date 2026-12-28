@@ -744,6 +744,7 @@ def test_a_confirmed_start_logs_who_was_missing(
         {
             'confirm_missing_players': '1',
             'missing_fingerprint': _fingerprint(tournament),
+            'generated_code': svc.peek_generated_code(tournament.id),
         },
     )
 
@@ -764,7 +765,9 @@ def test_a_start_with_everybody_here_needs_nothing_and_logs_nothing(
     tournament = make_tournament(players.here)
     s = _surface(name, admin_client, site_client, tournament)
 
-    s.client.post(s.start)
+    s.client.post(
+        s.start, {'generated_code': svc.peek_generated_code(tournament.id)}
+    )
 
     assert _status(tournament) is S.ONGOING
     (entry,) = _start_entries(tournament)
@@ -810,6 +813,7 @@ def test_the_audit_page_puts_the_start_into_words(
         {
             'confirm_missing_players': '1',
             'missing_fingerprint': _fingerprint(tournament),
+            'generated_code': svc.peek_generated_code(tournament.id),
         },
     )
 

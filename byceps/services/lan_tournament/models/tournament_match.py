@@ -49,6 +49,8 @@ class TournamentMatch:
     confirmed_by: UserID | None
     created_at: datetime
     confirmed_at: datetime | None = None
+    # Team or participant the confirming user played for, if any.
+    reported_by_side_id: UUID | None = None
     bracket: Bracket | None = None
     loser_next_match_id: TournamentMatchID | None = None
     phase: int = 1

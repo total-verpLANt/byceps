@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -79,6 +80,7 @@ class DbTournamentMatch(db.Model):
         DbUser, foreign_keys=[confirmed_by]
     )
     confirmed_at: Mapped[datetime | None]
+    reported_by_side_id: Mapped[UUID | None] = mapped_column(db.Uuid)
     occupied_since: Mapped[datetime | None]
     ready_at_a: Mapped[datetime | None]
     ready_at_b: Mapped[datetime | None]

@@ -31,6 +31,7 @@ from . import (
     tournament_score_service,
     tournament_seeding_repository,
     tournament_seeding_service,
+    tournament_start_check_service,
     tournament_substitute_repository,
     tournament_team_service,
     tournament_waitlist_repository,
@@ -1302,6 +1303,9 @@ START_PAIRINGS_CHANGED_ERROR = (
     'The matches were generated again after you opened this page. '
     'Check the pairings and start again.'
 )
+START_PAIRINGS_UNSEEN_ERROR = (
+    'This page is out of date. Check the pairings and start again.'
+)
 START_CONFIRM_REQUIRED_ERROR = (
     'Confirm that the generated layout is used before starting.'
 )
@@ -1407,7 +1411,9 @@ def change_status(
     coin_overbook_reason: str | None = None,
     ack_coin_conflicts: bool = False,
     ack_open_matches: bool = False,
-    missing_user_ids: Collection[UserID] = (),
+    missing_confirmation: (
+        tournament_start_check_service.MissingConfirmation | None
+    ) = None,
     expected_generated_code: str | None = None,
 ) -> Result[tuple[Tournament, TournamentStatusChangedEvent], str]:
     """Change the tournament status.
@@ -1428,10 +1434,11 @@ def change_status(
 
     A start is refused while a team is below the minimum line-up. A
     completion with unplayed matches, unreleased playoffs or open
-    disputes needs `ack_open_matches`. The log entry of a start records
-    `missing_user_ids`, the players who were not at the event. A start
-    with an `expected_generated_code` is refused if the initial seeding
-    has been generated from another code since.
+    disputes needs `ack_open_matches`. With a `missing_confirmation`, a
+    start is refused unless it covers the players who are not at the event
+    now, and the log entry records them. A start with an
+    `expected_generated_code` (empty if the page carried none) is refused
+    if it does not match the stored generated code.
     """
     tournament_repository.lock_tournament_for_update(tournament_id)
     tournament = tournament_repository.get_tournament(tournament_id, fresh=True)
@@ -1467,6 +1474,16 @@ def change_status(
         tournament.tournament_status
         in (None, TournamentStatus.REGISTRATION_CLOSED)
     )
+    missing_user_ids: tuple[UserID, ...] = ()
+    if is_start and missing_confirmation is not None:
+        confirmed = tournament_start_check_service.check_confirmation(
+            tournament, missing_confirmation
+        )
+        if confirmed.is_err():
+            tournament_repository.rollback_session()
+            return Err(confirmed.unwrap_err())
+        missing_user_ids = confirmed.unwrap()
+
     if is_start and tournament_participant_service.get_teams_below_minimum_size(
         tournament_id, tournament=tournament
     ):
@@ -1524,13 +1541,17 @@ def change_status(
                 return Err(violations[0])
             return Err('Cannot start tournament: ' + '; '.join(violations))
         if has_board:
-            if (
-                expected_generated_code is not None
-                and expected_generated_code
-                != tournament_seeding_service.peek_generated_code(tournament_id)
-            ):
-                tournament_repository.rollback_session()
-                return Err(START_PAIRINGS_CHANGED_ERROR)
+            if expected_generated_code is not None:
+                stored_code = tournament_seeding_service.peek_generated_code(
+                    tournament_id
+                )
+                if expected_generated_code != (stored_code or ''):
+                    tournament_repository.rollback_session()
+                    return Err(
+                        START_PAIRINGS_CHANGED_ERROR
+                        if expected_generated_code
+                        else START_PAIRINGS_UNSEEN_ERROR
+                    )
             refusal = _start_confirmation_refusal(
                 tournament_id, confirm_generated_layout
             )
@@ -1628,7 +1649,7 @@ def change_status(
             updated,
             event,
             initiator_id,
-            missing_user_ids=missing_user_ids if is_start else (),
+            missing_user_ids=missing_user_ids,
         )
         if persisted.is_err():
             tournament_repository.rollback_session()
@@ -1939,9 +1960,13 @@ def resolve_podium_display_names(
         EliminationMode.SINGLE_ELIMINATION,
         EliminationMode.DOUBLE_ELIMINATION,
     ):
-        runner_up, bronze = _resolve_bracket_podium(tournament, phase=phase)
+        second_id, third_id = _resolve_bracket_podium(tournament, phase=phase)
+        runner_up, bronze = (
+            _resolve_contestant_name(tournament, cid) if cid else None
+            for cid in (second_id, third_id)
+        )
         if bronze is None and phase == 2 and runner_up is not None:
-            bronze = _resolve_group_table_bronze(tournament)
+            bronze = _resolve_group_table_bronze(tournament, second_id)
     elif em == EliminationMode.ROUND_ROBIN:
         runner_up, bronze = _resolve_rr_podium(tournament)
     elif gf == GameFormat.HIGHSCORE:
@@ -2013,9 +2038,10 @@ def _resolve_bracket_podium(
     *,
     phase: int | None = None,
 ) -> tuple[str | None, str | None]:
-    """Derive 2nd and 3rd place from SE or DE bracket matches.
+    """Return the IDs of 2nd and 3rd place from SE or DE bracket matches.
 
-    With a `phase`, only the matches of that phase count.
+    With a `phase`, only the matches of that phase count. A disqualified
+    side is left out, and the next finisher moves up.
     """
     matches = _matches_of_phase(tournament, phase)
     if not matches:
@@ -2024,69 +2050,108 @@ def _resolve_bracket_podium(
     em = tournament_domain_service.elimination_mode_for_phase(
         tournament, phase or 1
     )
-    runner_up_name: str | None = None
-    bronze_name: str | None = None
+    out = get_disqualified_contestant_ids(tournament)
+    # The finishers behind the champion, in order; `None` is a free place.
+    finishers: list[str | None] = []
 
     if em == EliminationMode.DOUBLE_ELIMINATION:
         # 2nd place: loser of the LAST Grand Final match (highest round
         # handles bracket-reset scenario).
+        second = None
         gf_matches = [m for m in matches if m.bracket == Bracket.GRAND_FINAL]
         if gf_matches:
             # Both grand final games are in round 0.
             last_gf = max(
                 gf_matches, key=lambda m: (m.round or 0, m.match_order or 0)
             )
-            loser_id = _get_match_loser_contestant_id(last_gf)
-            if loser_id is not None:
-                runner_up_name = _resolve_contestant_name(tournament, loser_id)
+            second = _get_match_loser_contestant_id(last_gf)
+            if second is None:
+                second = _find_disqualified_side(last_gf, matches, out)
+        finishers.append(second)
 
-        # 3rd place: loser of the LB Final (highest-round LB match).
+        # 3rd place: loser of the LB Final (highest-round LB match), then
+        # of the LB match before it, if that round has only one.
         lb_matches = [m for m in matches if m.bracket == Bracket.LOSERS]
         if lb_matches:
             lb_final = max(lb_matches, key=lambda m: (m.round or 0))
-            loser_id = _get_match_loser_contestant_id(lb_final)
-            if loser_id is not None:
-                bronze_name = _resolve_contestant_name(tournament, loser_id)
+            finishers.append(
+                _get_match_loser_contestant_id(lb_final)
+                or _find_disqualified_side(lb_final, matches, out)
+            )
+            before = [
+                m
+                for m in lb_matches
+                if (m.round or 0) == (lb_final.round or 0) - 1
+            ]
+            if len(before) == 1:
+                finishers.append(_get_match_loser_contestant_id(before[0]))
 
     else:
         # Single Elimination
         # 2nd place: loser of the final (highest-round WB/None match).
+        second = None
+        gone_finalist = None
         wb_matches = [
             m for m in matches
             if m.bracket in (None, Bracket.WINNERS)
         ]
         if wb_matches:
             final = max(wb_matches, key=lambda m: (m.round or 0))
-            loser_id = _get_match_loser_contestant_id(final)
-            if loser_id is not None:
-                runner_up_name = _resolve_contestant_name(tournament, loser_id)
+            second = _get_match_loser_contestant_id(final)
+            if second is None:
+                gone_finalist = _find_disqualified_side(final, matches, out)
+        finishers.append(second or gone_finalist)
 
-        # 3rd place: winner of the P3 match.
+        # 3rd place: winner of the P3 match, then its loser.
         p3_matches = [m for m in matches if m.bracket == Bracket.THIRD_PLACE]
         if p3_matches:
             p3_match = p3_matches[0]
             winner_id = _get_match_winner_contestant_id(p3_match)
-            if winner_id is not None:
-                bronze_name = _resolve_contestant_name(tournament, winner_id)
+            loser_id = _get_match_loser_contestant_id(p3_match)
 
             # Three contestants: this game decides places 2 and 3.
             if tournament_match_service.decides_second_place(p3_match):
-                if bronze_name is not None:
-                    loser_id = _get_match_loser_contestant_id(p3_match)
-                    runner_up_name = bronze_name
-                    bronze_name = _resolve_contestant_name(
-                        tournament, loser_id
-                    )
-                elif (
-                    runner_up_name is None or p3_match.confirmed_by is not None
-                ):
+                if winner_id is not None:
+                    finishers = [winner_id, loser_id]
+                elif second is None or p3_match.confirmed_by is not None:
                     # A walkover winner outranks the loser of the final.
-                    runner_up_name = (
-                        _resolve_sole_contestant_name(tournament, p3_match)
-                        or runner_up_name
-                    )
+                    finishers = [_get_sole_contestant_id(p3_match) or second]
+            else:
+                if winner_id is None and p3_match.confirmed_by is not None:
+                    winner_id = _get_sole_contestant_id(p3_match)
+                finishers += [winner_id, loser_id]
 
-    return runner_up_name, bronze_name
+    kept = [cid for cid in finishers if cid not in out] + [None, None]
+    return kept[0], kept[1]
+
+
+def _find_disqualified_side(
+    target: 'TournamentMatch',
+    matches: list['TournamentMatch'],
+    disqualified_ids: set[str],
+) -> str | None:
+    """Return the side that was disqualified before it could play the match."""
+    for match in matches:
+        if match.loser_next_match_id == target.id:
+            reached = {_get_match_loser_contestant_id(match)}
+        elif match.next_match_id != target.id:
+            continue
+        elif match.bracket == Bracket.GRAND_FINAL:
+            # Both sides play the second game of the grand final.
+            reached = {
+                str(c.team_id or c.participant_id)
+                for c in tournament_match_service.get_contestants_for_match(
+                    match.id
+                )
+            }
+        else:
+            reached = {
+                _get_match_winner_contestant_id(match)
+                or _get_sole_contestant_id(match)
+            }
+        for contestant_id in reached & disqualified_ids:
+            return contestant_id
+    return None
 
 
 def _resolve_rr_podium(
@@ -2146,7 +2211,9 @@ def _resolve_plain_rr_podium(
     return _names(2), _names(3)
 
 
-def _resolve_group_table_bronze(tournament: Tournament) -> str | None:
+def _resolve_group_table_bronze(
+    tournament: Tournament, runner_up_id: str | None
+) -> str | None:
     """Return the best non-qualifier of a single group, for a lone final."""
     matches = _matches_of_phase(tournament, 2)
     if not matches or any(m.bracket == Bracket.THIRD_PLACE for m in matches):
@@ -2162,11 +2229,16 @@ def _resolve_group_table_bronze(tournament: Tournament) -> str | None:
                 or state.qualifiers is None
             ):
                 return None
-            qualified = {q.contestant_id for q in state.qualifiers}
+            champion_id = (
+                tournament.winner_team_id or tournament.winner_participant_id
+            )
+            taken = {q.contestant_id for q in state.qualifiers}
+            taken |= get_disqualified_contestant_ids(tournament)
+            taken |= {str(runner_up_id), str(champion_id)}
             rest = [
                 e
                 for e in state.rankings[0].entries
-                if e.contestant_id not in qualified
+                if e.contestant_id not in taken
             ]
             if not rest:
                 return None
@@ -2294,17 +2366,13 @@ def _get_match_loser_contestant_id(
     return str(loser.participant_id if loser.participant_id is not None else loser.team_id)
 
 
-def _resolve_sole_contestant_name(
-    tournament: Tournament, match: 'TournamentMatch'
-) -> str | None:
-    """Return the name of the only contestant of a walkover."""
+def _get_sole_contestant_id(match: 'TournamentMatch') -> str | None:
+    """Return the contestant ID of the only side of a walkover."""
     contestants = tournament_match_service.get_contestants_for_match(match.id)
     if len(contestants) != 1:
         return None
     sole = contestants[0]
-    return _resolve_contestant_name(
-        tournament, str(sole.participant_id or sole.team_id)
-    )
+    return str(sole.participant_id or sole.team_id)
 
 
 def _get_match_winner_contestant_id(

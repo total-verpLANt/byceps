@@ -12,6 +12,7 @@ It also covers the waitlist and substitution mails: their snippets, the
 senders rendered against the real default texts, and the signal wiring.
 """
 
+from dataclasses import replace
 from datetime import datetime, UTC
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -612,6 +613,19 @@ def test_requested_signal_mails_only_the_candidate_in_their_language(
     for other in (users.outgoing, users.captain):
         assert other.screen_name not in message.subject
         assert other.screen_name not in message.body
+
+
+def test_returned_signal_mails_nobody_while_the_substitute_stays(
+    substitute_team, substitute_users, sent
+):
+    substitution = _substitution(substitute_team, substitute_users)
+    event = _substitution_event(events.SubstitutionReturnedEvent, substitution)
+
+    signals.substitution_returned.send(
+        None, event=replace(event, substitute_stays=True)
+    )
+
+    assert sent == []
 
 
 @pytest.mark.parametrize(

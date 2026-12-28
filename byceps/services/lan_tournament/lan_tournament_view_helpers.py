@@ -3335,12 +3335,6 @@ START_NOT_GENERATED_ERROR = (
 
 START_MISSING_ACK_FIELD = 'confirm_missing_players'
 START_MISSING_FINGERPRINT_FIELD = 'missing_fingerprint'
-START_MISSING_ACK_REQUIRED_ERROR = (
-    'Not everybody is at the event. Confirm the start with the names shown.'
-)
-START_MISSING_CHANGED_ERROR = (
-    'The list of missing players has changed. Check it and confirm again.'
-)
 
 _BEFORE_START_STATUSES = frozenset(
     {TournamentStatus.REGISTRATION_OPEN, TournamentStatus.REGISTRATION_CLOSED}
@@ -3385,22 +3379,14 @@ def build_start_check(tournament: Tournament) -> StartCheck | None:
     )
 
 
-def check_missing_confirmation(
-    tournament: Tournament, form: Mapping[str, str]
-) -> Result[tuple[UserID, ...], str]:
-    """Return who is missing at a start, or refuse an unconfirmed one."""
-    if tournament.tournament_status is not TournamentStatus.REGISTRATION_CLOSED:
-        return Ok(())
-
-    check = build_start_check(tournament)
-    if check is None:
-        return Ok(())
-    if not form.get(START_MISSING_ACK_FIELD):
-        return Err(START_MISSING_ACK_REQUIRED_ERROR)
-    if form.get(START_MISSING_FINGERPRINT_FIELD) != check.fingerprint:
-        return Err(START_MISSING_CHANGED_ERROR)
-
-    return Ok(tuple(player.user.id for player in check.missing))
+def parse_missing_confirmation(
+    form: Mapping[str, str],
+) -> tournament_start_check_service.MissingConfirmation:
+    """Return what a start form confirms about the missing players."""
+    return tournament_start_check_service.MissingConfirmation(
+        acknowledged=bool(form.get(START_MISSING_ACK_FIELD)),
+        fingerprint=form.get(START_MISSING_FINGERPRINT_FIELD),
+    )
 
 
 def parse_missing_user_ids(values: Sequence[str]) -> list[UserID] | None:
@@ -3465,6 +3451,8 @@ class StartGate:
     `START_MISSING_ACK_FIELD` with the fingerprint of the list.
     `seeding_reason` is the msgid that the seeding must solve before the
     start, also when another reason wins in `reason`.
+    `generated_code` is set by a view, which reads it before the matches,
+    and goes into the start form as `START_GENERATED_CODE_FIELD`.
     """
 
     state: str
@@ -3474,6 +3462,7 @@ class StartGate:
     incomplete_teams: tuple[str, ...] = ()
     missing: StartCheck | None = None
     seeding_reason: str | None = None
+    generated_code: str | None = None
 
 
 _START_OPEN = StartGate('open')

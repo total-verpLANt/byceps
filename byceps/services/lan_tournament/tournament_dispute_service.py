@@ -281,14 +281,17 @@ def dispute_gate(
     ):
         return Err(NOT_DISPUTABLE_ERROR)
 
-    # The reporter may have left the tournament meanwhile.
-    reporter = tournament_repository.find_participant_by_user(
-        tournament.id, match.confirmed_by
-    ) or tournament_repository.find_soft_deleted_participant_by_user(
-        tournament.id, match.confirmed_by
-    )
-    reporter_side = _side_of(reporter, sides)
+    reporter_side = match.reported_by_side_id
     if reporter_side is None:
+        # Results from before the side was stored; the reporter may have
+        # left the tournament meanwhile.
+        reporter = tournament_repository.find_participant_by_user(
+            tournament.id, match.confirmed_by
+        ) or tournament_repository.find_soft_deleted_participant_by_user(
+            tournament.id, match.confirmed_by
+        )
+        reporter_side = _side_of(reporter, sides)
+    if reporter_side not in sides:
         # The result of an orga who does not play in the match.
         return Err(NOT_DISPUTABLE_ERROR)
 

@@ -288,7 +288,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     seeding_audit_context,
     start_gate,
     build_start_check,
-    check_missing_confirmation,
+    parse_missing_confirmation,
     parse_missing_user_ids,
     removal_messages,
     substitution_reason,
@@ -620,6 +620,16 @@ def _list_pane_context(
     tournament: Tournament, filter_args: dict[str, str] | None = None
 ) -> dict[str, Any]:
     """Return what `_list_pane.html` shows about one tournament."""
+    # Read before the matches, as `view()` does.
+    generated_code = None
+    if (
+        tournament.tournament_status is TournamentStatus.REGISTRATION_CLOSED
+        and g.user.has_permission('lan_tournament.administrate')
+    ):
+        generated_code = tournament_seeding_service.peek_generated_code(
+            tournament.id
+        )
+
     row = build_list_row(
         tournament,
         participant_counts=(
@@ -658,12 +668,14 @@ def _list_pane_context(
             tournament_details_domain_service.build_public_details(tournament)
         ),
         'simulation': build_simulation_config(tournament),
-        'status': _status_context(tournament),
+        'status': _status_context(tournament, generated_code),
         'filter_args': filter_args or {},
     }
 
 
-def _status_context(tournament: Tournament) -> dict[str, Any] | None:
+def _status_context(
+    tournament: Tournament, generated_code: str | None
+) -> dict[str, Any] | None:
     """Return what the status block of the list pane needs."""
     status = tournament.tournament_status
     if (
@@ -681,6 +693,7 @@ def _status_context(tournament: Tournament) -> dict[str, Any] | None:
 
     return {
         'start_gate': gate,
+        'generated_code': generated_code,
         'layout_changed': layout_changed,
         'unfinished_play': (
             tournament_service.find_unfinished_play(tournament)
@@ -4937,30 +4950,22 @@ def _change_status(
     """Change the tournament status."""
     tournament = _get_tournament_or_404(tournament_id)
 
-    missing: tuple[UserID, ...] = ()
-    if new_status is TournamentStatus.ONGOING:
-        match check_missing_confirmation(tournament, request.form):
-            case Err(error_message):
-                flash_error(
-                    gettext(
-                        'Status change failed: %(error)s',
-                        error=gettext(error_message),
-                    )
-                )
-                return _redirect_after_status_action(tournament)
-            case Ok(missing):
-                pass
-
     # Only a start or a reopen binds coins.
     coin_ack = (
         _coin_ack(tournament.party_id)
         if new_status is TournamentStatus.ONGOING
         else _CoinAck()
     )
-    generated_code = (
-        request.form.get(START_GENERATED_CODE_FIELD)
+    # A start sends what the page showed; other changes check nothing.
+    start_checks = (
+        {
+            'expected_generated_code': request.form.get(
+                START_GENERATED_CODE_FIELD, ''
+            ),
+            'missing_confirmation': parse_missing_confirmation(request.form),
+        }
         if new_status is TournamentStatus.ONGOING
-        else None
+        else {}
     )
     match tournament_service.change_status(
         tournament.id,
@@ -4972,12 +4977,7 @@ def _change_status(
         coin_overbook_reason=coin_ack.reason,
         ack_coin_conflicts=coin_ack.conflicts,
         ack_open_matches=bool(request.form.get(COMPLETE_ACK_FIELD)),
-        **({'missing_user_ids': missing} if missing else {}),
-        **(
-            {'expected_generated_code': generated_code}
-            if generated_code
-            else {}
-        ),
+        **start_checks,
     ):
         case Ok((_, _event)):
             flash_success(

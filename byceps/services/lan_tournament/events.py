@@ -140,7 +140,8 @@ class SubstitutionActivatedEvent(_BaseSubstitutionEvent):
 
 @dataclass(frozen=True, kw_only=True)
 class SubstitutionReturnedEvent(_BaseSubstitutionEvent):
-    pass
+    # The substitute holds another place in the team.
+    substitute_stays: bool = False
 
 
 # team

@@ -185,13 +185,14 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     seeding_audit_context,
     start_gate,
     build_start_check,
-    check_missing_confirmation,
+    parse_missing_confirmation,
     parse_missing_user_ids,
     removal_messages,
     substitution_reason,
     COMPLETE_ACK_FIELD,
     START_COIN_ACK_FIELD,
     START_CONFIRM_FIELD,
+    START_GENERATED_CODE_FIELD,
     substitution_approval_refusal,
     seeding_board_payload,
     leaderboard_submission_times,
@@ -1445,6 +1446,18 @@ def view(tournament_id):
     ):
         abort(404)
 
+    may_administrate = may_administrate_tournament(g.user, tournament.id)
+    # Read before the matches: a regeneration in between then refuses the
+    # start instead of passing unseen pairings.
+    generated_code = None
+    if (
+        may_administrate
+        and tournament.tournament_status is TournamentStatus.REGISTRATION_CLOSED
+    ):
+        generated_code = tournament_seeding_service.peek_generated_code(
+            tournament.id
+        )
+
     participants = (
         tournament_participant_service.get_participants_for_tournament(
             tournament.id
@@ -1590,8 +1603,11 @@ def view(tournament_id):
     runner_up_name = podium.get('runner_up')
     bronze_name = podium.get('bronze')
 
-    may_administrate = may_administrate_tournament(g.user, tournament.id)
-    gate = start_gate(tournament) if may_administrate else None
+    gate = (
+        replace(start_gate(tournament), generated_code=generated_code)
+        if may_administrate
+        else None
+    )
 
     # A waiting team does not check in: leave out it and its members.
     waiting_team_ids = {e.team_id for e in waitlist_queue if e.team_id}
@@ -4403,19 +4419,17 @@ def orga_change_tournament_status(tournament_id, action):
         )
         return redirect_to('.view', tournament_id=tournament.id)
 
-    missing = ()
-    if new_status is TournamentStatus.ONGOING:
-        match check_missing_confirmation(tournament, request.form):
-            case Err(error_message):
-                flash_error(
-                    gettext(
-                        'Status change failed: %(error)s',
-                        error=gettext(error_message),
-                    )
-                )
-                return redirect_to('.view', tournament_id=tournament.id)
-            case Ok(missing):
-                pass
+    # A start sends what the page showed; other changes check nothing.
+    start_checks = (
+        {
+            'expected_generated_code': request.form.get(
+                START_GENERATED_CODE_FIELD, ''
+            ),
+            'missing_confirmation': parse_missing_confirmation(request.form),
+        }
+        if new_status is TournamentStatus.ONGOING
+        else {}
+    )
 
     match tournament_service.change_status(
         tournament.id,
@@ -4425,7 +4439,7 @@ def orga_change_tournament_status(tournament_id, action):
         allow_completed_reopen=False,
         ack_coin_conflicts=bool(request.form.get(START_COIN_ACK_FIELD)),
         ack_open_matches=bool(request.form.get(COMPLETE_ACK_FIELD)),
-        **({'missing_user_ids': missing} if missing else {}),
+        **start_checks,
     ):
         case Ok((_, _event)):
             flash_success(

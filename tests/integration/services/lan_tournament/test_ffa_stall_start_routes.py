@@ -207,7 +207,14 @@ def test_admin_start_route_refuses_a_stalling_setup(
     _reconfigure(tournament, advancement_count=3)
     client = make_client(admin_app, user_id=admin.id)
 
-    response = client.post(f'{ADMIN_URL}/tournaments/{tournament.id}/start')
+    response = client.post(
+        f'{ADMIN_URL}/tournaments/{tournament.id}/start',
+        data={
+            'generated_code': tournament_seeding_service.peek_generated_code(
+                tournament.id
+            )
+        },
+    )
 
     assert response.status_code == 302
     assert tournament_match_service.FFA_STALLS_ERROR in _flashes(client)
@@ -221,7 +228,14 @@ def test_site_orga_start_route_refuses_a_stalling_setup(
     _reconfigure(tournament, advancement_count=3)
     client = make_client(site_app, user_id=orga.id)
 
-    response = client.post(f'{SITE_URL}/orga/tournaments/{tournament.id}/start')
+    response = client.post(
+        f'{SITE_URL}/orga/tournaments/{tournament.id}/start',
+        data={
+            'generated_code': tournament_seeding_service.peek_generated_code(
+                tournament.id
+            )
+        },
+    )
 
     assert response.status_code == 302
     assert tournament_match_service.FFA_STALLS_ERROR in _flashes(client)

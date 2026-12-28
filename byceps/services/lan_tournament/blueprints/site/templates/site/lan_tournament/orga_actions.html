@@ -11,6 +11,13 @@
 {% endmacro %}
 
 
+{%- macro generated_code_field(start_gate) %}
+{%- if start_gate and start_gate.generated_code|default(none) %}
+      <input type="hidden" name="generated_code" value="{{ start_gate.generated_code }}">
+{%- endif %}
+{%- endmacro %}
+
+
 {%- macro render_orga_start_control(tournament, start_gate, start_layout_changed, missing) %}
     {%- if start_gate and start_gate.state == 'blocked' %}
     <span class="lt-start-gate" data-lt-start-gate="blocked">
@@ -28,6 +35,7 @@
     </span>
     {%- elif start_gate and start_gate.state == 'confirm' %}
     <form method="post" action="{{ url_for('.orga_change_tournament_status', tournament_id=tournament.id, action='start') }}" class="lt-start-gate" data-lt-start-gate="confirm">
+      {{- generated_code_field(start_gate) }}
       {%- if start_layout_changed %}
       <p class="lt-start-gate__why">{{ _('The seeding was changed after the bracket was generated. Starting uses the generated layout; later seeding changes are dropped.') }}
         <a href="{{ url_for('.orga_seeding', tournament_id=tournament.id) }}">{{ _('Open seeding') }}</a></p>
@@ -52,6 +60,7 @@
     <p class="lt-start-gate__why">{{ text }}</p>
     {%- endfor %}
     <form method="post" action="{{ url_for('.orga_change_tournament_status', tournament_id=tournament.id, action='start') }}">
+      {{- generated_code_field(start_gate) }}
       {%- if missing %}{% from 'site/lan_tournament/_start_check.html' import render_start_check_confirm %}{{ render_start_check_confirm(missing) }}{% endif %}
       <button type="submit" class="button color-success">{{ render_icon('success') }} {{ _('Start tournament') }}</button>
     </form>

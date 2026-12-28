@@ -28,6 +28,9 @@ from byceps.services.lan_tournament.models.tournament_participant import (
 from byceps.services.lan_tournament.models.tournament_status import (
     TournamentStatus,
 )
+from byceps.services.lan_tournament.tournament_start_check_service import (
+    MissingConfirmation,
+)
 from byceps.util.result import Err, Ok
 
 from tests.helpers import generate_uuid
@@ -567,6 +570,16 @@ def test_orga_status_transition_rejects_unlisted_action(app):
             mocks['tournament_svc'].change_status.assert_not_called()
 
 
+def _start_checks(new_status):
+    """Return what the routes pass on for a change into ONGOING."""
+    if new_status is not TournamentStatus.ONGOING:
+        return {}
+    return {
+        'expected_generated_code': '',
+        'missing_confirmation': MissingConfirmation(False, None),
+    }
+
+
 @pytest.mark.parametrize(
     ('action', 'new_status'),
     # fmt: off
@@ -596,6 +609,7 @@ def test_orga_status_transition_accepts_listed_action(
         allow_completed_reopen=False,
         ack_coin_conflicts=False,
         ack_open_matches=False,
+        **_start_checks(new_status),
     )
 
 
@@ -617,6 +631,7 @@ def test_orga_status_action_explicitly_disallows_completed_reopen(app, action):
         allow_completed_reopen=False,
         ack_coin_conflicts=False,
         ack_open_matches=False,
+        **_start_checks(_ORGA_ACTION_STATUSES[action]),
     )
 
 
