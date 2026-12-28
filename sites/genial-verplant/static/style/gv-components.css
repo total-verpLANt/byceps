@@ -680,6 +680,37 @@ nav.breadcrumbs a:hover {
 }
 
 
+/* stamps */
+
+.gv-stamp {
+  display: inline-block;
+  padding: 3px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.gv-stamp--info {
+  color: var(--gv-info);
+}
+
+.gv-stamp--warn {
+  color: var(--gv-warn);
+}
+
+.gv-stamp--ok {
+  color: var(--gv-ok);
+}
+
+.gv-stamp--err {
+  color: var(--gv-err);
+}
+
+
 /* narrow screens */
 
 @media (max-width: 980px) {

@@ -245,34 +245,6 @@ body.gv-tour .gv-band .gv-band-title {
   --gv-state: var(--gv-state-cancelled);
 }
 
-.gv-stamp {
-  display: inline-block;
-  padding: 3px 6px;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.65px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.gv-stamp--info {
-  color: var(--gv-info);
-}
-
-.gv-stamp--warn {
-  color: var(--gv-warn);
-}
-
-.gv-stamp--ok {
-  color: var(--gv-ok);
-}
-
-.gv-stamp--err {
-  color: var(--gv-err);
-}
-
 .gv-tour .gv-copy h2.gv-page-title {
   margin: 0 0 18px;
   font-family: var(--gv-heading);
@@ -602,8 +574,7 @@ body.gv-tour .gv-band .gv-band-title {
   margin-bottom: 9px;
 }
 
-:where(.gv-bp-lan_tournament) .gv-copy section[data-tournament-category]:has(> .gv-event) > h2,
-.gv-sr {
+:where(.gv-bp-lan_tournament) .gv-copy section[data-tournament-category]:has(> .gv-event) > h2 {
   position: absolute;
   width: 1px;
   height: 1px;

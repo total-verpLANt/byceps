@@ -48,6 +48,20 @@ STATIC_LOADS = [
 
 PAGE_OVERRIDE_LIMIT = 26
 
+# Templates and scripts that only run inside an area.
+AREA_SOURCES = re.compile(
+    r'site/(lan_tournament|pizza_delivery)/|layout/_gv_tournament\.html'
+    r'|gv-(tournament|bracket|pizza[\w-]*)\.js'
+)
+# The layout prints these only for a tournament or in its own blueprint.
+AREA_ONLY_NAMES = {'gv-bp-', 'gv-tour', 'gv-tour-state'}
+# Used outside the areas only on pages that load this sheet of their own.
+PAGE_SHEET_NAMES = {
+    'gv-fill': 'settings',
+    'gv-post': 'topic',
+    'gv-side': 'home',
+}
+
 
 def _read_templates() -> dict[str, str]:
     return {
@@ -58,15 +72,19 @@ def _read_templates() -> dict[str, str]:
     }
 
 
-def _find_computed_files(env: Environment) -> set[str]:
-    data = env.get_template('layout/_gv_data.html').module.gv_data
+def _read_shell_sheets(env: Environment) -> list[str]:
     shell = env.parse(_read_templates()['layout/base.html'])
-    sheets = [
+    return [
         item.value
         for loop in shell.find_all(nodes.For)
         if loop.target.name == 'gv_sheet'
         for item in loop.iter.items
     ]
+
+
+def _find_computed_files(env: Environment) -> set[str]:
+    data = env.get_template('layout/_gv_data.html').module.gv_data
+    sheets = _read_shell_sheets(env)
     assert sheets and data['partners'] and data['hero'] and data['album']
     assert data['subpage_sheets']
 
@@ -374,3 +392,79 @@ def test_page_override_limit():
 
     assert 'site/homepage/index.html' in overrides
     assert len(overrides) <= PAGE_OVERRIDE_LIMIT, sorted(overrides)
+
+
+def _defined_classes(sheets: list[str]) -> set[str]:
+    return {
+        name
+        for sheet in sheets
+        for selector, _ in _rules(f'gv-{sheet}.css')
+        for name in re.findall(r'\.(gv-[\w-]+)', selector)
+    }
+
+
+def test_shared_classes_live_in_common_sheets():
+    env = Environment(loader=FileSystemLoader(TEMPLATE_PATH), autoescape=True)
+    areas = env.get_template('layout/_gv_data.html').module.gv_data[
+        'sheet_areas'
+    ]
+    sheets = _read_shell_sheets(env)
+    area = _defined_classes([name for name in sheets if name in areas])
+    common = _defined_classes([name for name in sheets if name not in areas])
+    for name, sheet in PAGE_SHEET_NAMES.items():
+        assert name in _defined_classes([sheet]), name
+    sources = _read_templates() | {
+        path.relative_to(SITE_PATH).as_posix(): path.read_text(encoding='utf-8')
+        for folder, pattern in [(STATIC_PATH, '*.js'), ('content', '*.html')]
+        for path in (SITE_PATH / folder).rglob(pattern)
+    }
+
+    used = {
+        (match[1], bool(match[2]) or match[1].endswith('-'))
+        for name, source in sources.items()
+        if not AREA_SOURCES.search(name)
+        for match in re.finditer(r'(?<![\w-])(gv-[\w-]+)(\{\{)?', source)
+        if match[1] not in AREA_ONLY_NAMES
+    }
+    needed = {
+        defined
+        for name, is_prefix in used
+        for defined in area
+        if defined == name or (is_prefix and defined.startswith(name))
+    }
+
+    assert {'gv-stamp', 'gv-sr'} <= {name for name, _ in used}
+    missing = needed - common - set(PAGE_SHEET_NAMES)
+    assert area and not missing, sorted(missing)
+
+
+def test_tournament_macros_stay_in_their_area():
+    importers = {
+        name
+        for name, source in _read_templates().items()
+        if '_gv_tournament.html' in source
+        and not name.startswith('site/lan_tournament/')
+    }
+
+    # The layout calls them only for a tournament.
+    assert importers == {'layout/base.html'}
+
+
+def test_sheet_areas_name_known_sheets_and_blueprints():
+    env = Environment(loader=FileSystemLoader(TEMPLATE_PATH), autoescape=True)
+    areas = env.get_template('layout/_gv_data.html').module.gv_data[
+        'sheet_areas'
+    ]
+    blueprints = {
+        name
+        for path in (REPO_ROOT / 'byceps/services').glob(
+            '*/blueprints/site/views.py'
+        )
+        for name in re.findall(
+            r"create_blueprint\(\s*'(\w+)'", path.read_text(encoding='utf-8')
+        )
+    }
+
+    assert areas
+    assert set(areas) <= set(_read_shell_sheets(env))
+    assert set(areas.values()) <= blueprints
