@@ -41,6 +41,12 @@
   outline-offset: 2px;
 }
 
+/* The switch clips what lies outside of it, so the ring is inside. */
+.lt-phase .lt-phase__link:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -6px;
+}
+
 .lt-chain {
   display: flex;
   flex-wrap: wrap;

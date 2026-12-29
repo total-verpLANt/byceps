@@ -3413,3 +3413,14 @@ a.lt-hover-name-link:hover {
     grid-column: 1 / -1;
   }
 }
+
+/* Forced colours drop the shadows that show the focus. */
+@media (forced-colors: active) {
+  .score-submit input[type="number"]:focus-visible,
+  .score-submit input[type="text"]:focus-visible,
+  .score-submit-input:focus-visible,
+  .comment-form textarea:focus-visible,
+  .ffa-point-card__value:focus {
+    outline: 2px solid Highlight;
+  }
+}

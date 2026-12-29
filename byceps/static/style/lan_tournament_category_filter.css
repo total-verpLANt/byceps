@@ -71,6 +71,8 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
+/* A filled button has the page colour as its text colour. */
+.tournament-category-filter .button:focus-visible { outline-offset: -5px; }
 [data-tournament-category][hidden] { display: none !important; }
 
 @media (max-width: 560px) {

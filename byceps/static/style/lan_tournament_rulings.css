@@ -199,3 +199,9 @@ details.lt-rule > * { box-sizing: border-box; }
   .lt-admin-list__table:has(.lt-rule) .lt-rule { width: calc(100vw - 90px); }
   details.lt-rule > summary { display: flex; width: 100%; justify-content: center; }
 }
+
+/* The core removes the outline of every focused summary. */
+summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

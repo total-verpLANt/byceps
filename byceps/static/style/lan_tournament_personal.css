@@ -87,6 +87,9 @@
 .personal-tournaments .personal-match-details summary { cursor: pointer; padding: .5rem 0; }
 .personal-tournaments .personal-match-details + .personal-format-action { display: block; margin-top: .5rem; }
 .personal-tournaments :is(summary, a):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+/* A filled button can have the page colour as its text colour. */
+.personal-tournaments .button:focus-visible { outline-offset: -5px; }
+.lt-dark .personal-tournaments a:not(.button):focus-visible { outline-color: var(--lt-text); }
 .personal-tournaments .personal-footer { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem 1rem; border-top: 1px solid var(--personal-border); padding-top: .65rem; margin-top: .65rem; font-size: .9rem; }
 .personal-tournaments .personal-orgas { flex: 1 1 30rem; min-width: 0; }
 .personal-tournaments .personal-orga { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; }

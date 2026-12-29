@@ -147,3 +147,10 @@
 .user-search-clear[hidden] {
   display: none;
 }
+
+/* Forced colours drop the shadows that show the focus. */
+@media (forced-colors: active) {
+  .user-search-field:focus-within {
+    outline: 2px solid Highlight;
+  }
+}

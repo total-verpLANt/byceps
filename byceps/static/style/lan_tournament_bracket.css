@@ -1365,3 +1365,11 @@
     border-color: #b06a1a;
   }
 }
+
+/* Forced colours drop the shadows that show the focus. */
+@media (forced-colors: active) {
+  .lt-incoming-source:focus-visible,
+  .lt-view-select select:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

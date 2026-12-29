@@ -458,3 +458,10 @@
   font-weight: 500;
   margin-bottom: 0.75rem;
 }
+
+/* Forced colours drop the shadows that show the focus. */
+@media (forced-colors: active) {
+  .ffa-point-card__value:focus {
+    outline: 2px solid Highlight;
+  }
+}
