@@ -596,6 +596,10 @@ DASHBOARD_CLASS_NAMES = {model.__name__ for model in DASHBOARD_MODELS}
 # The dashboard repository may read these tables. The gate does not need it
 # to exist.
 DASHBOARD_REPOSITORY = PACKAGE + 'tournament_dashboard_repository.py'
+LIVE_REPOSITORY = PACKAGE + 'tournament_live_repository.py'
+LOG_SERVICE = PACKAGE + 'tournament_log_service.py'
+# Only the repository writes; the other two are pinned as read-only below.
+KNOWN_REFERRERS = {REPOSITORY, LIVE_REPOSITORY, LOG_SERVICE}
 STATEMENT_WRITERS = {'insert', 'pg_insert', 'update', 'delete'}
 SESSION_WRITERS = {
     'add', 'add_all', 'merge', 'delete', 'bulk_save_objects',
@@ -625,10 +629,11 @@ def _table_referrers(trees):
 
 
 def test_only_the_repository_touches_the_pairing_work_and_occupancy_tables():
-    # The dashboard repository may read them; the next tests pin that it
-    # only reads. Any other referrer, existing or new, still fails here.
+    # The live repository, the log service and the dashboard repository may
+    # read them; a test below pins that they only read. Any other referrer,
+    # existing or new, still fails here.
     referrers = _table_referrers(_application())
-    assert referrers - {DASHBOARD_REPOSITORY} == {REPOSITORY}
+    assert referrers - {DASHBOARD_REPOSITORY} == KNOWN_REFERRERS
 
 
 # fmt: off
@@ -647,7 +652,10 @@ def test_only_the_repository_touches_the_pairing_work_and_occupancy_tables():
 # fmt: on
 def test_a_new_referrer_of_the_protected_tables_is_detected(extra, source):
     trees = {**_application(), extra: ast.parse(source)}
-    assert _table_referrers(trees) - {DASHBOARD_REPOSITORY} == {REPOSITORY, extra}
+    assert _table_referrers(trees) - {DASHBOARD_REPOSITORY} == {
+        *KNOWN_REFERRERS,
+        extra,
+    }
 
 
 def test_the_dashboard_allowance_does_not_cover_a_lookalike_path():
@@ -666,7 +674,7 @@ def test_the_dashboard_repository_allowance_holds_either_way():
         if relative != DASHBOARD_REPOSITORY
     }
     for trees in (present, absent):
-        assert _table_referrers(trees) - {DASHBOARD_REPOSITORY} == {REPOSITORY}
+        assert _table_referrers(trees) - {DASHBOARD_REPOSITORY} == KNOWN_REFERRERS
 
 
 def _leaf(func):
@@ -793,9 +801,12 @@ def _in_function(source):
     return ast.parse(f'def work():\n{body}')
 
 
-def test_the_dashboard_repository_only_reads_the_protected_tables():
-    # Writes to the dashboard tables are its business; these four are not.
-    assert _table_writes(_application().get(DASHBOARD_REPOSITORY)) == []
+@pytest.mark.parametrize(
+    'reader', [DASHBOARD_REPOSITORY, LIVE_REPOSITORY, LOG_SERVICE]
+)
+def test_the_readers_only_read_the_protected_tables(reader):
+    # Writes to their own tables are their business; these four are not.
+    assert _table_writes(_application().get(reader)) == []
 
 
 # fmt: off
