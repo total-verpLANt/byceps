@@ -249,7 +249,12 @@ def test_instant_payment_comes_before_bank_transfer(
     html, main = _order_page(client_of(buyer), order)
 
     instant = main.index('<h2>Sofort bezahlen</h2>')
-    transfer = main.index('<h2>Zahlungshinweis</h2>')
+    transfer = main.index('<h2>Oder überweisen</h2>')
+    assert 'Zahlungshinweis' not in main
+    card = main[main.index('gv-pay') : transfer]
+    assert 'class="gv-paper"' in card
+    amount = f'{order.total_amount.amount:.2f}'.replace('.', ',')
+    assert f'<strong>{amount}' in card
     assert instant < main.index(RELEASE_HINT) < transfer
     assert main.count(RELEASE_HINT) == 1
     assert main.index('id="gv-bank"') > transfer
@@ -276,6 +281,8 @@ def test_bank_transfer_stands_alone_without_gateways(
     html, main = _order_page(client_of(buyer), order)
 
     assert 'Sofort bezahlen' not in main
+    assert 'Oder überweisen' not in main
+    assert 'gv-pay' not in main
     assert RELEASE_HINT not in main
     assert '<h2>Zahlungshinweis</h2>' in main
     assert f'Verwendungszweck {order.order_number}</p>' in main
@@ -317,7 +324,26 @@ def test_settled_orders_have_no_payment_part(
     html, main = _order_page(client_of(buyer), order)
 
     assert order.order_number in _title(main)
-    for text in ('Danke', 'Sofort bezahlen', 'Zahlungshinweis', 'gv-bank'):
+    for text in ('Danke', 'gv-pay', 'überweisen', 'Zahlungshinweis', 'gv-bank'):
         assert text not in main
     for text in PAYPAL_IDS + STRIPE_IDS + (PAYPAL_SCRIPT, STRIPE_SCRIPT):
         assert text not in html
+
+
+@pytest.mark.parametrize(
+    ('method', 'label'),
+    [
+        ('paypal', 'PayPal'),
+        ('stripe', 'Stripe'),
+        ('bank_transfer', 'Überweisung'),
+    ],
+)
+def test_paid_order_names_the_payment_method(
+    make_plain_order, buyer, client_of, method, label
+):
+    order = make_plain_order(buyer)
+    order_command_service.mark_order_as_paid(order.id, method, buyer).unwrap()
+
+    _, main = _order_page(client_of(buyer), order)
+
+    assert f'<div class="data-value">{label}</div>' in main

@@ -34,7 +34,7 @@
           <div>
           {%- if order.payment_method %}
             <div class="data-label">{{ _('Payment method') }}</div>
-            <div class="data-value">{{ render_order_payment_method(order.payment_method) }}</div>
+            <div class="data-value">{{ {'paypal': 'PayPal', 'stripe': 'Stripe'}.get(order.payment_method) or render_order_payment_method(order.payment_method) }}</div>
           {%- endif %}
           </div>
         </div>
@@ -86,40 +86,36 @@
 {% include 'site/shop/orders/_products.html' %}
 
   {%- if order.is_open %}
-    {%- if paypal_enabled or stripe_enabled %}
-  <h2>Sofort bezahlen</h2>
-  <div class="main-body-box">
-    <p>{{ _('If the order includes tickets, they will be issued immediately.') }}</p>
+    {%- set instant_payment = paypal_enabled or stripe_enabled %}
+    {%- if instant_payment %}
+  <div class="gv-split gv-pay">
+    <section class="gv-paper">
+      <h2>Sofort bezahlen</h2>
+      <p>{{ _('If the order includes tickets, they will be issued immediately.') }}</p>
+      <div class="gv-order-total"><b>Gesamt</b> <strong>{{ order.total_amount|moneyformat }}</strong></div>
 
       {%- if paypal_enabled %}
-    <p>{{ _('PayPal offers several ways to pay for the order right now.') }}</p>
-    <div id="payment-failed-notice" hidden>
+      <div id="payment-failed-notice" hidden>
 {{ render_notification(_('Payment failed.'), category='danger', icon='warning') }}
-    </div>
-    <div id="payment-processing-notice" hidden>
+      </div>
+      <div id="payment-processing-notice" hidden>
 {{ render_notification(_('Payment is being processed, please wait …'), category='info', icon='spinner') }}
-    </div>
-    <div id="paypal-button-container" style="margin: 2rem auto 0 auto; width: 250px;"></div>
+      </div>
+      <div id="paypal-button-container"></div>
       {%- endif %}
 
       {%- if stripe_enabled %}
-    <p>{{ _('You can use the following payment methods through payment provider Stripe to pay for the order right now:') }}</p>
-    <ul>
-      <li>{{ _('credit card (Apple Pay and Google Pay as well)') }}</li>
-    </ul>
-    <div id="stripe-failed-notice" hidden>
-    {{ render_notification(_('The payment process could not be started. Please try again later.'), category='danger', icon='warning') }}
-    </div>
-    <fieldset class="buttons">
-      <div class="button-row is-compact is-hcentered">
-        <button id="stripe-checkout-button" class="button color-primary">{{ render_icon('payment') }} <span>{{ _('Start real-time payment') }}</span></button>
+      <div id="stripe-failed-notice" hidden>
+{{ render_notification(_('The payment process could not be started. Please try again later.'), category='danger', icon='warning') }}
       </div>
-    </fieldset>
+      <button id="stripe-checkout-button" class="button color-primary">{{ render_icon('payment') }} <span>{{ _('Start real-time payment') }}</span></button>
+      <small>{{ _('credit card (Apple Pay and Google Pay as well)') }}</small>
       {%- endif %}
-  </div>
+    </section>
+    <section>
     {%- endif %}
 
-  <h2>{{ _('Payment notes') }}</h2>
+  <h2>{% if instant_payment %}Oder überweisen{% else %}{{ _('Payment notes') }}{% endif %}</h2>
     {%- if payment_instructions %}
   <div class="main-body-box">
 {{ payment_instructions|safe }}
@@ -128,6 +124,10 @@
 {{ render_notification(_('Payment instructions not found.'), category='danger', icon='warning') }}
     {%- endif %}
 
+    {%- if instant_payment %}
+    </section>
+  </div>
+    {%- endif %}
   {%- endif %}
 
   {%- if order.is_paid and cancellation_requesting_enabled and not cancellation_request %}

@@ -289,6 +289,47 @@
   line-height: 1.15;
 }
 
+.gv-copy .gv-pay {
+  margin-top: 32px;
+}
+
+/* the frame of PayPal is light; on a dark scheme it gets a white canvas */
+#paypal-button-container {
+  color-scheme: light;
+  margin-top: 24px;
+}
+
+.gv-copy .gv-pay #stripe-checkout-button {
+  justify-content: center;
+  margin-top: 24px;
+  width: 100%;
+}
+
+.gv-copy .gv-pay .gv-paper .notification {
+  --gv-panel: var(--gv-cream);
+  margin: 16px 0 0;
+}
+
+.gv-copy .gv-pay .main-body-box {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.gv-copy .gv-pay .main-body-box table {
+  width: 100%;
+}
+
+.gv-copy .gv-pay .main-body-box th {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+@media (min-width: 881px) {
+  .gv-copy .gv-pay > .gv-paper + section {
+    padding-top: clamp(22px, 2.4vw, 34px);
+  }
+}
+
 .gv-refund-fields {
   display: grid;
   gap: 16px;
