@@ -17086,7 +17086,7 @@ msgid "Stage / Offline"
 msgstr "Bühne / Offline"
 
 msgid "User Organized"
-msgstr "User Organized"
+msgstr "Von Teilnehmenden organisiert"
 
 msgid "Please choose a valid tournament category."
 msgstr "Bitte wähle eine gültige Turnierkategorie."
@@ -21726,3 +21726,12 @@ msgstr "Neuer Stand."
 #: byceps/services/lan_tournament/blueprints/site/templates/site/lan_tournament/_live_check.html
 msgid "Refresh page"
 msgstr "Seite aktualisieren"
+
+msgid "Bracket matches"
+msgstr "Partien im Turnierbaum"
+
+msgid "Winners Bracket (WB) matches"
+msgstr "Partien der Gewinnerrunde (WB)"
+
+msgid "Losers Bracket (LB) matches"
+msgstr "Partien der Verliererrunde (LB)"

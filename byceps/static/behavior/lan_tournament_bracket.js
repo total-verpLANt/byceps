@@ -2113,7 +2113,7 @@ function renderBracketSection(options) {
     '</div>' +
     '<div class="lt-bracket-section-body">' +
     '<div class="lt-bracket-scroll">' +
-    '<div class="lt-bracket-canvas" role="list" aria-label="' + _ltEscapeHtml(options.title) + ' matches"></div>' +
+    '<div class="lt-bracket-canvas" role="list" aria-label="' + _ltEscapeHtml(options.matchesLabel) + '"></div>' +
     '</div></div>';
 
   var scroll = section.querySelector('.lt-bracket-scroll');
@@ -2889,6 +2889,9 @@ function createBracketInstance(config) {
     if (showWB && wbRounds.length > 0) {
       rootEl.appendChild(renderBracketSection({
         title: isDE ? _t('winnersBracket', 'Winners Bracket (WB)') : _t('bracket', 'Bracket'),
+        matchesLabel: isDE
+          ? _t('winnersBracketMatches', 'Winners Bracket (WB) matches')
+          : _t('bracketMatches', 'Bracket matches'),
         subtitle: fieldSize + _t('slotField', '-slot field'),
         rounds: wbRounds,
         fieldSize: sectionSize(wbRounds),
@@ -2908,6 +2911,7 @@ function createBracketInstance(config) {
     if (showLB && lbRounds.length > 0) {
       rootEl.appendChild(renderBracketSection({
         title: _t('losersBracket', 'Losers Bracket (LB)'),
+        matchesLabel: _t('losersBracketMatches', 'Losers Bracket (LB) matches'),
         subtitle: _t('sourceLabelsCrossBracket', 'Source labels on cross-bracket entries with jump navigation'),
         rounds: lbRounds,
         fieldSize: sectionSize(lbRounds),

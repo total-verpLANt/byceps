@@ -72,8 +72,6 @@
       losersFinal: 'Verliererfinale',
       thirdPlaceMatch: 'Spiel um Platz 3',
       secondPlaceMatch: 'Spiel um Platz 2 und 3',
-      bracketReset: 'Bracket Reset',
-      losersBracket: 'Verliererrunde',
       playedOnlyIfLbWinner: `Nur bei Sieg ${
         isTeam ? 'des Teams ' : ''
       }aus der Verliererrunde in G1`,

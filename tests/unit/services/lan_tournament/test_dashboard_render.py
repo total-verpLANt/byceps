@@ -1205,7 +1205,7 @@ CATEGORY_GERMAN = {
     TournamentCategory.MAIN: 'Hauptturniere',
     TournamentCategory.FUN: 'Neben-/Funturniere',
     TournamentCategory.STAGE: 'Bühne / Offline',
-    TournamentCategory.USER_ORGANIZED: 'User Organized',
+    TournamentCategory.USER_ORGANIZED: 'Von Teilnehmenden organisiert',
 }
 
 
@@ -1343,9 +1343,9 @@ def test_category_filter_renders_german_labels(env, german):
         'Hauptturniere',
         'Neben-/Funturniere',
         'Bühne / Offline',
-        'User Organized',
+        'Von Teilnehmenden organisiert',
     ]
-    english = set(CATEGORY_ENGLISH.values()) - {'User Organized'}
+    english = set(CATEGORY_ENGLISH.values())
     assert not english & {o.text for o in options}
 
     for category, german_label in CATEGORY_GERMAN.items():
