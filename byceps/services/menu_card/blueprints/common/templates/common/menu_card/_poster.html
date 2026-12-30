@@ -1,0 +1,62 @@
+{#- Expects `card`, `layout` and `live`; `size` picks the class that sets the unit.
+    `menu_page` numbers the page of a menu that has more than one. -#}
+{%- from 'common/menu_card/_macros.html' import codes_legend, codes_text, extra_owls, heading, image, legend_vegan, legend_virgin, page_number, price, ribbon, row, vegan_owl, virgin_owl -%}
+{%- set numbered = menu_page is defined and menu_page.count > 1 -%}
+<main class="mc mc-poster mc-{{ card.theme.value }} {{ size|default('mc-fit') }}{% if layout.shows_badges %} mc-badges{% endif %}{% if layout.price_width %} mc-price-fixed{% endif %}"
+  style="--page-height:{{ layout.page_height }};--s:{{ layout.row_scale }};--title-size:{{ layout.title_size }};--title-top:{{ layout.title_top }};--ribbon-left:{{ layout.ribbon_left }};--ribbon-top:{{ layout.ribbon_top }};--ribbon-width:{{ layout.ribbon_width }};--ribbon-size:{{ layout.ribbon_text_size }};--owl-left:{{ layout.owl_left }};--owl-top:{{ layout.owl_top }};--owl-width:{{ layout.owl_width }};--body-top:{{ layout.body_top }};--body-height:{{ layout.body_height }};--section-gap:{{ layout.section_gap }};--text-left:{{ layout.text_left }};--list-left:{{ layout.list_left }};--price-right:{{ layout.price_right }};--badge-width:{{ layout.badge_width }};--price-width:{{ layout.price_width }};--head-right:{{ layout.heading_right }};--head-bottom:{{ layout.heading_bottom }};--remark-size:{{ layout.remark_size }};--remark-right:{{ layout.remark_right }};--legend-top:{{ layout.legend_top }};--notice-top:{{ layout.notice_top }};--extras-top:{{ layout.extras_top }};--codes-top:{{ layout.codes_top }};--codes-rows:{{ layout.codes_rows }}">
+  {{ image('owl_sunglasses.webp', class='mc-owl mc-owl-left') }}
+  {{ image('owl_sunglasses.webp', class='mc-owl mc-owl-right') }}
+  <h1>{{ card.title }}</h1>
+  {{ ribbon(card, layout, '-' ~ menu_page.number if numbered else '') }}
+  {%- if layout.shows_legend %}
+  <div class="mc-legend">
+    <h2>{{ _('Legend:') }}</h2>
+    <p class="mc-legend-virgin">{{ virgin_owl() }}{{ legend_virgin() }}</p>
+    <p class="mc-legend-vegan">{{ vegan_owl() }}{{ legend_vegan(layout.shows_badges) }}</p>
+  </div>
+  {%- endif %}
+  {%- if card.notice %}
+  <p class="mc-notice{% if layout.preset != 'wide_legend' %} mc-notice-wide{% endif %}{% if layout.preset == 'compact' and not layout.shows_legend %} mc-notice-below{% endif %}">{{ card.notice }}</p>
+  {%- endif %}
+  <div class="mc-body">
+    {%- for section in card.sections if section.kind.value == 'list' and not section.hidden %}
+    {%- set items = section.items|rejectattr('hidden')|list %}
+    {%- if items %}
+    <section class="mc-section" style="--items:{{ items|length }}">
+      {{ heading(section) }}
+      {%- if section.size_note %}
+      <p class="mc-size">{{ section.size_note }}</p>
+      {%- endif %}
+      <ul class="mc-list">
+        {%- for item in items %}
+        {{ row(item, live, layout.shows_badges, false) }}
+        {%- endfor %}
+      </ul>
+    </section>
+    {%- endif %}
+    {%- endfor %}
+  </div>
+  {%- set extras = [] %}
+  {%- for section in card.sections if section.kind.value == 'extras' and not section.hidden %}
+  {%- if section.items|rejectattr('hidden')|list %}{% set _added = extras.append(section) %}{% endif %}
+  {%- endfor %}
+  {%- if extras %}
+  <div class="mc-extras">
+    {%- for section in extras %}
+    <h2>{{ section.title }}</h2>
+    <ul>
+      {%- for item in section.items if not item.hidden %}
+      {%- set sold_out = live and item.sold_out_at %}
+      <li{% if sold_out %} class="mc-sold-out"{% endif %}><span class="mc-extra-name">{{ item.name }}</span>{{ extra_owls(item) }}{% if item.codes %}<small>{{ codes_text(item) }}</small>{% endif %}{{ price(item, sold_out) }}{% if item.description %}<small>{{ item.description }}</small>{% endif %}</li>
+      {%- endfor %}
+    </ul>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  {%- if card.codes %}
+  {{ codes_legend(card) }}
+  {%- endif %}
+  {%- if numbered %}
+  {{ page_number(menu_page) }}
+  {%- endif %}
+</main>

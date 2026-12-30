@@ -1,0 +1,73 @@
+{% extends 'layout/base.html' %}
+{% set current_page = 'menu_card' %}
+{% set page_title = _('Menu card') %}
+
+{% block body %}
+
+  <h1 class="title">{{ page_title }}</h1>
+
+  {%- for menu in menus %}
+  {%- set card = menu.card %}
+  <article id="menu-{{ card.slug }}">
+    <h2>{{ card.title }}</h2>
+    {%- if card.ribbon_text %}
+    <p>{{ card.ribbon_text }}</p>
+    {%- endif %}
+
+    {%- for part in menu.sections %}
+    <section>
+      <h3>{{ part.section.title }}</h3>
+      {%- if part.section.size_note %}
+      <p>{{ part.section.size_note }}</p>
+      {%- endif %}
+      {%- if part.section.deposit_note %}
+      <p>{{ part.section.deposit_note }}</p>
+      {%- endif %}
+      <ul>
+        {%- for item in part['items'] %}
+        <li>
+          <strong>{{ item.name }}</strong>
+          {%- if item.codes %}
+          <small>{% for code in item.codes %}{% if not loop.first %}, {% endif %}*{{ code }}{% endfor %}</small>
+          {%- endif %}
+          {%- if item.sold_out_at %}
+          <em>{{ _('Sold out') }}</em>
+          {%- else %}
+          <span>{{ menu_card_format_price(item.price) }} €{% if item.has_deposit or part.section.has_deposit %} **{% endif %}</span>
+          {%- endif %}
+          {%- if item.is_virgin %}
+          <span>({{ _('Also available without alcohol') }})</span>
+          {%- endif %}
+          {%- if item.is_vegan %}
+          <span>({{ _('Vegan') }})</span>
+          {%- endif %}
+          {%- if item.description %}
+          <div>{{ item.description }}</div>
+          {%- endif %}
+          {%- if item.remark %}
+          <div>{{ item.remark }}</div>
+          {%- endif %}
+        </li>
+        {%- endfor %}
+      </ul>
+    </section>
+    {%- endfor %}
+
+    {%- if card.codes %}
+    <p>{{ _('Additives & allergens:') }}</p>
+    <ul>
+      {%- for entry in card.codes %}
+      <li>*{{ entry.code }} = {{ entry.text }}</li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+
+    {%- if card.notice %}
+    <p>{{ card.notice }}</p>
+    {%- endif %}
+  </article>
+  {%- else %}
+  <p>{{ _('No menu has been published yet.') }}</p>
+  {%- endfor %}
+
+{%- endblock %}

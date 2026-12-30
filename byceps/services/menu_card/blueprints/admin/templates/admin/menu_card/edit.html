@@ -1,0 +1,459 @@
+{% extends 'layout/admin/base.html' %}
+{% from 'admin/menu_card/_icons.html' import icon %}
+{% set current_page = 'menu_card_admin' %}
+{% set current_page_party = party %}
+{% set page_title = card.title %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_editor.css') }}">
+{% endblock %}
+
+{%- macro invalid(errors, name, id) -%}
+  {%- if errors.get(name) %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif -%}
+{%- endmacro %}
+
+{%- macro field_error(errors, name, id) %}
+  {%- if errors.get(name) %}
+  <p class="mca-error" id="{{ id }}-error">{{ errors.get(name) }}</p>
+  {%- endif %}
+{%- endmacro %}
+
+{%- macro choice_form(url, label, disabled=false) %}
+<form action="{{ url }}" method="post">
+  <button class="mce-choice" type="submit"{% if disabled %} disabled{% endif %}>{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{%- macro dialog_head(id, title, close_url) %}
+<div class="mce-dialog-head">
+  <h2 id="{{ id }}-title">{{ title }}</h2>
+  {%- if close_url %}
+  <a class="mce-flat" href="{{ close_url }}" data-mca-close data-mca-back>{{ icon('close') }}<span class="mca-hidden">{{ _('Close') }}</span></a>
+  {%- else %}
+  <button class="mce-flat" type="button" data-mca-close>{{ icon('close') }}<span class="mca-hidden">{{ _('Close') }}</span></button>
+  {%- endif %}
+</div>
+{%- endmacro %}
+
+{%- macro item_form(item, section) %}
+{#- Extras have no place for a remark or a marker owl. #}
+{%- set extras = section.kind.value == 'extras' %}
+<form class="mce-form" action="{{ url_for('.update_item', item_id=item.id) if item else url_for('.create_item', section_id=section.id) }}" method="post">
+  {%- if form_error %}
+  <p class="mca-error mce-span-6" role="alert">{{ form_error }}</p>
+  {%- endif %}
+  <div class="mce-span-4">
+    <label class="mca-label" for="mce-name">{{ _('Name') }}</label>
+    <input class="mca-input" type="text" id="mce-name" name="name" value="{{ values.name }}" maxlength="60" autofocus{{ invalid(errors, 'name', 'mce-name') }}>
+    {{- field_error(errors, 'name', 'mce-name') }}
+  </div>
+  <div class="mce-span-2">
+    <label class="mca-label" for="mce-price">{{ _('Price in euros') }}</label>
+    <input class="mca-input" type="text" inputmode="decimal" id="mce-price" name="price" value="{{ values.price }}"{{ invalid(errors, 'price', 'mce-price') }}>
+    {{- field_error(errors, 'price', 'mce-price') }}
+  </div>
+  <div class="mce-span-6">
+    <label class="mca-label" for="mce-description">{{ _('Description') }}</label>
+    <input class="mca-input" type="text" id="mce-description" name="description" value="{{ values.description }}" maxlength="100"{{ invalid(errors, 'description', 'mce-description') }}>
+    {{- field_error(errors, 'description', 'mce-description') }}
+  </div>
+  {%- if not extras %}
+  <div class="mce-span-6">
+    <label class="mca-label" for="mce-remark">{{ _('Remark') }}</label>
+    <input class="mca-input" type="text" id="mce-remark" name="remark" value="{{ values.remark }}" maxlength="30" aria-describedby="mce-remark-help{% if errors.get('remark') %} mce-remark-error{% endif %}"{% if errors.get('remark') %} aria-invalid="true"{% endif %}>
+    <p class="mca-dim" id="mce-remark-help">{{ _('For example: Also available vegan. The word "vegan" shows the owl.') }}</p>
+    {{- field_error(errors, 'remark', 'mce-remark') }}
+  </div>
+  {%- endif %}
+  <fieldset class="mce-span-6">
+    <legend class="mca-label">{{ _('Markers') }}</legend>
+    <div class="mca-row mce-checks">
+      <label class="mca-check"><input type="checkbox" name="is_virgin"{% if values.is_virgin %} checked{% endif %}> {{ _('Also available alcohol-free') }}</label>
+      <label class="mca-check"><input type="checkbox" name="is_vegan"{% if values.is_vegan %} checked{% endif %}> {{ _('Completely vegan') }}</label>
+      <label class="mca-check"><input type="checkbox" name="has_deposit"{% if values.has_deposit %} checked{% endif %}> {{ _('Deposit (**)') }}</label>
+      <label class="mca-check"><input type="checkbox" name="hidden"{% if values.hidden %} checked{% endif %}> {{ _('Hide on the menu') }}</label>
+    </div>
+  </fieldset>
+  {%- if card.codes %}
+  <fieldset class="mce-span-6">
+    <legend class="mca-label">{{ _('Additives & allergens') }}</legend>
+    <div class="mca-row mce-checks">
+      {%- for entry in card.codes %}
+      <label class="mca-check"><input type="checkbox" name="code" value="{{ entry.code }}"{% if entry.code in values.codes %} checked{% endif %}> {{ entry.code }} {{ entry.text }}</label>
+      {%- endfor %}
+    </div>
+  </fieldset>
+  {%- endif %}
+  <div class="mce-footer mce-span-6">
+    {%- if item %}
+    <button class="mce-flat mce-flat-danger" type="submit" form="mce-delete-item">{{ _('Delete entry') }}</button>
+    {%- endif %}
+    <div class="mce-footer-end">
+      <a class="mce-flat" href="{{ url_for('.edit', card_id=card.id, _anchor=('item-%s' % item.id) if item else ('section-%s' % section.id)) }}" data-mca-close>{{ _('Cancel') }}</a>
+      <button class="mca-button mca-primary" type="submit">{{ _('Save') }}</button>
+    </div>
+  </div>
+</form>
+{%- if item %}
+<form id="mce-delete-item" action="{{ url_for('.delete_item', item_id=item.id) }}" method="post"></form>
+{%- endif %}
+{%- endmacro %}
+
+{%- macro section_form(section) %}
+<form class="mce-form" action="{{ url_for('.update_section', section_id=section.id) if section else url_for('.create_section', card_id=card.id) }}" method="post">
+  {%- if form_error %}
+  <p class="mca-error mce-span-6" role="alert">{{ form_error }}</p>
+  {%- endif %}
+  <div class="mce-span-6">
+    <label class="mca-label" for="mce-section-title">{{ _('Title') }}</label>
+    <input class="mca-input" type="text" id="mce-section-title" name="title" value="{{ values.title }}" maxlength="30" autofocus{{ invalid(errors, 'title', 'mce-section-title') }}>
+    {{- field_error(errors, 'title', 'mce-section-title') }}
+  </div>
+  <div class="mce-span-3">
+    <label class="mca-label" for="mce-kind">{{ _('Kind') }}</label>
+    <select class="mca-input" id="mce-kind" name="kind"{{ invalid(errors, 'kind', 'mce-kind') }}>
+      {%- for value, label in kinds %}
+      <option value="{{ value }}"{% if values.kind == value %} selected{% endif %}>{{ label }}</option>
+      {%- endfor %}
+    </select>
+    {{- field_error(errors, 'kind', 'mce-kind') }}
+  </div>
+  <div class="mce-span-3">
+    <label class="mca-label" for="mce-icon">{{ _('Icon') }}</label>
+    <select class="mca-input" id="mce-icon" name="icon"{{ invalid(errors, 'icon', 'mce-icon') }}>
+      {%- for value, label in icons %}
+      <option value="{{ value }}"{% if values.icon == value %} selected{% endif %}>{{ label }}</option>
+      {%- endfor %}
+    </select>
+    {{- field_error(errors, 'icon', 'mce-icon') }}
+  </div>
+  <div class="mce-span-6">
+    <label class="mca-label" for="mce-size-note">{{ _('Size note') }}</label>
+    <input class="mca-input" type="text" id="mce-size-note" name="size_note" value="{{ values.size_note }}" maxlength="20"{{ invalid(errors, 'size_note', 'mce-size-note') }}>
+    {{- field_error(errors, 'size_note', 'mce-size-note') }}
+  </div>
+  <div class="mce-span-6">
+    <label class="mca-label" for="mce-deposit-note">{{ _('Deposit note') }}</label>
+    <input class="mca-input" type="text" id="mce-deposit-note" name="deposit_note" value="{{ values.deposit_note }}" maxlength="60" aria-describedby="mce-deposit-help{% if errors.get('deposit_note') %} mce-deposit-note-error{% endif %}"{% if errors.get('deposit_note') %} aria-invalid="true"{% endif %}>
+    <p class="mca-dim" id="mce-deposit-help">{{ _('" / " starts a new line.') }}</p>
+    {{- field_error(errors, 'deposit_note', 'mce-deposit-note') }}
+  </div>
+  <div class="mca-row mce-checks mce-span-6">
+    <label class="mca-check"><input type="checkbox" name="has_deposit"{% if values.has_deposit %} checked{% endif %}> {{ _('Mark the heading with **') }}</label>
+    <label class="mca-check"><input type="checkbox" name="hidden"{% if values.hidden %} checked{% endif %}> {{ _('Hide on the menu') }}</label>
+  </div>
+  <div class="mce-footer mce-span-6">
+    {%- if section %}
+    <a class="mce-flat mce-flat-danger" href="{{ url_for('.edit', card_id=card.id, delete_section=section.id) }}">{{ _('Delete section') }}</a>
+    {%- endif %}
+    <div class="mce-footer-end">
+      <a class="mce-flat" href="{{ url_for('.edit', card_id=card.id, _anchor=('section-%s' % section.id) if section else none) }}" data-mca-close>{{ _('Cancel') }}</a>
+      <button class="mca-button mca-primary" type="submit">{{ _('Save') }}</button>
+    </div>
+  </div>
+</form>
+{%- endmacro %}
+
+{%- macro form_dialog(id, title, close_url, focus) %}
+<dialog class="mca-dialog mce-dialog" id="{{ id }}" data-mca-focus="{{ focus }}" open aria-labelledby="{{ id }}-title">
+  {{- dialog_head(id, title, close_url) }}
+  {{- caller() }}
+</dialog>
+{%- endmacro %}
+
+{%- macro image_codes(prefix) %}
+{%- if not card.published %}
+<p class="mca-dim">{{ _('The image exists after the menu has been published.') }}</p>
+{%- else %}
+<p class="mca-dim">{{ _('Copy the code into a page or a news post (HTML), and the image follows each change of the menu.') }}</p>
+{%- set single = image.pages|length == 1 %}
+{%- for page in image.pages %}
+<label class="mca-label" for="{{ prefix }}-{{ page.number }}">{{ _('Code for the image') if single else _('Code for page %(number)s', number=page.number) }}</label>
+<textarea class="mce-image-code" id="{{ prefix }}-{{ page.number }}" rows="4" spellcheck="false" readonly>{{ page.code|forceescape }}</textarea>
+<div class="mca-row mca-between mce-image-actions">
+  <button class="mca-button mce-link" type="button" data-mca-copy="{{ prefix }}-{{ page.number }}" data-mca-copied="{{ _('Copied') }}" hidden>{{ icon('code') }}<span aria-live="polite">{{ _('Copy code') if single else _('Copy code of page %(number)s', number=page.number) }}</span></button>
+  <a href="{{ page.path }}">{{ _('Open image') if single else _('Open image of page %(number)s', number=page.number) }}</a>
+</div>
+{%- endfor %}
+{%- endif %}
+{%- endmacro %}
+
+{%- macro section_panel(section, is_first, is_last) %}
+<section class="mce-panel mce-section" id="section-{{ section.id }}">
+  <div class="mce-section-head">
+    <button class="mce-flat mce-collapse" type="button" data-mce-collapse="mce-rows-{{ section.id }}" aria-expanded="true" aria-controls="mce-rows-{{ section.id }}" hidden>{{ icon('down') }}<span class="mca-hidden">{{ _('Show the entries of "%(title)s"', title=section.title) }}</span></button>
+    <div class="mce-section-name">
+      <div class="mca-row">
+        <h2>{{ section.title }}</h2>
+        <span class="mce-count">{{ section.items|length }}</span>
+        {%- if section.hidden %}
+        <span class="mca-dim">({{ _('not shown') }})</span>
+        {%- endif %}
+      </div>
+      {%- if section.deposit_note %}
+      <p class="mca-dim">{{ section.deposit_note.replace(' / ', ' ') }}</p>
+      {%- endif %}
+    </div>
+    <a class="mca-button mce-link" href="{{ url_for('.edit', card_id=card.id, add=section.id, _anchor='add-%s' % section.id) }}">{{ icon('plus') }}{{ _('Add entry') }}</a>
+    <details class="mce-menu mce-menu-end">
+      <summary class="mce-flat">{{ icon('more') }}<span class="mca-hidden">{{ _('Options for the section "%(title)s"', title=section.title) }}</span></summary>
+      <div class="mce-menu-list">
+        <a class="mce-choice" href="{{ url_for('.edit', card_id=card.id, section=section.id, _anchor='section-%s' % section.id) }}">{{ _('Edit section') }}</a>
+        {{- choice_form(url_for('.move_section_up', section_id=section.id), _('Move up'), is_first) }}
+        {{- choice_form(url_for('.move_section_down', section_id=section.id), _('Move down'), is_last) }}
+      </div>
+    </details>
+  </div>
+
+  <div class="mce-rows" id="mce-rows-{{ section.id }}">
+    {%- if section.items %}
+    <div class="mce-row mce-mini" aria-hidden="true"><span></span><span>{{ _('Entry') }}</span><span class="mce-price">{{ _('Price') }}</span><span class="mce-mini-stock">{{ _('Availability') }}</span><span></span></div>
+    {%- else %}
+    <p class="mce-none mca-dim">{{ _('No entries yet.') }}</p>
+    {%- endif %}
+    <ul class="mce-items" data-mce-sortable>
+      {%- for item in section.items %}
+      {%- set details = [] %}
+      {%- if item.hidden %}{% set _none = details.append(_('Hidden')) %}{% endif %}
+      {%- if item.description %}{% set _none = details.append(item.description) %}{% endif %}
+      {%- if item.remark %}{% set _none = details.append(item.remark) %}{% endif %}
+      {%- if item.codes %}{% set _none = details.append(_('Allergens') ~ ' ' ~ item.codes|join(', ')) %}{% endif %}
+      <li class="mce-item mce-row" id="item-{{ item.id }}" data-mce-position-url="{{ url_for('.move_item_to', item_id=item.id) }}">
+        <details class="mce-menu">
+          <summary class="mce-flat mce-grip">{{ icon('grip') }}<span class="mca-hidden">{{ _('Move "%(name)s"', name=item.name) }}</span></summary>
+          <div class="mce-menu-list">
+            {{- choice_form(url_for('.move_item_up', item_id=item.id), _('Move up'), loop.first) }}
+            {{- choice_form(url_for('.move_item_down', item_id=item.id), _('Move down'), loop.last) }}
+          </div>
+        </details>
+        <div class="mce-text">
+          <b>{{ item.name }}</b>
+          {%- if details %}
+          <p class="mca-dim">{{ details|join(' · ') }}</p>
+          {%- endif %}
+        </div>
+        <span class="mce-price">{{ menu_card_format_price(item.price) }} €{% if item.has_deposit %}<sup>**</sup>{% endif %}</span>
+        <details class="mce-menu mce-availability">
+          <summary class="mce-stock{% if item.sold_out_at %} mce-stock-off{% endif %}"><span class="mca-hidden">{{ _('Availability of "%(name)s"', name=item.name) }}</span><span class="mce-stock-label">{{ _('Sold out') if item.sold_out_at else _('Available') }}</span>{{ icon('down') }}</summary>
+          <div class="mce-menu-list">
+            <form action="{{ url_for('.set_available' if item.sold_out_at else '.set_sold_out', item_id=item.id) }}" method="post">
+              <input type="hidden" name="next" value="editor">
+              <button class="mce-choice" type="submit">{{ _('Mark as available') if item.sold_out_at else _('Mark as sold out') }}</button>
+            </form>
+          </div>
+        </details>
+        <a class="mce-flat mce-edit" href="{{ url_for('.edit', card_id=card.id, item=item.id, _anchor='edit-%s' % item.id) }}">{{ icon('edit') }}<span class="mca-hidden">{{ _('Edit "%(name)s"', name=item.name) }}</span></a>
+      </li>
+      {%- endfor %}
+    </ul>
+  </div>
+
+  {#- The dialogs stay outside the block that can be collapsed. #}
+  {%- if open_form and open_form[0] == 'section' and open_form[1] == section.id %}
+  {%- call form_dialog('mce-section-dialog', _('Edit section'), url_for('.edit', card_id=card.id, _anchor='section-%s' % section.id), '#section-%s .mce-section-head summary' % section.id) %}
+    {{- section_form(section) }}
+  {%- endcall %}
+  {%- endif %}
+  {%- if open_form and open_form[0] == 'item' %}
+  {%- for item in section.items if item.id == open_form[1] %}
+  {%- call form_dialog('edit-%s' % item.id, _('Edit entry'), url_for('.edit', card_id=card.id, _anchor='item-%s' % item.id), '#item-%s .mce-edit' % item.id) %}
+    <p class="mca-dim">{{ section.title }}</p>
+    {{- item_form(item, section) }}
+  {%- endcall %}
+  {%- endfor %}
+  {%- endif %}
+  {%- if open_form and open_form[0] == 'new_item' and open_form[1] == section.id %}
+  {%- call form_dialog('add-%s' % section.id, _('Add entry'), url_for('.edit', card_id=card.id, _anchor='section-%s' % section.id), '#section-%s .mce-section-head > a' % section.id) %}
+    <p class="mca-dim">{{ section.title }}</p>
+    {{- item_form(none, section) }}
+  {%- endcall %}
+  {%- endif %}
+</section>
+{%- endmacro %}
+
+{%- macro head_panel() %}
+<section class="mce-panel mce-pad" aria-labelledby="mce-head-title">
+  <h2 id="mce-head-title">{{ _('Header and colour') }}</h2>
+  <form class="mce-head" action="{{ url_for('.update_head', card_id=card.id) }}" method="post">
+    {%- if head_error %}
+    <p class="mca-error" role="alert">{{ head_error }}</p>
+    {%- endif %}
+    <label class="mca-label" for="mce-title">{{ _('Title') }}</label>
+    <input class="mca-input" type="text" id="mce-title" name="title" value="{{ head_values.title }}" maxlength="40"{{ invalid(head_errors, 'title', 'mce-title') }}>
+    {{- field_error(head_errors, 'title', 'mce-title') }}
+    <label class="mca-label" for="mce-ribbon">{{ _('Text on the ribbon') }}</label>
+    <input class="mca-input" type="text" id="mce-ribbon" name="ribbon_text" value="{{ head_values.ribbon_text }}" maxlength="40"{{ invalid(head_errors, 'ribbon_text', 'mce-ribbon') }}>
+    {{- field_error(head_errors, 'ribbon_text', 'mce-ribbon') }}
+    <label class="mca-label" for="mce-theme">{{ _('Colour') }}</label>
+    <select class="mca-input mce-theme" id="mce-theme" name="theme"{{ invalid(head_errors, 'theme', 'mce-theme') }}>
+      {%- for theme, label in themes %}
+      <option value="{{ theme.value }}"{% if head_values.theme == theme.value %} selected{% endif %}>{{ label }}</option>
+      {%- endfor %}
+    </select>
+    {{- field_error(head_errors, 'theme', 'mce-theme') }}
+    <label class="mca-label" for="mce-notice">{{ _('Notice on the menu') }}</label>
+    <input class="mca-input" type="text" id="mce-notice" name="notice" value="{{ head_values.notice }}" maxlength="80"{{ invalid(head_errors, 'notice', 'mce-notice') }}>
+    {{- field_error(head_errors, 'notice', 'mce-notice') }}
+    <label class="mca-check mce-compact"><input type="checkbox" name="compact_header"{% if head_values.compact_header %} checked{% endif %}> {{ _('Compact header') }}</label>
+    {%- if head_values.legend_for_extras or card.sections|selectattr('kind.value', 'equalto', 'extras')|list %}
+    <label class="mca-check"><input type="checkbox" name="legend_for_extras"{% if head_values.legend_for_extras %} checked{% endif %}> {{ _('Show the owl legend for extras too') }}</label>
+    {%- endif %}
+    <div class="mce-save"><button class="mca-button mca-primary" type="submit">{{ _('Save changes') }}</button></div>
+  </form>
+</section>
+{%- endmacro %}
+
+{%- macro codes_panel() %}
+<section class="mce-panel mce-pad" aria-labelledby="mce-codes-title">
+  <h2 id="mce-codes-title">{{ _('Additives & allergens') }}</h2>
+  <p class="mca-dim">{{ _('To remove a code, clear both of its fields. A code that an entry uses cannot be removed.') }}</p>
+  <form class="mce-codes" action="{{ url_for('.update_codes', card_id=card.id) }}" method="post">
+    {%- if code_form_error %}
+    <p class="mca-error" role="alert">{{ code_form_error }}</p>
+    {%- endif %}
+    <div class="mce-code-row" aria-hidden="true">
+      <span class="mca-label">{{ _('Code') }}</span>
+      <span class="mca-label">{{ _('Meaning') }}</span>
+    </div>
+    {%- for number, text in code_rows %}
+    <div class="mce-code-row">
+      <input class="mca-input" type="text" inputmode="numeric" name="code" value="{{ number }}" maxlength="2" aria-label="{{ _('Code') }}"{% if code_errors.get((loop.index0, 'code')) %} aria-invalid="true" aria-describedby="mce-code-{{ loop.index0 }}-error"{% endif %}>
+      <input class="mca-input" type="text" name="text" value="{{ text }}" maxlength="40" aria-label="{{ _('Meaning') }}"{% if code_errors.get((loop.index0, 'text')) %} aria-invalid="true" aria-describedby="mce-text-{{ loop.index0 }}-error"{% endif %}>
+      <span class="mca-dim">{% if used.get(number) %}{{ _('Entries') }}: {{ used.get(number) }}{% endif %}</span>
+      {%- if code_errors.get((loop.index0, 'code')) %}
+      <p class="mca-error" id="mce-code-{{ loop.index0 }}-error">{{ code_errors.get((loop.index0, 'code')) }}</p>
+      {%- endif %}
+      {%- if code_errors.get((loop.index0, 'text')) %}
+      <p class="mca-error" id="mce-text-{{ loop.index0 }}-error">{{ code_errors.get((loop.index0, 'text')) }}</p>
+      {%- endif %}
+    </div>
+    {%- endfor %}
+    <div class="mce-save"><button class="mca-button mca-primary" type="submit">{{ _('Save changes') }}</button></div>
+  </form>
+</section>
+{%- endmacro %}
+
+{% block body %}
+<div class="mca mce">
+
+  <p class="mce-back"><a href="{{ url_for('.index_for_party', party_id=party.id) }}">{{ icon('back') }}{{ _('Menu cards') }}</a></p>
+  <div class="mce-top">
+    <h1 class="mce-title">{{ card.title }}</h1>
+    <details class="mce-menu mce-status-menu">
+      <summary class="mce-status{% if not card.published %} mce-status-off{% endif %}">{{ status }}{{ icon('down') }}</summary>
+      <div class="mce-menu-list">
+        {{- choice_form(url_for('.unpublish' if card.published else '.publish', card_id=card.id), _('Take off the website') if card.published else _('Publish')) }}
+        {%- if card.published and website_url %}
+        <a class="mce-choice" href="{{ website_url }}">{{ _('Open on the website') }}</a>
+        {%- endif %}
+      </div>
+    </details>
+    <span class="mca-dim">{{ changed }}</span>
+    <div class="mce-top-actions">
+      <a class="mca-button" href="#mce-image" data-mca-open="mce-embed">{{ icon('code') }}{{ _('Embed') }}</a>
+      <a class="mca-button mca-primary" href="{{ url_for('.print_card', card_id=card.id) }}">{{ icon('print') }}{{ _('Print') }}</a>
+    </div>
+  </div>
+
+  {%- if section_to_delete %}
+  <dialog class="mca-dialog mce-dialog" id="mce-delete-section" data-mca-focus="#section-{{ section_to_delete.id }} .mce-section-head summary" open aria-labelledby="mce-delete-title">
+    <h2 id="mce-delete-title">{{ _('Delete the section "%(title)s"?', title=section_to_delete.title) }}</h2>
+    <p class="mca-dim">{{ _('All its entries are deleted. This cannot be undone.') }}</p>
+    <form class="mca-actions" action="{{ url_for('.delete_section', section_id=section_to_delete.id) }}" method="post">
+      <a class="mca-button" href="{{ url_for('.edit', card_id=card.id, _anchor='section-%s' % section_to_delete.id) }}" data-mca-close data-mca-back>{{ _('Cancel') }}</a>
+      <button class="mca-button mca-danger" type="submit">{{ _('Delete section') }}</button>
+    </form>
+  </dialog>
+  {%- endif %}
+
+  <div class="mce-layout">
+    <div class="mce-main">
+      <nav class="mce-tabs" aria-label="{{ _('Menu card') }}">
+        <a href="{{ url_for('.edit', card_id=card.id) }}"{% if tab == 'entries' %} aria-current="page"{% endif %}>{{ icon('list') }}{{ _('Entries') }} <span class="mce-count">{{ item_count }}</span></a>
+        <a href="{{ url_for('.edit', card_id=card.id, tab='head') }}"{% if tab == 'head' %} aria-current="page"{% endif %}>{{ icon('settings') }}{{ _('Header and colour') }}</a>
+        <a href="{{ url_for('.codes', card_id=card.id) }}"{% if tab == 'codes' %} aria-current="page"{% endif %}>{{ icon('info') }}{{ _('Allergens') }}</a>
+      </nav>
+
+      {%- if tab == 'head' %}
+      {{- head_panel() }}
+      {%- elif tab == 'codes' %}
+      {{- codes_panel() }}
+      {%- else %}
+      {%- for section in card.sections %}
+      {{- section_panel(section, loop.first, loop.last) }}
+      {%- endfor %}
+      {%- if open_form and open_form[0] == 'new_section' %}
+      {%- call form_dialog('add-section', _('Add section'), url_for('.edit', card_id=card.id), '#mce-add-section') %}
+        {{- section_form(none) }}
+      {%- endcall %}
+      {%- endif %}
+      <p><a class="mca-button mce-link" id="mce-add-section" href="{{ url_for('.edit', card_id=card.id, add='section', _anchor='add-section') }}">{{ icon('plus') }}{{ _('Add section') }}</a></p>
+      {%- endif %}
+    </div>
+
+    <aside class="mce-side">
+      <div class="mce-panel">
+        <div class="mce-bar">
+          <h2>{{ _('Preview') }}</h2>
+          <form class="mce-view" action="{{ url_for('.codes' if tab == 'codes' else '.edit', card_id=card.id) }}" method="get">
+            {%- if tab == 'head' %}
+            <input type="hidden" name="tab" value="head">
+            {%- endif %}
+            <select name="view" data-mce-view aria-label="{{ _('Preview format') }}">
+              {%- for name, label in views %}
+              <option value="{{ name }}" data-src="{{ url_for('.preview', card_id=card.id, view=name) }}"{% if view == name %} selected{% endif %}>{{ label }}</option>
+              {%- endfor %}
+            </select>
+            <noscript><button class="mca-button" type="submit">{{ _('Show preview') }}</button></noscript>
+          </form>
+          <a class="mce-flat" href="{{ url_for('.preview', card_id=card.id, view=view) }}" data-mca-open="mce-zoom" data-mce-zoom>{{ icon('expand') }}<span class="mca-hidden">{{ _('Expand preview') }}</span></a>
+        </div>
+        <div class="mce-stage">
+          <iframe id="mce-frame" class="mce-frame mce-frame-{{ view }}" src="{{ url_for('.preview', card_id=card.id, view=view) }}" title="{{ _('Preview') }}"></iframe>
+        </div>
+        {%- if shows_sold_out %}
+        <p class="mce-fit mca-dim" data-mce-poster-note{% if view != 'poster' %} hidden{% endif %}>{{ _('Sold out is not printed.') }}</p>
+        {%- endif %}
+        {%- for headline, advice in problems %}
+        <p class="mce-fit mce-fit-warning"><b>{{ headline }}</b> {{ advice }}</p>
+        {%- endfor %}
+        {%- for note in page_notes %}
+        <p class="mce-fit mce-fit-info">{{ note }}</p>
+        {%- endfor %}
+        {%- if not problems and not page_notes %}
+        <p class="mce-fit mce-fit-ok">{{ icon('check') }}{{ _('Everything fits on one page.') }}</p>
+        {%- endif %}
+        {%- if image.state in ('outdated', 'leftover') %}
+        <div class="mce-image-alert">
+          <p role="alert">{{ _('This draft is still public as an image.') if image.state == 'leftover' else _('The image is not up to date.') }}</p>
+          <form action="{{ url_for('.write_images', card_id=card.id) }}" method="post">
+            <button class="mca-button" type="submit">{{ _('Remove the image') if image.state == 'leftover' else _('Write the image again') }}</button>
+          </form>
+        </div>
+        {%- endif %}
+        <details class="mce-embed-box">
+          <summary>{{ icon('code') }}{{ _('Image for web pages') }}{{ icon('down') }}</summary>
+          <div class="mce-pad" id="mce-image">
+            {{- image_codes('mce-image') }}
+          </div>
+        </details>
+      </div>
+    </aside>
+  </div>
+
+  <dialog class="mca-dialog mce-dialog" id="mce-embed" aria-labelledby="mce-embed-title">
+    {{- dialog_head('mce-embed', _('Image for web pages'), none) }}
+    {{- image_codes('mce-embed') }}
+  </dialog>
+  <dialog class="mca-dialog mce-dialog mce-zoom" id="mce-zoom" aria-labelledby="mce-zoom-title">
+    {{- dialog_head('mce-zoom', _('Preview'), none) }}
+    <iframe class="mce-frame mce-frame-{{ view }}" data-mce-zoom-frame title="{{ _('Preview') }}"></iframe>
+  </dialog>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='behavior/menu_card_admin.js') }}"></script>
+{% endblock %}

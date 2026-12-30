@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ card.title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card.css') }}">
+  <style>
+    html, body.mc-page { height: 100%; overflow: hidden; background: #000; }
+    body.mc-page, body.mc-page * { cursor: none; }
+    .mc-stage { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; }
+    /* The script shows one page after the other; without it the first stays. */
+    .mc-stage:not([data-turning]) > .mc ~ .mc,
+    .mc-stage > .mc[hidden] { display: none; }
+  </style>
+  <script src="{{ url_for('static', filename='behavior/menu_card_screen.js') }}" defer></script>
+</head>
+<body class="mc-page">
+<div class="mc-stage" data-menu-card-screen data-state-url="{{ state_url }}" data-revision="{{ card.revision }}">
+{% include 'common/menu_card/_screen_pages.html' %}
+</div>
+</body>
+</html>

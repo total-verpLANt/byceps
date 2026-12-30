@@ -1,0 +1,10 @@
+# Menu Card Module Roles
+# This file contains role definitions for the menu card module.
+# Import with: flask import-roles -f scripts/data/menu_card_roles.toml
+
+[[roles]]
+id = 'menu_card_admin'
+title = 'Speisekarten verwalten'
+assigned_permissions = [
+    'menu_card.administrate',
+]

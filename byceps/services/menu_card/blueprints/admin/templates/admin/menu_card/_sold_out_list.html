@@ -1,0 +1,42 @@
+{#- Search and entries, for the page and the dialog on the overview. #}
+{%- set in_dialog = next_page == 'list' %}
+{%- set heading = 'h3' if in_dialog else 'h2' %}
+{%- if menus %}
+<div class="mcs-search" data-mcs-search hidden>
+  <label for="mcs-query">{{ _('Search') }}</label>
+  <input type="search" id="mcs-query" placeholder="{{ _('Drink or snack') }}" autocomplete="off"{% if in_dialog %} autofocus{% endif %}>
+  <p class="mcs-hidden" aria-live="polite" data-mcs-hits data-mcs-text="{{ _('Hits: %(number)s', number='{number}') }}"></p>
+</div>
+{%- endif %}
+
+<div data-mcs-list>
+  {%- for card, items in menus %}
+  <section data-mcs-menu>
+    <{{ heading }}>{{ card.title }}</{{ heading }}>
+    <ul>
+      {%- for item in items %}
+      <li id="item-{{ item.id }}">
+        <div class="mcs-name">
+          <b id="name-{{ item.id }}">{{ item.name }}</b>
+          {%- if item.sold_out_at %}
+          <p class="mcs-dim">{{ _('sold out since %(time)s', time=item.sold_out_at|timeformat('short')) }}</p>
+          {%- endif %}
+        </div>
+        <form action="{{ url_for('.set_available' if item.sold_out_at else '.set_sold_out', item_id=item.id) }}" method="post">
+          {%- if next_page %}
+          <input type="hidden" name="next" value="{{ next_page }}">
+          {%- endif %}
+          <button class="mcs-button{% if item.sold_out_at %} mcs-on{% endif %}" type="submit" aria-describedby="name-{{ item.id }}">{{ _('Available again') if item.sold_out_at else _('Sold out') }}</button>
+        </form>
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endfor %}
+
+  {%- if menus %}
+  <p class="mcs-nothing" data-mcs-nothing hidden>{{ _('Nothing found.') }}</p>
+  {%- else %}
+  <p class="mcs-nothing">{{ _('No published menu has entries yet.') }}</p>
+  {%- endif %}
+</div>

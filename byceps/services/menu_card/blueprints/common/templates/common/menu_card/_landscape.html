@@ -1,0 +1,67 @@
+{#- Expects `card`, `layout` and `live`. `menu_page` numbers the page of a menu
+    that has more than one. -#}
+{%- from 'common/menu_card/_macros.html' import codes_legend, codes_text, extra_owls, heading, image, legend_vegan, legend_virgin, page_number, price, ribbon, row, vegan_owl, virgin_owl -%}
+{%- set numbered = menu_page is defined and menu_page.count > 1 -%}
+{%- set has_foot = layout.shows_legend or card.notice -%}
+<main class="mc mc-landscape mc-{{ card.theme.value }}{% if layout.shows_badges %} mc-badges{% endif %}"
+  style="--unit:{{ layout.unit }};--s:{{ layout.row_scale }};--title-size:{{ layout.title_size }};--ribbon-size:{{ layout.ribbon_text_size }};--price-right:{{ layout.price_right }}">
+  {{ image('owl_sunglasses.webp', class='mc-owl mc-owl-right') }}
+  <div class="mc-top">
+    <h1>{{ card.title }}</h1>
+    {{ ribbon(card, layout, '-' ~ menu_page.number if numbered else '') }}
+    {%- if numbered %}
+    {{ page_number(menu_page) }}
+    {%- endif %}
+  </div>
+  <div class="mc-cols">
+    {%- for column in layout.columns %}
+    <div class="mc-col{% if loop.index0 == 1 and has_foot %} mc-col-foot{% endif %}" style="--weight:{{ layout.column_weights[loop.index0] }}">
+      {%- for part in column %}
+      {%- set rows = part.section.items|length %}
+      <section class="mc-section{% if not part.shows_heading %} mc-continued{% endif %}" style="--items:{{ rows }}{% if not part.shows_heading %};--missing:{{ layout.columns[0][0].section.items|length - rows }}{% endif %}">
+        {%- if part.shows_heading %}
+        {{ heading(part.section) }}
+        {%- else %}
+        <div class="mc-spacer" aria-hidden="true">{{ heading(part.section) }}</div>
+        {%- endif %}
+        <ul class="mc-list">
+          {%- for item in part.section.items %}
+          {{ row(item, live, layout.shows_badges, true) }}
+          {%- endfor %}
+        </ul>
+        {%- if not part.shows_heading and not has_foot %}
+        <div class="mc-filler"></div>
+        {%- endif %}
+      </section>
+      {%- endfor %}
+      {%- if loop.index0 == 1 and has_foot %}
+      <div class="mc-legend">
+        {%- if layout.shows_legend %}
+        <p>{{ virgin_owl() }}{{ legend_virgin() }}</p>
+        <p>{{ vegan_owl() }}{{ legend_vegan(layout.shows_badges) }}</p>
+        {%- endif %}
+        {%- if card.notice %}
+        <p class="mc-notice">{{ card.notice }}</p>
+        {%- endif %}
+      </div>
+      {%- endif %}
+    </div>
+    {%- endfor %}
+  </div>
+  {%- if layout.extras %}
+  <div class="mc-extras">
+    {%- for section in layout.extras %}
+    <h2>{{ section.title }}</h2>
+    <ul>
+      {%- for item in section.items %}
+      {%- set sold_out = live and item.sold_out_at %}
+      <li{% if sold_out %} class="mc-sold-out"{% endif %}><span class="mc-extra-name">{{ item.name }}</span>{{ extra_owls(item) }}{% if item.codes %}<small>{{ codes_text(item) }}</small>{% endif %}{{ price(item, sold_out) }}</li>
+      {%- endfor %}
+    </ul>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  {%- if card.codes %}
+  {{ codes_legend(card) }}
+  {%- endif %}
+</main>

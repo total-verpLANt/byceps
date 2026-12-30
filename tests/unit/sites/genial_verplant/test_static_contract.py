@@ -46,11 +46,11 @@ STATIC_LOADS = [
 ]
 
 
-PAGE_OVERRIDE_LIMIT = 26
+PAGE_OVERRIDE_LIMIT = 27
 
 # Templates and scripts that only run inside an area.
 AREA_SOURCES = re.compile(
-    r'site/(lan_tournament|pizza_delivery)/|layout/_gv_tournament\.html'
+    r'site/(lan_tournament|menu_card|pizza_delivery)/|layout/_gv_tournament\.html'
     r'|gv-(tournament|bracket|pizza[\w-]*)\.js'
 )
 # The layout prints these only for a tournament or in its own blueprint.

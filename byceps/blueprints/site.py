@@ -91,6 +91,14 @@ def register_site_blueprints(
             'is not importable; skipping site blueprints for pizza_delivery'
         )
 
+    if importlib_util.find_spec('byceps.services.menu_card.blueprints.site'):
+        blueprints.append(('services.menu_card.blueprints.site', '/menu'))
+    else:
+        log.warning(
+            'Module byceps.services.menu_card.blueprints.site '
+            'is not importable; skipping site blueprints for menu_card'
+        )
+
     if importlib_util.find_spec('byceps.services.ticket_sale.blueprints.site'):
         blueprints.append(('services.ticket_sale.blueprints.site', None))
     else:

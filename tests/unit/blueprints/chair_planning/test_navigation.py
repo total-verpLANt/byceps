@@ -377,6 +377,7 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                 for path in (
                     'byceps.services.chair_planning.blueprints.admin.views',
                     'byceps.services.lan_tournament.blueprints.admin.views',
+                    'byceps.services.menu_card.blueprints.admin.views',
                     'byceps.services.pizza_delivery.blueprints.admin.views',
                 )
             }
@@ -400,6 +401,10 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                             'pizza_delivery_admin.index_for_party',
                             party_id=party_id,
                         )
+                        menus_url = url_for(
+                            'menu_card_admin.index_for_party',
+                            party_id=party_id,
+                        )
                         assert url_for(
                             'more_admin.view_party', party_id=party_id
                         ) == '/more/parties/' + party_id
@@ -407,18 +412,24 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                     assert chair_url == '/chair_planning/for_party/' + party_id
                     assert lan_url == '/lan-tournaments/for_party/' + party_id
                     assert pizza_url == '/pizza-deliveries/parties/' + party_id
+                    assert menus_url == '/menu-cards/parties/' + party_id
                     assert items == repeated
                     assert items[0].url == chair_url
                     assert items[0].label == 'Seat management'
                     assert items[0].required_permission == 'seating.view'
-                    for expected_url in (chair_url, lan_url, pizza_url):
+                    for expected_url in (
+                        chair_url, lan_url, pizza_url, menus_url
+                    ):
                         assert sum(item.url == expected_url for item in items) == 1
+                    menus = next(i for i in items if i.url == menus_url)
+                    assert menus.label == 'Menu cards'
+                    assert menus.required_permission == 'menu_card.administrate'
                     preserved = [
                         item for item in baseline
                         if item.required_permission != 'tourney.view'
                     ]
                     assert [item for item in items if item in preserved] == preserved
-                    assert len(items) == len(preserved) + 3
+                    assert len(items) == len(preserved) + 4
                     assert not any(
                         item.required_permission == 'tourney.view' for item in items
                     )

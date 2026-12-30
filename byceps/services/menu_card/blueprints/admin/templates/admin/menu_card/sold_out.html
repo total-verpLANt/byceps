@@ -1,0 +1,28 @@
+{% extends 'layout/admin/base.html' %}
+{% from 'admin/menu_card/_icons.html' import icon %}
+{% set current_page = 'menu_card_admin' %}
+{% set current_page_party = party %}
+{% set page_title = _('Report sold out') %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_editor.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_sold_out.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="mca mce mcs mcs-page">
+
+  <p class="mce-back"><a href="{{ url_for('.index_for_party', party_id=party.id) }}">{{ icon('back') }} {{ _('Menu cards') }}</a></p>
+  <h1 class="mce-title">{{ page_title }}</h1>
+  <p class="mcs-dim mcs-intro">{{ _('One tap is enough. Screens and website show it at once.') }}</p>
+
+  {%- set next_page = none %}
+  {% include 'admin/menu_card/_sold_out_list.html' %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='behavior/menu_card_sold_out.js') }}"></script>
+{% endblock %}

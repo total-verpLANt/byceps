@@ -113,4 +113,14 @@ def register_admin_blueprints(
             'is not importable; skipping admin blueprints for pizza_delivery'
         )
 
+    if importlib_util.find_spec('byceps.services.menu_card.blueprints.admin'):
+        blueprints.append(
+            ('services.menu_card.blueprints.admin', '/menu-cards')
+        )
+    else:
+        log.warning(
+            'Module byceps.services.menu_card.blueprints.admin '
+            'is not importable; skipping admin blueprints for menu_card'
+        )
+
     register_blueprints(app, blueprints)

@@ -1,0 +1,166 @@
+/* Report sold out: the page and the dialog on the overview */
+
+.mcs-page {
+  margin-inline: auto;
+  max-width: 40rem;
+}
+
+.mcs p {
+  margin: 0;
+}
+
+.mcs [hidden] {
+  display: none;
+}
+
+.mcs :focus-visible {
+  outline: 3px solid #0088ee;
+  outline-offset: 2px;
+}
+
+.mcs .mcs-dim {
+  color: #64717e;
+  font-size: 0.8125rem;
+}
+
+.mcs .mcs-intro {
+  margin: 6px 0 14px;
+}
+
+.mcs .mce-back a,
+.mcs .mcs-own-page a {
+  align-items: center;
+  display: inline-flex;
+  min-height: 44px;
+}
+
+.mca.mcs a.mce-flat {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.mcs .mce-dialog-head {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.mcs .mcs-own-page {
+  font-size: 0.8125rem;
+  margin-top: 10px;
+}
+
+.mcs-search label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.mcs-search input {
+  background: #ffffff;
+  border: 1px solid #bcc9d3;
+  border-radius: 5px;
+  box-sizing: border-box;
+  color: #232c35;
+  font: inherit;
+  font-size: 1rem; /* smaller text makes iOS zoom in */
+  height: 46px;
+  padding: 0 10px;
+  width: 100%;
+}
+
+.mcs [data-mcs-menu] > h2,
+.mcs [data-mcs-menu] > h3 {
+  color: #526373;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  line-height: 1.4;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 18px 0 6px;
+  text-transform: uppercase;
+}
+
+.mcs ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mcs li {
+  align-items: center;
+  border-bottom: 1px solid #dde2e6;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0;
+  min-height: 60px;
+  padding: 8px 0;
+}
+
+.mcs-page ul {
+  background: #ffffff;
+  border: 1px solid #dde2e6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mcs-page li {
+  padding-inline: 14px;
+}
+
+.mcs-page li:last-child {
+  border-bottom: 0;
+}
+
+.mcs-page li:target {
+  box-shadow: inset 4px 0 0 #006db6;
+}
+
+.mcs-name {
+  font-size: 0.875rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcs-button {
+  background: #ffffff;
+  border: 1px solid #cdd5dc;
+  border-radius: 5px;
+  color: #232c35;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  min-height: 44px;
+  min-width: 122px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.mcs-button:hover {
+  background: #eff6fc;
+  color: #006db6;
+}
+
+.mcs-on,
+.mcs-on:hover {
+  background: #fff0dd;
+  border-color: #c96a21;
+  color: #8a4a10;
+}
+
+.mcs .mcs-nothing {
+  margin-top: 20px;
+}
+
+.mcs-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

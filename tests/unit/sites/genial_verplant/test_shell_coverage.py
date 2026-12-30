@@ -44,6 +44,7 @@ DYNAMIC_EXTENDS = {'layout/base_auto.html': SHELL}
 STANDALONE_DOCUMENTS = {
     'common/guest_server/view_printable_card.html',
     'site/lan_tournament/projector/screen.html',
+    'site/menu_card/screen.html',
     'site/pizza_delivery/beamershow.html',
     'site/ticketing/view_printable_html.html',
 }
@@ -477,6 +478,7 @@ def render_kind_page(current_page: str, blueprint: str, **context) -> str:
         ('', 'lan_tournament'),
         ('shop_order', 'shop_order'),
         ('pizza_delivery', 'pizza_delivery'),
+        ('menu_card', 'menu_card'),
     ],
 )
 def test_event_page_shows_party_and_date(current_page, blueprint):
@@ -753,4 +755,4 @@ def test_every_page_template_reaches_the_shell():
     assert len(pages) >= 90
     assert not {name for name in pages if not reaches_shell(env, name)}
     assert standalone == STANDALONE_DOCUMENTS
-    assert len(overrides) <= 26
+    assert len(overrides) <= 27

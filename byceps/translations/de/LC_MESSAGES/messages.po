@@ -21735,3 +21735,803 @@ msgstr "Partien der Gewinnerrunde (WB)"
 
 msgid "Losers Bracket (LB) matches"
 msgstr "Partien der Verliererrunde (LB)"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The changes have been saved."
+msgstr "Die Änderungen wurden gespeichert."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The section has been added."
+msgstr "Der Bereich wurde angelegt."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The section has been deleted."
+msgstr "Der Bereich wurde gelöscht."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The entry has been added."
+msgstr "Der Eintrag wurde angelegt."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The entry has been deleted."
+msgstr "Der Eintrag wurde gelöscht."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Blue"
+msgstr "Blau"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Green"
+msgstr "Grün"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Red"
+msgstr "Rot"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Extras below the list"
+msgstr "Extras unter der Liste"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "No icon"
+msgstr "Kein Symbol"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Cocktail glass"
+msgstr "Cocktailglas"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shot glass"
+msgstr "Shotglas"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Soft drink glass"
+msgstr "Softdrinkglas"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The menu does not fit on one page."
+msgstr "Die Karte passt nicht auf eine Seite."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The menu does not fit on the screen."
+msgstr "Die Karte passt nicht auf den Bildschirm."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "There is no room for 1 entry."
+msgstr "Es fehlt Platz für 1 Eintrag."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "There is no room for %(count)s entries."
+msgstr "Es fehlt Platz für %(count)s Einträge."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Hide entries, shorten a section or split the menu into two."
+msgstr "Blende Einträge aus, kürze einen Bereich oder teile die Karte auf zwei auf."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "The title \"%(text)s\" is too long."
+msgstr "Der Titel „%(text)s“ ist zu lang."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shorten the title by about 1 character."
+msgstr "Kürze den Titel um etwa 1 Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Shorten the title by about %(count)s characters."
+msgstr "Kürze den Titel um etwa %(count)s Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "The ribbon text \"%(text)s\" is too long."
+msgstr "Der Text auf dem Band „%(text)s“ ist zu lang."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shorten the ribbon text by about 1 character."
+msgstr "Kürze den Text auf dem Band um etwa 1 Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Shorten the ribbon text by about %(count)s characters."
+msgstr "Kürze den Text auf dem Band um etwa %(count)s Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "\"%(text)s\" is too long for the line."
+msgstr "„%(text)s“ ist zu lang für die Zeile."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shorten the name by about 1 character."
+msgstr "Kürze den Namen um etwa 1 Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Shorten the name by about %(count)s characters."
+msgstr "Kürze den Namen um etwa %(count)s Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shorten the description by about 1 character."
+msgstr "Kürze die Beschreibung um etwa 1 Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Shorten the description by about %(count)s characters."
+msgstr "Kürze die Beschreibung um etwa %(count)s Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Choose a value from the list."
+msgstr "Wähle einen Wert aus der Liste."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/codes.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Additives & allergens"
+msgstr "Zusatzstoffe & Allergene"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/codes.html
+msgid "To remove a code, clear both of its fields. A code that an entry uses cannot be removed."
+msgstr "Um einen Code zu entfernen, leere beide Felder. Ein Code, den ein Eintrag benutzt, lässt sich nicht entfernen."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/codes.html
+msgid "Meaning"
+msgstr "Bedeutung"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/codes.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Entries"
+msgstr "Einträge"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Price in euros"
+msgstr "Preis in Euro"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Remark"
+msgstr "Hinweis"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "For example: Also available vegan. The word \"vegan\" shows the owl."
+msgstr "Zum Beispiel: Auch vegan erhältlich. Beim Wort „vegan“ erscheint die Eule."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Markers"
+msgstr "Kennzeichen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Also available alcohol-free"
+msgstr "Auch alkoholfrei"
+
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+#: byceps/services/menu_card/blueprints/site/templates/site/menu_card/index.html
+msgid "Vegan"
+msgstr "Vegan"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Deposit (**)"
+msgstr "Pfand (**)"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Hide on the menu"
+msgstr "Ausblenden"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Delete entry"
+msgstr "Eintrag löschen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Kind"
+msgstr "Art"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Icon"
+msgstr "Symbol"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Size note"
+msgstr "Größenangabe"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Deposit note"
+msgstr "Pfandhinweis"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "\" / \" starts a new line."
+msgstr "„ / “ beginnt eine neue Zeile."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Mark the heading with **"
+msgstr "Überschrift mit ** markieren"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Delete section"
+msgstr "Bereich löschen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+#: byceps/services/menu_card/blueprints/admin/views.py
+#: sites/genial-verplant/template_overrides/site/menu_card/index.html
+msgid "Menu cards"
+msgstr "Speisekarten"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Take off the website"
+msgstr "Von der Website nehmen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/print.html
+msgid "Print"
+msgstr "Drucken"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Delete the section \"%(title)s\"?"
+msgstr "Bereich „%(title)s“ löschen?"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "All its entries are deleted. This cannot be undone."
+msgstr "Alle Einträge darin werden gelöscht. Das lässt sich nicht rückgängig machen."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Header and colour"
+msgstr "Kopf und Farbe"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Text on the ribbon"
+msgstr "Text auf dem Band"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Colour"
+msgstr "Farbe"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Compact header"
+msgstr "Kompakter Kopf"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Notice on the menu"
+msgstr "Hinweis auf der Karte"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Edit section"
+msgstr "Bereich bearbeiten"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Add entry"
+msgstr "Eintrag hinzufügen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Allergens"
+msgstr "Allergene"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+msgid "Available again"
+msgstr "Wieder da"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+#: byceps/services/menu_card/blueprints/site/templates/site/menu_card/index.html
+#: sites/genial-verplant/template_overrides/site/menu_card/index.html
+msgid "Sold out"
+msgstr "Ausverkauft"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Edit \"%(name)s\""
+msgstr "„%(name)s“ bearbeiten"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Add section"
+msgstr "Bereich hinzufügen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Everything fits on one page."
+msgstr "Alles passt auf eine Seite."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+msgid "Report sold out"
+msgstr "Ausverkauft melden"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Copy from an earlier party"
+msgstr "Aus früherer Party übernehmen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "New menu"
+msgstr "Neue Karte"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+#, python-format
+msgid "Delete the menu \"%(title)s\"?"
+msgstr "Karte „%(title)s“ löschen?"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "All its sections and entries are deleted. This cannot be undone."
+msgstr "Alle Bereiche und Einträge werden gelöscht. Das lässt sich nicht rückgängig machen."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Delete menu"
+msgstr "Karte löschen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Start with"
+msgstr "Vorlage"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Empty menu"
+msgstr "Leer"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "A template brings the entries and prices of 2026. With a template the name may stay empty."
+msgstr "Eine Vorlage bringt die Einträge und Preise von 2026 mit. Mit Vorlage darf der Name leer bleiben."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Create menu card"
+msgstr "Karte anlegen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Show menus"
+msgstr "Karten anzeigen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "The menus arrive as drafts, with all prices and allergens. Sold out is reset."
+msgstr "Die Karten kommen als Entwurf an, mit allen Preisen und Allergenen. Ausverkauft wird zurückgesetzt."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Copy menu cards"
+msgstr "Karten übernehmen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+#: byceps/services/menu_card/blueprints/site/templates/site/menu_card/index.html
+#: sites/genial-verplant/template_overrides/site/menu_card/index.html
+msgid "Menu card"
+msgstr "Speisekarte"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Landscape"
+msgstr "Querformat"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Portrait"
+msgstr "Hochformat"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Screen addresses do not change. Open one once on the TV, new prices arrive by themselves."
+msgstr "Bildschirm-Adressen ändern sich nicht. Einmal am Fernseher öffnen, neue Preise kommen von selbst."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "No menu for this party yet"
+msgstr "Noch keine Speisekarte für diese Party"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Copy the menus of the last party and only adjust the prices, or start anew."
+msgstr "Übernimm die Karten der letzten Party und passe nur die Preise an, oder fang neu an."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/print.html
+msgid "In the print dialog, choose A4 or A3 paper, set the margins to \"None\" and switch on \"Background graphics\". You can also save as PDF there. Chrome, Edge or Firefox work best."
+msgstr "Im Druckfenster Papier A4 oder A3 wählen, Ränder „Keine“ und „Hintergrundgrafiken“ einschalten. Als PDF speichern geht dort auch. Am besten mit Chrome, Edge oder Firefox."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/print.html
+msgid "Sold out is not printed."
+msgstr "Ausverkauft wird nicht gedruckt."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+msgid "One tap is enough. Screens and website show it at once."
+msgstr "Ein Tipp genügt. Bildschirme und Website zeigen es sofort."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+msgid "Drink or snack"
+msgstr "Getränk oder Snack"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+#, python-format
+msgid "Hits: %(number)s"
+msgstr "Treffer: %(number)s"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+#, python-format
+msgid "sold out since %(time)s"
+msgstr "ausverkauft seit %(time)s"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+msgid "Nothing found."
+msgstr "Nichts gefunden."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/sold_out.html
+msgid "No published menu has entries yet."
+msgstr "Noch keine veröffentlichte Karte hat Einträge."
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+msgid "The menu has been created."
+msgstr "Die Karte wurde angelegt."
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+msgid "The menus have been copied."
+msgstr "Die Karten wurden übernommen."
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+msgid "The menu has been published."
+msgstr "Die Karte wurde veröffentlicht."
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+msgid "The menu is a draft again."
+msgstr "Die Karte ist wieder ein Entwurf."
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+msgid "The menu has been deleted."
+msgstr "Die Karte wurde gelöscht."
+
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+#: byceps/services/menu_card/blueprints/site/templates/site/menu_card/index.html
+msgid "Also available without alcohol"
+msgstr "auch alkoholfrei"
+
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+msgid "Also available alcohol-free – as"
+msgstr "Auch alkoholfrei erhältlich – als"
+
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+msgid "This drink is completely vegan"
+msgstr "Dieser Drink ist komplett vegan"
+
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+#: byceps/services/menu_card/blueprints/site/templates/site/menu_card/index.html
+#: sites/genial-verplant/template_overrides/site/menu_card/index.html
+msgid "Additives & allergens:"
+msgstr "Zusatzstoffe & Allergene:"
+
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_poster.html
+msgid "Legend:"
+msgstr "Legende:"
+
+#: byceps/services/menu_card/blueprints/site/templates/site/menu_card/index.html
+#: sites/genial-verplant/template_overrides/site/menu_card/index.html
+msgid "No menu has been published yet."
+msgstr "Es ist noch keine Speisekarte veröffentlicht."
+
+#: byceps/services/menu_card/menu_card_domain_service.py
+msgid "Enter a price from 0 to 999.99, for example 1.50."
+msgstr "Gib einen Preis von 0 bis 999,99 ein, zum Beispiel 1,50."
+
+#: byceps/services/menu_card/menu_card_domain_service.py
+msgid "The text contains characters that are not allowed."
+msgstr "Der Text enthält Zeichen, die nicht erlaubt sind."
+
+#: byceps/services/menu_card/menu_card_domain_service.py
+msgid "The text is too long."
+msgstr "Der Text ist zu lang."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "The menu does not exist."
+msgstr "Die Karte existiert nicht."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "The section does not exist."
+msgstr "Der Bereich existiert nicht."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "The entry does not exist."
+msgstr "Der Eintrag existiert nicht."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "The party does not exist."
+msgstr "Die Party existiert nicht."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A party can have at most 20 menus."
+msgstr "Eine Party kann höchstens 20 Speisekarten haben."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A menu can have at most 12 sections."
+msgstr "Eine Karte kann höchstens 12 Bereiche haben."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A menu can have at most 60 entries."
+msgstr "Eine Karte kann höchstens 60 Einträge haben."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A menu can have only one section for extras."
+msgstr "Eine Karte kann nur einen Bereich für Extras haben."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A menu can have at most 30 codes."
+msgstr "Eine Karte kann höchstens 30 Codes haben."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A code must be a number from 1 to 99."
+msgstr "Ein Code muss eine Zahl von 1 bis 99 sein."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "Each code can occur only once."
+msgstr "Jeder Code darf nur einmal vorkommen."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A code that an entry uses cannot be removed."
+msgstr "Ein Code, den ein Eintrag benutzt, lässt sich nicht entfernen."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A code is not in the legend of this menu."
+msgstr "Ein Code steht nicht in der Legende dieser Karte."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "Choose a different party to copy from."
+msgstr "Wähle eine andere Party als Vorlage."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "Menus can only be copied within the same brand."
+msgstr "Speisekarten lassen sich nur innerhalb derselben Marke übernehmen."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "Select at least one menu."
+msgstr "Wähle mindestens eine Karte aus."
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "A selected menu does not belong to that party."
+msgstr "Eine ausgewählte Karte gehört nicht zu dieser Party."
+
+#: byceps/services/menu_card/permissions.py
+msgid "Administrate menus"
+msgstr "Speisekarten verwalten"
+
+#: sites/genial-verplant/template_overrides/site/menu_card/index.html
+msgid "This is what the bar and the catering offer. Whatever is sold out is marked on the entry."
+msgstr "Das gibt es an der Bar und beim Catering. Was gerade aus ist, steht direkt am Eintrag."
+
+#: sites/genial-verplant/template_overrides/site/menu_card/index.html
+#, python-format
+msgid "Allergens %(codes)s"
+msgstr "Allergene %(codes)s"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shorten the section title or the deposit note by about 1 character."
+msgstr "Kürze den Bereichstitel oder den Pfandhinweis um etwa 1 Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Shorten the section title or the deposit note by about %(count)s characters."
+msgstr "Kürze den Bereichstitel oder den Pfandhinweis um etwa %(count)s Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shorten the notice on the menu by about 1 character."
+msgstr "Kürze den Hinweis auf der Karte um etwa 1 Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Shorten the notice on the menu by about %(count)s characters."
+msgstr "Kürze den Hinweis auf der Karte um etwa %(count)s Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Shorten the remark by about 1 character."
+msgstr "Kürze den Hinweis am Eintrag um etwa 1 Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Shorten the remark by about %(count)s characters."
+msgstr "Kürze den Hinweis am Eintrag um etwa %(count)s Zeichen."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "The print has %(count)s pages."
+msgstr "Der Druck hat %(count)s Seiten."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "The landscape screen shows %(count)s pages in turn, 15 seconds each."
+msgstr "Der Bildschirm im Querformat zeigt %(count)s Seiten im Wechsel, je 15 Sekunden."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "The portrait screen shows %(count)s pages in turn, 15 seconds each."
+msgstr "Der Bildschirm im Hochformat zeigt %(count)s Seiten im Wechsel, je 15 Sekunden."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "The screen shows %(count)s pages in turn, 15 seconds each."
+msgstr "Der Bildschirm zeigt %(count)s Seiten im Wechsel, je 15 Sekunden."
+
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+#, python-format
+msgid "Page %(number)s of %(count)s"
+msgstr "Seite %(number)s von %(count)s"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Show the owl legend for extras too"
+msgstr "Eulen-Legende auch für Extras zeigen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#: byceps/services/menu_card/blueprints/common/templates/common/menu_card/_macros.html
+msgid "Completely vegan"
+msgstr "Komplett vegan"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+#, python-format
+msgid "Menu %(title)s"
+msgstr "Speisekarte %(title)s"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The image has been written again."
+msgstr "Das Bild wurde neu erzeugt."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The image has been removed."
+msgstr "Das Bild wurde entfernt."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The image could not be written."
+msgstr "Das Bild konnte nicht erzeugt werden."
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "The image could not be removed."
+msgstr "Das Bild konnte nicht entfernt werden."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Image for web pages"
+msgstr "Bild für Webseiten"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "This draft is still public as an image."
+msgstr "Dieser Entwurf ist noch als Bild öffentlich."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "The image is not up to date."
+msgstr "Das Bild ist nicht aktuell."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Write the image again"
+msgstr "Bild neu erzeugen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Remove the image"
+msgstr "Bild entfernen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "The image exists after the menu has been published."
+msgstr "Das Bild gibt es, sobald du die Karte veröffentlicht hast."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Copy the code into a page or a news post (HTML), and the image follows each change of the menu."
+msgstr "Kopiere den Code in eine Seite oder News (HTML), dann zeigt das Bild dort jede Änderung der Karte."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Code for the image"
+msgstr "Code für das Bild"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Code for page %(number)s"
+msgstr "Code für Seite %(number)s"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Copy code of page %(number)s"
+msgstr "Code von Seite %(number)s kopieren"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Open image"
+msgstr "Bild öffnen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Open image of page %(number)s"
+msgstr "Bild von Seite %(number)s öffnen"
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+#, python-format
+msgid "%(title)s · %(count)s entries"
+msgstr "%(title)s · %(count)s Einträge"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Availability of \"%(name)s\""
+msgstr "Verfügbarkeit von „%(name)s“"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Available"
+msgstr "Verfügbar"
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+#, python-format
+msgid "Changed on %(date)s"
+msgstr "Am %(date)s geändert"
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+#, python-format
+msgid "Changed today at %(time)s"
+msgstr "Heute um %(time)s geändert"
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+#, python-format
+msgid "Changed yesterday at %(time)s"
+msgstr "Gestern um %(time)s geändert"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Edit entry"
+msgstr "Eintrag bearbeiten"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Embed"
+msgstr "Einbetten"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Entry"
+msgstr "Eintrag"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Expand preview"
+msgstr "Vorschau vergrößern"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Hidden"
+msgstr "Ausgeblendet"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Mark as available"
+msgstr "Als verfügbar markieren"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Mark as sold out"
+msgstr "Als ausverkauft markieren"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Menu options"
+msgstr "Optionen der Karte"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Move \"%(name)s\""
+msgstr "„%(name)s“ verschieben"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "No website shows this party, so there are no screen addresses."
+msgstr "Keine Website zeigt diese Party, darum gibt es keine Bildschirm-Adressen."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/_sold_out_dialog.html
+msgid "Open as a separate page"
+msgstr "Als eigene Seite öffnen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Open on the website"
+msgstr "Auf der Website öffnen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Options for the section \"%(title)s\""
+msgstr "Optionen für den Bereich „%(title)s“"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Preview format"
+msgstr "Vorschauformat"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+msgid "Price"
+msgstr "Preis"
+
+#: byceps/services/menu_card/blueprints/admin/editor_views.py
+msgid "Print · A4 / A3"
+msgstr "Druck · A4 / A3"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "Publish to enable screens"
+msgstr "Für Bildschirme veröffentlichen"
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/edit.html
+#, python-format
+msgid "Show the entries of \"%(title)s\""
+msgstr "Einträge von „%(title)s“ anzeigen"
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "The position does not exist."
+msgstr "Die Position existiert nicht."
+
+#: byceps/services/menu_card/blueprints/admin/templates/admin/menu_card/index_for_party.html
+msgid "entry"
+msgid_plural "entries"
+msgstr[0] "Eintrag"
+msgstr[1] "Einträge"

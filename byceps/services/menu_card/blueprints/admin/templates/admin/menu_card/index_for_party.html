@@ -1,0 +1,192 @@
+{% extends 'layout/admin/base.html' %}
+{% from 'admin/menu_card/_icons.html' import icon %}
+{% set current_page = 'menu_card_admin' %}
+{% set current_page_party = party %}
+{% set page_title = _('Menu cards') %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_editor.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_list.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_sold_out.css') }}">
+{% endblock %}
+
+{%- macro dialog_head(id, title, close_url) %}
+<div class="mce-dialog-head">
+  <h2 id="{{ id }}-title">{{ title }}</h2>
+  <a class="mce-flat" href="{{ close_url }}" data-mca-close>{{ icon('close') }}<span class="mca-hidden">{{ _('Close') }}</span></a>
+</div>
+{%- endmacro %}
+
+{%- macro dialog_link(dialog, label, icon_name, classes) %}
+<a class="mca-button{{ classes }}" href="{{ url_for('.index_for_party', party_id=party.id, dialog=dialog) }}" data-mca-open="mca-{{ dialog }}">{{ icon(icon_name) if icon_name }}{{ label }}</a>
+{%- endmacro %}
+
+{% block body %}
+{%- set list_url = url_for('.index_for_party', party_id=party.id) %}
+<div class="mca mce mcl">
+
+  <div class="mcl-heading">
+    <div>
+      <h1 class="mce-title">{{ page_title }}</h1>
+      <p class="mcl-party">{{ party.title }}</p>
+    </div>
+    <div class="mcl-heading-actions">
+      <a class="mca-button" href="{{ url_for('.sold_out', party_id=party.id) }}" data-mca-open="mca-sold-out">{{ icon('out') }}{{ _('Report sold out') }}</a>
+      {%- if sources %}
+      {{- dialog_link('copy', _('Copy from an earlier party'), none, '') }}
+      {%- endif %}
+      {{- dialog_link('new', _('New menu'), 'plus', ' mca-primary') }}
+    </div>
+  </div>
+
+  {%- if card_to_delete %}
+  <dialog class="mca-dialog mce-dialog" id="mca-delete" data-mca-focus="#card-{{ card_to_delete.id }} summary" open aria-labelledby="mca-delete-title">
+    {{- dialog_head('mca-delete', _('Delete the menu "%(title)s"?', title=card_to_delete.title), list_url) }}
+    <p class="mca-dim">{{ _('All its sections and entries are deleted. This cannot be undone.') }}</p>
+    <form class="mca-actions" action="{{ url_for('.delete', card_id=card_to_delete.id) }}" method="post">
+      <a class="mca-button" href="{{ list_url }}" data-mca-close>{{ _('Cancel') }}</a>
+      <button class="mca-button mca-danger" type="submit">{{ _('Delete menu') }}</button>
+    </form>
+  </dialog>
+  {%- endif %}
+
+  <dialog class="mca-dialog mce-dialog" id="mca-new" aria-labelledby="mca-new-title"{% if open_dialog == 'new' %} open{% endif %}>
+    {{- dialog_head('mca-new', _('New menu'), list_url) }}
+    <form action="{{ url_for('.create', party_id=party.id) }}" method="post">
+      <label class="mca-label" for="mca-title">{{ _('Name') }}</label>
+      <input class="mca-input" type="text" id="mca-title" name="title" value="{{ new_title }}" maxlength="40" autofocus{% if new_error %} aria-invalid="true" aria-describedby="mca-new-error"{% endif %}>
+      {%- if new_error %}
+      <p class="mca-error" id="mca-new-error" role="alert">{{ new_error }}</p>
+      {%- endif %}
+      <label class="mca-label" for="mca-template">{{ _('Start with') }}</label>
+      <select class="mca-input" id="mca-template" name="template">
+        <option value=""{% if not new_template %} selected{% endif %}>{{ _('Empty menu') }}</option>
+        {%- for key, label in templates %}
+        <option value="{{ key }}"{% if new_template == key %} selected{% endif %}>{{ label }}</option>
+        {%- endfor %}
+      </select>
+      <p class="mca-dim mcl-hint">{{ _('A template brings the entries and prices of 2026. With a template the name may stay empty.') }}</p>
+      <div class="mca-actions">
+        <a class="mca-button" href="{{ list_url }}" data-mca-close>{{ _('Cancel') }}</a>
+        <button class="mca-button mca-primary" type="submit">{{ _('Create menu card') }}</button>
+      </div>
+    </form>
+  </dialog>
+
+  {%- if sources or copy_error %}
+  <dialog class="mca-dialog mce-dialog" id="mca-copy" aria-labelledby="mca-copy-title"{% if open_dialog == 'copy' %} open{% endif %}>
+    {{- dialog_head('mca-copy', _('Copy from an earlier party'), list_url) }}
+    {%- if copy_error %}
+    <p class="mca-error" role="alert">{{ copy_error }}</p>
+    {%- endif %}
+    {%- if source %}
+    <form action="{{ list_url }}" method="get">
+      <input type="hidden" name="dialog" value="copy">
+      <label class="mca-label" for="mca-source">{{ _('Party') }}</label>
+      <div class="mca-row mca-nowrap">
+        <select class="mca-input" id="mca-source" name="source" autofocus data-mca-autosubmit>
+          {%- for other in sources %}
+          <option value="{{ other.id }}"{% if other.id == source.id %} selected{% endif %}>{{ other.title }}</option>
+          {%- endfor %}
+        </select>
+        {%- if sources|length > 1 %}
+        <button class="mca-button" type="submit">{{ _('Show menus') }}</button>
+        {%- endif %}
+      </div>
+    </form>
+    <form action="{{ url_for('.copy', party_id=party.id) }}" method="post">
+      <input type="hidden" name="source_party_id" value="{{ source.id }}">
+      <fieldset>
+        <legend class="mca-label">{{ _('Menu cards') }}</legend>
+        {%- for card in source_cards %}
+        <label class="mca-check"><input type="checkbox" name="card_id" value="{{ card.id }}"{% if card.id|string in copy_card_ids %} checked{% endif %}> {{ card.title }}</label>
+        {%- endfor %}
+      </fieldset>
+      <p class="mca-dim mcl-hint">{{ _('The menus arrive as drafts, with all prices and allergens. Sold out is reset.') }}</p>
+      <div class="mca-actions">
+        <a class="mca-button" href="{{ list_url }}" data-mca-close>{{ _('Cancel') }}</a>
+        <button class="mca-button mca-primary" type="submit">{{ _('Copy menu cards') }}</button>
+      </div>
+    </form>
+    {%- endif %}
+  </dialog>
+  {%- endif %}
+
+  {% include 'admin/menu_card/_sold_out_dialog.html' %}
+
+  <div class="mcl-cards" data-mcl-cards>
+    {%- for row in cards %}
+    {%- set card = row.card %}
+    {%- set title_id = 'card-%s-title' % card.id %}
+    <article class="mcl-card mcl-tone-{{ card.theme.name }}" id="card-{{ card.id }}" aria-labelledby="{{ title_id }}">
+      <div class="mcl-head">
+        <div class="mcl-tile">{{ icon(row.icon) }}</div>
+        <div class="mcl-name">
+          <h2 id="{{ title_id }}"><a href="{{ url_for('.edit', card_id=card.id) }}">{{ card.title }}</a></h2>
+          <p class="mcl-changed">{{ row.changed }}</p>
+        </div>
+        <details class="mce-menu mce-menu-end">
+          <summary class="mce-flat" aria-describedby="{{ title_id }}">{{ icon('more') }}<span class="mca-hidden">{{ _('Menu options') }}</span></summary>
+          <div class="mce-menu-list">
+            <form action="{{ url_for('.unpublish' if card.published else '.publish', card_id=card.id) }}" method="post">
+              <input type="hidden" name="back" value="list">
+              <button class="mce-choice" type="submit">{{ _('Take off the website') if card.published else _('Publish') }}</button>
+            </form>
+            <a class="mce-choice mce-flat-danger" href="{{ url_for('.index_for_party', party_id=party.id, delete=card.id) }}">{{ _('Delete menu') }}</a>
+          </div>
+        </details>
+      </div>
+      <div class="mcl-metrics">
+        <span><b>{{ row.item_count }}</b> {{ ngettext('entry', 'entries', row.item_count) }}</span>
+        <span{% if row.sold_out_count %} class="mcl-some-out"{% endif %}><b>{{ row.sold_out_count }}</b> {{ _('sold out') }}</span>
+        <span class="mce-status{% if not card.published %} mce-status-off{% endif %}">{{ _('Published') if card.published else _('Draft') }}</span>
+      </div>
+      <div class="mcl-screens">
+        <strong>{{ _('Open screen') }}</strong>
+        {%- if not server_name %}
+        <p class="mca-dim">{{ _('No website shows this party, so there are no screen addresses.') }}</p>
+        {%- elif not card.published %}
+        <form action="{{ url_for('.publish', card_id=card.id) }}" method="post">
+          <input type="hidden" name="back" value="list">
+          <button class="mca-button" type="submit" aria-describedby="{{ title_id }}">{{ _('Publish to enable screens') }}</button>
+        </form>
+        {%- else %}
+        <div class="mcl-pair">
+          <a class="mca-button" href="https://{{ server_name }}/menu/screens/{{ card.slug }}/landscape" aria-describedby="{{ title_id }}">{{ icon('monitor') }}{{ _('Landscape') }}</a>
+          <a class="mca-button" href="https://{{ server_name }}/menu/screens/{{ card.slug }}/portrait" aria-describedby="{{ title_id }}">{{ icon('vertical') }}{{ _('Portrait') }}</a>
+        </div>
+        {%- endif %}
+      </div>
+      <div class="mcl-actions">
+        <a class="mca-button mce-link" href="{{ url_for('.edit', card_id=card.id) }}" aria-describedby="{{ title_id }}">{{ icon('edit') }}{{ _('Edit') }}</a>
+        <a class="mca-button" href="{{ url_for('.print_card', card_id=card.id) }}" aria-describedby="{{ title_id }}">{{ icon('print') }}{{ _('Print') }}</a>
+      </div>
+    </article>
+    {%- else %}
+    <div class="mce-panel mcl-empty">
+      <h2>{{ _('No menu for this party yet') }}</h2>
+      {%- if sources %}
+      <p>{{ _('Copy the menus of the last party and only adjust the prices, or start anew.') }}</p>
+      {%- endif %}
+      <div class="mca-row mca-center">
+        {%- if sources %}
+        {{- dialog_link('copy', _('Copy from an earlier party'), none, ' mca-primary') }}
+        {%- endif %}
+        {{- dialog_link('new', _('New menu'), 'plus', '') }}
+      </div>
+    </div>
+    {%- endfor %}
+  </div>
+
+  {%- if cards %}
+  <p class="mcl-note">{{ icon('info') }}<span>{{ _('Screen addresses do not change. Open one once on the TV, new prices arrive by themselves.') }}</span></p>
+  {%- endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='behavior/menu_card_admin.js') }}"></script>
+  <script src="{{ url_for('static', filename='behavior/menu_card_sold_out.js') }}"></script>
+{% endblock %}

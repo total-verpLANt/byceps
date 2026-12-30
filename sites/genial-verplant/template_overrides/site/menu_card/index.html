@@ -1,0 +1,94 @@
+{% extends 'layout/base.html' %}
+{% from 'common/menu_card/_macros.html' import image, legend_vegan, legend_virgin, vegan_owl, virgin_owl %}
+{%- set current_page = 'menu_card' %}
+{%- set page_title = _('Menu card') %}
+
+{% block body %}
+<h1 class="title">{{ page_title }}</h1>
+
+<div class="gv-menu-page">
+{%- if not menus %}
+  <p class="gv-standfirst">{{ _('No menu has been published yet.') }}</p>
+{%- else %}
+  <p class="gv-standfirst">{{ _('This is what the bar and the catering offer. Whatever is sold out is marked on the entry.') }}</p>
+
+  <nav class="gv-menu-nav" aria-label="{{ _('Menu cards') }}">
+    {%- for menu in menus %}
+    <a href="#menu-{{ menu.card.slug }}">{{ menu.card.title }}</a>
+    {%- endfor %}
+  </nav>
+
+  {%- for menu in menus %}
+  {%- set card = menu.card %}
+  {%- set shown = namespace(virgin=false, vegan=false) %}
+  <article class="gv-menu-card" id="menu-{{ card.slug }}">
+    <h2>{{ card.title }}</h2>
+    {%- if card.ribbon_text %}
+    <p class="gv-menu-ribbon">{{ card.ribbon_text }}</p>
+    {%- endif %}
+
+    <div class="gv-menu-columns">
+      {%- for part in menu.sections %}
+      {%- set section = part.section %}
+      <section class="gv-menu-section">
+        <h3{% if section.title == card.title %} class="gv-sr"{% endif %}>{{ section.title }}</h3>
+        {%- if section.size_note or section.deposit_note %}
+        <p class="gv-menu-note">{{ section.size_note }}{% if section.size_note and section.deposit_note %}, {% endif %}{{ section.deposit_note.replace(' / ', ' ') }}</p>
+        {%- endif %}
+        <ul>
+          {%- for item in part['items'] %}
+          {%- if item.is_virgin %}{% set shown.virgin = true %}{% endif %}
+          {%- if item.is_vegan %}{% set shown.vegan = true %}{% endif %}
+          <li class="gv-menu-item{% if item.sold_out_at %} gv-menu-item--out{% endif %}">
+            <h4>
+              <span class="gv-menu-name">{{ item.name }}</span>
+              {%- if item.is_virgin %} {{ virgin_owl() }}{% endif %}
+              {%- if item.is_vegan %} {{ vegan_owl() }}{% endif %}
+            </h4>
+            <p class="gv-menu-price">
+              {%- if item.sold_out_at %}{{ _('Sold out') }}
+              {%- else %}{{ menu_card_format_price(item.price) }} €{% if item.has_deposit or section.has_deposit %}**{% endif %}
+              {%- endif -%}
+            </p>
+            {%- if item.description %}
+            <p class="gv-menu-detail">{{ item.description }}</p>
+            {%- endif %}
+            {%- if item.remark %}
+            <p class="gv-menu-detail">{{ item.remark }}</p>
+            {%- endif %}
+            {%- if item.codes %}
+            <p class="gv-menu-detail">{{ _('Allergens %(codes)s', codes=item.codes|join(', ')) }}</p>
+            {%- endif %}
+          </li>
+          {%- endfor %}
+        </ul>
+      </section>
+      {%- endfor %}
+    </div>
+
+    {%- if card.codes or card.notice or shown.virgin or shown.vegan %}
+    <div class="gv-menu-info">
+      {%- if shown.virgin %}
+      <p>{{ image('owl_virgin.webp') }}{{ legend_virgin() }}</p>
+      {%- endif %}
+      {%- if shown.vegan %}
+      <p>{{ image('owl_vegan.webp') }}{{ legend_vegan() }}</p>
+      {%- endif %}
+      {%- if card.codes %}
+      <p class="gv-menu-info-title">{{ _('Additives & allergens:') }}</p>
+      <ul>
+        {%- for entry in card.codes %}
+        <li>{{ entry.code }} = {{ entry.text }}</li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+      {%- if card.notice %}
+      <p>{{ card.notice }}</p>
+      {%- endif %}
+    </div>
+    {%- endif %}
+  </article>
+  {%- endfor %}
+{%- endif %}
+</div>
+{%- endblock %}

@@ -1,0 +1,6 @@
+{#- Expects `pages`, `content_template`, `live` and `size`. -#}
+{%- for menu_page in pages %}
+{%- with card = menu_page.card, layout = menu_page.layout %}
+{% include content_template %}
+{%- endwith %}
+{%- endfor %}

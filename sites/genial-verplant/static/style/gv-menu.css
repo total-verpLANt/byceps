@@ -1,0 +1,187 @@
+/* Menu page: the published menus of the party. */
+
+
+.gv-menu-page {
+  max-width: 1140px;
+}
+
+.gv-menu-page h2,
+.gv-menu-page h3,
+.gv-menu-page h4,
+.gv-menu-page p,
+.gv-menu-page ul {
+  margin: 0;
+  padding: 0;
+}
+
+.gv-menu-page ul {
+  list-style: none;
+}
+
+
+/* links to the menus */
+
+.gv-menu-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-top: 22px;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-menu-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: -1px;
+  border-bottom: 3px solid var(--gv-orange);
+  color: var(--gv-ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.gv-menu-nav a:hover {
+  color: var(--gv-orange);
+}
+
+
+/* one menu */
+
+.gv-menu-card {
+  padding-top: 54px;
+  overflow-wrap: anywhere;
+}
+
+.gv-menu-page .gv-menu-card h2 {
+  font-family: var(--gv-heading);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.gv-menu-page .gv-menu-ribbon {
+  margin-top: 4px;
+  color: var(--gv-orange);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.gv-menu-columns {
+  margin-top: 8px;
+  columns: 2 420px;
+  column-gap: 64px;
+}
+
+.gv-menu-section {
+  padding-top: 26px;
+}
+
+.gv-menu-page .gv-menu-section h3 {
+  font-family: var(--gv-heading);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: normal;
+  text-transform: uppercase;
+  break-after: avoid;
+}
+
+.gv-menu-page .gv-menu-note {
+  margin-top: 3px;
+  font-size: 0.94rem;
+  break-after: avoid;
+}
+
+
+/* entries */
+
+.gv-menu-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 2px 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--gv-line);
+  break-inside: avoid;
+}
+
+.gv-menu-item h4 {
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.gv-menu-item h4 img {
+  height: 26px;
+  width: auto;
+  margin: -4px 0 -4px 4px;
+  vertical-align: middle;
+}
+
+.gv-menu-page .gv-menu-price {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--gv-ink);
+  font-size: 1.06rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.gv-menu-page .gv-menu-detail {
+  grid-column: 1;
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+
+.gv-menu-item--out h4 {
+  color: var(--gv-sub);
+}
+
+.gv-menu-item--out .gv-menu-name {
+  text-decoration: line-through;
+}
+
+.gv-menu-page .gv-menu-item--out .gv-menu-price {
+  color: var(--gv-warn);
+}
+
+
+/* legend, codes and notice */
+
+.gv-menu-info {
+  margin-top: 26px;
+  padding: 18px 20px;
+  background: var(--gv-panel);
+  border: 1px solid var(--gv-line);
+  border-radius: var(--gv-radius);
+  font-size: 0.94rem;
+}
+
+.gv-menu-page .gv-menu-info p {
+  color: var(--gv-ink);
+}
+
+.gv-menu-page .gv-menu-info > * + * {
+  margin-top: 8px;
+}
+
+.gv-menu-info img {
+  height: 30px;
+  width: auto;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.gv-menu-page .gv-menu-info-title {
+  font-weight: 700;
+}
+
+.gv-menu-page .gv-menu-info ul {
+  color: var(--gv-lead);
+  columns: 4 200px;
+  column-gap: 28px;
+}

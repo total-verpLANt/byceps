@@ -1,0 +1,25 @@
+{%- macro icon(name) -%}
+{%- set paths = {
+  'back': 'M20 12H4l6-6m-6 6 6 6',
+  'down': 'M6 9l6 6 6-6',
+  'plus': 'M12 5v14M5 12h14',
+  'edit': 'M4 16L16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4',
+  'code': 'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
+  'print': 'M6 9V3h12v6M6 18H2V9h20v9h-4M6 14h12v8H6zM18 11h1',
+  'expand': 'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',
+  'check': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 7-7',
+  'list': 'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
+  'settings': 'M3 6h4m4 0h10M3 17h10m4 0h4M7 4h4v4H7zM13 15h4v4h-4z',
+  'info': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.5',
+  'grip': 'M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2',
+  'more': 'M5 12h.2M12 12h.2M19 12h.2',
+  'close': 'M6 6l12 12M18 6L6 18',
+  'cup': 'M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 10h2a3 3 0 0 1 0 6h-2M6 3v2m4-3v3m4-2v2',
+  'drink': 'M2 5h20L12 15zM12 15v6M7 21h10M6 9h12M14 9l4-7h4',
+  'pizza': 'M3 4Q17 1 21 18L2 22zM3 8q10-2 14 11M7 13a1.5 1.5 0 1 0 .1 0M11 17h.1M5 19h.1',
+  'monitor': 'M2 4h20v13H2zM12 17v4M8 21h8',
+  'vertical': 'M5 2h14v20H5zM10 19h4',
+  'out': 'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9M8 5l9 5',
+} -%}
+<svg class="mce-svg mce-svg-{{ name }}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ paths[name] }}"></path></svg>
+{%- endmacro %}

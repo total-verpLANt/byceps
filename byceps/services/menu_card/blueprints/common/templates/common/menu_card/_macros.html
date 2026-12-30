@@ -1,0 +1,97 @@
+{% macro image(name, alt='', class='') -%}
+<img{% if class %} class="{{ class }}"{% endif %} src="{{ url_for('static', filename='menu_card/images/' ~ name) }}" alt="{{ alt }}">
+{%- endmacro %}
+
+{% macro virgin_owl() -%}
+{{ image('owl_virgin.webp', _('Also available without alcohol')) }}
+{%- endmacro %}
+
+{% macro vegan_owl() -%}
+{{ image('owl_vegan.webp', _('Vegan')) }}
+{%- endmacro %}
+
+{# `arc_suffix` keeps the ids apart if a document holds several pages. #}
+{% macro ribbon(card, layout, arc_suffix='') -%}
+{% if card.ribbon_text %}
+<svg class="mc-ribbon" viewBox="0 0 1338 291" role="img" aria-label="{{ card.ribbon_text }}">
+  <path d="M8 51C150 100 330 105 520 82S880 20 1336 77L1290 160L1333 260C1000 195 800 235 600 258S180 290 3 230L50 139Z" fill="#ff9d0a"></path>
+  <path id="mc-arc-{{ card.id }}{{ arc_suffix }}" d="M40 186C300 212 500 205 680 188S1080 158 1300 170" fill="none"></path>
+  <text fill="#0a0a0a" stroke="#0a0a0a" stroke-width="1.6" text-anchor="middle"><textPath href="#mc-arc-{{ card.id }}{{ arc_suffix }}" startOffset="50%">{{ card.ribbon_text }}</textPath></text>
+</svg>
+{% endif %}
+{%- endmacro %}
+
+{% macro page_number(menu_page) -%}
+<p class="mc-page-number" role="img" aria-label="{{ _('Page %(number)s of %(count)s', number=menu_page.number, count=menu_page.count) }}">{{ menu_page.number }}/{{ menu_page.count }}</p>
+{%- endmacro %}
+
+{% macro heading(section, extra_class='') -%}
+<div class="mc-head{% if section.icon %} mc-head-{{ section.icon.value }}{% endif %}{% if extra_class %} {{ extra_class }}{% endif %}">
+  <h2>
+    {%- if section.icon %}{{ image('icon_' ~ section.icon.value ~ '.png', class='mc-icon') }}{% endif -%}
+    <span>- {{ section.title }} -</span>
+    {%- if section.has_deposit %}<em>**</em>{% endif -%}
+  </h2>
+  {%- if section.deposit_note %}
+  <p class="mc-deposit">{% for line in section.deposit_note.split(' / ') %}{% if not loop.first %}<br>{% endif %}{{ line }}{% endfor %}</p>
+  {%- endif %}
+</div>
+{%- endmacro %}
+
+{% macro codes_text(item) -%}
+{% for code in item.codes %}{% if not loop.first %}, {% endif %}*{{ code }}{% endfor %}
+{%- endmacro %}
+
+{% macro extra_owls(item) -%}
+{% if item.is_virgin or item.is_vegan %}<span class="mc-extra-owls">{% if item.is_virgin %}{{ virgin_owl() }}{% endif %}{% if item.is_vegan %}{{ vegan_owl() }}{% endif %}</span>{% endif %}
+{%- endmacro %}
+
+{# The owl follows only a remark that says "vegan", so that no other remark claims it. #}
+{% macro remark(item) -%}
+{% if item.remark %}<span class="mc-remark">{{ item.remark }}{% if 'vegan' in item.remark|lower %}{{ vegan_owl() }}{% endif %}</span>{% endif %}
+{%- endmacro %}
+
+{% macro price(item, sold_out) -%}
+<p class="mc-price">
+  {%- if sold_out %}{{ _('Sold out') }}
+  {%- else %}{{ menu_card_format_price(item.price) }} EUR{% if item.has_deposit %}<sup>**</sup>{% endif %}
+  {%- endif -%}
+</p>
+{%- endmacro %}
+
+{% macro row(item, live, shows_badges, landscape) -%}
+{% set sold_out = live and item.sold_out_at %}
+<li class="mc-item{% if sold_out %} mc-sold-out{% endif %}">
+  {%- if shows_badges %}
+  <div class="mc-badges-cell">
+    <span>{% if item.is_virgin %}{{ virgin_owl() }}{% endif %}</span>
+    <span>{% if item.is_vegan %}{{ vegan_owl() }}{% endif %}</span>
+  </div>
+  {%- endif %}
+  <div class="mc-text">
+    <h3 class="mc-name"><span>{{ item.name }}</span>{% if item.description and item.codes %}<small>{{ codes_text(item) }}</small>{% endif %}</h3>
+    <p class="mc-desc"><span>{% if item.description %}{{ item.description }}{% else %}{{ codes_text(item) }}{% endif %}</span><i></i>{% if landscape %}{{ remark(item) }}{% endif %}</p>
+    {%- if not landscape %}{{ remark(item) }}{% endif %}
+  </div>
+  {{ price(item, sold_out) }}
+</li>
+{%- endmacro %}
+
+{% macro legend_virgin() -%}
+<span>{{ _('Also available alcohol-free – as') }} <span class="mc-virgin">Virgin</span></span>
+{%- endmacro %}
+
+{% macro legend_vegan(for_drinks=false) -%}
+<span>{% if for_drinks %}{{ _('This drink is completely vegan') }}{% else %}{{ _('Completely vegan') }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro codes_legend(card) -%}
+<div class="mc-codes">
+  <b>{{ _('Additives & allergens:') }}</b>
+  <ul>
+    {%- for entry in card.codes %}
+    <li><span>{{ entry.code }}</span> <span>= {{ entry.text }}</span></li>
+    {%- endfor %}
+  </ul>
+</div>
+{%- endmacro %}

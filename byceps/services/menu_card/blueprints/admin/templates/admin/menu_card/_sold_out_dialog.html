@@ -1,0 +1,15 @@
+{%- from 'admin/menu_card/_icons.html' import icon %}
+<dialog class="mca-dialog mce-dialog" id="mca-sold-out" aria-labelledby="mca-sold-out-title"{% if open_dialog == 'sold-out' %} open{% endif %}>
+  <div class="mca mcs" data-mcs-return="{{ url_for('.index_for_party', party_id=party.id, dialog='sold-out') }}">
+    <div class="mce-dialog-head">
+      <h2 id="mca-sold-out-title">{{ _('Report sold out') }}</h2>
+      <a class="mce-flat" href="{{ url_for('.index_for_party', party_id=party.id) }}" data-mca-close>{{ icon('close') }}<span class="mcs-hidden">{{ _('Close') }}</span></a>
+    </div>
+    <p class="mcs-dim mcs-intro">{{ _('One tap is enough. Screens and website show it at once.') }}</p>
+
+    {%- set next_page = 'list' %}
+    {% include 'admin/menu_card/_sold_out_list.html' %}
+
+    <p class="mcs-own-page"><a href="{{ url_for('.sold_out', party_id=party.id) }}">{{ _('Open as a separate page') }}</a></p>
+  </div>
+</dialog>

@@ -1,0 +1,41 @@
+{#- Stand-alone page: the print page if `paper` is set, else the preview frame. -#}
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{{ card.title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card.css') }}">
+    {%- if paper %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='style/menu_card_editor.css') }}">
+    <style>@page { size: {{ 'A3' if paper == 'a3' else 'A4' }}; margin: 0; }</style>
+    {%- elif pages|length == 1 %}
+    <style>html { overflow: hidden; }</style>
+    {%- endif %}
+  </head>
+  <body class="mc-page{% if paper %} mce-print mce-print-{{ paper }}{% if pages|length > 1 %} mce-sheets{% endif %}{% elif pages|length > 1 %} mc-scroll{% endif %}">
+    {%- if paper %}
+    <header class="mce-toolbar">
+      <div class="mce-toolbar-actions">
+        <a href="{{ url_for('.edit', card_id=card.id) }}">{{ _('Back') }}</a>
+        <button type="button" onclick="window.print()">{{ _('Print') }}</button>
+        <a href="{{ url_for('.print_card', card_id=card.id, paper='a4') }}"{% if paper == 'a4' %} aria-current="true"{% endif %}>A4</a>
+        <a href="{{ url_for('.print_card', card_id=card.id, paper='a3') }}"{% if paper == 'a3' %} aria-current="true"{% endif %}>A3</a>
+      </div>
+      <p>{{ _('In the print dialog, choose A4 or A3 paper, set the margins to "None" and switch on "Background graphics". You can also save as PDF there. Chrome, Edge or Firefox work best.') }}</p>
+      <p>{{ _('Sold out is not printed.') }}</p>
+    </header>
+    {%- endif %}
+    {%- for menu_page in pages %}
+    {%- with card = menu_page.card, layout = menu_page.layout %}
+    {%- if view == 'landscape' %}
+    {%- include 'common/menu_card/_landscape.html' %}
+    {%- else %}
+    {%- set size = ('mc-paper-' ~ paper) if paper else 'mc-fit' %}
+    {%- include 'common/menu_card/_poster.html' %}
+    {%- endif %}
+    {%- endwith %}
+    {%- endfor %}
+  </body>
+</html>
