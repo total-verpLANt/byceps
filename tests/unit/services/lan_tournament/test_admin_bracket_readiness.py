@@ -36,7 +36,6 @@ from tests.unit.services.lan_tournament.test_site_readiness_filters import (
 
 
 ROOT = Path(__file__).resolve().parents[4]
-EVIDENCE = Path('/tmp/opencode/f04-execution/issue21-3/render-artifacts')  # noqa: S108 -- approved evidence directory
 
 
 @pytest.fixture(autouse=True)
@@ -49,7 +48,7 @@ def _no_rulings(monkeypatch):
 
 
 @pytest.fixture(params=['generic', 'totalverplant-36'])
-def render(backend, request, monkeypatch):  # noqa: F811 -- imported fixture
+def render(backend, request, monkeypatch, tmp_path):  # noqa: F811 -- imported fixture
     theme = request.param
     monkeypatch.setattr(
         views,
@@ -116,8 +115,7 @@ def render(backend, request, monkeypatch):  # noqa: F811 -- imported fixture
                 html = env.from_string(source).render(**context)
             else:
                 html = env.get_template(name).render(**context)
-            EVIDENCE.mkdir(parents=True, exist_ok=True)
-            (EVIDENCE / f'{request.node.name}-{uuid4()}.html').write_text(html)
+            (tmp_path / f'{uuid4()}.html').write_text(html)
             return html
 
     return render_context

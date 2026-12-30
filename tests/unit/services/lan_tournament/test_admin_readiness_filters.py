@@ -46,7 +46,6 @@ from tests.unit.services.lan_tournament.test_readiness_surface_policy import (
 
 
 ROOT = Path(__file__).resolve().parents[4]
-EVIDENCE = Path('/tmp/opencode/f04-execution/issue20/render-artifacts')  # noqa: S108 -- approved evidence directory
 
 
 @pytest.fixture(autouse=True)
@@ -64,7 +63,7 @@ def _no_rulings(monkeypatch):
 
 
 @pytest.fixture
-def backend(site, monkeypatch):  # noqa: F811 -- imported fixture
+def backend(site, monkeypatch, tmp_path):  # noqa: F811 -- imported fixture
     app = Flask(__name__)
     app.config.update(
         TESTING=True, SECRET_KEY='backend-read-only', BABEL_DEFAULT_LOCALE='en'
@@ -185,8 +184,7 @@ def backend(site, monkeypatch):  # noqa: F811 -- imported fixture
             html = env.get_template(
                 'admin/lan_tournament/' + surface + '.html'
             ).render(**context_)
-        EVIDENCE.mkdir(parents=True, exist_ok=True)
-        (EVIDENCE / f'{surface}-{theme}-{uuid4()}.html').write_text(html)
+        (tmp_path / f'{surface}-{theme}-{uuid4()}.html').write_text(html)
         return html
 
     return SimpleNamespace(
