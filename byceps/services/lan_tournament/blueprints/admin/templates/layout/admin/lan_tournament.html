@@ -81,6 +81,11 @@
         id='screens',
         required_permission='lan_tournament.administrate')
       .add_item(
+        url_for('lan_tournament_admin.servers_for_party', party_id=party.id),
+        _('CS2 servers'),
+        id='servers',
+        required_permission='lan_tournament.administrate')
+      .add_item(
         url_for('lan_tournament_admin.maintenance', party_id=party.id),
         _('Maintenance'),
         id='maintenance',

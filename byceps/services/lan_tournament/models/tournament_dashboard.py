@@ -19,6 +19,7 @@ from .operational_timing import (
     MatchEscalationAcknowledgementID,
     TrafficTier,
 )
+from .tmt2 import Tmt2Problem
 from .tournament import TournamentID
 from .tournament_category import TournamentCategory
 from .tournament_match import TournamentMatchID
@@ -28,6 +29,9 @@ if TYPE_CHECKING:
     from byceps.services.lan_tournament.tournament_dispute_service import (
         OpenDispute,
     )
+
+    from .tournament import Tournament
+    from .tournament_match import TournamentMatch
 
 
 DashboardScopeKind = Literal['assigned', 'all']
@@ -292,6 +296,27 @@ class DashboardNonActionableCounts:
 
 
 @dataclass(frozen=True, kw_only=True)
+class DashboardServerProblem:
+    """A match that needs an orga because of its CS2 server session.
+
+    It holds no address, password or token of a server.
+    """
+
+    match: 'TournamentMatch'
+    tournament: 'Tournament'
+    side_names: tuple[str, str]
+    problem: Tmt2Problem
+    since: datetime
+    maps_score: tuple[int, int] = (0, 0)
+    rounds_score: tuple[int, int] = (0, 0)
+    # The sides that have not confirmed, of a missing ready check.
+    unready_names: tuple[str, ...] = ()
+    after_veto: bool = False
+    # The msgid of the last error of the server request.
+    error: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class DashboardPage:
     """A consistent snapshot of one page of the dashboard.
 
@@ -313,4 +338,7 @@ class DashboardPage:
     # The open disputes of the whole scope, oldest first; filters do not
     # apply to them.
     disputes: tuple['OpenDispute', ...] = ()
+    # The matches of the scope that the CS2 server connector cannot take
+    # further by itself, longest waiting first. Filters do not apply.
+    server_problems: tuple['DashboardServerProblem', ...] = ()
     query_metrics: tuple[tuple[str, int], ...] = ()

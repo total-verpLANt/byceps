@@ -26,6 +26,7 @@ from byceps.services.lan_tournament import (
     dashboard_view_helpers,
     match_feeder_labels,
     ruling_view_helpers,
+    tmt2_view_helpers,
     tournament_checkin_service,
     tournament_coin_history_service,
     tournament_coin_service,
@@ -143,6 +144,7 @@ from byceps.services.lan_tournament.lan_tournament_view_helpers import (
     build_contestant_name_lookups,
     build_ffa_standings,
     build_hover_lookups,
+    build_live_scores,
     find_outdated_confirmation_ids,
     build_match_readiness_projections,
     build_match_label,
@@ -3507,6 +3509,9 @@ def matches(tournament_id):
         for entry in match_data
     }
     all_contestants = [entry['contestants'] for entry in match_data]
+    live_by_match_id = build_live_scores(
+        [tournament], [entry['match'] for entry in match_data]
+    )
 
     teams_by_id, participants_by_id = build_contestant_name_lookups(
         tournament.id, all_contestants, participants=participants
@@ -3540,6 +3545,7 @@ def matches(tournament_id):
         'match_data': match_data,
         'match_labels': match_labels,
         'open_slot_labels': open_slot_labels,
+        'live_by_match_id': live_by_match_id,
         'unplayed_match_ids': unplayed_match_ids,
         'only': only,
         'match_quantities': match_quantities,
@@ -3964,10 +3970,26 @@ def view_match(match_id):
         match, tournament, g.user, is_orga=may_administrate
     )
 
+    server_panel, server_hero = tmt2_view_helpers.load_match_server(
+        match,
+        tournament,
+        contestants,
+        teams_by_id,
+        participants_by_id,
+        user_id=g.user.id if g.user.authenticated else None,
+        is_orga=may_administrate,
+    )
+    if live_check and server_panel:
+        live_check['fast'] = server_panel.fast
+
     return {
         'tournament': tournament,
         'match': match,
         'match_label': match_label,
+        'server_panel': server_panel,
+        'server_hero': server_hero,
+        'server_connector': tournament.details.tmt2_enabled
+        or server_panel is not None,
         'ruling_panel': ruling_panel,
         'contestants': contestants,
         'comments': comments,
@@ -5399,6 +5421,9 @@ def bracket(tournament_id):
 
     match_data, readiness_by_match_id = _site_match_projections(tournament)
     all_contestants = [entry['contestants'] for entry in match_data]
+    live_by_match_id = build_live_scores(
+        [tournament], [entry['match'] for entry in match_data]
+    )
 
     # Fetch participants once, share across both helpers.
     participants = (
@@ -5491,6 +5516,7 @@ def bracket(tournament_id):
                 ),
                 origin_labels=origin_labels,
                 readiness_by_match_id=readiness_by_match_id,
+                live_by_match_id=live_by_match_id,
             )
     elif tournament.elimination_mode in (
         EliminationMode.SINGLE_ELIMINATION,
@@ -5511,6 +5537,7 @@ def bracket(tournament_id):
                 match_id=m.id,
             ),
             readiness_by_match_id=readiness_by_match_id,
+            live_by_match_id=live_by_match_id,
         )
 
     # Round-robin: compute standings table.
@@ -7037,3 +7064,4 @@ def _flash_dashboard_success(action, snapshot) -> None:
 from . import live_views  # noqa: E402, F401
 from . import projector_views  # noqa: E402, F401
 from . import ruling_views  # noqa: E402, F401
+from . import server_views  # noqa: E402, F401

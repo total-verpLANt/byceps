@@ -3,6 +3,11 @@
 {%- if not is_ffa %}
 {% include 'site/lan_tournament/_gv_match_hero.html' %}
 {%- endif %}
+{#- The server panel stands before the card; the page must not add it again. #}
+{%- if lt_server is defined %}{% set lt_server.placed = true %}{% endif %}
+{%- if server_panel|default(none) %}{% include 'site/lan_tournament/_server_panel.html' %}{% endif %}
+{%- set server_kind = server_panel.kind if server_panel|default(none) else '' %}
+{%- set server_played = server_panel.played if server_panel|default(none) else false %}
 {%- set ready_sides = readiness.ready_sides | map(attribute='value') | list %}
 {%- set can_change = readiness_controls_enabled and readiness.mutation_available
                     and tournament.tournament_status.name == 'ONGOING' %}
@@ -25,6 +30,17 @@
   {%- set side_ready_at = readiness.ready_at_a if side == 'a' else readiness.ready_at_b %}
   {%- set form = revoke_form if side_ready_at else claim_form %}
   {%- set form_id = 'readiness-' ~ match.id ~ '-' ~ side %}
+  {%- if side_ready_at and server_played and not is_orga %}
+  {%- elif side_ready_at and server_kind in ('queue', 'assigned') %}
+      <form method="post" class="readiness-revoke-form"
+            aria-label="{{ _('Side A') if side == 'a' else _('Side B') }}"
+            action="{{ url_for('.withdraw_server_ready', match_id=match.id, **(return_args|default({}))) }}">
+        <input type="hidden" name="csrf_token" value="{{ readiness_csrf_token }}">
+        <input type="hidden" name="side" value="{{ side }}">
+        <button type="submit" class="button secondary readiness-btn">
+          {{- _('Not ready (on behalf of this side)') if is_orga else 'Bereitschaft zurückziehen' }}</button>
+      </form>
+  {%- else %}
       <form method="post" class="{{ 'readiness-revoke-form' if side_ready_at else 'readiness-claim-form' }}"
             aria-label="{{ _('Side A') if side == 'a' else _('Side B') }}"
             action="{{ url_for('.revoke_ready' if side_ready_at else '.claim_ready', match_id=match.id, **(return_args|default({}))) }}">
@@ -40,6 +56,7 @@
           {{- _('Ready (on behalf of this side)') if is_orga else 'Bereit melden' }}</button>
         {%- endif %}
       </form>
+  {%- endif %}
 {%- endmacro %}
 
 {%- set since = [] %}
@@ -51,7 +68,7 @@
   {%- endfor %}
 {%- endif %}
 
-{%- if readiness.supports_readiness %}
+{%- if readiness.supports_readiness and server_kind != 'ready' %}
 <section class="readiness-card gv-ready" aria-labelledby="readiness-title-{{ match.id }}"
      data-match-id="{{ match.id }}"
      data-readiness-status="{{ readiness.display_status }}"
@@ -105,6 +122,10 @@
   <p class="readiness-hint">{{ _('This match is finished; readiness is read-only.') }}</p>
   {%- elif readiness.assignment_complete and not readiness_contestants_by_side %}
   <p class="readiness-hint">{{ _('Current pairing is unavailable; readiness is read-only.') }}</p>
+  {%- endif %}
+
+  {%- if server_kind == 'live' and not is_orga and not finished %}
+  <p class="readiness-hint">{{ _('The match is running. Readiness can no longer be withdrawn.') }}</p>
   {%- endif %}
 
   {%- set hint = readiness.supports_readiness and not finished and not dead and state != 'wait' %}

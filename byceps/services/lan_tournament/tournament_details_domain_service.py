@@ -13,6 +13,7 @@ from typing import Any
 from byceps.services.lan_tournament import (
     tournament_request_domain_service,
     tournament_schedule_domain_service,
+    tournament_tmt2_domain_service,
 )
 from byceps.services.lan_tournament.models.contestant_type import (
     ContestantType,
@@ -30,6 +31,7 @@ from byceps.services.lan_tournament.models.tournament_details import (
     PUBLIC_DETAIL_FIELDS,
     ResultKind,
     SeedingMethod,
+    SeriesScore,
     SideChoice,
     TieRule,
     TournamentDetails,
@@ -64,6 +66,7 @@ TIME_FORMAT_ERROR = (
 )
 CHOICE_INVALID_ERROR = 'Please choose a valid option.'
 BEST_OF_INVALID_ERROR = 'Best of must be 1, 3, 5 or 7.'
+TMT2_BEST_OF_ERROR = 'The TMT2 connector plays at most a best of 5.'
 END_NOT_AFTER_START_ERROR = 'The end must be after the start.'
 END_BEFORE_START_ERROR = 'The end must not be before the start.'
 
@@ -165,6 +168,11 @@ _PARSERS: dict[str, Callable[[Any], _Parsed]] = {
     'map_pool': partial(_parse_text, MAX_MAP_POOL_LENGTH, True),
     'side_choice': partial(_parse_choice, SideChoice),
     'map_veto': _parse_flag,
+    'tmt2_enabled': _parse_flag,
+    'tmt2_series_score': partial(_parse_choice, SeriesScore),
+    'tmt2_first_step_minutes': partial(_parse_number, 1, 60),
+    'tmt2_step_seconds': partial(_parse_number, 15, 600),
+    'tmt2_ready_alert_minutes': partial(_parse_number, 1, 120),
     'result_kind': partial(_parse_choice, ResultKind),
     'attempts': partial(_parse_number, 1, 99),
     'aggregation': partial(_parse_choice, Aggregation),
@@ -193,16 +201,28 @@ _PARSERS: dict[str, Callable[[Any], _Parsed]] = {
 
 _TEAM_ONLY_FIELDS = ('max_substitutes', 'team_search')
 
-_ONE_V_ONE_FIELDS = (
+_BEST_OF_FIELDS = (
     'best_of',
     'best_of_semifinal',
     'best_of_final',
     'best_of_third_place',
+)
+
+_ONE_V_ONE_FIELDS = (
+    *_BEST_OF_FIELDS,
     'consolation_round',
     'map_pool',
     'side_choice',
     'map_veto',
+    'tmt2_enabled',
+    'tmt2_series_score',
+    'tmt2_first_step_minutes',
+    'tmt2_step_seconds',
+    'tmt2_ready_alert_minutes',
 )
+
+# Details that the TMT2 connector acts on while it is on.
+_TMT2_ENFORCED_FIELDS = (*_BEST_OF_FIELDS, 'map_pool', 'map_veto')
 
 _HIGHSCORE_FIELDS = (
     'result_kind',
@@ -282,10 +302,41 @@ def normalize_details(
         if opens_at and closes_at and closes_at < opens_at:
             errors[closes_field] = _message(END_BEFORE_START_ERROR)
 
+    if values.get('tmt2_enabled'):
+        _check_tmt2(values, errors)
+
     if errors:
         return Err(errors)
 
     return Ok(TournamentDetails(**values))
+
+
+def _check_tmt2(
+    values: dict[str, Any], errors: dict[str, ValidationMessage]
+) -> None:
+    """Check the values against what the TMT2 connector can play."""
+    # The veto decides the sides with a knife round.
+    values.pop('side_choice', None)
+    errors.pop('side_choice', None)
+
+    longest = 1
+    for field in _BEST_OF_FIELDS:
+        best_of = values.get(field, 1)
+        if best_of not in tournament_tmt2_domain_service.SERIES_LENGTHS:
+            errors[field] = _message(TMT2_BEST_OF_ERROR)
+        else:
+            longest = max(longest, best_of)
+
+    if 'map_pool' in errors:
+        return
+
+    match tournament_tmt2_domain_service.parse_map_pool(values.get('map_pool')):
+        case Err(msgid):
+            errors['map_pool'] = _message(msgid)
+        case Ok(maps) if len(maps) < longest:
+            errors['map_pool'] = _message(
+                tournament_tmt2_domain_service.MAP_POOL_TOO_SMALL_ERROR
+            )
 
 
 def _lacks_single_elimination(
@@ -429,6 +480,9 @@ def build_public_details(tournament: Tournament) -> list[PublicDetail]:
 
 def _is_enforced(tournament: Tournament, field: str) -> bool:
     """Tell if the system acts on this set field of the tournament."""
+    if field in _TMT2_ENFORCED_FIELDS:
+        return tournament.details.tmt2_enabled
+
     if field not in ENFORCED_DETAIL_FIELDS:
         return False
 

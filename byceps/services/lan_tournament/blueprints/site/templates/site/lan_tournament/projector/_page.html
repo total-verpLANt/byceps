@@ -10,13 +10,17 @@
   {% if page.kind == 'now' %}
     <div class="ltp-now">
     {% for match in page.body %}
-      <div class="ltp-card{% if match.sides|map('length')|select('gt', 24)|list %} ltp-long{% endif %}">
+      <div class="ltp-card{% if match.sides|map('length')|select('gt', 24)|list %} ltp-long{% endif %}{% if match.live and match.live.score is not none %} live{% endif %}">
         <div class="ltp-meta">
           <span class="ltp-el">{{ match.tournament }}, {{ match.label }}</span>
-          {% if match.both_ready %}<span class="ltp-mk ltp-ok">{{ _('Both ready') }}</span>{% endif %}
+          {% if match.live %}<span class="ltp-mk">{{ match.live.map_status }}</span>{% elif match.both_ready %}<span class="ltp-mk ltp-ok">{{ _('Both ready') }}</span>{% endif %}
         </div>
         <div class="ltp-versus">
-        {% if match.sides %}
+        {% if match.live and match.live.score is not none %}
+          {% for side in match.sides %}
+          <div class="ltp-clamp">{{ side }}</div><b>{{ match.live.rounds[loop.index0] }}</b>
+          {% endfor %}
+        {% elif match.sides %}
           {% for side in match.sides %}
           <div class="ltp-clamp">{% if not loop.first %}<em>{{ _('vs') }}</em> {% endif %}{{ side }}</div>
           {% endfor %}

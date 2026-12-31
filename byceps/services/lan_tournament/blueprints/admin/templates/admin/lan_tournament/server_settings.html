@@ -1,0 +1,56 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% from 'macros/icons.html' import render_icon %}
+{% set current_page_party = party %}
+{% set current_tab = 'servers' %}
+{% set page_title = [_('TMT2 settings'), party.title] %}
+
+{% block head %}{{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_server.css') }}">
+{%- endblock %}
+
+{% macro render_field(name, label, value, caption, placeholder='', type='text', maxlength=512) -%}
+<div class="f">
+  <label class="l" for="lt-tmt-{{ name }}">{{ label }}</label>
+  <input class="form-control" type="{{ type }}" id="lt-tmt-{{ name }}" name="{{ name }}" value="{{ value }}" placeholder="{{ placeholder }}" maxlength="{{ maxlength }}" autocomplete="{{ 'new-password' if type == 'password' else 'off' }}">
+  <p class="c">{{ caption }}</p>
+</div>
+{%- endmacro %}
+
+{% block body %}
+<div class="lt-srvadm">
+  <nav class="button-row"><a class="button is-clear is-compact" href="{{ url_for('.servers_for_party', party_id=party.id) }}">{{ render_icon('arrow-left') }} <span>{{ _('CS2 servers') }}</span></a></nav>
+  <h1 class="title">{{ _('TMT2 settings') }}</h1>
+  <p class="lead">{{ _('Applies to all tournaments of this party.') }}</p>
+
+  {%- if notice %}
+  <div class="notification color-success">{{ notice }}</div>
+  {%- endif %}
+  {%- if error %}
+  <div class="notification color-danger" role="alert">{{ error }}</div>
+  {%- endif %}
+
+  <form class="lt-set" method="post" action="{{ url_for('.save_server_settings', party_id=party.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="revision" value="{{ values.revision }}">
+    <div class="f" role="radiogroup" aria-labelledby="lt-tmt-mode">
+      <span class="l" id="lt-tmt-mode">{{ _('Operating mode') }}</span>
+      <label class="opt"><input type="radio" name="mode" value="TMT2"{% if values.mode == 'TMT2' %} checked{% endif %}> <span><b>TMT2</b><br>{{ _('Real servers at the address below.') }}</span></label>
+      <label class="opt"><input type="radio" name="mode" value="SIMULATOR"{% if values.mode == 'SIMULATOR' %} checked{% endif %}> <span><b>{{ _('Simulator') }}</b><br>{{ _('For demonstrations without servers. You control the answers on a separate page.') }}</span></label>
+      <p class="c">{{ _('The mode can only be changed while no match is open.') }}</p>
+    </div>
+    {{ render_field('base_url', _('Address of TMT2'), values.base_url, _('This is how the BYCEPS worker reaches TMT2, for example through a VPN.'), placeholder='http://10.8.0.5:8080') }}
+    {{ render_field('access_token', _('Access token'), '', _('From the file access_tokens.json of TMT2. It is never shown again.'), placeholder=_('Saved. Leave empty to keep it.') if has_token else '', type='password', maxlength=256) }}
+    {{ render_field('bot_user', _('Account for automatic results'), values.bot_user, _('This BYCEPS account is named in the log when the system confirms a result.'), maxlength=100) }}
+    {{ render_field('webhook_base_url', _('Webhook address (optional)'), values.webhook_base_url, _('Address of the website as TMT2 sees it. Without it, BYCEPS asks for running matches every few seconds.')) }}
+    {{ render_field('log_address', _('Log address (optional)'), values.log_address, _('Address of TMT2 as the CS2 servers see it. Only needed if TMT_LOG_ADDRESS is missing in TMT2.'), placeholder='http://10.37.0.5:8080') }}
+    <div class="foot">
+      <button type="submit" class="button is-compact color-primary">{{ _('Save') }}</button>
+      <button type="submit" class="button is-compact" form="lt-tmt-test">{{ _('Test the connection') }}</button>
+    </div>
+  </form>
+  {#- A form of its own, so that the test sends no typed token. #}
+  <form id="lt-tmt-test" method="post" action="{{ url_for('.check_server_connection', party_id=party.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  </form>
+</div>
+{%- endblock %}

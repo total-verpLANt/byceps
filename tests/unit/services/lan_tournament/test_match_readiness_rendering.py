@@ -164,6 +164,7 @@ def render_readiness(request, monkeypatch):
             id=match.tournament_id, party_id=uuid4(), name='Render Cup',
             tournament_status=status, game_format=format_, has_playoffs=False,
             contestant_type=None, elimination_mode=None,
+            details=SimpleNamespace(tmt2_enabled=False),
         )
         is_orga = role in {'scoped_orga', 'global_orga', 'member_orga'}
         sides = set(MatchSide) if is_orga else {MatchSide.A} if role in {'solo', 'captain'} else set()

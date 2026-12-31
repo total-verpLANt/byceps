@@ -8,8 +8,8 @@
     the optional `action` (the refusal of a native POST). Every text arrives
     final and localized; nothing here translates and nothing is marked safe.
 
-    Top to bottom: scope and freshness, the open disputes (only while there
-    are any), the tier tiles (they are the legend), the filters with the view
+    Top to bottom: scope and freshness, the stuck server matches and the open
+    disputes (each only while there are any), the tier tiles (they are the legend), the filters with the view
     links, the notices, the count (or an empty state), the rows, the note
     cards, the pager and a polite live region.
     One element carries `data-lt-dashboard-root`; the script reads its data
@@ -111,6 +111,9 @@
 </form>
 </div>
 </div>
+{%- if dashboard.get('servers') %}
+{% include 'common/lan_tournament/_dashboard_servers.html' %}
+{%- endif %}
 {%- if dashboard.get('disputes') %}
 {% include 'common/lan_tournament/_dashboard_disputes.html' %}
 {%- endif %}

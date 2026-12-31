@@ -172,6 +172,7 @@ def repo(monkeypatch):
     )
     stub.log_mock = Mock()
     monkeypatch.setattr(service, 'create_log_entry', stub.log_mock)
+    monkeypatch.setattr(service, '_is_live_on_server', lambda match_id: False)
     stub.pending_ids: tuple[MatchInvitationID, ...] = (
         MatchInvitationID(uuid4()), MatchInvitationID(uuid4()),
     )

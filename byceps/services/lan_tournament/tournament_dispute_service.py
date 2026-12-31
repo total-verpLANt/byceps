@@ -22,6 +22,8 @@ from . import (
     tournament_repository,
     tournament_ruling_repository,
     tournament_ruling_service,
+    tournament_tmt2_reconcile_service,
+    tournament_tmt2_repository,
 )
 from .models.match_ruling import (
     DisputeResolution,
@@ -77,7 +79,8 @@ class DisputeSide:
     participant_id: TournamentParticipantID | None
     team_id: TournamentTeamID | None
     name: str
-    reporter_name: str
+    # `None`: the server entered the result, so no side reported it.
+    reporter_name: str | None
     # Naive UTC; `None`: until a following match has a result.
     until: datetime | None
 
@@ -285,13 +288,16 @@ def dispute_gate(
     if reporter_side is None:
         # Results from before the side was stored; the reporter may have
         # left the tournament meanwhile.
-        reporter = tournament_repository.find_participant_by_user(
+        participant = tournament_repository.find_participant_by_user(
             tournament.id, match.confirmed_by
         ) or tournament_repository.find_soft_deleted_participant_by_user(
             tournament.id, match.confirmed_by
         )
-        reporter_side = _side_of(reporter, sides)
-    if reporter_side not in sides:
+        reporter_side = _side_of(participant, sides)
+    reporter = next(
+        (c for side_id, c in sides.items() if side_id == reporter_side), None
+    )
+    if reporter is None and not is_automatic_result(tournament, match):
         # The result of an orga who does not play in the match.
         return Err(NOT_DISPUTABLE_ERROR)
 
@@ -299,7 +305,9 @@ def dispute_gate(
         tournament_repository.find_participant_by_user(tournament.id, user_id),
         sides,
     )
-    if user_side is None or user_side == reporter_side:
+    if user_side is None or (
+        reporter is not None and user_side == reporter_side
+    ):
         return Err(NOT_OTHER_SIDE_ERROR)
 
     if tournament_ruling_repository.has_dispute_since(
@@ -333,11 +341,32 @@ def dispute_gate(
             participant_id=mine.participant_id,
             team_id=mine.team_id,
             name=tournament_ruling_service._side_name(mine),
-            reporter_name=tournament_ruling_service._side_name(
-                sides[reporter_side]
+            reporter_name=(
+                None
+                if reporter is None
+                else tournament_ruling_service._side_name(reporter)
             ),
             until=until,
         )
+    )
+
+
+def is_automatic_result(tournament: Tournament, match: TournamentMatch) -> bool:
+    """Tell if the server connector entered the result; read only."""
+    settings = tournament_tmt2_repository.find_settings(tournament.party_id)
+    if settings is None or match.confirmed_by != settings.bot_user_id:
+        return False
+
+    revisions = tournament_tmt2_repository.get_session_revisions([match.id])
+    if match.id not in revisions:
+        return False
+
+    session = tournament_tmt2_repository.find_session(revisions[match.id][0])
+    return (
+        session is not None
+        and session.pairing_generation == match.pairing_generation
+        and session.closed_reason
+        == tournament_tmt2_reconcile_service.CLOSED_RESULT_ENTERED
     )
 
 

@@ -318,5 +318,5 @@ def test_msgids_the_rules_hand_to_the_controller_are_served(ctx):
     seeding = seeding[: seeding.index('\n  }\n')]
     msgids |= {m for m in _find_msgids(seeding, r'[?:]') if ' ' in m}
 
-    assert len(msgids) == 12, sorted(msgids)
+    assert len(msgids) == 13, sorted(msgids)
     assert msgids <= served, sorted(msgids - served)

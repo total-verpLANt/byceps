@@ -2349,6 +2349,11 @@ def _submitted_details(
                 value, getattr(stored, detail.name) if stored else None
             )
         values[detail.name] = value
+    # Without the marker, the connector block was not on the page.
+    if stored is not None and not form.has_tmt2_enabled.data:
+        for name in values:
+            if name.startswith('tmt2_'):
+                values[name] = getattr(stored, name)
     return values
 
 
@@ -6942,6 +6947,7 @@ def maintenance(party_id):
         'party': party,
         'rows': _maintenance_rows(party),
         'thresholds': _dashboard_thresholds_card(party),
+        'server_health': server_views.server_health_context(party),
     }
 
 
@@ -7248,6 +7254,7 @@ def _thresholds_page(party, submitted, status, *, notice=None, errors=None):
         thresholds=_dashboard_thresholds_card(
             party, submitted=submitted, notice=notice, errors=errors
         ),
+        server_health=server_views.server_health_context(party),
     )
 
     return make_response(html, status)
@@ -10419,3 +10426,4 @@ from . import disqualification_views  # noqa: E402, F401
 from . import load_views  # noqa: E402, F401
 from . import projector_views  # noqa: E402, F401
 from . import ruling_views  # noqa: E402, F401
+from . import server_views  # noqa: E402, F401

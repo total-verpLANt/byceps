@@ -29,6 +29,7 @@ from byceps.util.framework.flash import flash_success
 from byceps.util.framework.templating import templated
 from byceps.util.views import permission_required
 
+from . import server_views
 from .views import (
     _dashboard_thresholds_card,
     _get_party_or_404,
@@ -323,6 +324,7 @@ def _load_thresholds_page(
         load_thresholds=_load_thresholds_card(
             party, submitted=submitted, notice=notice, errors=errors
         ),
+        server_health=server_views.server_health_context(party),
     )
 
     return make_response(html, status)

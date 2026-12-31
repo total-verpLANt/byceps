@@ -267,6 +267,9 @@ def make_world(monkeypatch, session):
         monkeypatch.setattr(service, 'repository', stub)
         monkeypatch.setattr(repo, 'get_operation_time', operation_time)
         monkeypatch.setattr(
+            service, '_is_live_on_server', lambda match_id: False
+        )
+        monkeypatch.setattr(
             service.authority,
             'authorize_readiness_side',
             lambda tournament_id, pairing, side, user_id: Ok('player'),

@@ -3102,9 +3102,15 @@ def _stage_entered_result_flush(
     ruling: NewRuling | None,
     *,
     changed_at: datetime | None = None,
+    automatic: bool = False,
+    audit_extra: Mapping[str, Any] | None = None,
 ) -> None:
     """Stage the comment, any ruling and the audit entry; flush only."""
     data: dict[str, Any] = {'match_id': str(match_id)}
+    if automatic:
+        data['automatic'] = True
+    if audit_extra:
+        data.update(audit_extra)
     if comment_text is not None:
         comment_id = _stage_confirmation_comment_flush(
             match_id, initiator_id, comment_text, confirmed_event.occurred_at
@@ -3162,6 +3168,8 @@ def admin_set_and_confirm_match(
     *,
     confirmation_comment: str | None = None,
     ruling: NewRuling | None = None,
+    automatic: bool = False,
+    audit_extra: Mapping[str, Any] | None = None,
 ) -> Result[None, str]:
     """Set all contestant scores and confirm a match atomically.
 
@@ -3171,7 +3179,9 @@ def admin_set_and_confirm_match(
 
     A non-``None`` ``confirmation_comment`` must be non-blank; it is
     stored with the confirmation. A ``ruling`` is stored with it, too,
-    and replaces the result entry of the audit log.
+    and replaces the result entry of the audit log. ``automatic`` marks
+    in the audit entry a result that no person entered; ``audit_extra``
+    is added to it.
 
     Post-rollback note: when this function returns ``Err``, the
     database session has been rolled back.  Any ORM-managed objects
@@ -3214,6 +3224,8 @@ def admin_set_and_confirm_match(
             confirmed_event,
             ruling,
             **_changed(changed_at),
+            automatic=automatic,
+            audit_extra=audit_extra,
         )
     except Exception:
         tournament_repository.rollback_session()

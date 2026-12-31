@@ -51,6 +51,19 @@ class NoShowRule(Enum):
     REMOVE = auto()
 
 
+class SeriesScore(Enum):
+    """What the stored score of a best-of series counts."""
+
+    MAPS = auto()
+    ROUNDS = auto()
+
+
+# Apply while the matching TMT2 setting is unset.
+DEFAULT_FIRST_STEP_MINUTES = 5
+DEFAULT_STEP_SECONDS = 60
+DEFAULT_READY_ALERT_MINUTES = 10
+
+
 @dataclass(frozen=True, kw_only=True)
 class TournamentDetails:
     """Further settings and facts of a tournament.
@@ -78,6 +91,13 @@ class TournamentDetails:
     map_pool: str | None = None
     side_choice: SideChoice | None = None
     map_veto: bool = False
+
+    # TMT2 connector, 1v1
+    tmt2_enabled: bool = False
+    tmt2_series_score: SeriesScore | None = None
+    tmt2_first_step_minutes: int | None = None
+    tmt2_step_seconds: int | None = None
+    tmt2_ready_alert_minutes: int | None = None
 
     # Rules, Highscore
     result_kind: ResultKind | None = None

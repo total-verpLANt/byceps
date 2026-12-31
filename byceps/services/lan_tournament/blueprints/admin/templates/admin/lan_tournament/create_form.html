@@ -10,6 +10,7 @@
 {% block head %}{{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_ffa_admin.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_create_wizard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_server.css') }}">
 {%- endblock %}
 
 {% block before_body %}
@@ -505,8 +506,32 @@
             <div data-wiz-only-mode="SINGLE_ELIMINATION">{{ wiz_fact(_('Third place'), _('Single elimination with at least 4 participants has a match for third place. With 3 participants, the loser of the final plays for places 2 and 3.')) }}</div>
             <div data-wiz-only-mode="ROUND_ROBIN">{{ wiz_fact(_('Draws'), _('Only the round robin allows draws.')) }}</div>
             {{ wiz_fact(_('Result confirmation'), _('The loser or an orga enters the result. This confirms it.')) }}
+            {%- set tmt2_on = form.tmt2_enabled.data %}
+            <div class="lt-wiz-tmt">
+              <input type="hidden" name="has_tmt2_enabled" value="y">
+              {{ wiz_check(form.tmt2_enabled, caption=_('Order: map veto, both teams confirm, server, result. Everything runs without an orga. Best of, map pool and map veto below are then binding.')) }}
+              {%- set tmt2_settings_url = wizard.get('tmt2_settings_url') %}
+              {%- if tmt2_settings_url %}
+              <p class="form-caption">{{ _('This party has no TMT2 settings yet.') }} <a href="{{ tmt2_settings_url }}">{{ _('Set up the connection') }}</a></p>
+              {%- endif %}
+              <div data-wiz-scope="tmt2">
+                <div class="lt-wiz-row">
+                  {{ wiz_field(form.tmt2_series_score, caption=_('Best of 1 always counts the rounds. If the winner has fewer rounds, the orga decides.')) }}
+                  <div></div>
+                </div>
+                <div class="lt-wiz-row">
+                  {{ wiz_field(form.tmt2_first_step_minutes, caption=_('Applies to each team, so that the captain has time after the email.'), inputmode='numeric', placeholder=5) }}
+                  {{ wiz_field(form.tmt2_step_seconds, caption=_('After that, the lot decides.'), inputmode='numeric', placeholder=60) }}
+                </div>
+                <div class="lt-wiz-row">
+                  {{ wiz_field(form.tmt2_ready_alert_minutes, caption=_('If a team is not ready after the map veto.'), inputmode='numeric', placeholder=10) }}
+                  <div></div>
+                </div>
+              </div>
+            </div>
             <div class="lt-wiz-infogroup">
-            {{ wiz_info() }}
+            <div data-wiz-scope="tmt2-off"{% if tmt2_on %} hidden{% endif %}>{{ wiz_info() }}</div>
+            <div data-wiz-scope="tmt2"{% if not tmt2_on %} hidden{% endif %}>{{ wiz_info(_('The system applies these details because CS2 servers are assigned automatically.')) }}</div>
             <div class="lt-wiz-row">
               {{ wiz_field(form.best_of, optional=True) }}
               {{ wiz_field(form.best_of_semifinal, optional=True) }}
@@ -521,7 +546,14 @@
             </div>
             <div class="lt-wiz-row">
               {{ wiz_field(form.map_pool, optional=True, rows=3, maxlength=False) }}
-              {{ wiz_field(form.side_choice, optional=True) }}
+              <div data-wiz-scope="tmt2-off"{% if tmt2_on %} hidden{% endif %}>{{ wiz_field(form.side_choice, optional=True) }}</div>
+              <div data-wiz-scope="tmt2"{% if not tmt2_on %} hidden{% endif %}>
+                <div class="form-control-block">
+                  <label class="form-label" for="tmt2-side-choice">{{ form.side_choice.label.text }}</label>
+                  <input type="text" class="form-control" id="tmt2-side-choice" value="{{ _('Knife round') }}" aria-describedby="tmt2-side-choice-cap" readonly>
+                  <div class="form-caption" id="tmt2-side-choice-cap">{{ _('With TMT2 there is always a knife round before each map. The lot decides who starts the veto.') }}</div>
+                </div>
+              </div>
             </div>
             </div>
           </div>

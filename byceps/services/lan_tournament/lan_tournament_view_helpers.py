@@ -40,6 +40,7 @@ from byceps.services.lan_tournament import (
     tournament_substitute_repository,
     tournament_substitute_service,
     tournament_team_service,
+    tournament_tmt2_repository,
     tournament_waitlist_repository,
     tournament_waitlist_service,
 )
@@ -69,6 +70,7 @@ from byceps.services.lan_tournament.models.seeding import SeedingFormat
 from byceps.services.lan_tournament.models.round_robin_standing import (
     RoundRobinStanding,
 )
+from byceps.services.lan_tournament.models.tmt2 import Tmt2Session, Tmt2State
 from byceps.services.lan_tournament.models.tournament import (
     Tournament,
     TournamentID,
@@ -147,6 +149,12 @@ from byceps.services.lan_tournament.ruling_view_helpers import (
 )
 from byceps.services.lan_tournament.tournament_seeding_service import (
     SeedingBoard,
+)
+from byceps.services.lan_tournament.tournament_tmt2_domain_service import (
+    maps_score,
+)
+from byceps.services.lan_tournament.tournament_tmt2_mail_service import (
+    _map_label,
 )
 from byceps.services.party.models import Party, PartyID
 from byceps.services.user import user_service
@@ -1022,6 +1030,150 @@ def serialize_public_match_readiness(
     return facts
 
 
+_LIVE_SCORE_STATES = frozenset(
+    {Tmt2State.VETO, Tmt2State.WAITING, Tmt2State.LIVE}
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class LiveScore:
+    """What list, bracket and projector show of a server session.
+
+    It is public: it holds no address, password or session ID.
+    """
+
+    state: str  # VETO, WAITING, LIVE
+    best_of: int
+    contestant_ids: tuple[UUID, UUID]
+    map_label: str | None = None  # the current map of a running series
+    rounds: tuple[int, int] = (0, 0)  # of the current map
+    maps: tuple[int, int] = (0, 0)  # maps won
+
+    def for_sides(
+        self, contestants: Sequence[TournamentMatchToContestant]
+    ) -> 'LiveScore | None':
+        """Return the scores in the order of the contestants, or `None`
+        if these are not the sides of the session.
+        """
+        ids = tuple(
+            c.id for c in contestants if c.team_id or c.participant_id
+        )
+        if ids == self.contestant_ids:
+            return self
+        if ids != self.contestant_ids[::-1]:
+            return None
+        return replace(
+            self,
+            contestant_ids=self.contestant_ids[::-1],
+            rounds=self.rounds[::-1],
+            maps=self.maps[::-1],
+        )
+
+    @property
+    def score(self) -> tuple[int, int] | None:
+        """Return rounds for a single map, else maps; `None` before."""
+        if self.state != Tmt2State.LIVE:
+            return None
+        return self.rounds if self.best_of == 1 else self.maps
+
+    @property
+    def label(self) -> str:
+        if self.state == Tmt2State.VETO:
+            return gettext('Map veto')
+        if self.state == Tmt2State.WAITING:
+            return gettext('Waiting for a server')
+        if self.map_label is None:
+            return gettext('Live')
+        return gettext(
+            'Live, %(map)s %(score)s',
+            map=self.map_label,
+            score=f'{self.rounds[0]} : {self.rounds[1]}',
+        )
+
+    @property
+    def map_status(self) -> str:
+        """Return the label of a card that shows the rounds by itself."""
+        if self.state != Tmt2State.LIVE or self.map_label is None:
+            return self.label
+        if self.best_of == 1:
+            return self.map_label
+        return gettext(
+            '%(map)s, maps %(score)s',
+            map=self.map_label,
+            score=f'{self.maps[0]} : {self.maps[1]}',
+        )
+
+
+def build_live_scores(
+    tournaments: Collection[Tournament], matches: Collection[TournamentMatch]
+) -> dict[TournamentMatchID, LiveScore]:
+    """Return the live scores of the unconfirmed matches, sides in the
+    order of the session.
+
+    Without a connector tournament nothing is read; else the sessions of
+    each party are read once.
+    """
+    connected = [t for t in tournaments if t.details.tmt2_enabled]
+    open_matches = {m.id: m for m in matches if m.confirmed_by is None}
+    scores = {}
+    for party_id in {t.party_id for t in connected}:
+        for session in tournament_tmt2_repository.get_open_sessions_for_party(
+            party_id
+        ):
+            match = open_matches.get(session.match_id)
+            if (
+                match is not None
+                and session.state in _LIVE_SCORE_STATES
+                and session.pairing_generation == match.pairing_generation
+            ):
+                scores[match.id] = _live_score(session)
+
+    return scores
+
+
+def _live_score(session: Tmt2Session) -> LiveScore:
+    values: dict[str, Any] = {}
+    if session.state == Tmt2State.LIVE:
+        current = next(
+            (
+                m
+                for state in ('LIVE', 'NEXT')
+                for m in session.maps
+                if m.state == state
+            ),
+            session.maps[-1] if session.maps else None,
+        )
+        if current is not None:
+            values = {
+                'map_label': _map_label(current.map_name),
+                'rounds': (current.score_a, current.score_b),
+                'maps': maps_score(session.maps),
+            }
+
+    return LiveScore(
+        state=session.state.value,
+        best_of=session.best_of,
+        contestant_ids=(session.contestant_a_id, session.contestant_b_id),
+        **values,
+    )
+
+
+def _public_live_facts(
+    live: LiveScore | None,
+    contestants: Sequence[TournamentMatchToContestant],
+    result: Any,
+) -> dict[str, Any]:
+    """Return the `live` key of a bracket match, or nothing."""
+    if live is None:
+        return {}
+    if result is not None and flag_label(result) is not None:
+        return {}
+    oriented = live.for_sides(contestants)
+    if oriented is None or oriented.score is None:
+        return {}
+    return {'live': {'label': oriented.label, 'scores': list(oriented.score)}}
+
+
 def serialize_bracket_json(
     tournament: Tournament,
     match_data: list[dict],
@@ -1033,6 +1185,7 @@ def serialize_bracket_json(
     url_builder: Callable[[TournamentMatch], str] | None = None,
     origin_labels: Mapping[str, str] | None = None,
     readiness_by_match_id: Mapping[TournamentMatchID, MatchReadiness] | None = None,
+    live_by_match_id: Mapping[TournamentMatchID, LiveScore] | None = None,
 ) -> dict:
     """Serialize bracket data to a JSON-safe dict for client-side rendering.
 
@@ -1109,6 +1262,9 @@ def serialize_bracket_json(
                     readiness_by_match_id[match.id], result
                 )} if readiness_by_match_id is not None
                    and match.id in readiness_by_match_id else {}),
+                **_public_live_facts(
+                    (live_by_match_id or {}).get(match.id), contestants, result
+                ),
                 'contestants': [
                     {
                         'name': _resolve_contestant_name(c, teams_by_id, participants_by_id),
@@ -1501,6 +1657,11 @@ CREATE_WIZARD_STEP_FIELDS: tuple[tuple[str, ...], ...] = (
         'group_size_max',
         'advancement_count',
         'points_carry_to_losers',
+        'tmt2_enabled',
+        'tmt2_series_score',
+        'tmt2_first_step_minutes',
+        'tmt2_step_seconds',
+        'tmt2_ready_alert_minutes',
         'playoff_enabled',
         'playoff_group_count',
         'playoff_qualifiers_per_group',
@@ -1711,6 +1872,14 @@ def tournament_status_label(status: TournamentStatus | None) -> str:
             return ''
 
 
+def _missing_tmt2_settings_url(party: Party) -> str | None:
+    """Return the TMT2 settings address if the party has no settings."""
+    if tournament_tmt2_repository.find_settings(party.id) is not None:
+        return None
+
+    return f'/lan-tournaments/for_party/{party.id}/servers/settings'
+
+
 def build_create_wizard_context(
     party: Party,
     form: Form,
@@ -1822,6 +1991,9 @@ def build_create_wizard_context(
         'coin_budget': _coin_budget(party.id) if coins_enabled else None,
         'save_draft_url': urls.get('saveDraft'),
     }
+    # Only a party without TMT2 settings gets the hint.
+    if settings_url := _missing_tmt2_settings_url(party):
+        context['tmt2_settings_url'] = settings_url
 
     if mode == 'template':
         config.update(
@@ -2138,6 +2310,18 @@ def build_create_wizard_strings() -> dict[str, str]:
         'One group, top %(q)s': gettext('One group, top %(q)s'),
         'Top %(k)s of the leaderboard': gettext('Top %(k)s of the leaderboard'),
         'Playoff mode': gettext('Playoff mode'),
+        'The TMT2 connector plays at most a best of 5.': gettext(
+            'The TMT2 connector plays at most a best of 5.'
+        ),
+        'The TMT2 map pool has fewer maps than the series needs.': gettext(
+            'The TMT2 map pool has fewer maps than the series needs.'
+        ),
+        'The TMT2 map pool may hold at most 16 maps.': gettext(
+            'The TMT2 map pool may hold at most 16 maps.'
+        ),
+        'The map pool does not fit the series.': gettext(
+            'The map pool does not fit the series.'
+        ),
         'Pools': gettext('Pools'),
         'Playoffs exist only for 1v1 with "Everyone plays everyone" and for Highscore. This tournament (%(what)s) has one phase and behaves as before.': gettext(
             'Playoffs exist only for 1v1 with "Everyone plays everyone" and for Highscore. This tournament (%(what)s) has one phase and behaves as before.'

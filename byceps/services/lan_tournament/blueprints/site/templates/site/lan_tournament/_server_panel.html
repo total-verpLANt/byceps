@@ -1,0 +1,238 @@
+{#- Server panel of a match: map veto, ready check, queue, server, result.
+   Context: `server_panel` (`ServerPanel`), `match`,
+   `readiness_csrf_token`; `show_series` adds the map strip for pages
+   without a score hero. Importing this file renders nothing. #}
+{%- macro render_series(series) %}
+<div class="lt-series" style="--n:{{ series|length }}">
+  {%- for m in series %}
+  <div class="{{ {'LIVE': 'live', 'NEXT': 'next'}.get(m.state, '') }}">
+    <span>{{ m.number }}. {{ m.label }}</span>
+    <b>{% if m.score %}{{ m.score[0] }} : {{ m.score[1] }}{% else %}–{% endif %}</b>
+    <small>
+      {%- if m.state == 'LIVE' %}{{ _('running now') }}
+      {%- elif m.state == 'FINISHED' %}{% if m.winner %}{{ _('%(team)s wins', team=m.winner) }}{% endif %}
+      {%- elif m.needed_at is not none %}{{ _('only at %(maps)s : %(maps)s', maps=m.needed_at) }}
+      {%- elif m.origin == 'pick' %}{{ _('Pick %(team)s', team=m.pick_team) }}
+      {%- elif m.origin == 'decider' %}{{ _('Decider') }}
+      {%- else %}{{ _('Drawn') }}
+      {%- endif -%}
+    </small>
+  </div>
+  {%- endfor %}
+</div>
+{%- endmacro %}
+
+{%- macro _line(text, button_class='plain') %}
+<div class="lt-line">
+  <code>{{ text }}</code>
+  <button type="button" class="button {{ button_class }}" data-copy data-copied="{{ _('Copied') }}" hidden>{{ _('Copy') }}</button>
+</div>
+{%- endmacro %}
+
+{%- macro _chat(command) %}
+<p class="lt-chat">{{ _('Or in the chat: %(command)s', command='<code>%s</code>'|safe % command) }}</p>
+{%- endmacro %}
+
+{%- if server_panel is defined and server_panel %}
+{%- set p = server_panel %}
+{%- set ra = return_args|default({}) %}
+{%- set names = p.team_names %}
+{%- set guest = p.viewer == 'guest' %}
+{%- set guest_text = _('Only the two teams and the orgas see the access data. You see the score here once it starts.') %}
+{%- macro hidden_fields(side) %}
+  <input type="hidden" name="csrf_token" value="{{ readiness_csrf_token }}">
+  <input type="hidden" name="side" value="{{ side }}">
+{%- endmacro %}
+
+{%- if show_series|default(false) and p.series %}
+{{ render_series(p.series) }}
+{%- endif %}
+<section class="lt-srv{{ ' turn' if p.turn }}" aria-labelledby="lt-srv-title">
+  <div class="top">
+    <h2 id="lt-srv-title">
+      {%- if p.kind == 'veto' %}{{ _('Map veto') }}
+      {%- elif p.kind == 'ready' %}{{ _('Ready check before the server') }}
+      {%- elif p.kind == 'result' or (p.kind == 'orga' and p.played) %}{{ _('Result') }}
+      {%- else %}{{ _('Server') }}
+      {%- endif -%}
+    </h2>
+    <span>
+      {%- if p.kind == 'veto' %}{{ _('Best of %(best_of)s, %(count)s maps in the pool', best_of=p.best_of, count=p.pool_size) }}
+      {%- elif p.kind == 'ready' %}{{ _('Map veto finished') if p.veto_done else _('Maps drawn') }}
+      {%- elif p.kind == 'queue' %}{{ _('Queue') }}
+      {%- elif p.kind == 'assigned' %}{% if p.first_map %}{{ _('Starting with %(map)s', map=p.first_map) }}{% endif %}
+      {%- elif p.kind == 'live' %}{% if p.side %}{{ _('Connection lost?') }}{% endif %}
+      {%- elif p.kind in ('failed', 'orga') %}{{ _('Since %(time)s', time=p.since|timeformat('short')) }}
+      {%- endif -%}
+    </span>
+  </div>
+
+  {%- if p.kind == 'veto' %}
+  {%- set mine = p.can_act and p.current_side == p.side %}
+  <div class="now">
+    <strong>
+      {%- if mine %}{{ _('Your turn: ban a map') if p.current_kind == 'BAN' else _('Your turn: pick a map') }}
+      {%- elif p.current_kind == 'BAN' %}{{ _('%(team)s bans a map', team=names[p.current_side]) }}
+      {%- else %}{{ _('%(team)s picks a map', team=names[p.current_side]) }}
+      {%- endif -%}
+    </strong>
+    {%- if p.remaining is not none %}
+    <div class="clock" role="timer" data-remaining="{{ p.remaining }}"><span data-clock>{{ p.clock }}</span><small>{{ _('then it is drawn') }}</small></div>
+    {%- endif %}
+  </div>
+
+  {%- macro tile(m) %}
+    {%- if m.state == 'ban' %}
+    <div class="lt-map ban"><b>{{ m.label }}</b><small>{{ _('Drawn: banned for %(team)s', team=m.team) if m.drawn else _('Banned by %(team)s', team=m.team) }}</small></div>
+    {%- elif m.state == 'pick' %}
+    <div class="lt-map pick"><b>{{ m.label }}</b><small>{{ _('Map %(number)s, pick %(team)s', number=m.number, team=m.team) }}</small></div>
+    {%- elif m.state == 'decider' %}
+    <div class="lt-map pick"><b>{{ m.label }}</b><small>{{ _('Decider') }}</small></div>
+    {%- elif mine %}
+    <label class="lt-map"><input type="radio" name="map" value="{{ m.map_name }}" required><b>{{ m.label }}</b><small><span class="lt-when-free">{{ _('Still free') }}</span><span class="lt-when-picked">{{ _('Selected') }}</span></small></label>
+    {%- else %}
+    <div class="lt-map idle"><b>{{ m.label }}</b><small>{{ _('Still free') }}</small></div>
+    {%- endif %}
+  {%- endmacro %}
+
+  {%- if mine %}
+  <form method="post" action="{{ url_for('.choose_server_map', match_id=match.id, **ra) }}" data-server-veto
+        data-label="{{ _('Ban %(map)s', map='__MAP__') if p.current_kind == 'BAN' else _('Pick the map %(map)s', map='__MAP__') }}">
+    {{- hidden_fields(p.side) }}
+    <input type="hidden" name="step" value="{{ p.expected_step }}">
+    <fieldset class="lt-maps">
+      <legend class="gv-sr">{{ _('Choose a map') }}</legend>
+      {%- for m in p.tiles %}{{ tile(m) }}{% endfor %}
+    </fieldset>
+    <div class="act">
+      <button type="submit" class="button main">{{ _('Ban map') if p.current_kind == 'BAN' else _('Pick map') }}</button>
+      <p>{{ _('This cannot be undone.') }}</p>
+    </div>
+  </form>
+  {%- else %}
+  <div class="lt-maps">
+    {%- for m in p.tiles %}{{ tile(m) }}{% endfor %}
+  </div>
+  {%- if p.hint == 'your_turn' %}
+  <p class="lt-hint">{{ _('Then it is your turn.') }}</p>
+  {%- elif p.hint == 'decider' %}
+  <p class="lt-hint">
+    {%- if p.best_of == 1 %}{{ _('Then the map is fixed and both teams confirm that they are ready.') }}
+    {%- elif p.best_of == 3 %}{{ _('Then the third map is fixed and both teams confirm that they are ready.') }}
+    {%- else %}{{ _('Then the fifth map is fixed and both teams confirm that they are ready.') }}
+    {%- endif -%}
+  </p>
+  {%- endif %}
+  {%- endif %}
+
+  <ol class="lt-steps" aria-label="{{ _('Order of the map veto') }}">
+    {%- for s in p.steps %}
+    <li class="{{ {'done': 'done', 'on': 'on'}.get(s.status, '') }}"{% if s.status == 'on' %} aria-current="step"{% endif %}>
+      {{- s.number }}. {% if s.kind == 'BAN' %}{{ _('Ban %(team)s', team=s.team) }}{% elif s.kind == 'PICK' %}{{ _('Pick %(team)s', team=s.team) }}{% else %}{{ _('Decider') }}{% endif -%}
+    </li>
+    {%- endfor %}
+  </ol>
+
+  {%- elif p.kind == 'ready' %}
+  {%- set own = p.side is not none and p.confirmed[p.side] %}
+  {%- set other = {'a': 'b', 'b': 'a'}.get(p.side) %}
+  {%- set pending = ['a', 'b']|reject('in', p.confirmed|dictsort|selectattr('1')|map(attribute='0')|list)|list %}
+  <div class="now one">
+    <strong>
+      {%- if p.side is none and pending|length == 1 %}{{ _('Waiting for %(team)s', team=names[pending[0]]) }}
+      {%- elif p.side is none %}{{ _('Waiting for both teams') }}
+      {%- elif own %}{{ _('Waiting for %(team)s', team=names[other]) }}
+      {%- else %}{{ _('Are you ready to go?') }}
+      {%- endif -%}
+    </strong>
+  </div>
+  <p>
+    {%- if p.side is none %}{{ _('The maps are set. Once both teams are ready, they get a server.') }}
+    {%- elif own %}{{ _('You are ready. Once your opponent is ready too, you get a server.') }}
+    {%- elif p.confirmed[other] %}{{ _('%(team)s is ready already. If you click too, you get a server.', team=names[other]) }}
+    {%- else %}{{ _('The maps are set. Once both teams are ready, you get a server.') }}
+    {%- endif -%}
+  </p>
+  <ul class="lt-two">
+    {%- for side in ('a', 'b') %}
+    <li class="{{ 'ok' if p.confirmed[side] }}"><b>{{ names[side] }}</b><span>{{ _('Ready') if p.confirmed[side] else _('Not ready yet') }}</span></li>
+    {%- endfor %}
+  </ul>
+  {%- if p.can_act %}
+  <form method="post" action="{{ url_for('.withdraw_server_ready' if own else '.confirm_server_ready', match_id=match.id, **ra) }}">
+    {{- hidden_fields(p.side) }}
+    <div class="act">
+      {%- if own %}
+      <button type="submit" class="button plain">{{ _('Not ready after all') }}</button>
+      <p>{{ _('After %(minutes)s minutes the orgas are informed.', minutes=p.alert_minutes) }}</p>
+      {%- else %}
+      <button type="submit" class="button main big">{{ _('We are ready') }}</button>
+      <p>{{ _('Only click once your whole team is seated.') }}</p>
+      {%- endif %}
+    </div>
+  </form>
+  {%- endif %}
+
+  {%- elif p.kind == 'queue' %}
+  <div class="now">
+    <strong>{{ _('All servers are in use') if p.servers_busy else _('Looking for a server') }}</strong>
+    {%- if p.queue_position and p.servers_busy %}
+    <div class="clock">{{ p.queue_position }}.<small>{{ _('in the queue') }}</small></div>
+    {%- endif %}
+  </div>
+  <p>{{ guest_text if guest else _('As soon as a server is free, the access data appears here. The page updates itself, you do not have to do anything.') }}</p>
+
+  {%- elif p.kind == 'failed' %}
+  <div class="now one"><strong>{{ _('No server found') }}</strong></div>
+  <p>{{ _('The orgas are informed and take care of it. The map veto stays valid.') }}</p>
+
+  {%- elif p.kind == 'orga' %}
+  <p class="lt-lead">{{ _('The match is over. The orgas check the result and enter it.') if p.played else _('The orgas are informed and take care of it.') }}</p>
+
+  {%- elif p.kind == 'result' %}
+  <p class="lt-lead">{{ _('The result is entered automatically.') }}</p>
+
+  {%- elif p.kind == 'assigned' %}
+  <div class="now one"><strong>{{ _('Your server is ready') if p.side else _('The server is ready') }}</strong></div>
+  {%- if guest %}
+  <p>{{ guest_text }}</p>
+  {%- elif p.side %}
+  <ol class="lt-how">
+    <li><b>{{ _('Connect to the server') }}</b>, {{ _('with the console of Counter-Strike 2.') }}
+      {%- if p.connect_line %}{{ _line(p.connect_line, 'main') }}{% endif %}
+    </li>
+    <li><b>{{ _('Join your team') }}</b>, {{ _('as soon as you are on the server. Each of you does this.') }}
+      {{- _line('say .team ' ~ p.side) }}
+      {{- _chat('.team ' ~ p.side) }}
+    </li>
+    <li><b>{{ _('Report ready') }}</b>, {{ _('once your team is complete. One of you does this.') }}
+      {{- _line('say .ready') }}
+      {{- _chat('.ready') }}
+    </li>
+  </ol>
+  <p class="lt-hint">{{ _('Then a knife round decides who chooses the starting side.') }}</p>
+  {%- elif p.connect_line %}
+  {{- _line(p.connect_line, 'main') }}
+  {%- endif %}
+
+  {%- elif p.kind == 'live' %}
+  {%- if guest %}
+  <div class="now one"><strong>{{ _('The match is running') }}</strong></div>
+  <p>{{ _('The result is entered automatically at the end.') }}</p>
+  {%- else %}
+  {%- if p.connect_line %}{{ _line(p.connect_line) }}{% endif %}
+  {%- if p.side %}
+  {{- _line('say .team ' ~ p.side) }}
+  {{- _chat('.team ' ~ p.side) }}
+  <p class="lt-hint">{{ _('The result is entered automatically at the end. If you need help, write %(command)s in the game chat.', command='<code>.admin</code>'|safe) }}</p>
+  {%- endif %}
+  {%- endif %}
+  {%- endif %}
+
+  {%- if p.password_missing and not guest %}
+  <p class="lt-hint">{{ _('The password is not there yet. Ask an orga if it does not appear soon.') }}</p>
+  {%- endif %}
+
+  {#- The orga actions of the session are rendered in the orga desk. #}
+</section>
+{%- endif %}

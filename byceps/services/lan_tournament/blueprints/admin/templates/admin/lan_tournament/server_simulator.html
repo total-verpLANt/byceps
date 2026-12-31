@@ -1,0 +1,123 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% from 'macros/icons.html' import render_icon %}
+{% set current_page_party = party %}
+{% set current_tab = 'servers' %}
+{% set page_title = [_('TMT2 simulator'), party.title] %}
+
+{% block head %}{{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_load.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_server.css') }}">
+{%- endblock %}
+
+{% macro render_csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{%- endmacro %}
+
+{% macro render_radio(name, value, checked, label, hint) -%}
+<label class="opt"><input type="radio" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}> <span><b>{{ label }}</b><br>{{ hint }}</span></label>
+{%- endmacro %}
+
+{% macro render_play(row, action, label, class='') -%}
+<button type="submit" class="button is-compact {{ class }}" formaction="{{ url_for('.play_simulator_match', party_id=party.id, sim_match_id=row.sim_match_id, action=action) }}">{{ label }}</button>
+{%- endmacro %}
+
+{% block body %}
+<div class="lt-srvadm">
+
+  <nav class="button-row">
+    <a class="button is-clear is-compact" href="{{ url_for('.servers_for_party', party_id=party.id) }}">{{ render_icon('arrow-left') }} <span>{{ _('CS2 servers') }}</span></a>
+  </nav>
+  <h1 class="title">{{ _('TMT2 simulator') }}</h1>
+  <div class="notification color-warning">{{ _('The simulator is on. There are no real servers, but the results are really entered. Use it with test tournaments only.') }}</div>
+
+  <div class="sim">
+    <section>
+      <h2>{{ _('How TMT2 answers') }}</h2>
+      <p>{{ _('Takes effect at once for all new requests.') }}</p>
+      <form method="post" action="{{ url_for('.save_simulator_answer', party_id=party.id) }}">
+        {{ render_csrf() }}
+        {{ render_radio('answer', 'NORMAL', answer == 'NORMAL', pgettext('simulator answer', 'Normal'), _('Everything works.')) }}
+        {{ render_radio('answer', 'UNREACHABLE', answer == 'UNREACHABLE', _('Not reachable'), _('Like an outage of the VPN.')) }}
+        {{ render_radio('answer', 'TOKEN_REFUSED', answer == 'TOKEN_REFUSED', _('Token refused'), _('Like a wrong access token.')) }}
+        {{ render_radio('answer', 'SERVER_SILENT', answer == 'SERVER_SILENT', _('CS2 server does not answer'), _('TMT2 locks the server.')) }}
+        <div class="foot"><button type="submit" class="button is-compact color-primary">{{ _('Apply') }}</button></div>
+      </form>
+    </section>
+    <section>
+      <h2>{{ _('Course of a match') }}</h2>
+      <p>{{ _('Takes effect for matches that start afterwards.') }}</p>
+      <form method="post" action="{{ url_for('.save_simulator_flow', party_id=party.id) }}">
+        {{ render_csrf() }}
+        <div class="f">
+          <label class="l" for="n1">{{ _('Simulated servers') }}</label>
+          <input class="form-control" id="n1" name="server_count" type="text" inputmode="numeric" required value="{{ server_count }}">
+          <p class="c">{{ _('0 shows the queue.') }}</p>
+        </div>
+        {{ render_radio('auto', '0', not is_auto, _('By hand'), _('You click each round or map forward.')) }}
+        {{ render_radio('auto', '1', is_auto, _('By itself'), _('One round every 5 seconds, the winner is random.')) }}
+        <div class="foot"><button type="submit" class="button is-compact color-primary">{{ _('Apply') }}</button></div>
+      </form>
+    </section>
+  </div>
+
+  <h2>{{ _('Matches in the simulator') }}</h2>
+  <p>{{ _('Team A is on the left. Every click triggers the same message as a real server.') }}</p>
+  {%- if rows %}
+  <div class="a-box"><div class="scr">
+    <table class="a-tbl">
+      <thead>
+        <tr>
+          <th>{{ _('Match') }}</th>
+          <th>{{ pgettext('simulator column', 'State') }}</th>
+          <th>{{ pgettext('simulator column', 'Next') }}</th>
+          <th>{{ pgettext('simulator column', 'Disruption') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in rows %}
+        <tr>
+          <td>
+            {%- if row.match_id %}<a href="{{ url_for('.view_match', match_id=row.match_id) }}"><b>{{ row.title }}</b></a><br><small class="dimmed">{{ row.subtitle }}</small>
+            {%- else %}<b>{{ row.title }}</b>
+            {%- endif %}</td>
+          <td>
+            {%- if row.state == 'live' %}<span class="tag color-info">{{ _('Live') }}</span>
+            {%- elif row.state == 'ready' %}<span class="tag color-success">{{ _('Server ready') }}</span>
+            {%- else %}<span class="tag">{{ _('Waiting') }}</span>
+            {%- endif %}<br><small>{{ row.detail }}</small></td>
+          <td>
+            {%- if row.state == 'waiting' %}<span class="dimmed">{% if row.has_free_server %}{{ _('Waiting for a server') }}{% else %}{{ _('No server is free') }}{% endif %}</span>
+            {%- else %}
+            <form method="post">
+              {{ render_csrf() }}
+              {%- if row.state == 'ready' %}
+              {{ render_play(row, 'JOIN', _('Players join and start'), 'color-success') }}
+              {%- else %}
+              {{ render_play(row, 'ROUND_A', _('Round A')) }}
+              {{ render_play(row, 'ROUND_B', _('Round B')) }}<br>
+              {{ render_play(row, 'MAP_A', _('Map to A')) }}
+              {{ render_play(row, 'MAP_B', _('Map to B')) }}
+              {%- endif %}
+            </form>
+            {%- endif %}</td>
+          <td>
+            {%- if row.state != 'waiting' %}
+            <form method="post">
+              {{ render_csrf() }}
+              {%- if row.state == 'live' %}
+              {{ render_play(row, 'CRASH', _('Crash the server')) }}
+              {%- endif %}
+              {{ render_play(row, 'STOP', _('Stop in TMT2')) }}
+            </form>
+            {%- endif %}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  {%- else %}
+  <p class="dimmed">{{ _('No match is in the simulator at the moment.') }}</p>
+  {%- endif %}
+
+</div>
+{%- endblock %}

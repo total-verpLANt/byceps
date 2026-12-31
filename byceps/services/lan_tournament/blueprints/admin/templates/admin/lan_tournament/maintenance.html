@@ -17,6 +17,9 @@
 {% block head %}{{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_maintenance.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_load.css') }}">
+  {%- if server_health|default(none) %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_server.css') }}">
+  {%- endif %}
 {%- endblock %}
 
 {% block body %}
@@ -103,6 +106,10 @@
     </article>
     {%- endif %}
   </div>
+
+  {%- if server_health|default(none) %}
+    {% include 'admin/lan_tournament/_server_health.html' %}
+  {%- endif %}
 
 </div>
 {% endblock %}

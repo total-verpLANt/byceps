@@ -28,9 +28,11 @@ from .dbmodels.participant import DbTournamentParticipant
 from .dbmodels.qualification_decision import DbQualificationDecision
 from .dbmodels.score_submission import DbScoreSubmission
 from .dbmodels.team import DbTournamentTeam
+from .dbmodels.tmt2 import DbTmt2Session
 from .dbmodels.tournament import DbTournament
 from .models.game_format import GameFormat
 from .models.match_ruling import RulingKind
+from .models.tmt2 import Tmt2State
 from .models.tournament import TournamentID
 from .models.tournament_match import TournamentMatchID
 from .models.tournament_status import TournamentStatus
@@ -90,8 +92,8 @@ _IS_OPEN_DISPUTE = and_(
 
 
 def get_tournament_rows(tournament_id: TournamentID) -> list[list[tuple]]:
-    """Return the matches, contestants, rulings, scores, decisions and
-    disqualifications.
+    """Return the matches, contestants, rulings, scores, decisions,
+    disqualifications and server sessions.
     """
     return [
         _rows(
@@ -135,13 +137,15 @@ def get_tournament_rows(tournament_id: TournamentID) -> list[list[tuple]]:
             .where(DbTournamentDisqualification.tournament_id == tournament_id)
             .order_by(DbTournamentDisqualification.id)
         ),
+        _rows(_session_revisions(DbTmt2Session.tournament_id == tournament_id)),
     ]
 
 
 def get_match_rows(
     tournament_id: TournamentID, match_id: TournamentMatchID
 ) -> list[list[tuple]]:
-    """Return the match, its contestants, comments and rulings.
+    """Return the match, its contestants, comments, rulings and server
+    session.
 
     The open disputes of other matches are included, as they can lock
     this one.
@@ -172,6 +176,12 @@ def get_match_rows(
                 or_(DbMatchRuling.match_id == match_id, _IS_OPEN_DISPUTE),
             )
             .order_by(DbMatchRuling.id)
+        ),
+        _rows(
+            _session_revisions(
+                DbTmt2Session.tournament_id == tournament_id,
+                DbTmt2Session.match_id == match_id,
+            )
         ),
     ]
 
@@ -304,6 +314,23 @@ def get_own_rows(
             ).order_by('id')
         ),
     ]
+
+
+def _session_revisions(*criteria) -> Select:
+    """Select ID and revision of the open, or else latest, session of each
+    match. The other columns hold secrets and stay out.
+    """
+    return (
+        select(DbTmt2Session.id, DbTmt2Session.revision)
+        .where(*criteria)
+        .distinct(DbTmt2Session.match_id)
+        .order_by(
+            DbTmt2Session.match_id,
+            (DbTmt2Session.state != Tmt2State.CLOSED.value).desc(),
+            DbTmt2Session.created_at.desc(),
+            DbTmt2Session.id.desc(),
+        )
+    )
 
 
 def _rows(statement: Select | CompoundSelect) -> list[tuple]:

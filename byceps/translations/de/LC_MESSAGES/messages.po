@@ -22535,3 +22535,1322 @@ msgid "entry"
 msgid_plural "entries"
 msgstr[0] "Eintrag"
 msgstr[1] "Einträge"
+
+#: byceps/services/lan_tournament/tmt2_client.py
+msgid "TMT2 has no free game server."
+msgstr "TMT2 hat keinen freien Gameserver."
+
+#: byceps/services/lan_tournament/tmt2_client.py
+msgid "TMT2 is not reachable."
+msgstr "TMT2 ist nicht erreichbar."
+
+#: byceps/services/lan_tournament/tmt2_client.py
+msgid "TMT2 rejected the request."
+msgstr "TMT2 hat die Anfrage abgelehnt."
+
+#: byceps/services/lan_tournament/tmt2_client.py
+msgid "TMT2 match not found."
+msgstr "Die Partie gibt es in TMT2 nicht."
+
+#: byceps/services/lan_tournament/tmt2_client.py
+msgid "TMT2 sent an unexpected response."
+msgstr "TMT2 hat unerwartet geantwortet."
+
+#: byceps/services/lan_tournament/tmt2_client.py
+msgid "TMT2 refused the access token."
+msgstr "TMT2 hat das Zugriffstoken abgelehnt."
+
+#: byceps/services/lan_tournament/tournament_tmt2_domain_service.py
+msgid "The TMT2 map pool contains an invalid map name."
+msgstr "Der TMT2-Mappool enthält einen ungültigen Mapnamen."
+
+#: byceps/services/lan_tournament/tournament_tmt2_domain_service.py
+msgid "The TMT2 map pool has fewer maps than the series needs."
+msgstr "Der TMT2-Mappool hat weniger Maps, als die Serie braucht."
+
+#: byceps/services/lan_tournament/tournament_tmt2_domain_service.py
+msgid "The TMT2 map pool may hold at most 16 maps."
+msgstr "Der TMT2-Mappool darf höchstens 16 Maps enthalten."
+
+#: byceps/services/lan_tournament/tournament_tmt2_domain_service.py
+msgid "The TMT2 map pool lists a map twice."
+msgstr "Der TMT2-Mappool nennt eine Map doppelt."
+
+#: byceps/services/lan_tournament/tournament_tmt2_domain_service.py
+msgid "This map is no longer free."
+msgstr "Diese Map ist nicht mehr frei."
+
+#: byceps/services/lan_tournament/tournament_tmt2_domain_service.py
+msgid "The map veto is already finished."
+msgstr "Das Map-Veto ist schon beendet."
+
+#: byceps/services/lan_tournament/tournament_details_domain_service.py
+msgid "The TMT2 connector plays at most a best of 5."
+msgstr "Die TMT2-Anbindung spielt höchstens ein Best of 5."
+
+msgid "Assign CS2 servers automatically (TMT2)"
+msgstr "CS2-Server automatisch zuweisen (TMT2)"
+
+msgid "Order: map veto, both teams confirm, server, result. Everything runs without an orga. Best of, map pool and map veto below are then binding."
+msgstr "Ablauf: Map-Veto, beide Teams bestätigen, Server, Ergebnis. Alles läuft ohne Orga. Best of, Map-Pool und Map-Veto unten sind dann verbindlich."
+
+msgid "This party has no TMT2 settings yet."
+msgstr "Für diese Party gibt es noch keine TMT2-Einstellungen."
+
+msgid "Set up the connection"
+msgstr "Verbindung einrichten"
+
+msgid "Result of a series"
+msgstr "Ergebnis einer Serie"
+
+msgid "Maps won, for example 2 : 1"
+msgstr "Gewonnene Maps, zum Beispiel 2 : 1"
+
+msgid "Rounds won, for example 35 : 32"
+msgstr "Gewonnene Runden, zum Beispiel 35 : 32"
+
+msgid "Best of 1 always counts the rounds. If the winner has fewer rounds, the orga decides."
+msgstr "Best of 1 zählt immer die Runden. Hat der Sieger weniger Runden, entscheidet die Orga."
+
+msgid "Time for the first veto step (minutes)"
+msgstr "Zeit für den ersten Veto-Schritt (Minuten)"
+
+msgid "Applies to each team, so that the captain has time after the email."
+msgstr "Gilt je Team, damit der Kapitän nach der E-Mail Zeit hat."
+
+msgid "Time for each further step (seconds)"
+msgstr "Zeit für jeden weiteren Schritt (Sekunden)"
+
+msgid "After that, the lot decides."
+msgstr "Danach entscheidet das Los."
+
+msgid "Inform the orgas after (minutes)"
+msgstr "Orga informieren nach (Minuten)"
+
+msgid "If a team is not ready after the map veto."
+msgstr "Wenn ein Team nach dem Map-Veto nicht bereit ist."
+
+msgid "The system applies these details because CS2 servers are assigned automatically."
+msgstr "Das System wendet diese Angaben an, weil CS2-Server automatisch zugewiesen werden."
+
+msgid "Knife round"
+msgstr "Messerrunde"
+
+msgid "With TMT2 there is always a knife round before each map. The lot decides who starts the veto."
+msgstr "Mit TMT2 immer eine Messerrunde vor jeder Map. Wer das Veto beginnt, entscheidet das Los."
+
+msgid "The map pool does not fit the series."
+msgstr "Map-Pool und Best of passen nicht zusammen."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "Enter an http or https URL without credentials, query or fragment."
+msgstr "Gib eine http- oder https-Adresse ohne Zugangsdaten, Abfrage oder Fragment ein."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "Enter the TMT2 access token."
+msgstr "Gib den Zugriffs-Token von TMT2 ein."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "The TMT2 access token contains invalid characters."
+msgstr "Der Zugriffs-Token von TMT2 enthält ungültige Zeichen."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "The TMT2 settings were changed meanwhile. Reload and try again."
+msgstr "Die TMT2-Einstellungen wurden inzwischen geändert. Lade die Seite neu und versuche es noch einmal."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "Save the TMT2 settings first."
+msgstr "Speichere zuerst die TMT2-Einstellungen."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "The mode can only be changed while no match is open."
+msgstr "Die Betriebsart lässt sich nur wechseln, wenn keine Partie offen ist."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "The account for automatic results does not exist or is not active."
+msgstr "Das Konto für automatische Ergebnisse gibt es nicht oder es ist nicht aktiv."
+
+#: byceps/services/lan_tournament/tournament_tmt2_settings_service.py
+msgid "Enter a number of simulated servers from 0 to 32."
+msgstr "Gib eine Anzahl simulierter Server von 0 bis 32 ein."
+
+#: byceps/services/lan_tournament/tmt2_simulator.py
+msgid "Simulator match not found."
+msgstr "Diese Partie gibt es im Simulator nicht."
+
+#: byceps/services/lan_tournament/tmt2_simulator.py
+msgid "This simulator match is already over."
+msgstr "Diese Partie ist im Simulator schon vorbei."
+
+#: byceps/services/lan_tournament/tmt2_simulator.py
+msgid "The players have not joined yet."
+msgstr "Die Spieler sind noch nicht beigetreten."
+
+#: byceps/services/lan_tournament/tmt2_simulator.py
+msgid "The players have already joined."
+msgstr "Die Spieler sind schon beigetreten."
+
+#: byceps/services/lan_tournament/tmt2_gateway.py
+msgid "OK"
+msgstr "OK"
+
+msgid "The server connector is not active for this match."
+msgstr "Für diese Partie ist die Serveranbindung nicht aktiv."
+
+msgid "You are not allowed to do this for that team."
+msgstr "Das darfst du für dieses Team nicht."
+
+msgid "The tournament is not running."
+msgstr "Das Turnier läuft gerade nicht."
+
+msgid "The match already has a result."
+msgstr "Die Partie hat schon ein Ergebnis."
+
+msgid "The pairing of this match has changed."
+msgstr "Die Paarung dieser Partie hat sich geändert."
+
+msgid "The match changed meanwhile. Reload and try again."
+msgstr "Die Partie wurde inzwischen geändert. Lade die Seite neu und versuche es noch einmal."
+
+msgid "It is not your turn."
+msgstr "Ihr seid nicht am Zug."
+
+msgid "This veto step is already done."
+msgstr "Dieser Veto-Schritt ist schon erledigt."
+
+msgid "The time for this veto step is up."
+msgstr "Die Zeit für diesen Veto-Schritt ist abgelaufen."
+
+msgid "There is no ready check for this match."
+msgstr "Für diese Partie läuft gerade keine Bereitschaftsabfrage."
+
+msgid "The match is already running. Please ask an orga."
+msgstr "Die Partie läuft schon. Wendet euch an eine Orga."
+
+msgid "There is nothing to try again for this match."
+msgstr "Für diese Partie gibt es nichts zu wiederholen."
+
+msgid "There is no server to release for this match."
+msgstr "Für diese Partie gibt es keinen Server freizugeben."
+
+msgid "The map veto cannot be restarted now."
+msgstr "Das Map-Veto kann jetzt nicht neu gestartet werden."
+
+msgid "There is nothing to dismiss for this match."
+msgstr "Für diese Partie gibt es nichts zu verwerfen."
+
+msgid "There is no unclear result for this match."
+msgstr "Für diese Partie gibt es kein unklares Ergebnis."
+
+msgid "The maps do not name a winner."
+msgstr "Nach Maps steht kein Sieger fest."
+
+msgid "The TMT2 connector plays a best of 1, 3 or 5."
+msgstr "Die TMT2-Anbindung spielt nur Best of 1, 3 oder 5."
+
+msgid "CS2 servers"
+msgstr "CS2-Server"
+
+msgid "CS2 server"
+msgstr "CS2-Server"
+
+msgid "Map"
+msgstr "Map"
+
+msgid "Simulated"
+msgstr "Simuliert"
+
+msgid "Server result accepted by maps"
+msgstr "Serverergebnis nach Maps übernommen"
+
+msgid "Server problem dismissed"
+msgstr "Serverproblem verworfen"
+
+msgid "Map chosen in the veto"
+msgstr "Map im Veto gewählt"
+
+msgid "Map drawn after the time limit"
+msgstr "Map nach Zeitablauf ausgelost"
+
+msgid "Ready for the server"
+msgstr "Bereit für den Server"
+
+msgid "Ready for the server taken back"
+msgstr "Bereitschaft für den Server zurückgenommen"
+
+msgid "Server released"
+msgstr "Server freigegeben"
+
+msgid "Map veto restarted"
+msgstr "Map-Veto neu gestartet"
+
+msgid "Server step tried again"
+msgstr "Serverschritt erneut versucht"
+
+msgid "Server connection ended"
+msgstr "Serveranbindung beendet"
+
+msgid "Server connection started"
+msgstr "Serveranbindung gestartet"
+
+msgid "Match taken over from the server connector"
+msgstr "Partie von der Serveranbindung übernommen"
+
+msgid "Problem"
+msgstr "Problem"
+
+msgid "Server problem"
+msgstr "Serverproblem"
+
+msgid "Result entered from the server"
+msgstr "Ergebnis vom Server eingetragen"
+
+msgid "Server assigned"
+msgstr "Server zugewiesen"
+
+msgid "Server given back"
+msgstr "Server zurückgegeben"
+
+msgid "No server found"
+msgstr "Kein Server gefunden"
+
+msgid "A side has not confirmed that it is ready"
+msgstr "Ein Team hat sich nicht bereit gemeldet"
+
+msgid "The result is unclear"
+msgstr "Ergebnis unklar"
+
+msgid "The match was stopped in TMT2 without a result"
+msgstr "Die Partie wurde in TMT2 ohne Ergebnis gestoppt"
+
+msgid "The match is already confirmed with another result"
+msgstr "Die Partie ist schon mit einem anderen Ergebnis bestätigt"
+
+msgid "The match is locked by a dispute"
+msgstr "Die Partie ist durch einen Widerspruch gesperrt"
+
+msgid "The result could not be entered"
+msgstr "Das Ergebnis konnte nicht eingetragen werden"
+
+msgid "The match does not continue by itself"
+msgstr "Die Partie läuft nicht von selbst weiter"
+
+msgid "match_is_live"
+msgstr "Das Match läuft bereits auf dem Server. Bitte wendet euch an eine Orga."
+
+msgid "%(num)s match is stuck"
+msgid_plural "%(num)s matches are stuck"
+msgstr[0] "%(num)s Partie hängt"
+msgstr[1] "%(num)s Partien hängen"
+
+msgid "This match does not continue on its own."
+msgid_plural "These matches do not continue on their own."
+msgstr[0] "Diese Partie läuft nicht von selbst weiter."
+msgstr[1] "Diese Partien laufen nicht von selbst weiter."
+
+msgid "since %(time)s"
+msgstr "seit %(time)s"
+
+msgid "Show match"
+msgstr "Ansehen"
+
+msgid "Result unclear: %(maps)s by maps, %(rounds)s by rounds."
+msgstr "Ergebnis unklar: %(maps)s nach Maps, %(rounds)s nach Runden."
+
+msgid "No server: %(reason)s"
+msgstr "Kein Server: %(reason)s"
+
+msgid "No server was found."
+msgstr "Es wurde kein Server gefunden."
+
+msgid "The match was stopped in TMT2 without a result."
+msgstr "Die Partie wurde in TMT2 ohne Ergebnis gestoppt."
+
+msgid "The match is already confirmed with another result."
+msgstr "Die Partie ist schon mit einem anderen Ergebnis bestätigt."
+
+msgid "The match is locked by a dispute."
+msgstr "Die Partie ist durch einen Widerspruch gesperrt."
+
+msgid "The result could not be entered."
+msgstr "Das Ergebnis konnte nicht eingetragen werden."
+
+msgid "%(side)s is not ready after the map veto."
+msgstr "%(side)s ist nach dem Map-Veto nicht bereit."
+
+msgid "%(side)s is not ready."
+msgstr "%(side)s ist nicht bereit."
+
+msgid "Neither side is ready after the map veto."
+msgstr "Nach dem Map-Veto ist keine Seite bereit."
+
+msgid "Neither side is ready."
+msgstr "Keine Seite ist bereit."
+
+#, python-format
+msgid "The server %(address)s is released again."
+msgstr "Der Server %(address)s ist wieder freigegeben."
+
+msgid "The server step is being tried again."
+msgstr "Der Serverschritt wird erneut versucht."
+
+msgid "The match is back in the ready check."
+msgstr "Die Partie ist wieder in der Bereitschaftsabfrage."
+
+msgid "The TMT2 settings have been saved."
+msgstr "Die TMT2-Einstellungen wurden gespeichert."
+
+#, python-format
+msgid "The connection works and the token is accepted. Servers found: %(count)d."
+msgstr "Verbindung steht, der Token wird angenommen. Gefundene Server: %(count)d."
+
+#, python-format
+msgid "%(a)s vs. %(b)s"
+msgstr "%(a)s gegen %(b)s"
+
+#, python-format
+msgid "%(maps_a)d : %(maps_b)d maps, %(rounds_a)d : %(rounds_b)d rounds"
+msgstr "%(maps_a)d : %(maps_b)d Maps, %(rounds_a)d : %(rounds_b)d Runden"
+
+msgid "Waiting for players"
+msgstr "Warten auf Spieler"
+
+#, python-format
+msgid "Place %(place)d"
+msgstr "Platz %(place)d"
+
+msgid "Open TMT2"
+msgstr "TMT2 öffnen"
+
+msgid "Simulator"
+msgstr "Simulator"
+
+msgid "Busy"
+msgstr "Belegt"
+
+msgid "The server list could not be loaded."
+msgstr "Die Serverliste konnte nicht geladen werden."
+
+#, python-format
+msgid "TMT2 has locked the server %(address)s because it was not reachable. It stays locked until somebody releases it again."
+msgstr "TMT2 hat den Server %(address)s gesperrt, weil er nicht erreichbar war. Er bleibt gesperrt, bis ihn jemand wieder freigibt."
+
+msgid "The list comes from TMT2. New servers are added there."
+msgstr "Die Liste kommt aus TMT2. Neue Server legst du dort an."
+
+msgid "started by hand in TMT2"
+msgstr "von Hand in TMT2 gestartet"
+
+msgid "Release again"
+msgstr "Wieder freigeben"
+
+msgid "TMT2 lists no servers."
+msgstr "TMT2 kennt keine Server."
+
+msgid "All matches with TMT2 that currently need something or are running."
+msgstr "Alle Partien mit TMT2, die gerade etwas brauchen oder laufen."
+
+msgid "Since"
+msgstr "Seit"
+
+msgid "Check the result"
+msgstr "Ergebnis prüfen"
+
+msgid "Needs an orga"
+msgstr "Braucht die Orga"
+
+msgid "Live"
+msgstr "Live"
+
+msgid "Server ready"
+msgstr "Server bereit"
+
+msgid "Game over"
+msgstr "Spiel beendet"
+
+msgid "Ready check"
+msgstr "Bereitschaftsabfrage"
+
+msgid "returned"
+msgstr "zurückgegeben"
+
+msgid "Release the server? This ends the game at once."
+msgstr "Server freigeben? Das beendet das Spiel sofort."
+
+msgid "Remove the match from the queue?"
+msgstr "Die Partie aus der Warteschlange nehmen?"
+
+msgid "Go to the match"
+msgstr "Zur Partie"
+
+msgid "No match is using TMT2 at the moment."
+msgstr "Gerade nutzt keine Partie TMT2."
+
+msgid "TMT2 settings"
+msgstr "TMT2-Einstellungen"
+
+msgid "Operating mode"
+msgstr "Betriebsart"
+
+msgid "Real servers at the address below."
+msgstr "Echte Server über die Adresse unten."
+
+msgid "For demonstrations without servers. You control the answers on a separate page."
+msgstr "Zum Vorführen ohne Server. Du steuerst die Antworten auf einer eigenen Seite."
+
+msgid "Address of TMT2"
+msgstr "Adresse von TMT2"
+
+msgid "This is how the BYCEPS worker reaches TMT2, for example through a VPN."
+msgstr "So erreicht der BYCEPS-Worker TMT2, zum Beispiel über ein VPN."
+
+msgid "Access token"
+msgstr "Zugriffs-Token"
+
+msgid "From the file access_tokens.json of TMT2. It is never shown again."
+msgstr "Aus der Datei access_tokens.json von TMT2. Wird nie wieder angezeigt."
+
+msgid "Saved. Leave empty to keep it."
+msgstr "Gespeichert. Leer lassen, um ihn zu behalten."
+
+msgid "Account for automatic results"
+msgstr "Konto für automatische Ergebnisse"
+
+msgid "This BYCEPS account is named in the log when the system confirms a result."
+msgstr "Dieses BYCEPS-Konto steht im Protokoll, wenn das System ein Ergebnis bestätigt."
+
+msgid "Webhook address (optional)"
+msgstr "Webhook-Adresse (optional)"
+
+msgid "Address of the website as TMT2 sees it. Without it, BYCEPS asks for running matches every few seconds."
+msgstr "Adresse der Website aus Sicht von TMT2. Ohne sie fragt BYCEPS laufende Partien alle paar Sekunden ab."
+
+msgid "Log address (optional)"
+msgstr "Log-Adresse (optional)"
+
+msgid "Address of TMT2 as the CS2 servers see it. Only needed if TMT_LOG_ADDRESS is missing in TMT2."
+msgstr "Adresse von TMT2 aus Sicht der CS2-Server. Nur nötig, wenn TMT_LOG_ADDRESS in TMT2 fehlt."
+
+msgid "Test the connection"
+msgstr "Verbindung testen"
+
+msgid "match is waiting"
+msgid_plural "matches are waiting"
+msgstr[0] "Partie wartet"
+msgstr[1] "Partien warten"
+
+msgctxt "server count"
+msgid "free"
+msgstr "frei"
+
+msgctxt "server count"
+msgid "busy"
+msgstr "belegt"
+
+msgctxt "server count"
+msgid "locked"
+msgstr "gesperrt"
+
+msgctxt "match on a server"
+msgid "none"
+msgstr "keine"
+
+msgctxt "server of a match"
+msgid "none"
+msgstr "keiner"
+
+msgid "TMT2 simulator"
+msgstr "TMT2-Simulator"
+
+msgid "The simulator has been changed."
+msgstr "Der Simulator ist umgestellt."
+
+msgid "The simulator is on. There are no real servers, but the results are really entered. Use it with test tournaments only."
+msgstr "Der Simulator ist an. Es gibt keine echten Server, aber die Ergebnisse werden wirklich eingetragen. Nutze ihn nur mit Testturnieren."
+
+msgid "How TMT2 answers"
+msgstr "So antwortet TMT2"
+
+msgid "Takes effect at once for all new requests."
+msgstr "Gilt sofort für alle neuen Anfragen."
+
+msgctxt "simulator answer"
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Everything works."
+msgstr "Alles funktioniert."
+
+msgid "Not reachable"
+msgstr "Nicht erreichbar"
+
+msgid "Like an outage of the VPN."
+msgstr "Wie ein Ausfall des VPN."
+
+msgid "Token refused"
+msgstr "Token abgelehnt"
+
+msgid "Like a wrong access token."
+msgstr "Wie ein falscher Zugriffs-Token."
+
+msgid "CS2 server does not answer"
+msgstr "CS2-Server antwortet nicht"
+
+msgid "TMT2 locks the server."
+msgstr "TMT2 sperrt den Server."
+
+msgid "Course of a match"
+msgstr "Ablauf"
+
+msgid "Takes effect for matches that start afterwards."
+msgstr "Gilt für Partien, die danach beginnen."
+
+msgid "Simulated servers"
+msgstr "Simulierte Server"
+
+msgid "0 shows the queue."
+msgstr "0 zeigt die Warteschlange."
+
+msgid "By hand"
+msgstr "Von Hand"
+
+msgid "You click each round or map forward."
+msgstr "Du klickst jede Runde oder Map weiter."
+
+msgid "By itself"
+msgstr "Von selbst"
+
+msgid "One round every 5 seconds, the winner is random."
+msgstr "Eine Runde alle 5 Sekunden, der Sieger ist zufällig."
+
+msgid "Matches in the simulator"
+msgstr "Partien im Simulator"
+
+msgid "Team A is on the left. Every click triggers the same message as a real server."
+msgstr "Team A steht links. Jeder Klick löst dieselbe Meldung aus wie ein echter Server."
+
+msgctxt "simulator column"
+msgid "State"
+msgstr "Stand"
+
+msgctxt "simulator column"
+msgid "Next"
+msgstr "Weiter"
+
+msgctxt "simulator column"
+msgid "Disruption"
+msgstr "Störung"
+
+msgid "Waiting for a server"
+msgstr "Wartet auf einen Server"
+
+msgid "No server is free"
+msgstr "Kein Server frei"
+
+msgid "Players join and start"
+msgstr "Spieler treten bei und starten"
+
+msgid "Round A"
+msgstr "Runde A"
+
+msgid "Round B"
+msgstr "Runde B"
+
+msgid "Map to A"
+msgstr "Map für A"
+
+msgid "Map to B"
+msgstr "Map für B"
+
+msgid "Crash the server"
+msgstr "Server abstürzen"
+
+msgid "Stop in TMT2"
+msgstr "In TMT2 stoppen"
+
+msgid "No match is in the simulator at the moment."
+msgstr "Im Simulator ist gerade keine Partie."
+
+#, python-format
+msgid "Maps %(a)d : %(b)d"
+msgstr "Maps %(a)d : %(b)d"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Closed"
+msgstr "Geschlossen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Create match"
+msgstr "Partie anlegen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Look up match"
+msgstr "Partie gesucht"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Map veto"
+msgstr "Map-Wahl"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Match finished"
+msgstr "Spiel beendet"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Match started"
+msgstr "Spiel gestartet"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Orga needed"
+msgstr "Orga nötig"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Query score"
+msgstr "Spielstand abfragen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Query servers"
+msgstr "Server abfragen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Read server password"
+msgstr "Server-Passwort lesen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Ready check"
+msgstr "Bereit-Abfrage"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Release server"
+msgstr "Server freigeben"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Result entered"
+msgstr "Ergebnis eingetragen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Server assigned"
+msgstr "Server zugeteilt"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Server released"
+msgstr "Server freigegeben"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "State changed"
+msgstr "Status geändert"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Unlock server"
+msgstr "Server entsperren"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Waiting for server"
+msgstr "Wartet auf Server"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Webhook"
+msgstr "Webhook"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/_server_health.html
+msgctxt "server log"
+msgid "Log"
+msgstr "Protokoll"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/_server_health.html
+msgctxt "server log"
+msgid "Time"
+msgstr "Zeit"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server health"
+msgid "Open matches"
+msgstr "Offene Partien"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "%(count)d found"
+msgstr "%(count)d gefunden"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "%(free)d free, %(locked)d locked"
+msgstr "%(free)d frei, %(locked)d gesperrt"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "%(num)d is waiting"
+msgid_plural "%(num)d are waiting"
+msgstr[0] "%(num)d wartet"
+msgstr[1] "%(num)d warten"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "%(num)d needs help"
+msgid_plural "%(num)d need help"
+msgstr[0] "%(num)d braucht Hilfe"
+msgstr[1] "%(num)d brauchen Hilfe"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Arrives"
+msgstr "Kommt an"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Background job"
+msgstr "Hintergrund-Job"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Connection"
+msgstr "Verbindung"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Idle"
+msgstr "Ruht"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Is accepted"
+msgstr "Wird angenommen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Is refused"
+msgstr "Wird abgelehnt"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Never reached"
+msgstr "Noch nie erreicht"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "No match needs it right now."
+msgstr "Gerade braucht ihn keine Partie."
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "None has arrived yet"
+msgstr "Noch keiner angekommen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Not checked yet"
+msgstr "Noch nicht geprüft"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Not queried yet"
+msgstr "Noch nicht abgefragt"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Not set up"
+msgstr "Nicht eingerichtet"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Reachable"
+msgstr "Erreichbar"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Stopped"
+msgstr "Steht"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "The background job asks TMT2 by itself."
+msgstr "Der Hintergrund-Job fragt TMT2 von selbst."
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "Webhook"
+msgstr "Webhook"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "checked %(time)s"
+msgstr "geprüft %(time)s"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "has never run"
+msgstr "noch nie gelaufen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "last %(time)s"
+msgstr "zuletzt %(time)s"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "last reached %(time)s"
+msgstr "zuletzt erreicht %(time)s"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "last run %(time)s"
+msgstr "letzter Lauf %(time)s"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgid "next run %(time)s"
+msgstr "nächster Lauf %(time)s"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/_server_health.html
+msgid "Check now"
+msgstr "Jetzt prüfen"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/_server_health.html
+msgid "How the link to the CS2 servers is doing right now."
+msgstr "So geht es der Anbindung an die CS2-Server gerade."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/_server_health.html
+msgid "Only errors (%(count)s)"
+msgstr "Nur Fehler (%(count)s)"
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/_server_health.html
+msgid "Orders to TMT2, webhooks and errors of the last 14 days. Successful score queries are not listed. Passwords and tokens are never listed."
+msgstr "Aufträge an TMT2, Webhooks und Fehler der letzten 14 Tage. Erfolgreiche Abfragen des Spielstands stehen nicht darin. Passwörter und Token stehen nie darin."
+
+#: byceps/services/lan_tournament/blueprints/admin/templates/admin/lan_tournament/_server_health.html
+msgid "TMT2 connection"
+msgstr "TMT2-Verbindung"
+
+msgid "running now"
+msgstr "läuft gerade"
+
+#, python-format
+msgid "%(team)s wins"
+msgstr "%(team)s gewinnt"
+
+#, python-format
+msgid "only at %(maps)s : %(maps)s"
+msgstr "nur bei %(maps)s : %(maps)s"
+
+#, python-format
+msgid "Pick %(team)s"
+msgstr "Pick %(team)s"
+
+msgid "Decider"
+msgstr "Entscheider"
+
+#, python-format
+msgid "Or in the chat: %(command)s"
+msgstr "Oder im Chat: %(command)s"
+
+msgid "Only the two teams and the orgas see the access data. You see the score here once it starts."
+msgstr "Die Zugangsdaten sehen nur die beiden Teams und die Orga. Den Spielstand siehst du hier, sobald es losgeht."
+
+msgid "Ready check before the server"
+msgstr "Bereit-Check"
+
+#, python-format
+msgid "Best of %(best_of)s, %(count)s maps in the pool"
+msgstr "Best of %(best_of)s, %(count)s Maps im Pool"
+
+msgid "Map veto finished"
+msgstr "Map-Veto abgeschlossen"
+
+msgid "Maps drawn"
+msgstr "Maps ausgelost"
+
+msgid "Queue"
+msgstr "Warteschlange"
+
+#, python-format
+msgid "Starting with %(map)s"
+msgstr "Los geht’s mit %(map)s"
+
+msgid "Connection lost?"
+msgstr "Verbindung verloren?"
+
+#, python-format
+msgid "Since %(time)s"
+msgstr "Seit %(time)s"
+
+msgid "Your turn: ban a map"
+msgstr "Ihr seid dran: Map bannen"
+
+msgid "Your turn: pick a map"
+msgstr "Ihr seid dran: Map wählen"
+
+#, python-format
+msgid "%(team)s bans a map"
+msgstr "%(team)s bannt eine Map"
+
+#, python-format
+msgid "%(team)s picks a map"
+msgstr "%(team)s wählt eine Map"
+
+msgid "then it is drawn"
+msgstr "dann entscheidet das Los"
+
+#, python-format
+msgid "Drawn: banned for %(team)s"
+msgstr "Für %(team)s ausgelost gebannt"
+
+#, python-format
+msgid "Banned by %(team)s"
+msgstr "Gebannt von %(team)s"
+
+#, python-format
+msgid "Map %(number)s, pick %(team)s"
+msgstr "Map %(number)s, Pick %(team)s"
+
+msgid "Still free"
+msgstr "Noch frei"
+
+msgid "Selected"
+msgstr "Ausgewählt"
+
+#, python-format
+msgid "Ban %(map)s"
+msgstr "%(map)s bannen"
+
+#, python-format
+msgid "Pick the map %(map)s"
+msgstr "%(map)s wählen"
+
+msgid "Choose a map"
+msgstr "Map auswählen"
+
+msgid "Ban map"
+msgstr "Map bannen"
+
+msgid "Pick map"
+msgstr "Map wählen"
+
+msgid "This cannot be undone."
+msgstr "Das lässt sich nicht zurücknehmen."
+
+msgid "Then it is your turn."
+msgstr "Danach seid ihr dran."
+
+msgid "Then the map is fixed and both teams confirm that they are ready."
+msgstr "Danach steht die Map fest und beide Teams bestätigen, dass sie bereit sind."
+
+msgid "Then the third map is fixed and both teams confirm that they are ready."
+msgstr "Danach steht die dritte Map fest und beide Teams bestätigen, dass sie bereit sind."
+
+msgid "Then the fifth map is fixed and both teams confirm that they are ready."
+msgstr "Danach steht die fünfte Map fest und beide Teams bestätigen, dass sie bereit sind."
+
+msgid "Order of the map veto"
+msgstr "Ablauf des Map-Vetos"
+
+#, python-format
+msgid "Ban %(team)s"
+msgstr "Bann %(team)s"
+
+msgid "Waiting for both teams"
+msgstr "Wartet auf beide Teams"
+
+#, python-format
+msgid "Waiting for %(team)s"
+msgstr "Wartet auf %(team)s"
+
+msgid "Are you ready to go?"
+msgstr "Seid ihr startklar?"
+
+msgid "The maps are set. Once both teams are ready, they get a server."
+msgstr "Die Maps stehen fest. Sobald beide Teams bereit sind, bekommen sie einen Server."
+
+msgid "You are ready. Once your opponent is ready too, you get a server."
+msgstr "Ihr seid bereit. Sobald der Gegner auch bereit ist, bekommt ihr einen Server."
+
+#, python-format
+msgid "%(team)s is ready already. If you click too, you get a server."
+msgstr "%(team)s ist schon bereit. Klickt ihr auch, bekommt ihr einen Server."
+
+msgid "The maps are set. Once both teams are ready, you get a server."
+msgstr "Die Maps stehen fest. Sobald beide Teams bereit sind, bekommt ihr einen Server."
+
+msgid "Not ready yet"
+msgstr "Noch nicht bereit"
+
+msgid "Not ready after all"
+msgstr "Doch nicht bereit"
+
+#, python-format
+msgid "After %(minutes)s minutes the orgas are informed."
+msgstr "Nach %(minutes)s Minuten wird die Orga informiert."
+
+msgid "We are ready"
+msgstr "Wir sind bereit"
+
+msgid "Only click once your whole team is seated."
+msgstr "Erst klicken, wenn euer ganzes Team am Platz sitzt."
+
+msgid "All servers are in use"
+msgstr "Alle Server sind belegt"
+
+msgid "Looking for a server"
+msgstr "Server wird gesucht"
+
+msgid "in the queue"
+msgstr "in der Reihe"
+
+msgid "As soon as a server is free, the access data appears here. The page updates itself, you do not have to do anything."
+msgstr "Sobald ein Server frei wird, stehen hier die Zugangsdaten. Die Seite aktualisiert sich selbst, ihr müsst nichts tun."
+
+msgid "The orgas are informed and take care of it. The map veto stays valid."
+msgstr "Die Orga ist informiert und kümmert sich. Das Map-Veto gilt weiter."
+
+msgid "The match is over. The orgas check the result and enter it."
+msgstr "Das Spiel ist beendet. Die Orga prüft das Ergebnis und trägt es ein."
+
+msgid "The orgas are informed and take care of it."
+msgstr "Die Orga ist informiert und kümmert sich."
+
+msgid "The result is entered automatically."
+msgstr "Das Ergebnis wird von selbst eingetragen."
+
+msgid "Your server is ready"
+msgstr "Euer Server ist bereit"
+
+msgid "The server is ready"
+msgstr "Der Server ist bereit"
+
+msgid "Connect to the server"
+msgstr "Mit dem Server verbinden"
+
+msgid "with the console of Counter-Strike 2."
+msgstr "über die Konsole von Counter-Strike 2."
+
+msgid "Join your team"
+msgstr "Eurem Team beitreten"
+
+msgid "as soon as you are on the server. Each of you does this."
+msgstr "sobald ihr auf dem Server seid. Das macht jeder von euch."
+
+msgid "Report ready"
+msgstr "Bereit melden"
+
+msgid "once your team is complete. One of you does this."
+msgstr "wenn ihr komplett seid. Das macht einer von euch."
+
+msgid "Then a knife round decides who chooses the starting side."
+msgstr "Danach entscheidet eine Messerrunde, wer die Startseite wählt."
+
+msgid "The match is running"
+msgstr "Die Partie läuft"
+
+msgid "The result is entered automatically at the end."
+msgstr "Das Ergebnis wird am Ende von selbst eingetragen."
+
+#, python-format
+msgid "The result is entered automatically at the end. If you need help, write %(command)s in the game chat."
+msgstr "Das Ergebnis wird am Ende von selbst eingetragen. Braucht ihr Hilfe, schreibt im Spiel %(command)s in den Chat."
+
+msgid "The password is not there yet. Ask an orga if it does not appear soon."
+msgstr "Das Kennwort liegt noch nicht vor. Fragt die Orga, falls es nicht gleich erscheint."
+
+msgid "Map veto running"
+msgstr "Map-Veto läuft"
+
+msgid "No server"
+msgstr "Kein Server"
+
+msgid "Orga decides"
+msgstr "Orga entscheidet"
+
+msgid "Entering the result"
+msgstr "Ergebnis wird eingetragen"
+
+msgid "Entered automatically by the server"
+msgstr "Automatisch vom Server eingetragen"
+
+msgid "The match is running. Readiness can no longer be withdrawn."
+msgstr "Die Partie läuft. Die Bereitschaft lässt sich nicht mehr zurückziehen."
+
+msgid "Your choice is saved."
+msgstr "Eure Wahl ist gespeichert."
+
+msgid "The server action was done."
+msgstr "Die Server-Aktion wurde ausgeführt."
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Accepted"
+msgstr "Angenommen"
+
+#: byceps/services/lan_tournament/blueprints/admin/server_views.py
+msgctxt "server log"
+msgid "Refused, wrong key"
+msgstr "Abgelehnt, falscher Schlüssel"
+
+#: byceps/services/lan_tournament/lan_tournament_view_helpers.py
+#, python-format
+msgid "Live, %(map)s %(score)s"
+msgstr "Live, %(map)s %(score)s"
+
+#: byceps/services/lan_tournament/lan_tournament_view_helpers.py
+#, python-format
+msgid "%(map)s, maps %(score)s"
+msgstr "%(map)s, Maps %(score)s"
+
+#: byceps/services/lan_tournament/blueprints/site/templates/site/lan_tournament/_server_orga.html
+msgid "Check the result from the server"
+msgstr "Ergebnis vom Server prüfen"
+
+msgid "Nothing was entered."
+msgstr "Es wurde nichts eingetragen."
+
+#, python-format
+msgid "%(winner)s wins by maps, but both teams have the same number of rounds."
+msgstr "%(winner)s gewinnt nach Maps, beide Teams haben aber gleich viele Runden."
+
+#, python-format
+msgid "%(winner)s wins by maps, but %(loser)s has more rounds."
+msgstr "%(winner)s gewinnt nach Maps, %(loser)s hat aber mehr Runden."
+
+#, python-format
+msgid "This tournament counts rounds won. With %(a)s : %(b)s the wrong team would advance, so nothing was entered."
+msgstr "Dieses Turnier wertet gewonnene Runden. Mit %(a)s : %(b)s würde das falsche Team weiterkommen, darum wurde nichts eingetragen."
+
+msgid "Maps"
+msgstr "Maps"
+
+#, python-format
+msgid "Enter %(a)s : %(b)s by maps"
+msgstr "%(a)s : %(b)s nach Maps eintragen"
+
+msgid "Or enter another result below."
+msgstr "Oder trage unten ein anderes Ergebnis ein."
+
+msgid "No server could be assigned."
+msgstr "Es konnte kein Server zugewiesen werden."
+
+#, python-format
+msgid "Attempts: %(count)s, since %(time)s."
+msgstr "Versuche: %(count)s, seit %(time)s."
+
+msgid "The ready check is waiting for a team."
+msgstr "Der Bereit-Check wartet auf ein Team."
+
+msgid "The match was stopped in TMT2."
+msgstr "Die Partie wurde in TMT2 gestoppt."
+
+msgid "The match already has a different result."
+msgstr "Die Partie hat bereits ein anderes Ergebnis."
+
+#, python-format
+msgid "The server reported %(a)s : %(b)s."
+msgstr "Der Server meldet %(a)s : %(b)s."
+
+msgid "An open dispute locks this match."
+msgstr "Ein offener Einspruch sperrt diese Partie."
+
+msgid "The result of the server was not entered."
+msgstr "Das Ergebnis vom Server wurde nicht eingetragen."
+
+msgid "The result of the server was refused."
+msgstr "Das Ergebnis vom Server wurde abgelehnt."
+
+msgid "Enter the result by hand."
+msgstr "Trage das Ergebnis von Hand ein."
+
+#, python-format
+msgid "Map veto, %(team)s bans a map"
+msgstr "Map-Veto, %(team)s bannt eine Map"
+
+#, python-format
+msgid "Map veto, %(team)s picks a map"
+msgstr "Map-Veto, %(team)s wählt eine Map"
+
+msgid "Waiting for a free server"
+msgstr "Wartet auf einen freien Server"
+
+msgid "Server assigned, waiting for the players"
+msgstr "Server zugewiesen, wartet auf die Spieler"
+
+msgid "Match over, the result is being entered"
+msgstr "Spiel beendet, das Ergebnis wird eingetragen"
+
+#, python-format
+msgid "Live, map %(number)s of %(total)s (%(map)s, %(a)s : %(b)s)"
+msgstr "Live, Map %(number)s von %(total)s (%(map)s, %(a)s : %(b)s)"
+
+#, python-format
+msgid "match running since %(time)s"
+msgstr "Partie läuft seit %(time)s"
+
+msgid "Open the match in TMT2"
+msgstr "Partie in TMT2 öffnen"
+
+#, python-format
+msgid "Confirm for %(team)s"
+msgstr "Für %(team)s bestätigen"
+
+msgid "Enter the result again"
+msgstr "Ergebnis erneut eintragen"
+
+msgid "Close the notice"
+msgstr "Hinweis schließen"
+
+msgid "Continue by hand"
+msgstr "Von Hand weiterführen"
+
+msgid "Restart map veto"
+msgstr "Veto neu starten"
+
+msgid "Restart the map veto? The maps chosen so far are discarded."
+msgstr "Map-Veto neu starten? Die bisher gewählten Maps werden verworfen."
+
+msgid "Release server"
+msgstr "Server freigeben"
+
+msgid "“Continue by hand” leaves the game running, but no result is entered any more. “Release server” ends the game at once."
+msgstr "„Von Hand weiterführen“ lässt das Spiel laufen, trägt aber kein Ergebnis mehr ein. „Server freigeben“ beendet das Spiel sofort."
+
+msgid "“Continue by hand” ends the automatic run of this match: it stays with the orga, and no result is entered automatically."
+msgstr "„Von Hand weiterführen“ beendet den automatischen Ablauf dieser Partie: Sie bleibt bei der Orga, und es wird kein Ergebnis automatisch eingetragen."
+
+msgid "The match is yours now. No result is entered automatically and a running game is not ended."
+msgstr "Die Partie liegt jetzt bei dir. Es wird kein Ergebnis mehr automatisch eingetragen, und ein laufendes Spiel wird nicht beendet."
+
+msgid "The server is released. Both teams have to confirm again."
+msgstr "Der Server ist freigegeben. Beide Teams müssen erneut bestätigen."
+
+msgctxt "server block"
+msgid "State"
+msgstr "Stand"
+
+msgctxt "server block"
+msgid "Assigned"
+msgstr "Zugewiesen"
+
+msgctxt "server column"
+msgid "State"
+msgstr "Stand"
+
+msgid "Entered automatically by the server: %(score)s by maps. The result counts."
+msgstr "Automatisch vom Server eingetragen: %(score)s nach Maps. Das Ergebnis gilt."
+
+msgid "Entered automatically by the server: %(score)s. The result counts."
+msgstr "Automatisch vom Server eingetragen: %(score)s. Das Ergebnis gilt."
+
+msgid "Entered automatically by the server: %(score)s."
+msgstr "Automatisch vom Server eingetragen: %(score)s."
+
+msgid "The simulator is on. No real TMT2 is connected. The connection, the servers and new log entries are simulated."
+msgstr "Der Simulator ist an. Es ist kein echtes TMT2 verbunden. Verbindung, Server und neue Protokolleinträge sind simuliert."
+
+msgid "Open the simulator"
+msgstr "Simulator öffnen"
+
+msgid "No real TMT2 connected"
+msgstr "Kein echtes TMT2 verbunden"
+
+msgid "Not needed"
+msgstr "Nicht nötig"
+
+#, python-format
+msgid "%(count)d simulated"
+msgstr "%(count)d simuliert"
+
+#, python-format
+msgid "The simulator answers. No real TMT2 was asked. Simulated servers: %(count)d."
+msgstr "Der Simulator antwortet. Es wurde kein echtes TMT2 gefragt. Simulierte Server: %(count)d."

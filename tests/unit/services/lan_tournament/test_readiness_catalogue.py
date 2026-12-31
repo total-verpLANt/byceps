@@ -74,6 +74,7 @@ _SERVICE_ERROR_CODES = (
     'invitation_not_found',
     'invitation_record_failed',
     'match_confirmed',
+    'match_is_live',
     'match_not_found',
     'match_requires_two_contestants',
     'match_tournament_mismatch',

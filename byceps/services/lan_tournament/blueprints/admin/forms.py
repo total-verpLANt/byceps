@@ -54,6 +54,7 @@ from byceps.services.lan_tournament.models.tournament_details import (
     NoShowRule,
     ResultKind,
     SeedingMethod,
+    SeriesScore,
     SideChoice,
     TieRule,
 )
@@ -582,6 +583,35 @@ class _DetailsFieldsMixin:
     )
     side_choice = _detail_select('side_choice', SideChoice)
     map_veto = BooleanField(_detail_label('map_veto'))
+
+    # Set if the connector switch is on the page.
+    has_tmt2_enabled = BooleanField()
+    tmt2_enabled = BooleanField(
+        lazy_gettext('Assign CS2 servers automatically (TMT2)')
+    )
+    tmt2_series_score = SelectField(
+        lazy_gettext('Result of a series'),
+        validators=[Optional()],
+        choices=[
+            (
+                SeriesScore.MAPS.name,
+                lazy_gettext('Maps won, for example 2 : 1'),
+            ),
+            (
+                SeriesScore.ROUNDS.name,
+                lazy_gettext('Rounds won, for example 35 : 32'),
+            ),
+        ],
+    )
+    tmt2_first_step_minutes = _detail_number(
+        lazy_gettext('Time for the first veto step (minutes)')
+    )
+    tmt2_step_seconds = _detail_number(
+        lazy_gettext('Time for each further step (seconds)')
+    )
+    tmt2_ready_alert_minutes = _detail_number(
+        lazy_gettext('Inform the orgas after (minutes)')
+    )
 
     result_kind = _detail_select('result_kind', ResultKind)
     attempts = _detail_number(_detail_label('attempts'))

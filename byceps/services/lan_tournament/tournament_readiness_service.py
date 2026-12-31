@@ -249,6 +249,8 @@ def revoke_ready_flush(
     if validated.is_err():
         return Err(validated.unwrap_err())
     facts, role = validated.unwrap()
+    if role == 'player' and _is_live_on_server(match_id):
+        return Err('match_is_live')
     before = _projection(facts)
     if side not in before.ready_sides:
         return Err('readiness_conflict')
@@ -289,6 +291,14 @@ def revoke_ready_flush(
             pending_invitation_ids=pending.unwrap(),
         )
     )
+
+
+def _is_live_on_server(match_id: TournamentMatchID) -> bool:
+    """Tell if a game server already runs the match."""
+    # Imported late: the session service imports this module.
+    from . import tournament_tmt2_session_service
+
+    return tournament_tmt2_session_service.is_live(match_id)
 
 
 def refresh_pairing_and_invitations_flush(

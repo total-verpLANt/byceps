@@ -13,6 +13,8 @@ from flask import abort, after_this_request, g, jsonify, request, session
 from byceps.services.lan_tournament import (
     tournament_live_service,
     tournament_match_service,
+    tournament_tmt2_reconcile_service,
+    tournament_tmt2_repository,
 )
 from byceps.services.lan_tournament.models.tournament import Tournament
 from byceps.services.lan_tournament.models.tournament_match import (
@@ -30,7 +32,7 @@ from .views import (
 
 
 def build_live_check(
-    url: str, state: str, *, page_url: str | None = None
+    url: str, state: str, *, page_url: str | None = None, fast: bool = False
 ) -> dict:
     """Return what a page needs to check whether it is out of date."""
     return {
@@ -39,6 +41,7 @@ def build_live_check(
         'page_url': page_url or request.full_path.rstrip('?'),
         # The answer to a POST must not be reloaded: it would send again.
         'held': request.method != 'GET',
+        'fast': fast,
     }
 
 
@@ -74,9 +77,27 @@ def match_live_state(match_id):
         abort(404)
 
     tournament = _get_visible_tournament_or_404(match.tournament_id)
+    if _wants_tick(tournament, match.id):
+        # Restart a lost tick chain; it decides itself whether one is due.
+        tournament_tmt2_reconcile_service.ensure_tick(tournament.party_id)
 
     return _answer(
         tournament_live_service.get_match_state(tournament, match.id)
+    )
+
+
+def _wants_tick(tournament: Tournament, match_id: TournamentMatchID) -> bool:
+    status = tournament.tournament_status
+    if status in (TournamentStatus.ONGOING, TournamentStatus.PAUSED):
+        if tournament.details.tmt2_enabled:
+            return True
+    elif status != TournamentStatus.COMPLETED:
+        return False
+
+    # A session can outlive the switch and the completion.
+    return (
+        tournament_tmt2_repository.find_open_session_for_match(match_id)
+        is not None
     )
 
 

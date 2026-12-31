@@ -32,6 +32,7 @@ from byceps.services.lan_tournament.models.tournament_details import (
     NoShowRule,
     ResultKind,
     SeedingMethod,
+    SeriesScore,
     SideChoice,
     TieRule,
     TournamentDetails,
@@ -94,6 +95,19 @@ TEAM_DETAILS = TournamentDetails(
     side_choice=SideChoice.COIN_TOSS,
     map_veto=True,
     internal_notes='Secret beamer note',
+)
+
+# The connector takes no best of 7 and drops the side choice.
+TMT2_DETAILS = dataclasses.replace(
+    TEAM_DETAILS,
+    best_of_third_place=3,
+    map_pool='de_dust2\nde_inferno\nde_nuke\nde_mirage\nde_anubis',
+    side_choice=None,
+    tmt2_enabled=True,
+    tmt2_series_score=SeriesScore.ROUNDS,
+    tmt2_first_step_minutes=10,
+    tmt2_step_seconds=30,
+    tmt2_ready_alert_minutes=15,
 )
 
 HIGHSCORE_DETAILS = TournamentDetails(
@@ -267,11 +281,13 @@ def _create_exportable(name, details, **kwargs):
 
 
 def _create_team_bracket(
-    name, elimination_mode=EliminationMode.DOUBLE_ELIMINATION
+    name,
+    elimination_mode=EliminationMode.DOUBLE_ELIMINATION,
+    details=TEAM_DETAILS,
 ):
     return _create_exportable(
         name,
-        TEAM_DETAILS,
+        details,
         contestant_type=ContestantType.TEAM,
         game_format=GameFormat.ONE_V_ONE,
         elimination_mode=elimination_mode,
@@ -313,6 +329,9 @@ def test_export_import_round_trip(party, admin):
         _create_team_bracket(
             f'Round Trip {uuid4().hex[:8]}',
             EliminationMode.SINGLE_ELIMINATION,
+        ),
+        _create_team_bracket(
+            f'Round Trip {uuid4().hex[:8]}', details=TMT2_DETAILS
         ),
     ]
     covered = set()

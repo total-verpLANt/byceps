@@ -374,6 +374,8 @@ function parseBracketData(json, settings) {
       confirmed: !!m.confirmed,
       // Canonical server facts only; never derive claims from entrants or time.
       readiness: m.readiness || null,
+      // Label and scores of a running server match; only sent for one.
+      live: m.live || null,
       // A ruled match has no scores; the server names its winner.
       ruling: m.ruling || null,
       winnerId: m.winner_id || null,
@@ -1678,6 +1680,13 @@ function createMatchEl(match, dims, options, matchUrls) {
   var flag = _ltMatchFlag(match);
   if (flag) el.className += ' match-' + flag.name;
   el.setAttribute('data-match-status', statusMeta.key);
+  // A running server match shows its map and score instead of a tag.
+  var live = !match.confirmed && !flag ? match.live : null;
+  var scores = match.scores;
+  if (live) {
+    el.className += ' match-live';
+    scores = live.scores;
+  }
 
   var stageText = options.stageText
     ? '<span class="lt-match-stage" title="' + _ltEscapeHtml(options.stageText) + '">' + _ltEscapeHtml(options.stageText) + '</span>'
@@ -1685,7 +1694,7 @@ function createMatchEl(match, dims, options, matchUrls) {
   var statusTag = '<span class="lt-match-status lt-match-status--' + _ltEscapeHtml(statusMeta.key) + '" title="' + _t('status', 'Status') + ': ' + _ltEscapeHtml(statusMeta.label) + '">' + _ltEscapeHtml(statusMeta.label) + '</span>';
   var readinessTag = '';
   var readiness = match.readiness;
-  var showReadiness = !!(readiness && readiness.supported && readiness.label &&
+  var showReadiness = !!(!live && readiness && readiness.supported && readiness.label &&
     !match.isVoid && !match.isUnplayed &&
     !Object.prototype.hasOwnProperty.call(_LT_READINESS_OUTCOMES, readiness.status));
   if (showReadiness) {
@@ -1704,6 +1713,14 @@ function createMatchEl(match, dims, options, matchUrls) {
     }
   }
 
+  if (live) {
+    statusTag = '';
+    readinessTag = '<span class="lt-match-readiness lt-match-live">' +
+      _ltEscapeHtml(live.label) + '</span>';
+    if (el.title) el.title += ' - ' + live.label;
+    el.setAttribute('aria-label', el.getAttribute('aria-label') + ' (' + live.label + ')');
+  }
+
   var rowOptions = options;
   if (match.ruling) {
     rowOptions = Object.create(options);
@@ -1718,8 +1735,8 @@ function createMatchEl(match, dims, options, matchUrls) {
     '</span>' +
     '<span class="lt-match-meta">' + stageText + statusTag + readinessTag + '</span>' +
     '</div>' +
-    buildTeamRow(match.topResolved.entrant, match.winnerIndex === 1, match.scores[0], dims, match.ref, options.hoverData, match.topPlacement || null, match.trophyMatch, options.entrantBadges, rowOptions) +
-    buildTeamRow(match.bottomResolved.entrant, match.winnerIndex === 2, match.scores[1], dims, match.ref, options.hoverData, match.bottomPlacement || null, match.trophyMatch, options.entrantBadges, rowOptions);
+    buildTeamRow(match.topResolved.entrant, match.winnerIndex === 1, scores[0], dims, match.ref, options.hoverData, match.topPlacement || null, match.trophyMatch, options.entrantBadges, rowOptions) +
+    buildTeamRow(match.bottomResolved.entrant, match.winnerIndex === 2, scores[1], dims, match.ref, options.hoverData, match.bottomPlacement || null, match.trophyMatch, options.entrantBadges, rowOptions);
 
   return el;
 }

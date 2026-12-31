@@ -1,0 +1,139 @@
+{#- Orga block of a match with a server session (mocks 07-09).
+   Context: `server_orga` (`ServerOrga`), `match`, `return_args`. -#}
+{%- set o = server_orga %}
+{%- set names = o.names %}
+
+{%- macro _button(action, label, class='', side=none, question=none) %}
+<form method="post" action="{{ url_for('.orga_server_action', match_id=match.id, action=action, **return_args) }}"
+      {%- if question %} onsubmit="return confirm('{{ question }}');"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ o.csrf_token }}">
+  <input type="hidden" name="mark" value="{{ o.mark }}">
+  {%- if side %}
+  <input type="hidden" name="side" value="{{ side }}">
+  {%- endif %}
+  <button type="submit" class="button is-compact{{ ' ' ~ class if class }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+<div class="lt-srvrow" id="orga-server">
+  <h3>{{ _('Check the result from the server') if o.unclear else _('CS2 server') }}</h3>
+
+  {%- if o.unclear %}
+  {%- set u = o.unclear %}
+  <div class="lt-need">
+    <p>
+      {%- if u.reason == 'tie' %}<b>{{ _('The maps do not name a winner.') }}</b> {{ _('Nothing was entered.') }}
+      {%- else %}
+      {%- set winner = names[u.maps_winner] %}
+      {%- set loser = names['b' if u.maps_winner == 'a' else 'a'] %}
+      {%- if u.reason == 'rounds_tie' %}<b>{{ _('%(winner)s wins by maps, but both teams have the same number of rounds.', winner=winner) }}</b>
+      {%- else %}<b>{{ _('%(winner)s wins by maps, but %(loser)s has more rounds.', winner=winner, loser=loser) }}</b>
+      {%- endif %}
+      {{ _('This tournament counts rounds won. With %(a)s : %(b)s the wrong team would advance, so nothing was entered.', a=u.rounds[0], b=u.rounds[1]) }}
+      {%- endif -%}
+    </p>
+    <table>
+      <tr><th></th><th scope="col">{{ _('Maps') }}</th><th scope="col">{{ _('Rounds') }}</th></tr>
+      {%- for side in ('a', 'b') %}
+      {%- set i = loop.index0 %}
+      <tr>
+        <td>{{ names[side] }}</td>
+        <td>{% if u.maps[i] > u.maps[1 - i] %}<b>{{ u.maps[i] }}</b>{% else %}{{ u.maps[i] }}{% endif %}</td>
+        <td>{% if u.rounds[i] > u.rounds[1 - i] %}<b>{{ u.rounds[i] }}</b>{% else %}{{ u.rounds[i] }}{% endif %}</td>
+      </tr>
+      {%- endfor %}
+    </table>
+    {%- if 'accept_maps_score' in o.buttons %}
+    <div class="btns">
+      {{- _button('accept_maps_score', _('Enter %(a)s : %(b)s by maps', a=u.maps[0], b=u.maps[1]), 'color-success') }}
+    </div>
+    {%- endif %}
+  </div>
+  {%- if 'accept_maps_score' in o.buttons %}
+  <p class="dimmed">{{ _('Or enter another result below.') }}</p>
+  {%- endif %}
+
+  {%- elif o.problem %}
+  <div class="lt-need">
+    <p>
+      {%- if o.problem == 'NO_SERVER' %}<b>{{ _('No server could be assigned.') }}</b>
+      {%- if o.last_error %} {{ _(o.last_error) }}{% endif %} {{ _('Attempts: %(count)s, since %(time)s.', count=o.attempts, time=o.since|timeformat('short')) }}
+      {%- elif o.problem == 'SIDE_NOT_READY' %}<b>{{ _('The ready check is waiting for a team.') }}</b> {{ _('Since %(time)s', time=o.since|timeformat('short')) }}
+      {%- elif o.problem == 'STOPPED' %}<b>{{ _('The match was stopped in TMT2.') }}</b> {{ _('Nothing was entered.') }}
+      {%- elif o.problem == 'ALREADY_DECIDED' %}<b>{{ _('The match already has a different result.') }}</b>
+      {%- if o.stored_score %} {{ _('The server reported %(a)s : %(b)s.', a=o.stored_score[0], b=o.stored_score[1]) }}{% endif %}
+      {%- elif o.problem == 'LOCKED' %}<b>{{ _('An open dispute locks this match.') }}</b> {{ _('The result of the server was not entered.') }}
+      {%- else %}<b>{{ _('The result of the server was refused.') }}</b> {{ _('Enter the result by hand.') }}
+      {%- endif -%}
+    </p>
+  </div>
+  {%- endif %}
+
+  {%- if not o.problem or o.state == 'READY_CHECK' %}
+  <dl>
+    <dt>{{ pgettext('server block', 'State') }}</dt>
+    <dd>
+      {%- if o.state == 'VETO' %}
+      {%- if o.step_side and o.step_kind == 'BAN' %}{{ _('Map veto, %(team)s bans a map', team=names[o.step_side]) }}
+      {%- elif o.step_side %}{{ _('Map veto, %(team)s picks a map', team=names[o.step_side]) }}
+      {%- else %}{{ _('Map veto') }}
+      {%- endif %}
+      {%- elif o.state == 'READY_CHECK' %}{{ _('Ready check before the server') }}
+      {%- elif o.state == 'WAITING' %}{{ _('Waiting for a free server') }}
+      {%- elif o.state == 'ASSIGNED' %}{{ _('Server assigned, waiting for the players') }}
+      {%- elif o.state == 'FINISHED' %}{{ _('Match over, the result is being entered') }}
+      {%- elif o.map_number and o.map_score %}{{ _('Live, map %(number)s of %(total)s (%(map)s, %(a)s : %(b)s)', number=o.map_number, total=o.map_total, map=o.map_name, a=o.map_score[0], b=o.map_score[1]) }}
+      {%- else %}{{ _('The match is running') }}
+      {%- endif -%}
+    </dd>
+    {%- if o.server %}
+    <dt>{{ _('Server') }}</dt>
+    <dd>{{ o.server }}</dd>
+    {%- endif %}
+    {%- if o.assigned_at %}
+    <dt>{{ pgettext('server block', 'Assigned') }}</dt>
+    <dd>
+      {{- o.assigned_at|timeformat('short') }}
+      {%- if o.live_at %}, {{ _('match running since %(time)s', time=o.live_at|timeformat('short')) }}{% endif -%}
+    </dd>
+    {%- endif %}
+    <dt>{{ _('Teams') }}</dt>
+    <dd>{{ names.a }}: Team A<br>{{ names.b }}: Team B</dd>
+    {%- if o.tmt_url %}
+    <dt>TMT2</dt>
+    <dd><a href="{{ o.tmt_url }}" target="_blank" rel="noopener noreferrer">{{ _('Open the match in TMT2') }}</a></dd>
+    {%- endif %}
+  </dl>
+  {%- elif o.tmt_url %}
+  <p><a href="{{ o.tmt_url }}" target="_blank" rel="noopener noreferrer">{{ _('Open the match in TMT2') }}</a></p>
+  {%- endif %}
+
+  {%- if o.confirm_sides or o.buttons|reject('equalto', 'accept_maps_score')|list %}
+  <div class="btns">
+    {%- for side in o.confirm_sides %}
+    {{- _button('confirm', _('Confirm for %(team)s', team=names[side]), 'color-success', side=side) }}
+    {%- endfor %}
+    {%- if 'retry' in o.buttons %}
+    {{- _button('retry', _('Enter the result again') if o.problem in ('LOCKED', 'REFUSED') else _('Try again'), 'color-success') }}
+    {%- endif %}
+    {%- if 'dismiss' in o.buttons %}
+    {{- _button('dismiss', _('Close the notice')) }}
+    {%- endif %}
+    {%- if 'take_over' in o.buttons %}
+    {{- _button('take_over', _('Continue by hand')) }}
+    {%- endif %}
+    {%- if 'restart_veto' in o.buttons %}
+    {{- _button('restart_veto', _('Restart map veto'), question=_('Restart the map veto? The maps chosen so far are discarded.')) }}
+    {%- endif %}
+    {%- if 'release' in o.buttons %}
+    {{- _button('release', _('Release server'), 'color-danger', question=_('Release the server? This ends the game at once.')) }}
+    {%- endif %}
+  </div>
+  {%- endif %}
+
+  {%- if 'release' in o.buttons %}
+  <p class="dimmed lt-srvnote">{{ _('“Continue by hand” leaves the game running, but no result is entered any more. “Release server” ends the game at once.') }}</p>
+  {%- elif 'take_over' in o.buttons and not o.unclear %}
+  <p class="dimmed lt-srvnote">{{ _('“Continue by hand” ends the automatic run of this match: it stays with the orga, and no result is entered automatically.') }}</p>
+  {%- endif %}
+</div>

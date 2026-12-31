@@ -1,0 +1,11 @@
+{#- Matches the CS2 server connector cannot take further, above the open
+    disputes. The dashboard panel includes it only while there are any. It
+    reads `dashboard.servers`; every text arrives final and localized. The
+    link has an ID, so a poll that redraws the group can give it the focus
+    back. -#}
+{%- set servers = dashboard.servers %}
+<section class="ltd-disp ltd-srv" aria-labelledby="ltd-srv-heading"><header><h2 id="ltd-srv-heading">{{ servers.heading }}</h2><p>{{ servers.hint }}</p></header><ol>
+{%- for entry in servers.entries %}
+<li><div class="t"><b>{{ entry.age }}</b>{{ entry.since }}</div><div><p class="c">{{ entry.context }}</p><h3>{{ entry.matchup }}</h3><p>{{ entry.reason }}</p></div><a class="ltd-btn pri" id="{{ entry.id }}" href="{{ entry.url }}">{{ entry.action }}</a></li>
+{%- endfor %}
+</ol></section>

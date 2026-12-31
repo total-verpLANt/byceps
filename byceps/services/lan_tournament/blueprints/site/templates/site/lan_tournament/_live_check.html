@@ -1,4 +1,4 @@
-<div class="lt-live" data-lt-live data-url="{{ live_check.url }}" data-state="{{ live_check.state }}"{% if live_check.held %} data-held data-page-url="{{ live_check.page_url }}"{% endif %}>
+<div class="lt-live" data-lt-live data-url="{{ live_check.url }}" data-state="{{ live_check.state }}"{% if live_check.get('fast') %} data-fast{% endif %}{% if live_check.held %} data-held data-page-url="{{ live_check.page_url }}"{% endif %}>
   <p role="status" data-lt-live-text data-text="{{ _('There is a new state.') }}"></p>
   <button type="button" class="gv-btn gv-primary" data-lt-live-button hidden>{{ _('Refresh page') }}</button>
 </div>

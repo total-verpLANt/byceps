@@ -38,6 +38,7 @@ from .models.bracket import Bracket
 from .models.elimination_mode import EliminationMode
 from .models.game_format import GameFormat
 from .models.operational_timing import TrafficTier
+from .models.tmt2 import Tmt2Problem
 from .models.tournament import TournamentID
 from .models.tournament_category import TournamentCategory
 from .models.tournament_dashboard import (
@@ -53,6 +54,7 @@ from .models.tournament_dashboard import (
     DashboardQuery,
     DashboardRow,
     DashboardRowState,
+    DashboardServerProblem,
     DashboardScopeKind,
     DashboardSettings,
     DashboardSort,
@@ -93,6 +95,7 @@ Surface = Literal['admin', 'site']
 
 ROW_ANCHOR_PREFIX = 'lt-row-'
 DISPUTE_ANCHOR_PREFIX = 'ltd-disp-'
+SERVER_ANCHOR_PREFIX = 'ltd-server-'
 RETURN_PARAMETER = 'return'
 
 # The query parameters of a list URL, in the order they are written.
@@ -993,6 +996,7 @@ def build_dashboard_context(
         },
         'freshness': _freshness(env),
         'scope': _scope_control(env),
+        'servers': _server_problems(env, page.server_problems),
         'disputes': _disputes(env, page.disputes),
         'tiles': _tiles(env, page),
         'views': _views(env),
@@ -1078,6 +1082,108 @@ def _scope_control(env: _Env) -> dict[str, object]:
         else [],
         'hidden': [[name, value] for name, value in hidden.items()],
     }
+
+
+def _server_problems(
+    env: _Env, problems: Sequence[DashboardServerProblem]
+) -> dict[str, object] | None:
+    """Return the group of stuck server matches, or `None` if there is none."""
+    if not problems:
+        return None
+
+    return {
+        'heading': ngettext(
+            '%(num)s match is stuck',
+            '%(num)s matches are stuck',
+            len(problems),
+        ),
+        'hint': ngettext(
+            'This match does not continue on its own.',
+            'These matches do not continue on their own.',
+            len(problems),
+        ),
+        'entries': [_server_problem(problem, env) for problem in problems],
+    }
+
+
+def _server_problem(
+    problem: DashboardServerProblem, env: _Env
+) -> dict[str, object]:
+    match_id = _uuid_text(problem.match.id)
+    since = normalize_utc(problem.since)
+    label = build_site_match_list_label(
+        problem.match, tournament=problem.tournament
+    )
+    first, second = problem.side_names
+
+    return {
+        'id': f'{SERVER_ANCHOR_PREFIX}{match_id}',
+        'age': format_active_duration(
+            _microseconds_between(since, env.snapshot)
+        ),
+        'since': gettext(
+            'since %(time)s',
+            time=format_wall_time(since, snapshot=env.snapshot),
+        ),
+        'context': f'{problem.tournament.name}, {label}',
+        'matchup': gettext(
+            '%(first)s against %(second)s', first=first, second=second
+        ),
+        'reason': _server_reason(problem),
+        'action': gettext('Decide')
+        if problem.problem is Tmt2Problem.UNCLEAR_RESULT
+        else gettext('Show match'),
+        'url': _route(
+            env.surface,
+            'match',
+            env.party_id,
+            match_id=match_id,
+            **{RETURN_PARAMETER: env.return_value},
+        ),
+    }
+
+
+def _server_reason(problem: DashboardServerProblem) -> str:
+    """Return why the match is stuck, in one sentence."""
+    match problem.problem:
+        case Tmt2Problem.UNCLEAR_RESULT:
+            return gettext(
+                'Result unclear: %(maps)s by maps, %(rounds)s by rounds.',
+                maps=' : '.join(map(str, problem.maps_score)),
+                rounds=' : '.join(map(str, problem.rounds_score)),
+            )
+        case Tmt2Problem.SIDE_NOT_READY:
+            return _unready_reason(problem)
+        case Tmt2Problem.NO_SERVER:
+            if problem.error:
+                return gettext(
+                    'No server: %(reason)s', reason=gettext(problem.error)
+                )
+            return gettext('No server was found.')
+        case Tmt2Problem.STOPPED:
+            return gettext('The match was stopped in TMT2 without a result.')
+        case Tmt2Problem.ALREADY_DECIDED:
+            return gettext(
+                'The match is already confirmed with another result.'
+            )
+        case Tmt2Problem.LOCKED:
+            return gettext('The match is locked by a dispute.')
+        case Tmt2Problem.REFUSED:
+            return gettext('The result could not be entered.')
+
+
+def _unready_reason(problem: DashboardServerProblem) -> str:
+    if len(problem.unready_names) == 1:
+        side = problem.unready_names[0]
+        if problem.after_veto:
+            return gettext(
+                '%(side)s is not ready after the map veto.', side=side
+            )
+        return gettext('%(side)s is not ready.', side=side)
+
+    if problem.after_veto:
+        return gettext('Neither side is ready after the map veto.')
+    return gettext('Neither side is ready.')
 
 
 def _disputes(

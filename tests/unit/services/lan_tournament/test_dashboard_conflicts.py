@@ -234,6 +234,11 @@ def build_page(monkeypatch):
             'get_open_disputes_for_dashboard',
             lambda party_id, tournament_ids: [],
         )
+        monkeypatch.setattr(
+            service.tmt2_repository,
+            'get_open_sessions_for_party',
+            lambda party_id: [],
+        )
 
         viewer = CurrentUser.create_authenticated(
             _user('Viewer'), None, frozenset()

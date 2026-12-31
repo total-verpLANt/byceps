@@ -321,3 +321,90 @@
     min-height: 40px;
   }
 }
+
+
+/* server block of the orga panel (mocks 07-09) */
+
+.lt-orga-panel .lt-srvrow {
+  margin: 0 0 20px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--gv-line);
+}
+
+.gv-copy .lt-orga-panel .lt-srvrow h3 {
+  font: 400 19px/1.2 var(--gv-heading);
+  margin: 0 0 8px;
+  text-transform: uppercase;
+}
+
+.gv-copy .lt-orga-panel .lt-srvrow p {
+  margin: 0 0 12px;
+  max-width: 75ch;
+}
+
+.gv-copy .lt-orga-panel .lt-srvrow dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 18px;
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+
+.gv-copy .lt-orga-panel .lt-srvrow dt {
+  color: var(--gv-sub);
+  font-weight: 400;
+}
+
+.gv-copy .lt-orga-panel .lt-srvrow dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lt-orga-panel .lt-srvrow .btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lt-orga-panel .lt-srvrow .btns form {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.gv-copy .lt-orga-panel .lt-srvrow .btns .button {
+  height: auto;
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.gv-copy .lt-orga-panel .lt-srvrow .lt-srvnote {
+  margin: 12px 0 0;
+}
+
+.lt-orga-panel .lt-need {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--gv-warn);
+  border-radius: var(--gv-radius);
+  background: color-mix(in srgb, var(--gv-warn) 10%, var(--gv-panel));
+}
+
+.gv-copy .lt-orga-panel .lt-need p {
+  margin: 0;
+}
+
+.lt-orga-panel .lt-need table {
+  margin: 12px 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-copy .lt-orga-panel .lt-need :is(td, th) {
+  padding: 4px 16px 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 15px;
+}

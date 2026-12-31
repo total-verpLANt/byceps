@@ -813,3 +813,22 @@
 .ltp-idle-text.ltp-size-xs {
   font-size: 2.4cqh;
 }
+
+/* match running on a server: names beside the rounds */
+.ltp-card.live {
+  border-left: .8cqh solid var(--ltp-accent);
+}
+
+.ltp-card.live .ltp-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 2.4cqh;
+}
+
+.ltp-card.live .ltp-versus b {
+  color: var(--ltp-accent);
+  font: 400 5cqh/1.16 var(--ltp-font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

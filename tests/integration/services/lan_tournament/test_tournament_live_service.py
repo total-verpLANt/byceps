@@ -762,8 +762,8 @@ def test_statement_count_does_not_depend_on_the_rows(
     with _statements() as own_statements:
         live.get_own_state(PARTY_ID, setup.player.id)
 
-    assert len(match_statements) == 4
-    assert len(tournament_statements) == 6
+    assert len(match_statements) == 5
+    assert len(tournament_statements) == 7
     assert len(own_statements) == 5
 
 

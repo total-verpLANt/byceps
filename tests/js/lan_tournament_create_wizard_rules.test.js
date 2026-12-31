@@ -367,7 +367,8 @@ test('applicable scopes', () => {
   });
   assert.deepStrictEqual(s, {
     solo: false, team: true, highscore: false, ffa: true, ffaFormat: true,
-    ffaPlayoff: false, ffaDe: true, oneVOne: false, playoffNone: true,
+    ffaPlayoff: false, ffaDe: true, oneVOne: false, tmt2: false, tmt2Off: false,
+    playoffNone: true,
     playoffEligible: false, playoffKindRr: false, playoffKindHs: false,
     playoffRr: false, playoffHs: false, playoffOn: false, bracketReset: false,
   });
@@ -2036,4 +2037,89 @@ test('the roster sum needs two valid numbers', () => {
   ]) {
     assert.strictEqual(sum(active, substitutes), null, `${active}+${substitutes}`);
   }
+});
+
+const CONNECTOR = {
+  game_format: 'ONE_V_ONE', elimination_mode: 'SINGLE_ELIMINATION',
+  tmt2_enabled: true,
+};
+const SEVEN = 'de_ancient, de_anubis, de_dust2, de_inferno, de_mirage,\nde_nuke, de_overpass';
+const connectorErrors = (values) => errorsOf(Object.assign({}, CONNECTOR, values));
+const msgidOf = (error) => error && error.msgid;
+
+test('the connector scopes follow the format and the switch', () => {
+  const scopes = (values) => {
+    const {tmt2, tmt2Off} = rules.applicableScopes(values);
+    return [tmt2, tmt2Off];
+  };
+  assert.deepStrictEqual(scopes(CONNECTOR), [true, false]);
+  assert.deepStrictEqual(
+    scopes(Object.assign({}, CONNECTOR, {tmt2_enabled: false})), [false, true]);
+  assert.deepStrictEqual(
+    scopes(Object.assign({}, CONNECTOR, {game_format: 'HIGHSCORE'})), [false, false]);
+  assert.strictEqual(rules.fieldApplies('side_choice', CONNECTOR), false);
+  assert.strictEqual(rules.fieldApplies('tmt2_step_seconds', CONNECTOR), true);
+  assert.strictEqual(
+    rules.fieldApplies('tmt2_step_seconds', {game_format: 'ONE_V_ONE'}), false);
+});
+
+test('the connector refuses a best of seven', () => {
+  const errors = connectorErrors({
+    map_pool: SEVEN, best_of: '3', best_of_final: '7',
+  });
+  assert.strictEqual(
+    msgidOf(errors.best_of_final), 'The TMT2 connector plays at most a best of 5.');
+  assert.strictEqual(errors.best_of, undefined);
+  assert.strictEqual(
+    errorsOf({game_format: 'ONE_V_ONE', best_of_final: '7'}).best_of_final,
+    undefined);
+});
+
+test('a hidden best of does not count for the connector', () => {
+  const errors = connectorErrors({
+    elimination_mode: 'DOUBLE_ELIMINATION', map_pool: 'de_dust2',
+    best_of_third_place: '7',
+  });
+  assert.strictEqual(errors.best_of_third_place, undefined);
+  assert.strictEqual(errors.map_pool, undefined);
+});
+
+test('the connector needs as many maps as the longest series', () => {
+  const small = 'The TMT2 map pool has fewer maps than the series needs.';
+  const pool = (map_pool, best_of_final) => msgidOf(
+    connectorErrors({map_pool, best_of_final}).map_pool);
+  assert.strictEqual(pool('', ''), small);
+  assert.strictEqual(pool('de_dust2', ''), undefined);
+  assert.strictEqual(pool('de_dust2, de_nuke, ', '3'), small);
+  assert.strictEqual(pool('de_dust2,\r\nde_nuke\nde_inferno', '3'), undefined);
+  const many = (n) => Array.from({length: n}, (_, i) => `de_m${i}`).join(',');
+  assert.strictEqual(pool(many(16), ''), undefined);
+  assert.strictEqual(
+    pool(many(17), ''), 'The TMT2 map pool may hold at most 16 maps.');
+});
+
+test('the connector times are checked only while it is on', () => {
+  const values = {
+    map_pool: SEVEN, tmt2_first_step_minutes: '61', tmt2_step_seconds: '14',
+    tmt2_ready_alert_minutes: '121',
+  };
+  const on = connectorErrors(values);
+  assert.deepStrictEqual(on.tmt2_first_step_minutes.params, {max: 60});
+  assert.deepStrictEqual(on.tmt2_step_seconds.params, {min: 15});
+  assert.deepStrictEqual(on.tmt2_ready_alert_minutes.params, {max: 120});
+  const off = connectorErrors(Object.assign({}, values, {tmt2_enabled: false}));
+  for (const field of Object.keys(values).filter((f) => f.startsWith('tmt2_'))) {
+    assert.strictEqual(off[field], undefined, field);
+  }
+});
+
+test('only a pool size error gets the short side summary', () => {
+  const summary = (values) => rules.summaryErrors(
+    errorsOf(values), values, {stored: true, opened: {}}
+  ).find((entry) => entry.field === 'map_pool');
+  assert.strictEqual(
+    summary(Object.assign({}, CONNECTOR, {map_pool: ''})).msgid,
+    'The map pool does not fit the series.');
+  assert.strictEqual(
+    summary({game_format: 'ONE_V_ONE', map_pool: 'x'.repeat(2001)}).msgid, null);
 });

@@ -1091,12 +1091,44 @@ def test_signal_handlers_are_not_the_only_intent_creators():
     # side collectors never run inside a signal handler.
     assert 'reconcile_invitations_flush' not in called
     assert 'collect_generation_invitations_flush' not in called
-    assert not list(
-        _references(
-            handlers,
-            {'match_both_ready', 'match_ready_claimed', 'match_ready_revoked'},
-        )
+    assert not list(_references(handlers, {'match_ready_claimed'}))
+    # The two other readiness signals are imported and connected once each.
+    server_signals = {
+        'match_both_ready': '_on_match_both_ready',
+        'match_ready_revoked': '_on_match_ready_revoked',
+    }
+    assert sorted(
+        (scope, name)
+        for scope, name, _ in _references(handlers, set(server_signals))
+    ) == sorted(
+        (scope, name)
+        for name in server_signals
+        for scope in [(), ('enable_match_notifications',)]
     )
+    connects = [
+        ast.unparse(node)
+        for node in ast.walk(handlers)
+        if isinstance(node, ast.Call)
+        and ast.unparse(node.func).endswith('.connect')
+    ]
+    for name, handler in server_signals.items():
+        assert connects.count(f'{name}.connect({handler})') == 1
+    for name in (
+        *server_signals.values(),
+        '_on_match_confirmed',
+        '_on_match_unconfirmed',
+        '_on_match_deleted',
+        '_on_tournament_status_changed_for_servers',
+        '_on_tournament_deleted',
+        '_log_tmt2_failure',
+    ):
+        handler = _function(HANDLERS, name)
+        called = [
+            ast.unparse(node.func)
+            for node in ast.walk(handler)
+            if isinstance(node, ast.Call)
+        ]
+        assert not [func for func in called if 'invitation' in func], name
     connected = {
         func for _, func, _ in _call_sites(handlers) if func.endswith('.connect')
     }
@@ -1116,6 +1148,10 @@ def test_signal_handlers_are_not_the_only_intent_creators():
         'substitution_requested.connect',
         'substitution_activated.connect',
         'substitution_returned.connect',
+        # These only drive the server connector; they collect no intent.
+        'match_both_ready.connect', 'match_ready_revoked.connect',
+        'match_confirmed.connect', 'match_unconfirmed.connect',
+        'match_deleted.connect', 'tournament_deleted.connect',
     }
     # The readiness operations create their intents in their own transaction.
     for name in ('claim_ready_flush', 'revoke_ready_flush', '_refresh_or_reset'):

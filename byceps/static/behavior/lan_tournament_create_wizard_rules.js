@@ -42,7 +42,9 @@
       'aggregation', 'submission_deadline', 'tie_rule',
       'screenshot_required', 'orga_verification', 'point_table',
       'group_size_min', 'group_size_max', 'advancement_count',
-      'points_carry_to_losers', 'playoff_enabled', 'playoff_group_count',
+      'points_carry_to_losers', 'tmt2_enabled', 'tmt2_series_score',
+      'tmt2_first_step_minutes', 'tmt2_step_seconds',
+      'tmt2_ready_alert_minutes', 'playoff_enabled', 'playoff_group_count',
       'playoff_qualifiers_per_group', 'playoff_qualifier_count',
       'playoff_elimination_mode', 'playoff_release_mode'
     ],
@@ -87,7 +89,10 @@
     match_minutes: [1, 1440],
     changeover_minutes: [0, 240],
     parallel_matches: [1, 1024],
-    playoff_break_minutes: [0, 1440]
+    playoff_break_minutes: [0, 1440],
+    tmt2_first_step_minutes: [1, 60],
+    tmt2_step_seconds: [15, 600],
+    tmt2_ready_alert_minutes: [1, 120]
   };
   var DETAIL_TEXTS = {
     map_pool: 'mapPoolMax',
@@ -98,6 +103,19 @@
   var TEAM_DETAILS = ['max_substitutes'];
   var ONE_V_ONE_DETAILS = ['map_pool'];
   var HIGHSCORE_DETAILS = ['attempts'];
+  var TMT2_DETAILS = [
+    'tmt2_first_step_minutes', 'tmt2_step_seconds', 'tmt2_ready_alert_minutes'
+  ];
+  var BEST_OF_FIELDS = [
+    'best_of', 'best_of_semifinal', 'best_of_final', 'best_of_third_place'
+  ];
+  // Twins of `SERIES_LENGTHS` and `MAX_MAP_POOL` of the TMT2 domain service.
+  var TMT2_SERIES = [1, 3, 5];
+  var TMT2_MAX_MAPS = 16;
+  var MSG_TMT2_BEST_OF = 'The TMT2 connector plays at most a best of 5.';
+  var MSG_TMT2_POOL_SMALL =
+    'The TMT2 map pool has fewer maps than the series needs.';
+  var MSG_TMT2_POOL_LARGE = 'The TMT2 map pool may hold at most 16 maps.';
   var WINDOWS = [
     ['registration_opens_at', 'registration_closes_at'],
     ['checkin_opens_at', 'checkin_closes_at']
@@ -440,7 +458,40 @@
     if (HIGHSCORE_DETAILS.indexOf(field) !== -1) {
       return !values.game_format || values.game_format === 'HIGHSCORE';
     }
+    if (TMT2_DETAILS.indexOf(field) !== -1) {
+      return connectorOn(values);
+    }
     return true;
+  }
+
+  function connectorOn(values) {
+    return values.game_format === 'ONE_V_ONE' && !!values.tmt2_enabled;
+  }
+
+  // What the connector can play: the series lengths and the map pool size.
+  function checkConnector(values, add) {
+    if (!connectorOn(values)) {
+      return;
+    }
+    var longest = 1;
+    BEST_OF_FIELDS.forEach(function (field) {
+      if (isBlank(values[field]) || !fieldApplies(field, values)) {
+        return;
+      }
+      var bestOf = Number(values[field]);
+      if (TMT2_SERIES.indexOf(bestOf) === -1) {
+        add(field, MSG_TMT2_BEST_OF);
+      } else {
+        longest = Math.max(longest, bestOf);
+      }
+    });
+    var maps = String(values.map_pool || '').split(/[,\r\n]+/)
+      .filter(function (name) { return name.trim() !== ''; }).length;
+    if (maps > TMT2_MAX_MAPS) {
+      add('map_pool', MSG_TMT2_POOL_LARGE);
+    } else if (maps < longest) {
+      add('map_pool', MSG_TMT2_POOL_SMALL);
+    }
   }
 
   // `yyyy-mm-ddThh:mm` of a date-time input value; '' when incomplete.
@@ -535,6 +586,7 @@
     });
 
     checkDetails(values, limits, add);
+    checkConnector(values, add);
 
     var url = isBlank(values.image_url) ? '' : String(values.image_url).trim();
     if (url !== '' && values.urlMode !== false && !isValidUrl(url)) {
@@ -792,6 +844,8 @@
         (highscorePlayoffs &&
           values.playoff_elimination_mode === 'DOUBLE_ELIMINATION'),
       oneVOne: values.game_format === 'ONE_V_ONE',
+      tmt2: connectorOn(values),
+      tmt2Off: values.game_format === 'ONE_V_ONE' && !values.tmt2_enabled,
       // The grand-final reset exists in a double knockout of 1v1 matches.
       bracketReset: values.game_format === 'ONE_V_ONE' &&
         (values.elimination_mode === 'DOUBLE_ELIMINATION' ||
@@ -1123,8 +1177,13 @@
   var SCOPE_FIELDS = {
     oneVOne: [
       'best_of', 'best_of_semifinal', 'best_of_final', 'best_of_third_place',
-      'consolation_round', 'map_veto', 'map_pool', 'side_choice'
+      'consolation_round', 'map_veto', 'map_pool', 'tmt2_enabled'
     ],
+    tmt2: [
+      'tmt2_series_score', 'tmt2_first_step_minutes', 'tmt2_step_seconds',
+      'tmt2_ready_alert_minutes'
+    ],
+    tmt2Off: ['side_choice'],
     bracketReset: ['use_bracket_reset'],
     highscore: [
       'score_ordering', 'result_kind', 'attempts', 'aggregation',
@@ -1669,7 +1728,8 @@
     playoff_qualifiers_per_group:
       'Groups and qualification do not fit the limit.',
     match_minutes: 'Match time and parallel matches must be positive.',
-    parallel_matches: 'Match time and parallel matches must be positive.'
+    parallel_matches: 'Match time and parallel matches must be positive.',
+    map_pool: 'The map pool does not fit the series.'
   };
 
   // The short text of the design for an error; null keeps the field's own.
@@ -1686,6 +1746,12 @@
       return 'The participation limit is too low.';
     }
     if (field === 'checkin_closes_at' && error.msgid !== MSG_END_BEFORE_START) {
+      return null;
+    }
+    if (
+      field === 'map_pool' && error.msgid !== MSG_TMT2_POOL_SMALL &&
+      error.msgid !== MSG_TMT2_POOL_LARGE
+    ) {
       return null;
     }
     return hasOwn(SUMMARY_TEXTS, field) ? SUMMARY_TEXTS[field] : null;

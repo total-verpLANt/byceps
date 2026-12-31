@@ -232,6 +232,11 @@ class Environment:
             get_disputes,
         )
         monkeypatch.setattr(
+            service.tmt2_repository,
+            'get_open_sessions_for_party',
+            lambda party_id: [],
+        )
+        monkeypatch.setattr(
             service, 'get_permissions_for_user', get_permissions
         )
         monkeypatch.setattr(

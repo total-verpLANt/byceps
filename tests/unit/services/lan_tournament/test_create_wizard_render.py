@@ -748,6 +748,7 @@ def test_create_form_is_multipart_with_hidden_fields(env, ctx):
         'image_id',
         'has_details',
         'has_signup_switches',
+        'has_tmt2_enabled',
         'has_bracket_reset',
     ]
     assert 'value="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"' in hidden[0]
@@ -1243,6 +1244,7 @@ def test_step_fields_cover_every_form_field(ctx):
         'has_bracket_reset',
         'has_details',
         'has_signup_switches',
+        'has_tmt2_enabled',
     }
     detail_names = {f.name for f in dataclasses.fields(TournamentDetails)}
     assert detail_names <= set(flat)
@@ -2094,3 +2096,40 @@ def test_create_form_says_that_the_rating_order_is_a_rule_text(env, ctx):
     assert note in _card(out, 'seeding_method', 'RATING')
     assert f'data-wiz-rating-note="{note}"' in out
     assert 'data-wiz-average="{min} to {max}, {avg} on average"' in out
+
+
+def test_create_form_connector_block_hides_side_choice_while_on(env, ctx):
+    on = _step(_render(env, _make_form({'tmt2_enabled': 'y'})), 3)
+    off = _step(_render(env, _make_form()), 3)
+
+    assert 'name="has_tmt2_enabled"' in on
+    for name in (
+        'tmt2_series_score',
+        'tmt2_first_step_minutes',
+        'tmt2_step_seconds',
+        'tmt2_ready_alert_minutes',
+    ):
+        assert f'name="{name}"' in on
+    # The information note and the side choice switch places.
+    assert on.count('<div data-wiz-scope="tmt2-off" hidden>') == 2
+    assert off.count('<div data-wiz-scope="tmt2-off">') == 2
+    assert off.count('<div data-wiz-scope="tmt2" hidden>') == 2
+    assert '<div data-wiz-scope="tmt2" hidden>' not in on
+
+
+@pytest.mark.parametrize(
+    ('settings', 'hinted'), [(None, True), (object(), False)]
+)
+def test_create_form_hints_at_missing_tmt2_settings(
+    env, ctx, monkeypatch, settings, hinted
+):
+    monkeypatch.setattr(
+        'byceps.services.lan_tournament.tournament_tmt2_repository'
+        '.find_settings',
+        lambda party_id: settings,
+    )
+
+    out = _render(env, _make_form())
+
+    link = 'href="/lan-tournaments/for_party/p1/servers/settings"'
+    assert (link in out) is hinted

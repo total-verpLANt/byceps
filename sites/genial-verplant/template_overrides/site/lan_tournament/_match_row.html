@@ -29,6 +29,8 @@
 {%- endmacro %}
 
 {#- A ruled match shows a word instead of its technical score. #}
+{%- set gv_session = (live_by_match_id|default({})).get(match.id) %}
+{%- set gv_live = gv_session.for_sides(contestants) if gv_session else none %}
 {%- set gv_shown = data.get('result') %}
 {%- set gv_ruled = gv_shown is not none and gv_shown.is_ruled %}
 {%- macro lost(contestant) -%}
@@ -64,6 +66,8 @@
   {%- endif %}
   <div class='match-score{{ ' word' if gv_ruled }}{{ ' word--long' if gv_ruled and gv_shown.word|length > 8 }}'>
     {%- if gv_ruled %}{{ gv_shown.word }}
+    {%- elif gv_live and gv_live.score is not none %}
+      {{ gv_live.score[0] }} : {{ gv_live.score[1] }}
     {%- elif gv_fixture and not contestants|rejectattr('score', 'none')|list %}
       – : –
     {%- else %}
@@ -92,6 +96,8 @@
     <span class='readiness-badge readiness-badge--lock'>{{ gv_shown.status }}</span>
     {%- elif gv_ruled and gv_shown.status %}
     <span class='readiness-badge readiness-badge--done'>{{ gv_shown.status }}</span>
+    {%- elif gv_live %}
+    <span class='readiness-badge {{ {'VETO': 'readiness-badge--both', 'WAITING': 'readiness-badge--wait'}.get(gv_live.state, 'live') }}'>{{ gv_live.label }}</span>
     {%- elif open_slot and not real and not slot_labels %}
     <span class='readiness-badge readiness-badge--done'>Entfällt</span>
     {%- elif match.id in unplayed_match_ids|default([])

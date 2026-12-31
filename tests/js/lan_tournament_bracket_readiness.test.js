@@ -234,3 +234,54 @@ test('inherited object keys are not treated as outcomes', () => {
     assert.doesNotMatch(el.innerHTML, /class="lt-match-status/, status);
   }
 });
+
+const scorePills = (el) => [
+  ...el.innerHTML.matchAll(/<span class="lt-score-pill"[^>]*>([^<]*)</g)
+].map((found) => found[1]);
+
+test('a running server match shows its label and scores', () => {
+  const sandbox = load();
+  const el = render(sandbox, parse(sandbox, [raw({
+    readiness: readiness(),
+    live: { label: 'Live, Inferno 7 : 5', scores: [1, 0] }
+  })]));
+  assert.match(el.className, /\bmatch-live\b/);
+  assert.match(el.innerHTML, /<span class="lt-match-readiness lt-match-live">Live, Inferno 7 : 5<\/span>/);
+  assert.deepEqual(scorePills(el), ['1', '0']);
+  assert.ok(el.attributes['aria-label'].includes('Live, Inferno 7 : 5'));
+  assert.ok(el.title.endsWith(' - Live, Inferno 7 : 5'));
+  assert.doesNotMatch(el.innerHTML, /Beide bereit|class="lt-match-status/);
+});
+
+test('a card without live data keeps tag, scores and classes', () => {
+  const sandbox = load();
+  const facts = { readiness: readiness() };
+  const plain = render(sandbox, parse(sandbox, [raw(facts)]));
+  const empty = render(sandbox, parse(sandbox, [raw({ ...facts, live: null })]));
+  assert.equal(empty.innerHTML, plain.innerHTML);
+  assert.equal(empty.className, plain.className);
+  assert.doesNotMatch(plain.className, /match-live/);
+  assert.doesNotMatch(plain.innerHTML, /lt-match-live/);
+});
+
+test('confirmed and flagged matches ignore live data', () => {
+  for (const overrides of [{ confirmed: true }, { disputed: true }, { locked: true }]) {
+    const sandbox = load();
+    const el = render(sandbox, parse(sandbox, [raw({
+      ...overrides, live: { label: 'Live, Inferno 7 : 5', scores: [1, 0] }
+    })]));
+    assert.doesNotMatch(el.className, /match-live/);
+    assert.doesNotMatch(el.innerHTML, /Inferno/);
+    assert.deepEqual(scorePills(el), ['-', '-']);
+  }
+});
+
+test('the live label and scores are escaped', () => {
+  const sandbox = load();
+  const el = render(sandbox, parse(sandbox, [raw({
+    live: { label: 'Live, <img src=x> "a"', scores: ['<b>', 0] }
+  })]));
+  assert.doesNotMatch(el.innerHTML, /<img|<b>/);
+  assert.match(el.innerHTML, /Live, &lt;img src=x&gt; &quot;a&quot;/);
+  assert.deepEqual(scorePills(el), ['&lt;b&gt;', '0']);
+});

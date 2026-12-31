@@ -129,10 +129,11 @@ def _labels(tabs):
 # fmt: off
 _ADMIN_TAB_CASES = [
     # permissions,                 tab labels the user sees
-    ({_ADMINISTRATE},              ['Match dashboard', 'Projector screens']),
+    ({_ADMINISTRATE},              ['Match dashboard', 'Projector screens',
+                                    'CS2 servers']),
     ({_VIEW, _ADMINISTRATE},       ['Tournaments', 'Match dashboard',
                                     'Coins', 'Player load',
-                                    'Projector screens']),
+                                    'Projector screens', 'CS2 servers']),
     ({_VIEW},                      ['Tournaments', 'Coins', 'Player load']),
     ({_VIEW, _REQUEST_VIEW, _MAINTAIN},
                                    ['Tournaments', 'Tournament requests',
@@ -163,6 +164,7 @@ def test_admin_match_dashboard_follows_tournaments(app, admin_layout):
         'Coins',
         'Player load',
         'Projector screens',
+        'CS2 servers',
         'Maintenance',
     ]
     dashboard = tabs[1]
@@ -184,6 +186,7 @@ def test_admin_tabs_have_no_supervised_tab(app, admin_layout):
         'Coins',
         'Player load',
         'Projector screens',
+        'CS2 servers',
         'Maintenance',
     ]
 
@@ -197,6 +200,7 @@ _CURRENT_TAB_CASES = [
     ('coins',         'Coins'),
     ('load',          'Player load'),
     ('screens',       'Projector screens'),
+    ('servers',       'CS2 servers'),
     ('maintenance',   'Maintenance'),
 ]
 # fmt: on

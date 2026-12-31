@@ -6,7 +6,7 @@ Turn loaded tournament data into the pages of a projector screen.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, UTC
 from itertools import groupby
 from math import ceil
@@ -17,6 +17,7 @@ from . import match_feeder_labels
 from .lan_tournament_view_helpers import (
     build_match_label,
     build_site_match_list_label,
+    LiveScore,
     match_display_sort_key,
     match_uses_placements,
 )
@@ -63,6 +64,7 @@ class NowMatch:
     sides: tuple[str, ...]
     player_count: int | None
     both_ready: bool
+    live: LiveScore | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -168,6 +170,7 @@ class TournamentData:
     locked_match_ids: frozenset[TournamentMatchID] = frozenset()
     # completed only recently: the third-place match may still be played
     third_place_open: bool = False
+    live: Mapping[TournamentMatchID, LiveScore] = field(default_factory=dict)
 
 
 def chunk_pages(items: Sequence, size: int) -> list[tuple[tuple, str | None]]:
@@ -244,6 +247,7 @@ def build_now_pages(parts: Sequence[TournamentData]) -> list[ScreenPage]:
         for match in select_live_matches(data):
             sides = _sides(data.contestants_by_match.get(match.id, []))
             lobby = match_uses_placements(data.tournament, match)
+            live = data.live.get(match.id)
             entries.append(
                 NowMatch(
                     tournament=data.tournament.name,
@@ -251,6 +255,7 @@ def build_now_pages(parts: Sequence[TournamentData]) -> list[ScreenPage]:
                     sides=() if lobby else tuple(_name(data, c) for c in sides),
                     player_count=len(sides) if lobby else None,
                     both_ready=match.id in data.ready_match_ids,
+                    live=None if live is None else live.for_sides(sides),
                 )
             )
 

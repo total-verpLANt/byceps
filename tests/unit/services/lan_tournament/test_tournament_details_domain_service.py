@@ -23,6 +23,7 @@ from byceps.services.lan_tournament.models.tournament_details import (
     PUBLIC_DETAIL_FIELDS,
     ResultKind,
     SeedingMethod,
+    SeriesScore,
     SideChoice,
     TieRule,
     TournamentDetails,
@@ -60,11 +61,16 @@ FULL = TournamentDetails(
     best_of=1,
     best_of_semifinal=3,
     best_of_final=5,
-    best_of_third_place=7,
+    best_of_third_place=5,
     consolation_round=True,
-    map_pool='de_dust2\nde_nuke',
+    map_pool='de_dust2\nde_nuke\nde_mirage\nde_inferno\nde_anubis',
     side_choice=SideChoice.HIGHER_SEED,
     map_veto=True,
+    tmt2_enabled=True,
+    tmt2_series_score=SeriesScore.ROUNDS,
+    tmt2_first_step_minutes=10,
+    tmt2_step_seconds=30,
+    tmt2_ready_alert_minutes=15,
     result_kind=ResultKind.TIME,
     attempts=3,
     aggregation=Aggregation.AVERAGE,
@@ -120,12 +126,17 @@ def test_json_round_trip_keeps_all_fields():
 
     data = json.loads(json.dumps(details_to_json(FULL)))
 
-    assert len(data) == 38
+    assert len(data) == 43
     assert data['planned_end'] == '2026-10-09T23:00:00Z'
     assert data['seeding_method'] == 'RATING'
+    assert data['tmt2_series_score'] == 'ROUNDS'
     assert details_from_json(data) == FULL
-    assert _normalize(data).unwrap() == FULL
-    assert _normalize(dataclasses.asdict(FULL)).unwrap() == FULL
+    # The connector drops the side choice of a submitted form.
+    normalized = dataclasses.replace(FULL, side_choice=None)
+    assert _normalize(data).unwrap() == normalized
+    assert _normalize(dataclasses.asdict(FULL)).unwrap() == normalized
+    without = dataclasses.replace(FULL, tmt2_enabled=False)
+    assert _normalize(dataclasses.asdict(without)).unwrap() == without
 
 
 def test_times_with_offset_become_naive_utc():
@@ -180,6 +191,9 @@ def test_stored_garbage_keeps_valid_neighbours():
         ('changeover_minutes', 0, 240),
         ('parallel_matches', 1, 1024),
         ('playoff_break_minutes', 0, 1440),
+        ('tmt2_first_step_minutes', 1, 60),
+        ('tmt2_step_seconds', 15, 600),
+        ('tmt2_ready_alert_minutes', 1, 120),
     ],
 )
 def test_number_ranges(field, minimum, maximum):
@@ -307,6 +321,11 @@ def test_public_fields_exclude_internal_notes():
         'playoff_break_minutes',
         'reminders',
         'waitlist_auto_promote',
+        'tmt2_enabled',
+        'tmt2_series_score',
+        'tmt2_first_step_minutes',
+        'tmt2_step_seconds',
+        'tmt2_ready_alert_minutes',
     }
     names = {f.name for f in dataclasses.fields(TournamentDetails)}
 
@@ -382,3 +401,122 @@ def test_public_details_kinds():
     assert by_label['Side choice'].value == 'Higher seed'
     assert by_label['Planned end'].value == FULL.planned_end
     assert by_label['Map pool'].kind == 'text'
+
+
+FIVE_MAPS = 'de_dust2, de_nuke, de_mirage, de_inferno, de_anubis'
+
+
+@pytest.mark.parametrize(
+    'field',
+    ['best_of', 'best_of_semifinal', 'best_of_final', 'best_of_third_place'],
+)
+def test_connector_refuses_best_of_seven(field):
+    raw = {field: 7, 'map_pool': FIVE_MAPS}
+
+    assert _normalize(raw).is_ok()
+
+    errors = _normalize({**raw, 'tmt2_enabled': True}).unwrap_err()
+
+    assert errors == {
+        field: ValidationMessage(
+            'The TMT2 connector plays at most a best of 5.'
+        )
+    }
+
+
+@pytest.mark.parametrize(
+    ('raw', 'msgid'),
+    [
+        ({}, 'The TMT2 map pool has fewer maps than the series needs.'),
+        (
+            {'best_of_final': 3, 'map_pool': 'de_dust2\nde_nuke'},
+            'The TMT2 map pool has fewer maps than the series needs.',
+        ),
+        (
+            {'map_pool': 'de_dust2; quit'},
+            'The TMT2 map pool contains an invalid map name.',
+        ),
+        (
+            {'map_pool': 'de_dust2, de_dust2'},
+            'The TMT2 map pool lists a map twice.',
+        ),
+    ],
+)
+def test_connector_needs_enough_maps(raw, msgid):
+    assert _normalize(raw).is_ok()
+
+    errors = _normalize({**raw, 'tmt2_enabled': True}).unwrap_err()
+
+    assert errors == {'map_pool': ValidationMessage(msgid)}
+
+
+def test_connector_takes_as_many_maps_as_the_longest_series():
+    raw = {
+        'tmt2_enabled': True,
+        'best_of': 1,
+        'best_of_final': 3,
+        'map_pool': 'de_dust2, de_nuke, de_mirage',
+    }
+
+    assert _normalize(raw).unwrap().map_pool == raw['map_pool']
+
+
+def test_connector_drops_the_side_choice():
+    raw = {'map_pool': FIVE_MAPS, 'side_choice': 'LOT'}
+
+    assert _normalize(raw).unwrap().side_choice == SideChoice.LOT
+
+    details = _normalize({**raw, 'tmt2_enabled': True}).unwrap()
+
+    assert details.side_choice is None
+
+
+@pytest.mark.parametrize(
+    'game_format', [GameFormat.FREE_FOR_ALL, GameFormat.HIGHSCORE]
+)
+def test_connector_fields_reset_for_other_formats(game_format):
+    raw = details_to_json(FULL)
+
+    details = _normalize(raw, game_format=game_format).unwrap()
+
+    assert details.tmt2_enabled is False
+    assert details.tmt2_series_score is None
+    assert details.tmt2_first_step_minutes is None
+    assert details.tmt2_step_seconds is None
+    assert details.tmt2_ready_alert_minutes is None
+
+
+@pytest.mark.parametrize('enabled', [True, False])
+def test_connector_makes_series_and_maps_binding(enabled):
+    details = TournamentDetails(
+        tmt2_enabled=enabled,
+        best_of=1,
+        best_of_semifinal=3,
+        best_of_final=5,
+        best_of_third_place=3,
+        map_pool=FIVE_MAPS,
+        map_veto=True,
+        side_choice=SideChoice.LOT,
+    )
+
+    entries = build_public_details(_tournament(details))
+
+    enforced = {entry.label: entry.enforced for entry in entries}
+    assert enforced == {
+        'Best of (preliminary rounds)': enabled,
+        'Best of (semi-final)': enabled,
+        'Best of (final)': enabled,
+        'Best of (third place)': enabled,
+        'Map pool': enabled,
+        'Map veto': enabled,
+        'Side choice': False,
+    }
+
+
+def test_connector_msgids_have_german():
+    with PO_FILE.open('rb') as f:
+        catalog = read_po(f, locale='de')
+
+    message = catalog.get('The TMT2 connector plays at most a best of 5.')
+
+    assert message is not None and message.string

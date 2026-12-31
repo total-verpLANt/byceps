@@ -24,6 +24,7 @@ NOT_STORED = {
     'draft_version',
     # A constant marker of the page, not a value of the tournament.
     'has_details',
+    'has_tmt2_enabled',
     'image',
     'submission_token',
 }

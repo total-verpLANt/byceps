@@ -1,0 +1,76 @@
+<section class="lt-srvadm lt-health" id="server-health">
+  <div class="head">
+    <h2>{{ _('TMT2 connection') }}</h2>
+    {%- if server_health.is_configured %}
+    <div class="button-row">
+      <form method="post" action="{{ url_for('.check_server_health', party_id=party.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ server_health.csrf_token }}">
+        <button type="submit" class="button is-compact color-primary">{{ _('Check now') }}</button>
+      </form>
+    </div>
+    {%- endif %}
+  </div>
+  <p>{{ _('How the link to the CS2 servers is doing right now.') }}</p>
+
+  {%- if not server_health.is_configured %}
+  <div class="notification color-warning">{{ _('This party has no TMT2 settings yet.') }} <a href="{{ url_for('.server_settings', party_id=party.id) }}">{{ _('Set up the connection') }}</a></div>
+  {%- elif server_health.is_simulator %}
+  <div class="notification color-warning">{{ _('The simulator is on. No real TMT2 is connected. The connection, the servers and new log entries are simulated.') }} <a href="{{ url_for('.server_simulator', party_id=party.id) }}">{{ _('Open the simulator') }}</a></div>
+  {%- endif %}
+
+  <dl>
+    {%- for tile in server_health.tiles %}
+    <div{% if tile.level %} class="{{ tile.level }}"{% endif %}><dt>{{ tile.label }}</dt><dd><b>{{ tile.value }}</b><small>{{ tile.note }}</small></dd></div>
+    {%- endfor %}
+  </dl>
+
+  <div class="head" id="server-log">
+    <h2>{{ pgettext('server log', 'Log') }}</h2>
+    <div class="button-row">
+      <a class="button is-compact" href="{{ server_health.all_url }}"{% if not server_health.errors_only %} aria-current="true"{% endif %}>{{ _('All') }}</a>
+      <a class="button is-compact" href="{{ server_health.errors_url }}"{% if server_health.errors_only %} aria-current="true"{% endif %}>{{ _('Only errors (%(count)s)', count=server_health.error_count) }}</a>
+    </div>
+  </div>
+  <p>{{ _('Orders to TMT2, webhooks and errors of the last 14 days. Successful score queries are not listed. Passwords and tokens are never listed.') }}</p>
+
+  {%- if server_health.rows %}
+  <div class="a-box"><div class="scr">
+    <table class="a-tbl">
+      <thead>
+        <tr>
+          <th>{{ pgettext('server log', 'Time') }}</th>
+          <th>{{ _('Event') }}</th>
+          <th>{{ _('Match') }}</th>
+          <th>{{ _('Result') }}</th>
+          <th>{{ _('Duration') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in server_health.rows %}
+        <tr{% if row.is_error %} class="warnrow"{% endif %}>
+          <td>{{ row.time }}</td>
+          <td>{{ row.event }}</td>
+          <td>
+            {%- if row.match_id -%}
+            <a href="{{ url_for('.view_match', match_id=row.match_id) }}">{{ row.match_title }}</a>
+            {%- elif row.is_unknown -%}
+            <span class="dimmed">{{ _('unknown') }}</span>
+            {%- else -%}
+            <span class="dimmed">–</span>
+            {%- endif -%}
+          </td>
+          <td>{% if row.is_error %}<span class="tag color-danger">{{ _('Error') }}</span> {% endif %}{{ row.result }}</td>
+          <td>{{ row.duration }}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  {%- else %}
+  <p class="dimmed">{{ _('No entries.') }}</p>
+  {%- endif %}
+
+  {%- if server_health.older_url %}
+  <p class="more"><a href="{{ server_health.older_url }}">{{ _('Older entries') }}</a></p>
+  {%- endif %}
+</section>

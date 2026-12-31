@@ -173,7 +173,7 @@ class DecisionForm:
 class DisputeForm:
     """The offer to dispute a reported result, to the other side."""
 
-    reporter_name: str
+    reporter_name: str | None  # `None`: entered by the server
     score: str
     # Naive UTC; `None`: until a following match has a result.
     until: datetime | None
@@ -233,7 +233,7 @@ class ResolutionForm:
     # Naive UTC.
     created_at: datetime
     age: str
-    reporter_name: str
+    reporter_name: str | None  # `None`: entered by the server
     score: str
     reason: str
     sides: tuple[ScoreField, ...]
@@ -760,14 +760,18 @@ def _build_resolution(
     from . import dashboard_view_helpers, tournament_dispute_service
 
     names = _resolve_names(tournament, sides)
-    reporter_name = next(
-        (
-            name
-            for side_id, name in names.items()
-            if side_id != _subject_side_id(dispute)
-        ),
-        '',
-    )
+    reporter_name: str | None = None
+    if match.reported_by_side_id is not None or not (
+        tournament_dispute_service.is_automatic_result(tournament, match)
+    ):
+        reporter_name = next(
+            (
+                name
+                for side_id, name in names.items()
+                if side_id != _subject_side_id(dispute)
+            ),
+            '',
+        )
     age = tournament_repository.get_operation_time() - dispute.created_at
     locks_all_playoffs = match.phase == 1 and any(m.phase == 2 for m in waiting)
 

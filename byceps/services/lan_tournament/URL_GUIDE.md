@@ -38,7 +38,7 @@ This guide documents all available URLs for the LAN Tournament module, covering 
 - **URL**: `/lan-tournaments/for_party/<party_id>/setup_email_templates`
 - **Method**: POST
 - **Permission**: `lan_tournament.administrate`
-- **Description**: Creates the missing notification email snippets (match ready, tournament request accepted and rejected) for the brand of the party, then redirects to the tournament list
+- **Description**: Creates the missing notification email snippets (match ready, the four mails of an automatic match, tournament request accepted and rejected) for the brand of the party, then redirects to the tournament list
 
 #### View Tournament
 - **URL**: `/lan-tournaments/tournaments/<tournament_id>`
@@ -835,6 +835,32 @@ The party tab "Match dashboard" (right after "Tournaments") links the list. It i
 
 ---
 
+### CS2 Servers (Admin)
+
+The TMT2 connector of a party. Every route needs `lan_tournament.administrate`. Each POST checks `csrf_token`, the dashboard token of the viewer (see Orga Dashboard Reference). No page shows the stored access token or a server password. The party tab "CS2-Server" links the first page.
+
+| Method | URL (below `/lan-tournaments`) | Endpoint | Purpose |
+|--------|--------------------------------|----------|---------|
+| GET | `/for_party/<party_id>/servers` | `servers_for_party` | Game servers of TMT2 and the open server sessions. An unreachable TMT2 shows a notice, not an error page |
+| POST | `/for_party/<party_id>/servers/put_back` | `put_back_server` | Mark a locked server as usable again. Fields `ip`, `port`; an address that TMT2 does not list is `404` |
+| POST | `/for_party/<party_id>/servers/sessions/<session_id>/<action>` | `server_session_action` | `retry` or `release`; another action, or a session of another party, is `404` |
+| GET | `/for_party/<party_id>/servers/settings` | `server_settings` | TMT2 settings of the party |
+| POST | `/for_party/<party_id>/servers/settings` | `save_server_settings` | Store them (fields below). `303` on success, `422` with the reason, `403` without a valid token |
+| POST | `/for_party/<party_id>/servers/settings/test` | `check_server_connection` | Ask the stored backend for its servers |
+| GET | `/for_party/<party_id>/servers/simulator` | `server_simulator` | The built-in simulator and its matches |
+| POST | `/for_party/<party_id>/servers/simulator/answer` | `save_simulator_answer` | How the simulator answers. Field `answer`: `NORMAL`, `UNREACHABLE`, `TOKEN_REFUSED` or `SERVER_SILENT` |
+| POST | `/for_party/<party_id>/servers/simulator/flow` | `save_simulator_flow` | Fields `server_count` (0 to 32) and `auto` (`0` or `1`) |
+| POST | `/for_party/<party_id>/servers/simulator/matches/<sim_match_id>/<action>` | `play_simulator_match` | Play a simulated match: `JOIN`, `ROUND_A`, `ROUND_B`, `MAP_A`, `MAP_B`, `CRASH`, `STOP`. `<sim_match_id>` is the ID of the simulator's match |
+| POST | `/for_party/<party_id>/maintenance/server-check` | `check_server_health` | Refresh the health values of the connector, then return to the maintenance tab (`#server-health`) |
+
+Settings fields: `mode` (`TMT2` or `SIMULATOR`), `base_url`, `access_token` (empty keeps the stored one; a new address needs it again), `webhook_base_url`, `log_address`, `bot_user` (screen name of the user that enters results) and `revision`.
+
+The four simulator routes answer `404` unless the mode of the party is `SIMULATOR`.
+
+The maintenance tab (`GET /lan-tournaments/for_party/<party_id>/maintenance`) shows the health and the log of the connector to holders of `lan_tournament.administrate`. Query: `server_log=errors` (errors only) and `before=<event_id>` (older entries).
+
+---
+
 ### Projector Screens (Admin)
 
 Every route needs `lan_tournament.administrate`. A screen of another party than the one in the URL is `404`. Each POST checks `csrf_token` (`403` without a valid one), and each change is written to the audit log.
@@ -1162,6 +1188,30 @@ Each side of a one-versus-one match reports itself ready or not ready. Both rout
 - **Example**: `/lan-tournaments/matches/abcdef01-2345-6789-abcd-ef0123456789/ready/revoke`
 
 The admin has no readiness routes: the admin match view shows the state of both sides read-only.
+
+### Match Servers (Site)
+
+A match of a tournament with the TMT2 connector: map veto, second readiness click and orga actions. The match page (`GET /lan-tournaments/matches/<match_id>`) shows the panel. The connect line is rendered only for members of the two sides, orgas of the tournament and administrators.
+
+All four POST routes need a login and `csrf_token`, the readiness token of the viewer (invalid or missing: `403`). `side` is `a` or `b`.
+
+| Method | URL (below `/lan-tournaments`) | Endpoint | Purpose |
+|--------|--------------------------------|----------|---------|
+| POST | `/matches/<match_id>/server/veto` | `choose_server_map` | Ban or pick a map. Fields `side`, `step` (number of steps done), `map` |
+| POST | `/matches/<match_id>/server/ready` | `confirm_server_ready` | Confirm that a side is ready for a server. Field `side` |
+| POST | `/matches/<match_id>/server/unready` | `withdraw_server_ready` | Take the confirmation back before the match runs. Field `side` |
+| POST | `/matches/<match_id>/orga/server/<action>` | `orga_server_action` | `@scoped_orga_required`. `retry`, `release`, `restart_veto`, `take_over`, `accept_maps_score`, `dismiss` or `confirm` (with `side`); another action is `404`. Field `mark` from the rendered block: an outdated one is refused with a flash |
+
+The first three check per side, as Claim Readiness does; anyone else gets `403`. All four redirect to View Match with a flash.
+
+#### TMT2 Webhook
+- **URL**: `/lan-tournaments/integrations/tmt2/sessions/<session_id>/webhook`
+- **Endpoint**: `lan_tournament.tmt2_webhook`
+- **Method**: POST (JSON)
+- **Authentication**: header `X-LT-TMT2-Token`, the secret of this session. No login, no CSRF token, no check of the site's party
+- **Description**: A hint that the match has changed. The body is never trusted: a job reads the match from TMT2. At most one job per second and session
+- **Response**: `204`
+- **Errors**: `404` for an unknown session and for a wrong token alike, `413` above 64 KB
 
 ### Orga Match Actions (Site)
 

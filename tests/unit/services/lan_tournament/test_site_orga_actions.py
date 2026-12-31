@@ -688,6 +688,7 @@ def test_orga_routes_are_exactly_the_listed_ones():
         'orga_leaderboard_reopen',
         'orga_highscore_submission_void',
         'orga_advance_ffa_round',
+        'orga_server_action',
         'orga_generate_ffa_grand_final',
         'orga_remove_missing_players',
         'orga_prioritize_waitlist_entry',

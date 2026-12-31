@@ -1,0 +1,545 @@
+/* lan_tournament: TMT2 connector */
+
+/* -- admin pages ------------------------------------------------------- */
+
+.lt-srvadm h2 {
+  margin: 2rem 0 .25rem;
+  font-size: 1.25rem;
+}
+
+.lt-srvadm h2+p {
+  margin: 0 0 .75rem;
+  color: #555;
+  max-width: 75ch;
+}
+
+.lt-srvadm .sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 2.25rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-srvadm .sum b {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-right: .35rem;
+}
+
+.lt-srvadm .head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+
+.lt-srvadm td form {
+  display: inline;
+}
+
+.lt-srvadm td .button {
+  margin: 0;
+}
+
+.lt-srvadm td.r {
+  text-align: right;
+}
+
+.lt-srvadm td {
+  vertical-align: middle;
+}
+
+.lt-srvadm code {
+  font-size: .9em;
+  white-space: nowrap;
+}
+
+.lt-srvadm .warnrow td {
+  background: #fff8dc;
+}
+
+.lt-srvadm .notification {
+  margin-bottom: 1.25rem;
+}
+
+.lt-srvadm .scr {
+  overflow-x: auto;
+}
+
+.lt-srvadm .a-tbl {
+  min-width: 44rem;
+}
+
+.lt-set {
+  max-width: 44rem;
+  padding: 1.25rem;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.lt-set .f {
+  margin: 0 0 1.25rem;
+}
+
+.lt-set label.l {
+  display: block;
+  margin-bottom: .3rem;
+  font-weight: 600;
+  font-size: .875rem;
+}
+
+.lt-set .c {
+  margin: .35rem 0 0;
+  color: #666;
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.lt-set .foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ddd;
+}
+
+.lt-set input {
+  width: 100%;
+}
+
+.lt-wiz-tmt {
+  margin: 1rem 0 1.25rem;
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.lt-wiz-tmt .form-control-block:last-child {
+  margin-bottom: 0;
+}
+
+.lt-srvadm .opt,
+.lt-set .opt {
+  display: flex;
+  gap: .6rem;
+  align-items: flex-start;
+  margin: 0 0 .6rem;
+  font-size: .875rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.lt-srvadm .opt input[type=radio] {
+  width: auto;
+  margin: .2rem 0 0;
+  flex: none;
+}
+
+.lt-set span.l {
+  display: block;
+  margin-bottom: .5rem;
+  font-weight: 600;
+  font-size: .875rem;
+}
+
+.lt-srvadm .sim {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.lt-srvadm .sim section {
+  padding: 1rem 1.25rem;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.lt-srvadm .sim h2 {
+  margin-top: 0;
+}
+
+.lt-srvadm .sim .f {
+  margin: 0 0 1rem;
+}
+
+.lt-srvadm .sim label.l {
+  display: block;
+  margin-bottom: .3rem;
+  font-weight: 600;
+  font-size: .875rem;
+}
+
+.lt-srvadm .sim .c {
+  margin: .35rem 0 0;
+  color: #666;
+  font-size: .8125rem;
+}
+
+.lt-srvadm .sim #n1 {
+  max-width: 6rem;
+}
+
+.lt-srvadm .sim .foot {
+  margin-top: .75rem;
+}
+
+.lt-srvadm td .button+br+.button {
+  margin-top: .35rem;
+}
+
+.lt-srvadm td .button {
+  margin-bottom: .25rem;
+}
+
+.lt-health {
+  margin-top: 2.5rem;
+}
+
+.lt-health .head h2 {
+  margin: 0;
+}
+
+.lt-health .head {
+  margin-top: 1.5rem;
+}
+
+.lt-health .head+p {
+  margin: .25rem 0 .75rem;
+  color: #555;
+}
+
+.lt-health dl {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1px;
+  margin: 0;
+  background: #ddd;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.lt-health dl div {
+  padding: .8rem 1rem;
+  background: #fff;
+}
+
+.lt-health dt {
+  color: #555;
+  font-size: .8125rem;
+}
+
+.lt-health dd {
+  margin: .15rem 0 0;
+}
+
+.lt-health dd b,
+.lt-health dd small {
+  display: block;
+}
+
+.lt-health dd small {
+  color: #666;
+  font-size: .8125rem;
+}
+
+.lt-health .ok b {
+  color: #1b6e2c;
+}
+
+.lt-health .warn b {
+  color: #8a5a00;
+}
+
+.lt-health .more {
+  margin: .75rem 0 0;
+}
+
+@media (max-width: 700px) {
+  .lt-srvadm .sim {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .lt-health dl {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+/* -- site: server panel, neutral base ---------------------------------- */
+
+/* `:where` keeps these below any site theme. */
+:where(.lt-srv) {
+  margin: 0 0 1rem;
+  padding: 1.25rem;
+  border: 1px solid;
+  border-radius: 4px;
+  min-width: 0;
+}
+
+:where(.lt-srv.turn) {
+  border-width: 2px;
+}
+
+:where(.lt-srv) h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+:where(.lt-srv .top) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .25rem 1rem;
+}
+
+:where(.lt-srv .now) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem 1rem;
+  margin: 1rem 0;
+}
+
+:where(.lt-srv .now strong) {
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+:where(.lt-srv .clock) {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+:where(.lt-srv .clock small) {
+  display: block;
+  font-size: .8rem;
+}
+
+:where(.lt-maps) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(.lt-map) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .6rem .75rem;
+  border: 1px solid;
+  border-radius: 4px;
+}
+
+:where(label.lt-map) {
+  cursor: pointer;
+}
+
+:where(.lt-map) input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+:where(.lt-map.ban) {
+  border-style: dashed;
+}
+
+:where(.lt-map.ban b) {
+  text-decoration: line-through;
+}
+
+.lt-map:has(:checked) {
+  outline: 2px solid;
+}
+
+.lt-map:has(:focus-visible) {
+  outline: 3px solid;
+  outline-offset: 2px;
+}
+
+.lt-srv .lt-when-picked,
+.lt-map:has(:checked) .lt-when-free {
+  display: none;
+}
+
+.lt-map:has(:checked) .lt-when-picked {
+  display: inline;
+}
+
+:where(.lt-srv .act) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-top: 1rem;
+}
+
+:where(.lt-steps) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .85rem;
+}
+
+:where(.lt-steps li.on) {
+  font-weight: 700;
+}
+
+:where(.lt-two) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: .5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.lt-two li) {
+  padding: .75rem;
+  border: 1px solid;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+:where(.lt-two) b,
+:where(.lt-two) span {
+  display: block;
+}
+
+:where(.lt-line) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: .75rem 0 0;
+}
+
+:where(.lt-line code) {
+  flex: 1;
+  min-width: 0;
+  padding: .6rem .75rem;
+  border: 1px solid;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.lt-line .button[hidden] {
+  display: none;
+}
+
+:where(.lt-series) {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  gap: .5rem;
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+:where(.lt-series div) {
+  padding: .6rem .4rem;
+  border: 1px solid;
+  border-radius: 4px;
+}
+
+:where(.lt-series) span,
+:where(.lt-series) b,
+:where(.lt-series) small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+:where(.lt-srv .gv-sr) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* -- site: orga block of a match, neutral base ------------------------- */
+
+:where(.lt-srvrow) {
+  margin: 0 0 1.25rem;
+  padding: 0 0 1.25rem;
+  border-bottom: 1px solid;
+}
+
+:where(.lt-srvrow) h3 {
+  margin: 0 0 .5rem;
+}
+
+:where(.lt-srvrow dl) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .3rem 1.1rem;
+  margin: 0 0 1rem;
+}
+
+:where(.lt-srvrow) dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.lt-srvrow .btns) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+:where(.lt-srvnote) {
+  margin: .75rem 0 0;
+  max-width: 75ch;
+}
+
+:where(.lt-need) {
+  margin: 0 0 1rem;
+  padding: .9rem 1rem;
+  border: 1px solid;
+  border-radius: 4px;
+}
+
+:where(.lt-need) p {
+  margin: 0;
+}
+
+:where(.lt-need table) {
+  margin: .75rem 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.lt-need) :is(td, th) {
+  padding: .25rem 1rem .25rem 0;
+  text-align: left;
+}
+
+:where(.lt-srvrow .btns) form {
+  max-width: 100%;
+  min-width: 0;
+}
+
+:where(.lt-srvrow .btns) .button {
+  height: auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

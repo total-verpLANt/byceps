@@ -63,6 +63,7 @@ def _make_tournament(status, game_format=GameFormat.ONE_V_ONE):
         id=TOURNAMENT_ID,
         party_id=generate_uuid(),
         tournament_status=status,
+        details=SimpleNamespace(tmt2_enabled=False),
         game_format=game_format,
         has_playoffs=False,
     )

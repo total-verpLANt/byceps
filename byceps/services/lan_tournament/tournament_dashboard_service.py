@@ -5,7 +5,7 @@ byceps.services.lan_tournament.tournament_dashboard_service
 The read side of the orga dashboard: who may see what, and one page of it.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from math import ceil
@@ -24,10 +24,13 @@ from . import (
     tournament_dashboard_repository as dashboard_repository,
     tournament_dispute_service,
     tournament_repository,
+    tournament_tmt2_repository as tmt2_repository,
 )
 from .dashboard_config import MAX_PAGE_SIZE
 from .models.game_format import GameFormat
 from .models.operational_timing import TrafficTier
+from .models.tmt2 import Tmt2Problem, Tmt2Session, Tmt2State
+from .models.tournament import Tournament, TournamentID
 from .models.tournament_category import TournamentCategory
 from .models.tournament_dashboard import (
     AckUnavailableReason,
@@ -44,8 +47,14 @@ from .models.tournament_dashboard import (
     DashboardRow,
     DashboardRowState,
     DashboardScope,
+    DashboardServerProblem,
     DashboardSettings,
     DashboardStatusNote,
+)
+from .models.tournament_match import TournamentMatch, TournamentMatchID
+from .models.tournament_match_to_contestant import (
+    TournamentMatchToContestant,
+    TournamentMatchToContestantID,
 )
 from .tournament_dashboard_repository import (
     DashboardAcknowledgementRecord,
@@ -59,6 +68,7 @@ from .tournament_operational_domain_service import (
     derive_traffic_tier,
     normalize_utc,
 )
+from .tournament_tmt2_domain_service import maps_score
 
 
 ADMINISTRATE_PERMISSION = 'lan_tournament.administrate'
@@ -163,9 +173,158 @@ def get_dashboard_page(
         disputes = tournament_dispute_service.get_open_disputes_for_dashboard(
             party_id, scope.tournament_ids
         )
+        server_problems = _get_server_problems(party_id, scope.tournament_ids)
 
     page = _build_page(scope, query, data, users, as_of, settings)
-    return Ok(replace(page, disputes=tuple(disputes)))
+    return Ok(
+        replace(
+            page,
+            disputes=tuple(disputes),
+            server_problems=server_problems,
+        )
+    )
+
+
+def _get_server_problems(
+    party_id: PartyID, tournament_ids: Collection[TournamentID]
+) -> tuple[DashboardServerProblem, ...]:
+    """Return the stuck server sessions of the tournaments, oldest first.
+
+    The number of queries does not grow with the number of sessions.
+    """
+    if not tournament_ids:
+        return ()
+
+    visible = set(tournament_ids)
+    sessions = [
+        session
+        for session in tmt2_repository.get_open_sessions_for_party(party_id)
+        if session.tournament_id in visible and _is_stuck(session)
+    ]
+    if not sessions:
+        return ()
+
+    wanted = {session.tournament_id for session in sessions}
+    tournaments = {
+        tournament.id: tournament
+        for tournament in tournament_repository.get_tournaments_for_party(
+            party_id
+        )
+        if tournament.id in wanted
+    }
+    matches = {
+        match.id: match
+        for match in tournament_repository.get_matches_for_tournaments(wanted)
+    }
+    contestants = tournament_repository.get_contestants_for_matches(
+        [session.match_id for session in sessions]
+    )
+    names = _side_names_by_row(contestants)
+
+    problems = []
+    for session in sessions:
+        match = matches.get(session.match_id)
+        name_a = names.get(session.contestant_a_id)
+        name_b = names.get(session.contestant_b_id)
+        # A session of a gone match or pairing is about to be closed.
+        if match is None or name_a is None or name_b is None:
+            continue
+        problems.append(
+            _build_server_problem(
+                session,
+                match,
+                tournaments[session.tournament_id],
+                name_a,
+                name_b,
+            )
+        )
+
+    problems.sort(key=lambda p: (p.since, str(p.match.id)))
+    return tuple(problems)
+
+
+def _is_stuck(session: Tmt2Session) -> bool:
+    if session.problem is None:
+        return False
+    if session.state in (Tmt2State.NEEDS_ORGA, Tmt2State.FAILED):
+        return True
+    return (
+        session.state == Tmt2State.READY_CHECK
+        and session.problem == Tmt2Problem.SIDE_NOT_READY
+    )
+
+
+def _side_names_by_row(
+    contestants: Mapping[
+        TournamentMatchID, Sequence[TournamentMatchToContestant]
+    ],
+) -> dict[TournamentMatchToContestantID, str]:
+    rows = [row for match_rows in contestants.values() for row in match_rows]
+    teams = {
+        team.id: team.name
+        for team in tournament_repository.get_teams_by_ids(
+            {row.team_id for row in rows if row.team_id}
+        )
+    }
+    participants = {
+        participant.id: participant.user_id
+        for participant in tournament_repository.get_participants_by_ids(
+            {
+                row.participant_id
+                for row in rows
+                if row.team_id is None and row.participant_id
+            }
+        )
+    }
+    users = user_service.get_users_indexed_by_id(set(participants.values()))
+
+    names = {}
+    for row in rows:
+        if row.team_id is not None:
+            names[row.id] = teams.get(row.team_id, '')
+        elif row.participant_id is not None:
+            user_id = participants.get(row.participant_id)
+            names[row.id] = _user_name(users.get(user_id) if user_id else None)
+    return names
+
+
+def _build_server_problem(
+    session: Tmt2Session,
+    match: TournamentMatch,
+    tournament: Tournament,
+    name_a: str,
+    name_b: str,
+) -> DashboardServerProblem:
+    if session.state == Tmt2State.READY_CHECK:
+        since = session.ready_check_since
+    elif session.state == Tmt2State.FAILED:
+        since = session.queued_at
+    else:
+        since = session.alerted_at
+    finished = [m for m in session.maps if m.state == 'FINISHED']
+
+    return DashboardServerProblem(
+        match=match,
+        tournament=tournament,
+        side_names=(name_a, name_b),
+        problem=session.problem,  # type: ignore[arg-type]
+        since=normalize_utc(since or session.updated_at),
+        maps_score=maps_score(session.maps),
+        rounds_score=(
+            sum(m.score_a for m in finished),
+            sum(m.score_b for m in finished),
+        ),
+        unready_names=tuple(
+            name
+            for name, confirmed_at in (
+                (name_a, session.confirmed_at_a),
+                (name_b, session.confirmed_at_b),
+            )
+            if confirmed_at is None
+        ),
+        after_veto=any(step.side is not None for step in session.steps),
+        error=session.last_error,
+    )
 
 
 def _check_query(query: DashboardQuery) -> str | None:

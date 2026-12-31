@@ -885,7 +885,7 @@ All timestamps are `TIMESTAMP WITH TIME ZONE`. The table carries its
 constraints inline, so a re-run leaves an existing table untouched. The dbmodel
 twin `DbTournamentWaitlistEntry` names every constraint and index the same, so
 `create_all()` already builds the table on a fresh schema. Apply after 026
-(027 stays reserved for the TMT2 integration).
+(027 is retired; see 039).
 
 Verify after applying:
 
@@ -943,7 +943,7 @@ All timestamps are `TIMESTAMP WITH TIME ZONE`. The table carries its
 constraints inline, so a re-run leaves an existing table untouched. The dbmodel
 twin `DbTournamentSubstitution` names every constraint and index the same, so
 `create_all()` already builds the table on a fresh schema. Apply after 028
-(027 stays reserved for the TMT2 integration).
+(027 is retired; see 039).
 
 Verify after applying:
 
@@ -1005,8 +1005,7 @@ to the existing tables are guarded by a `pg_constraint` lookup scoped to the
 table. A re-run is a no-op and keeps every value. The dbmodel twins in
 `dbmodels/tournament.py`, `dbmodels/participant.py` and `dbmodels/coin.py` name
 every constraint and index the same, so `create_all()` already builds the
-schema on a fresh database. Apply after 029 (027 stays reserved for the TMT2
-integration).
+schema on a fresh database. Apply after 029 (027 is retired; see 039).
 
 The two `ALTER TABLE` statements take an `ACCESS EXCLUSIVE` lock on
 `lan_tournaments` and `lan_tournament_participants` until the transaction ends,
@@ -1391,6 +1390,43 @@ and their settings are lost.
 Deployment requires human approval: apply 038 (and any rollback) on the target
 database yourself, after a backup.
 
+### 039_add_tmt2_match_automation.sql
+
+Adds the five tables of the TMT2 connector, all with the prefix
+`lan_tournament_tmt2_`: `party_settings` (mode, address, token and simulator
+settings of a party), `health` (last observed condition), `sessions` (one per
+match and pairing), `events` (connector log) and `sim_matches` (matches of the
+built-in simulator). Party, tournament, match, contestant and user IDs are
+stored without foreign keys. At most one session of a match is not `CLOSED`
+(`uq_lan_tournament_tmt2_sessions_open`). No existing table changes.
+
+The number 027 is retired: its script belonged to an earlier TMT2 design that
+was never applied anywhere, and it must not be reused.
+
+The script is idempotent. **Apply 039 before the new code is deployed**: the
+connector needs the tables. The old code runs on the new schema.
+
+**Expected output** after applying:
+
+```sql
+SELECT table_name
+FROM information_schema.tables
+WHERE table_name LIKE 'lan_tournament_tmt2_%'
+ORDER BY table_name;
+-- lan_tournament_tmt2_events
+-- lan_tournament_tmt2_health
+-- lan_tournament_tmt2_party_settings
+-- lan_tournament_tmt2_sessions
+-- lan_tournament_tmt2_sim_matches
+```
+
+**Rollback:** roll back the code first, then run `rollback_039.sql`. The
+settings with the token, the sessions and the log are lost. Matches that run on
+TMT2 stay there and must be ended in TMT2.
+
+Deployment requires human approval: apply 039 (and any rollback) on the target
+database yourself, after a backup.
+
 ## Pre-Application Checklist
 
 Before applying any migration, complete these steps:
@@ -1538,7 +1574,7 @@ WHERE tc.constraint_type = 'FOREIGN KEY'
 ORDER BY tc.table_name, kcu.column_name;
 ```
 
-**Expected** (with all scripts up to 038 applied): `delete_rule` is `NO ACTION` for every row except these.
+**Expected** (with all scripts up to 039 applied): `delete_rule` is `NO ACTION` for every row except these.
 
 | table_name | column_name | foreign_table_name | delete_rule |
 |------------|-------------|--------------------|-------------|

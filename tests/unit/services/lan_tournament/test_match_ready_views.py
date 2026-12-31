@@ -123,6 +123,7 @@ def collaborators(*, status=TournamentStatus.ONGOING):
         id=TOURNAMENT_ID,
         party_id=PARTY_ID,
         tournament_status=status,
+        details=SimpleNamespace(tmt2_enabled=False),
         game_format=GameFormat.ONE_V_ONE,
         has_playoffs=False,
     )

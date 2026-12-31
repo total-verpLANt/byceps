@@ -400,6 +400,13 @@
        url_for('.orga_qualification', tournament_id=tournament.id, _anchor='unrelease')) }}
   {%- endif %}
 
+  {#- The server session stays in a paused tournament, so this comes before
+      the status check. The global is missing without the blueprint. #}
+  {%- set server_orga = lt_server_orga(match, tournament, contestants, teams_by_id, participants_by_id) if lt_server_orga is defined else none %}
+  {%- if server_orga %}
+  {%- include 'site/lan_tournament/_server_orga.html' %}
+  {%- endif %}
+
   {%- if not results_editable %}
   {%- if not resolution %}
   <div class="notification color-info">{{ render_icon('information') }}

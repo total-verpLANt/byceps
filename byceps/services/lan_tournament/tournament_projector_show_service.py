@@ -32,6 +32,7 @@ from . import (
 )
 from .lan_tournament_view_helpers import (
     build_ffa_standings,
+    build_live_scores,
     build_round_robin_standings,
     match_display_sort_key,
     order_leaderboard,
@@ -272,6 +273,10 @@ class _Loader:
         pairings = tournament_repository.get_match_pairings_for_matches(
             [m.id for data in parts for m in data.matches]
         )
+        live = build_live_scores(
+            [data.tournament for data in parts],
+            [m for data in parts for m in data.matches],
+        )
         ready_parts = []
         for data in parts:
             tournament = data.tournament
@@ -289,7 +294,9 @@ class _Loader:
                 ).status
                 is ReadinessDisplayStatus.BOTH_READY
             )
-            ready_parts.append(replace(data, ready_match_ids=ready))
+            ready_parts.append(
+                replace(data, ready_match_ids=ready, live=live)
+            )
 
         return projector_pages.build_now_pages(ready_parts)
 

@@ -57,12 +57,16 @@ def test_assignment_leaves_the_recipient_work_to_the_emitting_writer(
     assert messages.mock_calls == []
 
 
-def test_both_ready_sends_no_second_email(collaborators):
+def test_both_ready_sends_no_second_email(collaborators, monkeypatch):
     repo, invitations, messages = collaborators
+    servers = MagicMock()
+    monkeypatch.setattr(handlers, 'tournament_tmt2_session_service', servers)
     handlers.enable_match_notifications()
     assert handlers._on_match_ready in signals.match_ready.receivers_for(None)
-    assert not list(signals.match_both_ready.receivers_for(None))
+    receivers = list(signals.match_both_ready.receivers_for(None))
+    assert receivers == [handlers._on_match_both_ready]
     signals.match_both_ready.send(None, event=assignment())
+    servers.start_if_ready.assert_called_once()
     invitations.dispatch_match_invitations.assert_not_called()
     invitations.enqueue_invitation_dispatch.assert_not_called()
     assert messages.mock_calls == []

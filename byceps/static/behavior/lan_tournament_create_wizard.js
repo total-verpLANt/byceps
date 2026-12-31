@@ -128,6 +128,8 @@
     'team': 'team',
     'team-players': 'team',
     'one-v-one': 'oneVOne',
+    'tmt2': 'tmt2',
+    'tmt2-off': 'tmt2Off',
     'bracket-reset': 'bracketReset',
     'highscore': 'highscore',
     'ffa': 'ffa',

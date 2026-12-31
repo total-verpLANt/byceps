@@ -7,9 +7,15 @@ import structlog
 from byceps.services.brand import brand_service
 from byceps.services.party import party_service
 
+from .models.tmt2 import Tmt2State
 from .models.tournament_status import TournamentStatus
 from .signals import (
+    match_both_ready,
+    match_confirmed,
+    match_deleted,
     match_ready,
+    match_ready_revoked,
+    match_unconfirmed,
     participant_promoted,
     substitution_activated,
     substitution_requested,
@@ -18,6 +24,7 @@ from .signals import (
     team_invitation_sent,
     team_promoted,
     team_promotion_skipped,
+    tournament_deleted,
     tournament_request_accepted,
     tournament_request_rejected,
     tournament_status_changed,
@@ -30,6 +37,9 @@ from . import (
     tournament_repository,
     tournament_request_repository,
     tournament_schedule_service,
+    tournament_tmt2_reconcile_service,
+    tournament_tmt2_repository,
+    tournament_tmt2_session_service,
     tournament_waitlist_service,
 )
 
@@ -234,10 +244,103 @@ def _on_substitution_returned(sender, *, event=None) -> None:
     )
 
 
+def _on_match_both_ready(sender, *, event=None) -> None:
+    """Open a server session once both sides are ready."""
+    if event is None:
+        return
+    try:
+        result = tournament_tmt2_session_service.start_if_ready(event.match_id)
+        if result.is_err():
+            log.warning(
+                'tmt2_start_refused',
+                match_id=str(event.match_id),
+                error=result.unwrap_err(),
+            )
+    except Exception as exc:
+        _log_tmt2_failure('tmt2_start_failed', event.match_id, exc)
+
+
+def _on_match_ready_revoked(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_tmt2_session_service.on_revoked(event.match_id, event.side)
+
+
+def _on_match_confirmed(sender, *, event=None) -> None:
+    if event is None:
+        return
+    try:
+        session = tournament_tmt2_repository.find_open_session_for_match(
+            event.match_id
+        )
+    except Exception as exc:
+        _log_tmt2_failure('tmt2_on_confirmed_failed', event.match_id, exc)
+        return
+    if session is None:
+        return
+
+    # The reconciler compares a finished result with the entered one. It
+    # also gets here while it enters that result itself.
+    if session.state == Tmt2State.FINISHED:
+        tournament_tmt2_reconcile_service.request_reconcile(session.id)
+        return
+
+    tournament_tmt2_session_service.on_match_gone(
+        event.match_id, tournament_tmt2_reconcile_service.CLOSED_CONFIRMED
+    )
+
+
+def _on_match_unconfirmed(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_tmt2_session_service.on_match_gone(event.match_id, 'unconfirmed')
+
+
+def _on_match_deleted(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_tmt2_session_service.on_match_gone(
+        event.match_id, tournament_tmt2_reconcile_service.CLOSED_MATCH_GONE
+    )
+
+
+def _on_tournament_status_changed_for_servers(sender, *, event=None) -> None:
+    if event is None:
+        return
+    if event.new_status != TournamentStatus.ONGOING:
+        tournament_tmt2_session_service.on_tournament_stopped(
+            event.tournament_id, event.new_status, defer_assigned=True
+        )
+        return
+
+    # A pause may have ended the tick chain.
+    try:
+        tournament = tournament_repository.find_tournament(event.tournament_id)
+    except Exception as exc:
+        _log_tmt2_failure('tmt2_on_resume_failed', event.tournament_id, exc)
+        return
+    if tournament is not None and tournament.details.tmt2_enabled:
+        tournament_tmt2_reconcile_service.ensure_tick(tournament.party_id)
+
+
+def _on_tournament_deleted(sender, *, event=None) -> None:
+    if event is None:
+        return
+    tournament_tmt2_session_service.on_tournament_stopped(
+        event.tournament_id, None
+    )
+
+
+def _log_tmt2_failure(name: str, subject_id: object, exc: Exception) -> None:
+    tournament_repository.rollback_session()
+    # A database error quotes its parameters, among them secrets.
+    log.error(name, subject_id=str(subject_id), error=type(exc).__name__)
+
+
 def enable_match_notifications() -> None:
     """Register signal handlers for match notifications, for
-    tournament-request accept/reject decisions, for waitlist promotions
-    and for substitutions.
+    tournament-request accept/reject decisions, for waitlist promotions,
+    for substitutions and for the server connector.
 
     A declined, rejected or cancelled substitution has no signal and
     sends no mail.
@@ -255,3 +358,10 @@ def enable_match_notifications() -> None:
     team_promotion_skipped.connect(_on_team_promotion_skipped)
     team_invitation_sent.connect(_on_team_invitation_sent)
     team_invitation_accepted.connect(_on_team_invitation_accepted)
+    match_both_ready.connect(_on_match_both_ready)
+    match_ready_revoked.connect(_on_match_ready_revoked)
+    match_confirmed.connect(_on_match_confirmed)
+    match_unconfirmed.connect(_on_match_unconfirmed)
+    match_deleted.connect(_on_match_deleted)
+    tournament_status_changed.connect(_on_tournament_status_changed_for_servers)
+    tournament_deleted.connect(_on_tournament_deleted)

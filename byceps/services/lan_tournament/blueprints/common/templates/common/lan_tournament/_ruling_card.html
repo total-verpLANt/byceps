@@ -35,11 +35,16 @@
 </div>
 {%- endmacro %}
 {#- The offer to the other side to dispute the reported result. -#}
-{%- macro render_dispute_form(form, action) %}
+{%- macro render_dispute_form(form, action, by_maps=false) %}
 <section class="gv-result">
   <h2 class="title">{{ _('Result') }}</h2>
   {%- set score %}<b>{{ form.score }}</b>{% endset %}
-  <p>{{ _('%(name)s reported %(score)s. The result counts.', name=form.reporter_name, score=score) }}</p>
+  <p>
+    {%- if form.reporter_name is not none %}{{ _('%(name)s reported %(score)s. The result counts.', name=form.reporter_name, score=score) }}
+    {%- elif by_maps %}{{ _('Entered automatically by the server: %(score)s by maps. The result counts.', score=score) }}
+    {%- else %}{{ _('Entered automatically by the server: %(score)s. The result counts.', score=score) }}
+    {%- endif -%}
+  </p>
   <details class="gv-dispute"{% if form.is_open %} open{% endif %}>
     <summary>{{ _('Dispute the result') }}</summary>
     <form method="post" action="{{ action }}">
@@ -99,7 +104,8 @@
   <h3>{{ _('Decide the dispute') }}</h3>
   <p class="lead">
     {{- _('%(name)s has disputed since %(time)s (%(age)s).', name=form.disputer_name, time=form.created_at|datetimeformat('HH:mm'), age=form.age) }}
-    {{- ' ' ~ _('Reported by %(name)s: %(score)s.', name=form.reporter_name, score=form.score) }}
+    {{- ' ' ~ (_('Entered automatically by the server: %(score)s.', score=form.score) if form.reporter_name is none
+               else _('Reported by %(name)s: %(score)s.', name=form.reporter_name, score=form.score)) }}
     {%- if form.locks_all_playoffs %} {{ _('All playoff matches are locked.') }}
     {%- elif form.locked_labels|length == 1 %} {{ _('%(match)s is locked.', match=form.locked_labels[0]) }}
     {%- elif form.locked_labels %} {{ _('%(matches)s and %(last)s are locked.', matches=form.locked_labels[:-1]|join(', '), last=form.locked_labels[-1]) }}

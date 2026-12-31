@@ -103,6 +103,14 @@ SNIPPET_NAME_CHECKIN_REMINDER_REMOVAL_BODY = (
 SNIPPET_NAME_CHECKIN_REMINDER_OPEN_END_BODY = (
     'email_checkin_reminder_open_end_body'
 )
+SNIPPET_NAME_TMT2_VETO_OPEN_BODY = 'email_tmt2_veto_open_body'
+SNIPPET_NAME_TMT2_VETO_OPEN_SUBJECT = 'email_tmt2_veto_open_subject'
+SNIPPET_NAME_TMT2_CONFIRM_READY_BODY = 'email_tmt2_confirm_ready_body'
+SNIPPET_NAME_TMT2_CONFIRM_READY_SUBJECT = 'email_tmt2_confirm_ready_subject'
+SNIPPET_NAME_TMT2_SERVER_READY_BODY = 'email_tmt2_server_ready_body'
+SNIPPET_NAME_TMT2_SERVER_READY_SUBJECT = 'email_tmt2_server_ready_subject'
+SNIPPET_NAME_TMT2_ORGA_NEEDED_BODY = 'email_tmt2_orga_needed_body'
+SNIPPET_NAME_TMT2_ORGA_NEEDED_SUBJECT = 'email_tmt2_orga_needed_subject'
 
 
 def build_match_invitation_message(
@@ -1458,6 +1466,22 @@ _REQUIRED_SNIPPET_PAIRS: tuple[tuple[str, str], ...] = (
     (SNIPPET_NAME_START_REMINDER_BODY, 'de'),
     (SNIPPET_NAME_START_REMINDER_SUBJECT, 'en'),
     (SNIPPET_NAME_START_REMINDER_SUBJECT, 'de'),
+    (SNIPPET_NAME_TMT2_VETO_OPEN_BODY, 'en'),
+    (SNIPPET_NAME_TMT2_VETO_OPEN_BODY, 'de'),
+    (SNIPPET_NAME_TMT2_VETO_OPEN_SUBJECT, 'en'),
+    (SNIPPET_NAME_TMT2_VETO_OPEN_SUBJECT, 'de'),
+    (SNIPPET_NAME_TMT2_CONFIRM_READY_BODY, 'en'),
+    (SNIPPET_NAME_TMT2_CONFIRM_READY_BODY, 'de'),
+    (SNIPPET_NAME_TMT2_CONFIRM_READY_SUBJECT, 'en'),
+    (SNIPPET_NAME_TMT2_CONFIRM_READY_SUBJECT, 'de'),
+    (SNIPPET_NAME_TMT2_SERVER_READY_BODY, 'en'),
+    (SNIPPET_NAME_TMT2_SERVER_READY_BODY, 'de'),
+    (SNIPPET_NAME_TMT2_SERVER_READY_SUBJECT, 'en'),
+    (SNIPPET_NAME_TMT2_SERVER_READY_SUBJECT, 'de'),
+    (SNIPPET_NAME_TMT2_ORGA_NEEDED_BODY, 'en'),
+    (SNIPPET_NAME_TMT2_ORGA_NEEDED_BODY, 'de'),
+    (SNIPPET_NAME_TMT2_ORGA_NEEDED_SUBJECT, 'en'),
+    (SNIPPET_NAME_TMT2_ORGA_NEEDED_SUBJECT, 'de'),
 )
 # fmt: on
 
@@ -1549,8 +1573,8 @@ def create_match_ready_email_snippets(
     creator: User,
 ) -> bool:
     """Idempotently create default email snippets for the match-ready,
-    opponent-ready, FFA-lobby, waitlist, team, substitution and reminder
-    notifications.
+    opponent-ready, FFA-lobby, waitlist, team, substitution, reminder and
+    automatic match notifications.
 
     Returns True if snippets were created, False if they already exist.
     """
@@ -2096,6 +2120,166 @@ def create_match_ready_email_snippets(
         ),
         (SNIPPET_NAME_START_REMINDER_SUBJECT, 'de'): (
             '[{tournament_name}] Gleich geht es los'
+        ),
+        (SNIPPET_NAME_TMT2_VETO_OPEN_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '🗳️ MAP VETO OPEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'The map veto for your match in {tournament_name} is open.\n'
+            '\n'
+            'Round: {match_round}\n'
+            '👤 Opponent: {opponent_name}\n'
+            '🎲 Starting: {starting_name} (drawn by lot)\n'
+            '\n'
+            'For your first step you have {first_step_minutes} minutes, after that {step_seconds} seconds each. When the time is up, the lot decides.\n'
+            '\n'
+            'Vote here:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_VETO_OPEN_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '🗳️ MAP-VETO OFFEN\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Das Map-Veto für euer Match in {tournament_name} ist offen.\n'
+            '\n'
+            'Runde: {match_round}\n'
+            '👤 Gegner: {opponent_name}\n'
+            '🎲 Es beginnt: {starting_name} (ausgelost)\n'
+            '\n'
+            'Für euren ersten Schritt habt ihr {first_step_minutes} Minuten, danach jeweils {step_seconds} Sekunden. Läuft die Zeit ab, entscheidet das Los.\n'
+            '\n'
+            'Hier abstimmen:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_VETO_OPEN_SUBJECT, 'en'): (
+            '[{tournament_name}] The map veto is open (round {match_round})'
+        ),
+        (SNIPPET_NAME_TMT2_VETO_OPEN_SUBJECT, 'de'): (
+            '[{tournament_name}] Das Map-Veto ist offen (Runde {match_round})'
+        ),
+        (SNIPPET_NAME_TMT2_CONFIRM_READY_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '✅ MAPS ARE SET\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'The maps for your match in {tournament_name} are set.\n'
+            '\n'
+            '🗺️ Maps:\n'
+            '{map_list}\n'
+            '👤 Opponent: {opponent_name}\n'
+            '\n'
+            'Confirm that you are ready as soon as everyone is seated. The server comes only when both sides are ready.\n'
+            '\n'
+            'Confirm here:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_CONFIRM_READY_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '✅ MAPS STEHEN FEST\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Die Maps für euer Match in {tournament_name} stehen fest.\n'
+            '\n'
+            '🗺️ Maps:\n'
+            '{map_list}\n'
+            '👤 Gegner: {opponent_name}\n'
+            '\n'
+            'Meldet euch bereit, sobald alle am Platz sitzen. Der Server kommt erst, wenn beide Teams bereit sind.\n'
+            '\n'
+            'Hier bereit melden:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_CONFIRM_READY_SUBJECT, 'en'): (
+            '[{tournament_name}] The maps are set, please confirm that you are ready (round {match_round})'
+        ),
+        (SNIPPET_NAME_TMT2_CONFIRM_READY_SUBJECT, 'de'): (
+            '[{tournament_name}] Maps stehen fest, bitte bereit melden (Runde {match_round})'
+        ),
+        (SNIPPET_NAME_TMT2_SERVER_READY_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '🎮 SERVER READY\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'The server for your match in {tournament_name} is ready.\n'
+            '\n'
+            'Round: {match_round}\n'
+            '👤 Opponent: {opponent_name}\n'
+            '🗺️ First map: {first_map}\n'
+            '\n'
+            'All lines to copy are on the match page:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_SERVER_READY_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '🎮 SERVER BEREIT\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Der Server für euer Match in {tournament_name} ist bereit.\n'
+            '\n'
+            'Runde: {match_round}\n'
+            '👤 Gegner: {opponent_name}\n'
+            '🗺️ Erste Map: {first_map}\n'
+            '\n'
+            'Alle Zeilen zum Kopieren stehen auf der Match-Seite:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_SERVER_READY_SUBJECT, 'en'): (
+            '[{tournament_name}] Your server is ready (round {match_round})'
+        ),
+        (SNIPPET_NAME_TMT2_SERVER_READY_SUBJECT, 'de'): (
+            '[{tournament_name}] Euer Server ist bereit (Runde {match_round})'
+        ),
+        (SNIPPET_NAME_TMT2_ORGA_NEEDED_BODY, 'en'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '⚠️ MATCH NEEDS THE ORGA\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'A match in {tournament_name} does not continue by itself.\n'
+            '\n'
+            'Round: {match_round}\n'
+            '👥 {name_a} vs. {name_b}\n'
+            'Reason: {problem}\n'
+            '\n'
+            'Decide here:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_ORGA_NEEDED_BODY, 'de'): (
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '⚠️ PARTIE BRAUCHT DIE ORGA\n'
+            '━━━━━━━━━━━━━━━━━━━━━━\n'
+            '\n'
+            'Eine Partie in {tournament_name} läuft nicht von selbst weiter.\n'
+            '\n'
+            'Runde: {match_round}\n'
+            '👥 {name_a} gegen {name_b}\n'
+            'Grund: {problem}\n'
+            '\n'
+            'Hier entscheiden:\n'
+            '{match_url}\n'
+            '\n'
+            '{footer}'
+        ),
+        (SNIPPET_NAME_TMT2_ORGA_NEEDED_SUBJECT, 'en'): (
+            '[{tournament_name}] A match needs you (round {match_round})'
+        ),
+        (SNIPPET_NAME_TMT2_ORGA_NEEDED_SUBJECT, 'de'): (
+            '[{tournament_name}] Eine Partie braucht dich (Runde {match_round})'
         ),
     }
 

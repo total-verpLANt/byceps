@@ -33,6 +33,9 @@
   var TIMEOUT_MS = 10000;
   var DELAYS_MS = [15000, 30000, 60000];
   var JITTER_MS = 2000;
+  // While a page asks for it, as during a map veto.
+  var FAST_DELAY_MS = 3000;
+  var FAST_JITTER_MS = 500;
   var STOP_STATUSES = [401, 403, 404];
   var STATE_PATTERN = /^[0-9a-f]{32}$/;
   var BUTTON_TYPES = ['button', 'submit', 'reset', 'image'];
@@ -47,9 +50,15 @@
   var SCROLLER = '.lt-bracket-scroll';
   var MOVERS = '.lt-bracket-scroll, .gv-step, .gv-jump';
 
-  function nextDelay(failures, random) {
+  function nextDelay(failures, random, fast) {
     var base = DELAYS_MS[Math.min(failures, DELAYS_MS.length - 1)];
-    return base + Math.round((random() * 2 - 1) * JITTER_MS);
+    var jitter = JITTER_MS;
+    // A failing server is not asked faster.
+    if (fast && !failures) {
+      base = FAST_DELAY_MS;
+      jitter = FAST_JITTER_MS;
+    }
+    return base + Math.round((random() * 2 - 1) * jitter);
   }
 
   function all(node, selector) {
@@ -606,7 +615,11 @@
       timer = env.setTimeout(function () {
         timer = null;
         ask();
-      }, nextDelay(failures, env.random));
+      }, nextDelay(
+        failures,
+        env.random,
+        root.getAttribute('data-fast') !== null
+      ));
     }
 
     function take(answer) {
@@ -665,6 +678,12 @@
       }).then(function () {
         usage.restart();
         failures = 0;
+        // The check stays on the page; take over the pace of the new one.
+        if (nextRoot && nextRoot.getAttribute('data-fast') !== null) {
+          root.setAttribute('data-fast', '');
+        } else if (root.getAttribute('data-fast') !== null) {
+          root.removeAttribute('data-fast');
+        }
         // A page without a check is final.
         done = !STATE_PATTERN.test(nextState || '');
         if (!done) {

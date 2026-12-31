@@ -93,7 +93,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style/site.css') }}">
 {% block head %}{% endblock %}
 {#- Site styles follow the page's head block so that they win at equal specificity. #}
-    {%- for gv_sheet in ['base', 'components', 'community', 'news', 'account', 'content', 'event', 'pizza', 'menu', 'lan-tournament', 'lan-bracket', 'lan-match', 'lan-pages', 'lan-overview', 'lan-orga', 'subpages'] if gv_data.sheet_areas.get(gv_sheet, gv_blueprint) == gv_blueprint %}
+    {%- for gv_sheet in ['base', 'components', 'community', 'news', 'account', 'content', 'event', 'pizza', 'menu', 'lan-tournament', 'lan-bracket', 'lan-match', 'lan-pages', 'lan-overview', 'lan-orga', 'lan-server', 'subpages'] if gv_data.sheet_areas.get(gv_sheet, gv_blueprint) == gv_blueprint %}
     <link rel="stylesheet" href="{{ url_for_site_file('style/gv-' ~ gv_sheet ~ '.css') }}">
     {%- endfor %}
     {%- for gv_extra in gv_data.subpage_sheets.get(gv_subpage, []) %}

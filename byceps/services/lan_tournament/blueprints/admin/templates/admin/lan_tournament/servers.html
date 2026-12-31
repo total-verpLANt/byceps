@@ -1,0 +1,158 @@
+{% extends 'layout/admin/lan_tournament.html' %}
+{% set current_page_party = party %}
+{% set current_tab = 'servers' %}
+{% set page_title = [_('CS2 servers'), party.title] %}
+
+{% block head %}{{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_load.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_server.css') }}">
+{%- endblock %}
+
+{% macro render_match(row) -%}
+<a href="{{ url_for('.view_match', match_id=row.match_id) }}"><b>{{ row.title }}</b></a><br><small class="dimmed">{{ row.subtitle }}</small>
+{%- endmacro %}
+
+{% macro render_action(row, action, label, class='', confirm=none) -%}
+<form method="post" action="{{ url_for('.server_session_action', party_id=party.id, session_id=row.session_id, action=action) }}"{% if confirm %} data-confirm="{{ confirm }}" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" class="button is-compact {{ class }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% block body %}
+<div class="lt-srvadm">
+
+  <div class="head">
+    <h1 class="title">{{ _('CS2 servers') }}</h1>
+    <div class="button-row">
+      {%- if tmt2_url %}
+      <a class="button" href="{{ tmt2_url }}" target="_blank" rel="noopener noreferrer">{{ _('Open TMT2') }}</a>
+      {%- endif %}
+      {%- if is_simulator %}
+      <a class="button" href="{{ url_for('.servers_for_party', party_id=party.id) }}/simulator">{{ _('Simulator') }}</a>
+      {%- endif %}
+      <a class="button" href="{{ url_for('.server_settings', party_id=party.id) }}">{{ _('Settings') }}</a>
+    </div>
+  </div>
+
+  {%- if not is_configured %}
+  <div class="notification color-warning">{{ _('This party has no TMT2 settings yet.') }} <a href="{{ url_for('.server_settings', party_id=party.id) }}">{{ _('Set up the connection') }}</a></div>
+  {%- else %}
+  <ul class="sum">
+    {%- if servers is not none %}
+    <li><b>{{ counts.free }}</b>{{ pgettext('server count', 'free') }}</li>
+    <li><b>{{ counts.busy }}</b>{{ pgettext('server count', 'busy') }}</li>
+    <li><b>{{ counts.locked }}</b>{{ pgettext('server count', 'locked') }}</li>
+    {%- endif %}
+    <li><b>{{ waiting_count }}</b>{{ ngettext('match is waiting', 'matches are waiting', waiting_count) }}</li>
+  </ul>
+
+  {%- if list_error %}
+  <div class="notification color-danger">{{ _('The server list could not be loaded.') }} {{ list_error }}</div>
+  {%- else %}
+  {%- for server in servers if server.state == 'locked' %}
+  <div class="notification color-warning">{{ _('TMT2 has locked the server %(address)s because it was not reachable. It stays locked until somebody releases it again.', address=server.ip ~ ':' ~ server.port) }}</div>
+  {%- endfor %}
+
+  <h2>{{ _('Server') }}</h2>
+  <p>{{ _('The list comes from TMT2. New servers are added there.') }}</p>
+    {%- if servers %}
+  <div class="a-box"><div class="scr">
+    <table class="a-tbl">
+      <thead>
+        <tr>
+          <th>{{ _('Address') }}</th>
+          <th>{{ _('State') }}</th>
+          <th>{{ _('Match') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for server in servers %}
+        <tr{% if server.state == 'locked' %} class="warnrow"{% endif %}>
+          <td><code>{{ server.ip }}:{{ server.port }}</code></td>
+          <td>
+            {%- if server.state == 'locked' %}<span class="tag color-warning">{{ _('Locked') }}</span>
+            {%- elif server.state == 'busy' %}<span class="tag color-info">{{ _('Busy') }}</span>
+            {%- else %}<span class="tag color-success">{{ _('Free') }}</span>
+            {%- endif %}</td>
+          <td>
+            {%- if server.match %}{{ render_match(server.match) }}
+            {%- elif server.is_foreign %}<span class="dimmed">{{ _('started by hand in TMT2') }}</span>
+            {%- else %}<span class="dimmed">{{ pgettext('match on a server', 'none') }}</span>
+            {%- endif %}</td>
+          <td>
+            {%- if server.state == 'locked' %}
+            <form method="post" action="{{ url_for('.put_back_server', party_id=party.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="ip" value="{{ server.ip }}">
+              <input type="hidden" name="port" value="{{ server.port }}">
+              <button type="submit" class="button is-compact">{{ _('Release again') }}</button>
+            </form>
+            {%- endif %}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div></div>
+    {%- else %}
+  <p class="dimmed">{{ _('TMT2 lists no servers.') }}</p>
+    {%- endif %}
+  {%- endif %}
+
+  <h2>{{ _('Matches') }}</h2>
+  <p>{{ _('All matches with TMT2 that currently need something or are running.') }}</p>
+  {%- if rows %}
+  <div class="a-box"><div class="scr">
+    <table class="a-tbl">
+      <thead>
+        <tr>
+          <th>{{ _('Match') }}</th>
+          <th>{{ pgettext('server column', 'State') }}</th>
+          <th>{{ _('Server') }}</th>
+          <th>{{ _('Since') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for row in rows %}
+        <tr{% if row.needs_orga %} class="warnrow"{% endif %}>
+          <td>{{ render_match(row) }}</td>
+          <td>
+            {%- if row.state == 'FAILED' %}<span class="tag color-danger">{{ _('Error') }}</span>
+            {%- elif row.is_unclear %}<span class="tag color-warning">{{ _('Check the result') }}</span>
+            {%- elif row.state == 'NEEDS_ORGA' %}<span class="tag color-warning">{{ _('Needs an orga') }}</span>
+            {%- elif row.state == 'LIVE' %}<span class="tag color-info">{{ _('Live') }}</span>
+            {%- elif row.state == 'ASSIGNED' %}<span class="tag color-success">{{ _('Server ready') }}</span>
+            {%- elif row.state == 'FINISHED' %}<span class="tag color-info">{{ _('Game over') }}</span>
+            {%- elif row.state == 'WAITING' %}<span class="tag">{{ _('Waiting') }}</span>
+            {%- elif row.state == 'READY_CHECK' %}<span class="tag">{{ _('Ready check') }}</span>
+            {%- else %}<span class="tag">{{ _('Map veto') }}</span>
+            {%- endif %}
+            {%- if row.detail %}<br><small>{{ row.detail }}</small>{% endif %}</td>
+          <td>
+            {%- if row.server.address %}<code>{{ row.server.address }}</code>
+            {%- elif row.server.is_returned %}<span class="dimmed">{{ _('returned') }}</span>
+            {%- else %}<span class="dimmed">{{ pgettext('server of a match', 'none') }}</span>
+            {%- endif %}</td>
+          <td>{{ row.since|timeformat('short') }}</td>
+          <td>
+            {%- if row.state == 'FAILED' %}{{ render_action(row, 'retry', _('Try again'), 'color-success') }}
+            {%- elif row.state in ('LIVE', 'ASSIGNED') %}{{ render_action(row, 'release', _('Release'), 'color-danger', _('Release the server? This ends the game at once.')) }}
+            {%- elif row.state == 'WAITING' %}{{ render_action(row, 'release', _('Remove'), '', _('Remove the match from the queue?')) }}
+            {%- else %}<a class="button is-compact" href="{{ url_for('.view_match', match_id=row.match_id) }}">{{ _('Go to the match') }}</a>
+            {%- endif %}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  {%- else %}
+  <p class="dimmed">{{ _('No match is using TMT2 at the moment.') }}</p>
+  {%- endif %}
+  {%- endif %}
+
+</div>
+{%- endblock %}
