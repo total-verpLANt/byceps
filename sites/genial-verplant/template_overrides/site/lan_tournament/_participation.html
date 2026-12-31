@@ -14,7 +14,7 @@
     <em>{{ '%02d'|format(loop.index) }}</em>
     <span class="gv-rows-name">
       {%- if not gv_user %}{{ participant.user_id|string }}
-      {%- elif gv_user.deleted %}{{ gv_user.screen_name }}
+      {%- elif gv_user.deleted %}{{ (gv_user.screen_name or _('Deleted user')) }}
       {%- else %}<a href="{{ url_for('user_profile.view', user_id=gv_user.id) }}" class="lt-hover-name-link">{{ gv_user.screen_name }}</a>
       {%- endif -%}
       {%- if checkin_enabled|default(false) and participant.checked_in_at %} <span class="lt-checked-mark" role="img" aria-label="{{ _('Checked in') }}" title="{{ _('Checked in') }}">✓</span>{% endif -%}

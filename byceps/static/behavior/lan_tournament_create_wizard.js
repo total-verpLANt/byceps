@@ -3970,30 +3970,6 @@
       }
     }
 
-    function restorePointTable(raw) {
-      var wrapper = qs(form, '[data-ffa-editor]');
-      var hidden = qs(form, 'input[name="point_table"]');
-      if (!wrapper || !hidden || hidden.value === raw) {
-        return;
-      }
-      if (raw === '') {
-        qsa(wrapper, '.ffa-point-card__remove').forEach(function (button) {
-          button.click();
-        });
-        return;
-      }
-      // The editor only redraws through its preset buttons.
-      var preset = qs(wrapper, '[data-ffa-preset]');
-      if (!preset) {
-        hidden.value = raw;
-        return;
-      }
-      var original = preset.getAttribute('data-ffa-preset');
-      preset.setAttribute('data-ffa-preset', raw);
-      preset.click();
-      preset.setAttribute('data-ffa-preset', original);
-    }
-
     function restoreSession() {
       var noServerState = (config.firstErrorStep === null ||
         config.firstErrorStep === undefined) &&
@@ -4006,11 +3982,7 @@
         if (SESSION_EXCLUDE.indexOf(name) !== -1) {
           return;
         }
-        if (name === 'point_table') {
-          restorePointTable(String(payload.values[name] || ''));
-        } else {
-          writeValue(name, payload.values[name]);
-        }
+        writeValue(name, payload.values[name]);
       });
       // A session from before the Playoffs step counts its steps otherwise.
       var sameSteps = payload.steps === STEP_COUNT;

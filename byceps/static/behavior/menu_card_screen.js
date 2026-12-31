@@ -5,7 +5,8 @@
  * a new revision. Any failed answer keeps the present content.
  *
  * A long menu has several pages; show one after the other. That needs no
- * server.
+ * server. In a combined show (`embedded=1`) the screen loads anew on each
+ * turn and goes on after the page it showed last.
  *
  * Node: `module.exports`. Browser: starts on its own.
  */
@@ -42,6 +43,33 @@
         window.clearTimeout(id);
       },
       AbortController: window.AbortController,
+      search: window.location.search,
+      storage: function () {
+        return window.sessionStorage;
+      },
+    };
+  }
+
+  // What a screen in a show keeps across its loads. Storage may be refused.
+  function showMemory(env, name) {
+    var embedded = /[?&]embedded=1(&|$)/.test(env.search || '');
+    return {
+      read: function () {
+        try {
+          return embedded ? JSON.parse(env.storage().getItem(name)) : null;
+        } catch (error) {
+          return null;
+        }
+      },
+      write: function (value) {
+        try {
+          if (embedded) {
+            env.storage().setItem(name, JSON.stringify(value));
+          }
+        } catch (error) {
+          // The next load starts with the first page.
+        }
+      },
     };
   }
 
@@ -58,6 +86,7 @@
     var busy = false;
     var again = false;
     var current = 0;
+    var memory = showMemory(env, 'mc-page:' + stateUrl);
 
     // The pages are the children of the stage. Fall back to the first one.
     function show(index) {
@@ -67,6 +96,7 @@
         pages[i].hidden = i !== current;
       }
       stage.setAttribute('data-turning', '');
+      memory.write(current);
     }
 
     function turn() {
@@ -129,6 +159,12 @@
         poll();
       }
     });
+    var last = memory.read();
+    if (typeof last === 'number') {
+      show(last + 1);
+    } else {
+      memory.write(current);
+    }
     timer = env.setTimeout(poll, POLL_MS);
     env.setTimeout(turn, PAGE_MS);
   }

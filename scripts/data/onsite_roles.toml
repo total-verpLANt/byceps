@@ -1,0 +1,29 @@
+# Onsite, Announcement and Projector Module Roles
+# This file contains role definitions for the on-site page, its messages and
+# the projector shows.
+# Import with: flask import-roles -f scripts/data/onsite_roles.toml
+
+[[roles]]
+id = 'announcement_admin'
+title = 'Meldungen verwalten'
+assigned_permissions = [
+    'announcement.publish',
+    'announcement.purge_texts',
+    'announcement.view_log',
+]
+
+[[roles]]
+id = 'onsite_admin'
+title = 'Vor-Ort-Seite verwalten'
+assigned_permissions = [
+    'onsite.manage',
+    'onsite.view',
+]
+
+[[roles]]
+id = 'projector_admin'
+title = 'Beamer-Shows verwalten'
+assigned_permissions = [
+    'projector.manage',
+    'projector.view',
+]

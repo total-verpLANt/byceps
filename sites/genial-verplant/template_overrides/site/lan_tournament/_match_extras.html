@@ -6,7 +6,7 @@
   {%- if c.team_id %}
     {%- set _team = teams_by_id.get(c.team_id) %}{{ _team.name if _team else c.team_id }}
   {%- else %}
-    {%- set _user = participants_by_id.get(c.participant_id) %}{{ (_user.screen_name or '?') if _user else c.participant_id }}
+    {%- set _user = participants_by_id.get(c.participant_id) %}{{ (_user.screen_name or _('Deleted user')) if _user else c.participant_id }}
   {%- endif %}
 {%- endmacro %}
 

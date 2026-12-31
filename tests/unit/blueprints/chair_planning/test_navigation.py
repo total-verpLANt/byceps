@@ -344,9 +344,16 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
         from sqlalchemy.engine import Engine
 
         from byceps.blueprints.admin import register_admin_blueprints
+        from byceps.services.brand import brand_setting_service
         from byceps.services.more.blueprints.admin import item_service
+        from byceps.services.party import party_setting_service
 
         original = item_service.get_party_items
+
+        # The names of two entries are settings; without any, the built-in
+        # names apply.
+        brand_setting_service.find_setting_value = lambda *args: None
+        party_setting_service.find_setting_value = lambda *args: None
 
         def make_app():
             app = Flask(__name__)
@@ -378,7 +385,9 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                     'byceps.services.chair_planning.blueprints.admin.views',
                     'byceps.services.lan_tournament.blueprints.admin.views',
                     'byceps.services.menu_card.blueprints.admin.views',
+                    'byceps.services.onsite.blueprints.admin.views',
                     'byceps.services.pizza_delivery.blueprints.admin.views',
+                    'byceps.services.projector.blueprints.admin.views',
                 )
             }
             for app in (first_app, second_app):
@@ -386,7 +395,7 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                     assert app.blueprints[name] is blueprint
 
                 for party_id in ('first-party', 'second-party'):
-                    party = SimpleNamespace(id=party_id)
+                    party = SimpleNamespace(id=party_id, brand_id='brand')
                     with app.test_request_context(), force_locale('en'):
                         baseline = original(party)
                         items = item_service.get_party_items(party)
@@ -405,6 +414,12 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                             'menu_card_admin.index_for_party',
                             party_id=party_id,
                         )
+                        onsite_url = url_for(
+                            'onsite_admin.index', party_id=party_id
+                        )
+                        projector_url = url_for(
+                            'projector_admin.index', party_id=party_id
+                        )
                         assert url_for(
                             'more_admin.view_party', party_id=party_id
                         ) == '/more/parties/' + party_id
@@ -413,23 +428,33 @@ def test_party_navigation_composes_with_actual_admin_registration_and_pizza():
                     assert lan_url == '/lan-tournaments/for_party/' + party_id
                     assert pizza_url == '/pizza-deliveries/parties/' + party_id
                     assert menus_url == '/menu-cards/parties/' + party_id
+                    assert onsite_url == '/onsite/parties/' + party_id
+                    assert projector_url == '/projector/parties/' + party_id
                     assert items == repeated
                     assert items[0].url == chair_url
                     assert items[0].label == 'Seat management'
                     assert items[0].required_permission == 'seating.view'
                     for expected_url in (
-                        chair_url, lan_url, pizza_url, menus_url
+                        chair_url, lan_url, pizza_url, menus_url,
+                        onsite_url, projector_url,
                     ):
                         assert sum(item.url == expected_url for item in items) == 1
                     menus = next(i for i in items if i.url == menus_url)
                     assert menus.label == 'Menu cards'
                     assert menus.required_permission == 'menu_card.administrate'
+                    for url, label, permission in (
+                        (onsite_url, 'On Site', 'onsite.view'),
+                        (projector_url, 'Projector Shows', 'projector.view'),
+                    ):
+                        item = next(i for i in items if i.url == url)
+                        assert item.label == label
+                        assert item.required_permission == permission
                     preserved = [
                         item for item in baseline
                         if item.required_permission != 'tourney.view'
                     ]
                     assert [item for item in items if item in preserved] == preserved
-                    assert len(items) == len(preserved) + 4
+                    assert len(items) == len(preserved) + 6
                     assert not any(
                         item.required_permission == 'tourney.view' for item in items
                     )

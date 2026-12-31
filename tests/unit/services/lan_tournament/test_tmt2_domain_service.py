@@ -597,6 +597,8 @@ def _payload(**overrides):
         'team_b_name': 'Bravo',
         'team_b_contestant_id': TournamentMatchToContestantID(generate_uuid()),
         'maps': ('de_nuke', 'de_anubis/anubis'),
+        'server_password': 'k7mwp3xqd2',
+        'closing_password': 'zzr8h4nbtu',
         'webhook_base_url': 'https://lan.example/',
         'webhook_token': 'tok-123',
         'log_address': None,
@@ -650,6 +652,23 @@ def test_payload_without_webhook_address_has_no_webhook_keys():
     )
 
 
+def test_payload_sets_the_password_and_locks_the_server_at_the_end():
+    commands = _payload()['rconCommands']
+
+    assert commands['init'][1:] == ['sv_password "k7mwp3xqd2"']
+    assert commands['end'] == ['sv_password "zzr8h4nbtu"']
+
+
+def test_generated_passwords_are_typeable_and_differ():
+    passwords = {tmt2.generate_server_password() for _ in range(200)}
+
+    assert len(passwords) == 200
+    for password in passwords:
+        assert len(password) == 10
+        assert tmt2._is_console_safe(password)
+        assert not set(password) & set('0O1lI')
+
+
 def test_payload_sanitises_names_and_rejects_bad_input():
     payload = _payload(
         team_a_name='A"; quit; "',
@@ -659,7 +678,7 @@ def test_payload_sanitises_names_and_rejects_bad_input():
 
     assert payload['teamA']['name'] == 'A quit'
     assert payload['teamB']['name'] == 'Team B'
-    assert payload['rconCommands']['init'] == ['hostname "H rcon_password x"']
+    assert payload['rconCommands']['init'][0] == 'hostname "H rcon_password x"'
 
     for overrides in (
         {'maps': ()},

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -174,6 +175,7 @@ def test_linked_entry_refuses_a_time_change(admin_app, party, orga, now):
         starts_at=now + 3 * HOUR,
         ends_at=now + 4 * HOUR,
         tournament_id=tournament.id,
+        expected_revision=_find(party, entry).revision,
         initiator_id=orga.id,
     ).unwrap()
 
@@ -196,6 +198,7 @@ def test_accept_moved_time(admin_app, party, orga, now):
         starts_at=None,
         ends_at=None,
         tournament_id=tournament.id,
+        expected_revision=entry.revision,
         initiator_id=orga.id,
     ).unwrap()
     (item,) = onsite_service.get_timetable(party, now).next
@@ -237,6 +240,7 @@ def test_deleted_tournament_leaves_a_manual_entry(admin_app, party, orga, now):
         place='Stage',
         starts_at=now + 2 * HOUR,
         ends_at=now + 3 * HOUR,
+        expected_revision=entry.revision,
         initiator_id=orga.id,
     ).unwrap()
     assert changed.tournament_id is None
@@ -250,6 +254,7 @@ def test_deleted_tournament_leaves_a_manual_entry(admin_app, party, orga, now):
         place='Stage',
         starts_at=now + 4 * HOUR,
         ends_at=now + 5 * HOUR,
+        expected_revision=changed.revision,
         initiator_id=orga.id,
     ).unwrap()
     assert (later.original_starts_at, later.original_ends_at) == (
@@ -360,6 +365,7 @@ def _writers(party_id, initiator_id, entry_id, server_id, note_id):
         'hidden': True,
     }
     note = {'title': 'x', 'body': 'x'}
+    edit = {'expected_revision': 1}
     by = {'initiator_id': initiator_id}
     s = onsite_service
 
@@ -373,7 +379,7 @@ def _writers(party_id, initiator_id, entry_id, server_id, note_id):
         ),
         'create_entry': lambda: s.create_entry(party_id, **entry, **by),
         'update_entry': lambda: s.update_entry(
-            party_id, entry_id, **entry, **by
+            party_id, entry_id, **entry, **edit, **by
         ),
         'delete_entry': lambda: s.delete_entry(party_id, entry_id, **by),
         'start_entry_now': lambda: s.start_entry_now(party_id, entry_id, **by),
@@ -383,11 +389,22 @@ def _writers(party_id, initiator_id, entry_id, server_id, note_id):
         ),
         'create_server': lambda: s.create_server(party_id, **server, **by),
         'update_server': lambda: s.update_server(
-            party_id, server_id, **server, **by
+            party_id,
+            server_id,
+            name='x',
+            address='x',
+            kind=ServerKind.voice,
+            **edit,
+            **by,
+        ),
+        'set_server_visibility': lambda: s.set_server_visibility(
+            party_id, server_id, hidden=True, **by
         ),
         'delete_server': lambda: s.delete_server(party_id, server_id, **by),
         'create_note': lambda: s.create_note(party_id, **note, **by),
-        'update_note': lambda: s.update_note(party_id, note_id, **note, **by),
+        'update_note': lambda: s.update_note(
+            party_id, note_id, **note, **edit, **by
+        ),
         'delete_note': lambda: s.delete_note(party_id, note_id, **by),
     }
 
@@ -435,6 +452,7 @@ def test_objects_of_another_party_are_unknown(
         'entry_now': onsite_service.UNKNOWN_ENTRY_ERROR,
         'moved_time': onsite_service.UNKNOWN_ENTRY_ERROR,
         'server': onsite_service.UNKNOWN_SERVER_ERROR,
+        'server_visibility': onsite_service.UNKNOWN_SERVER_ERROR,
         'note': onsite_service.UNKNOWN_NOTE_ERROR,
     }
     for name, write in writers.items():
@@ -449,3 +467,80 @@ def test_objects_of_another_party_are_unknown(
         party.id, ScheduleEntryID(generate_uuid7()), initiator_id=orga.id
     )
     assert unknown.unwrap_err() == onsite_service.UNKNOWN_ENTRY_ERROR
+
+
+def test_stale_saves_are_refused(admin_app, party, orga, now):
+    entry, server, note = _create_one_of_each(party, orga, now)
+    by = {'initiator_id': orga.id}
+
+    def save_entry(title, revision):
+        return onsite_service.update_entry(
+            party.id,
+            entry.id,
+            title=title,
+            place='Stage',
+            starts_at=now - HOUR,
+            ends_at=now + HOUR,
+            expected_revision=revision,
+            **by,
+        )
+
+    def save_server(name, revision):
+        return onsite_service.update_server(
+            party.id,
+            server.id,
+            name=name,
+            address='10.0.0.2',
+            kind=ServerKind.game,
+            expected_revision=revision,
+            **by,
+        )
+
+    def save_note(title, revision):
+        return onsite_service.update_note(
+            party.id,
+            note.id,
+            title=title,
+            body='Text',
+            expected_revision=revision,
+            **by,
+        )
+
+    for save, find, item, error in (
+        (save_entry, onsite_service.find_entry, entry, 'STALE_ENTRY_ERROR'),
+        (save_server, onsite_service.find_server, server, 'STALE_SERVER_ERROR'),
+        (save_note, onsite_service.find_note, note, 'STALE_NOTE_ERROR'),
+    ):
+        first = save('First', item.revision).unwrap()
+        assert first.revision == item.revision + 1
+
+        for stale in item.revision, None:
+            refused = save('Second', stale)
+            assert refused.unwrap_err() == getattr(onsite_service, error)
+        assert find(party.id, item.id) == first
+
+        assert save('Second', first.revision).is_ok()
+
+
+def test_single_actions_keep_the_other_fields(admin_app, party, orga, now):
+    entry, server, _ = _create_one_of_each(party, orga, now)
+    by = {'initiator_id': orga.id}
+    renamed = onsite_service.update_server(
+        party.id,
+        server.id,
+        name='New name',
+        address='10.0.0.2',
+        kind=ServerKind.voice,
+        expected_revision=server.revision,
+        **by,
+    ).unwrap()
+
+    hidden = onsite_service.set_server_visibility(
+        party.id, server.id, hidden=True, **by
+    ).unwrap()
+    ended = onsite_service.end_entry_now(party.id, entry.id, **by).unwrap()
+
+    assert hidden == replace(renamed, hidden=True, revision=renamed.revision + 1)
+    assert onsite_service.find_server(party.id, server.id) == hidden
+    assert ended.revision == entry.revision + 1
+    assert _find(party, entry) == ended

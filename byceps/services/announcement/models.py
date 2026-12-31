@@ -150,6 +150,16 @@ class AnnouncementTemplate:
 
 
 @dataclass(frozen=True, kw_only=True)
+class LoggedName:
+    """A party's display name as the log holds it."""
+
+    party_id: PartyID
+    name_key: str
+    locale: str
+    value: str  # empty: not set
+
+
+@dataclass(frozen=True, kw_only=True)
 class AnnouncementLogEntry:
     id: AnnouncementLogEntryID
     occurred_at: datetime

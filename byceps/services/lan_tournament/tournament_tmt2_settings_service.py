@@ -19,8 +19,19 @@ from byceps.services.user import user_service
 from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok, Result
 
-from . import tmt2_gateway, tournament_repository, tournament_tmt2_repository
-from .models.tmt2 import SimAnswer, Tmt2Mode, Tmt2PartySettings
+from . import (
+    tmt2_gateway,
+    tournament_repository,
+    tournament_tmt2_domain_service,
+    tournament_tmt2_repository,
+)
+from .models.tmt2 import (
+    SimAnswer,
+    Tmt2Mode,
+    Tmt2PartySettings,
+    Tmt2Session,
+)
+from .tournament_log_service import create_log_entry
 
 
 log = structlog.get_logger()
@@ -36,6 +47,9 @@ STALE_SETTINGS_ERROR = (
 )
 NOT_CONFIGURED_ERROR = 'Save the TMT2 settings first.'
 MODE_CHANGE_ERROR = 'The mode can only be changed while no match is open.'
+URL_CHANGE_ERROR = (
+    'The TMT2 address can only be changed while no match is open.'
+)
 BOT_USER_ERROR = (
     'The account for automatic results does not exist or is not active.'
 )
@@ -139,13 +153,14 @@ def save_settings(
         if checked.is_err():
             tournament_repository.rollback_session()
             return Err(checked.unwrap_err())
+        token, abandoned = checked.unwrap()
 
         saved = tournament_tmt2_repository.upsert_settings_flush(
             Tmt2PartySettings(
                 party_id=party_id,
                 mode=mode,
                 base_url=base_url,
-                access_token=checked.unwrap(),
+                access_token=token,
                 webhook_base_url=webhook_base_url,
                 log_address=log_address,
                 bot_user_id=bot_user_id,
@@ -168,6 +183,21 @@ def save_settings(
             tournament_repository.rollback_session()
             return Err(STALE_SETTINGS_ERROR)
 
+        _abandon_servers(party_id, abandoned, initiator_id)
+        _audit_change(
+            'tmt2-settings-changed',
+            initiator_id,
+            existing,
+            saved,
+            (
+                'mode',
+                'base_url',
+                'access_token',
+                'webhook_base_url',
+                'log_address',
+                'bot_user_id',
+            ),
+        )
         tournament_repository.commit_session()
     except Exception:
         tournament_repository.rollback_session()
@@ -266,8 +296,12 @@ def _check_change(
     base_url: str | None,
     new_token: str,
     expected_revision: int | None,
-) -> Result[str | None, str]:
-    """Check a change against the stored settings; return the token."""
+) -> Result[tuple[str | None, list[Tmt2Session]], str]:
+    """Check a change against the stored settings.
+
+    Return the token, and the closed sessions whose server is given up
+    because their host cannot be reached.
+    """
     if (existing.revision if existing else None) != expected_revision:
         return Err(STALE_SETTINGS_ERROR)
 
@@ -278,6 +312,17 @@ def _check_change(
     ):
         return Err(MODE_CHANGE_ERROR)
 
+    abandoned: list[Tmt2Session] = []
+    if existing is not None and existing.base_url != base_url:
+        if tournament_tmt2_repository.get_open_sessions_for_party(party_id):
+            return Err(URL_CHANGE_ERROR)
+        abandoned = tournament_tmt2_repository.get_closed_sessions_with_server(
+            party_id, Tmt2Mode.TMT2
+        )
+        # A release sent to another address would leave them occupied.
+        if abandoned and not _is_host_gone(existing):
+            return Err(URL_CHANGE_ERROR)
+
     token: str | None = new_token or None
     if token is None and base_url is not None:
         if existing is None or existing.base_url != base_url:
@@ -287,7 +332,61 @@ def _check_change(
     if mode == Tmt2Mode.TMT2 and token is None:
         return Err(TOKEN_REQUIRED_ERROR)
 
-    return Ok(token)
+    return Ok((token, abandoned))
+
+
+def _is_host_gone(settings: Tmt2PartySettings) -> bool:
+    """Tell if the last call to TMT2 got no answer at all.
+
+    Reads the health record only; any HTTP answer counts as contact.
+    """
+    # In simulator mode the record says nothing about the TMT2 host.
+    if settings.mode != Tmt2Mode.TMT2:
+        return False
+
+    health = tournament_tmt2_repository.find_health(settings.party_id)
+    return (
+        health is not None
+        and health.last_error == tmt2_gateway.Tmt2Error.UNREACHABLE.value
+        and health.last_error_at is not None
+        and (
+            health.last_contact_at is None
+            or health.last_contact_at < health.last_error_at
+        )
+    )
+
+
+def _abandon_servers(
+    party_id: PartyID, sessions: list[Tmt2Session], initiator_id: UserID
+) -> None:
+    """Forget the servers of closed sessions on a host that is gone."""
+    if not sessions:
+        return
+
+    # Tournament rows first, then the sessions, as everywhere.
+    for tournament_id in sorted({s.tournament_id for s in sessions}, key=str):
+        tournament_repository.lock_tournament_for_update(tournament_id)
+
+    match_ids = []
+    for found in sorted(sessions, key=lambda s: str(s.id)):
+        session = tournament_tmt2_repository.lock_session(found.id)
+        if session is None or session.tmt_match_id is None:
+            continue
+        tournament_tmt2_repository.update_session_flush(
+            replace(
+                tournament_tmt2_domain_service.without_server(session),
+                updated_at=datetime.now(UTC),
+            )
+        )
+        match_ids.append(str(session.match_id))
+
+    create_log_entry(
+        'tmt2-servers-abandoned',
+        None,
+        initiator_id,
+        data={'party_id': str(party_id), 'match_ids': match_ids},
+        commit=False,
+    )
 
 
 def _save_sim(
@@ -313,12 +412,41 @@ def _save_sim(
             tournament_repository.rollback_session()
             return Err(STALE_SETTINGS_ERROR)
 
+        _audit_change(
+            'tmt2-simulator-changed',
+            initiator_id,
+            existing,
+            saved,
+            ('sim_answer', 'sim_server_count', 'sim_auto'),
+        )
         tournament_repository.commit_session()
     except Exception:
         tournament_repository.rollback_session()
         raise
 
     return Ok(saved)
+
+
+def _audit_change(
+    event_type: str,
+    initiator_id: UserID,
+    before: Tmt2PartySettings | None,
+    after: Tmt2PartySettings,
+    fields: tuple[str, ...],
+) -> None:
+    """Note which fields changed, never their values."""
+    changed = [
+        name
+        for name in fields
+        if getattr(before, name, None) != getattr(after, name)
+    ]
+    create_log_entry(
+        event_type,
+        None,
+        initiator_id,
+        data={'party_id': str(after.party_id), 'changed_fields': changed},
+        commit=False,
+    )
 
 
 def _is_usable_revision(revision: object) -> bool:

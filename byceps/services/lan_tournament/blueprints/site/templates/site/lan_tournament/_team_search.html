@@ -53,6 +53,12 @@
   </div>
   {%- endif %}
 
+  {%- if sent_invitations %}
+  <section class="box block gv-panel">
+    {% include 'site/lan_tournament/_team_sent_invitations.html' %}
+  </section>
+  {%- endif %}
+
   <div class="gv-team-search">
     <section class="box block gv-panel">
       <h3 class="title gv-panel-title">{{ _('Players looking for a team') }}</h3>

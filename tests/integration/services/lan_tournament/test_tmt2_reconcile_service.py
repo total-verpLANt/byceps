@@ -11,6 +11,7 @@ from threading import Barrier, local
 from uuid import UUID
 
 from flask import current_app
+import httpx
 import pytest
 from sqlalchemy import event, select, update
 from sqlalchemy.engine import Engine
@@ -35,6 +36,9 @@ from byceps.services.lan_tournament.dbmodels.tmt2 import (
     DbTmt2PartySettings,
     DbTmt2Session,
 )
+from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
+    DbTournamentLogEntry,
+)
 from byceps.services.lan_tournament.models.tmt2 import (
     SimAnswer,
     Tmt2LogEntry,
@@ -47,7 +51,7 @@ from byceps.services.lan_tournament.models.tournament_status import (
 )
 from byceps.services.lan_tournament.tmt2_client import Tmt2Error
 from byceps.services.party.models import PartyID
-from byceps.util.result import Err
+from byceps.util.result import Err, Ok
 from byceps.util.uuid import generate_uuid7
 
 from tests.integration.services.lan_tournament import (
@@ -317,10 +321,98 @@ def test_queued_session_gets_a_server(party, make_match, mails):
     session = _assigned(setup)
 
     assert session.server_ip == '127.0.0.1'
-    assert session.server_password == 'demo'
+    assert len(session.server_password) == 10
     assert session.tmt_match_id == str(_running(party)[0].id)
     assert mails == [('send_server_ready', session.id)]
     assert 'tmt2-server-assigned' in _types(setup)
+
+
+def _payloads(monkeypatch):
+    """Collect what is sent to create matches."""
+    original = Backend.create_match
+    sent = []
+
+    def create(self, payload):
+        sent.append(payload)
+        return original(self, payload)
+
+    monkeypatch.setattr(Backend, 'create_match', create)
+    return sent
+
+
+def _set_password(command):
+    name, value = command.split(' ', 1)
+    assert name == 'sv_password'
+    return value.strip('"')
+
+
+def test_every_match_gets_its_own_password(make_match, monkeypatch):
+    payloads = _payloads(monkeypatch)
+
+    sessions = [_assigned(make_match()) for _ in range(2)]
+
+    opened = [_set_password(p['rconCommands']['init'][1]) for p in payloads]
+    closed = [_set_password(p['rconCommands']['end'][0]) for p in payloads]
+    assert opened == [s.server_password for s in sessions]
+    assert len({*opened, *closed}) == 4
+
+
+def test_password_of_the_server_wins_over_the_sent_one(make_match, monkeypatch):
+    monkeypatch.setattr(
+        Backend,
+        'read_server_password',
+        lambda *args: Ok('sv_password = from-server-cfg'),
+    )
+
+    assert _assigned(make_match()).server_password == 'from-server-cfg'
+
+
+def test_poll_takes_over_a_changed_password(make_match, monkeypatch):
+    session = _assigned(make_match())
+    original = Backend.get_match
+    reported = ['from-server-cfg']
+
+    def get_match(self, tmt_match_id):
+        found = original(self, tmt_match_id).unwrap()
+        return Ok(replace(found, server_password=reported[0]))
+
+    monkeypatch.setattr(Backend, 'get_match', get_match)
+
+    session = _run(session)
+    assert session.state == Tmt2State.ASSIGNED
+    assert session.server_password == 'from-server-cfg'
+
+    revision = session.revision
+    for value in ('from-server-cfg', 'x"; quit', None):
+        reported[0] = value
+        session = _run(session)
+        assert session.server_password == 'from-server-cfg'
+        assert session.revision == revision
+
+
+def test_create_without_an_answer_keeps_its_password(
+    party, make_match, monkeypatch
+):
+    payloads = _payloads(monkeypatch)
+    sending = Backend.create_match
+
+    def lose_answer(self, payload):
+        sending(self, payload)
+        return Err(Tmt2Error.UNREACHABLE)
+
+    session = _queue(make_match())
+    with monkeypatch.context() as patch:
+        patch.setattr(Backend, 'create_match', lose_answer)
+        assert _run(session).state == Tmt2State.WAITING
+
+    _patch_row(session, next_attempt_at=None)
+    session = _run(session)
+
+    assert session.state == Tmt2State.ASSIGNED
+    assert len(payloads) == len(_sim_matches(party)) == 1
+    assert session.server_password == _set_password(
+        payloads[0]['rconCommands']['init'][1]
+    )
 
 
 def test_no_create_with_a_refused_token(make_match, monkeypatch):
@@ -724,8 +816,54 @@ def test_result_is_confirmed_by_the_bot_user(party, users, make_match, queue):
     ]
     assert lines == ['13:0']
 
+
+def test_server_is_released_after_the_players_are_kicked(party, make_match):
+    session = _run(_finished(party, make_match()))
+    due = session.polled_at + timedelta(seconds=120)
+
     session = _run(session)
+
+    assert session.state == Tmt2State.CLOSED
+    assert session.release_pending
+    assert session.next_attempt_at == due
+    assert session.id not in {
+        s.id for s in repository.get_due_sessions(_now(), party_id=party.id)
+    }
+    assert session.id in {
+        s.id for s in repository.get_due_sessions(due, party_id=party.id)
+    }
+
+    _patch_row(session, next_attempt_at=_now())
+    session = _run(session)
+
     assert not session.release_pending
+    assert session.tmt_match_id is None
+    assert session.server_password is None
+
+
+def test_stopped_match_is_released_at_once(party, users, make_match):
+    session = _assigned(make_match())
+    _play(party, session, 'JOIN', 'STOP')
+    session = _run(session)
+    assert session.problem == Tmt2Problem.STOPPED
+
+    service.dismiss(session.id, users[5].id).unwrap()
+    session = _run(session)
+
+    assert not session.release_pending
+    assert session.tmt_match_id is None
+
+
+def test_orga_result_of_a_finished_match_also_waits(party, make_match):
+    setup = make_match()
+    session = _finished(party, setup)
+    _patch_row(session, state=Tmt2State.FINISHED.value, polled_at=_now())
+
+    service.on_match_gone(setup.match_id, reconciler.CLOSED_CONFIRMED)
+    session = repository.find_session(session.id)
+
+    assert session.release_pending
+    assert session.next_attempt_at == session.polled_at + timedelta(seconds=120)
 
 
 def test_swapped_contestant_order(party, make_match):
@@ -1156,3 +1294,199 @@ def test_release_waits_for_its_backend_mode(party, users, make_match, queue):
     running = [str(m.id) for m in _running(party)]
     assert session.tmt_match_id not in running
     assert _types(setup).count('tmt2-server-released') == 1
+
+
+# -- the address of TMT2 while a closed session holds a server --
+
+
+def _save_tmt2(party, users, base_url):
+    existing = settings_service.get_settings(party.id)
+    return settings_service.save_settings(
+        party.id,
+        mode=Tmt2Mode.TMT2,
+        base_url=base_url,
+        access_token='token-1',  # noqa: S106
+        webhook_base_url=None,
+        log_address=None,
+        bot_user_id=users[5].id,
+        expected_revision=existing.revision,
+        initiator_id=users[5].id,
+    )
+
+
+def _taken_over_from_tmt2(party, users, session):
+    """Take the match over and let TMT2 be what holds its server."""
+    assert service.take_over(session.id, users[5].id).is_ok()
+    _save_tmt2(party, users, 'http://old.tmt2.invalid').unwrap()
+    _patch_row(session, mode=Tmt2Mode.TMT2.value)
+
+
+@pytest.mark.parametrize('status', [200, 404])
+def test_address_is_locked_until_a_held_server_is_released(
+    party, users, make_match, respx_mock, status
+):
+    session = _assigned(make_match())
+    _taken_over_from_tmt2(party, users, session)
+
+    refused = _save_tmt2(party, users, 'http://new.tmt2.invalid')
+
+    assert refused.unwrap_err() == settings_service.URL_CHANGE_ERROR
+
+    delete = respx_mock.delete(
+        f'http://old.tmt2.invalid/api/matches/{session.tmt_match_id}'
+    ).respond(status)
+    _patch_row(session, pairing_generation=session.pairing_generation + 1)
+    assert _run(session).tmt_match_id is None
+
+    assert delete.called
+    assert _save_tmt2(party, users, 'http://new.tmt2.invalid').is_ok()
+
+
+def test_address_stays_locked_while_the_release_waits(
+    party, users, make_match, respx_mock
+):
+    session = _assigned(make_match())
+    _taken_over_from_tmt2(party, users, session)
+    respx_mock.delete(
+        f'http://old.tmt2.invalid/api/matches/{session.tmt_match_id}'
+    ).respond(500)
+    _patch_row(session, pairing_generation=session.pairing_generation + 1)
+
+    assert _run(session).release_pending
+
+    refused = _save_tmt2(party, users, 'http://new.tmt2.invalid')
+    assert refused.unwrap_err() == settings_service.URL_CHANGE_ERROR
+
+
+def test_taken_over_match_without_a_server_does_not_lock(
+    party, users, make_match
+):
+    setup = make_match()
+    _start(setup)
+    session = _session(setup)
+    _taken_over_from_tmt2(party, users, session)
+
+    assert _save_tmt2(party, users, 'http://new.tmt2.invalid').is_ok()
+
+
+@pytest.mark.parametrize(
+    'status', [TournamentStatus.CANCELLED, TournamentStatus.COMPLETED]
+)
+def test_held_server_is_released_when_the_tournament_is_over(
+    party, users, make_match, respx_mock, status
+):
+    setup = make_match()
+    session = _assigned(setup)
+    _taken_over_from_tmt2(party, users, session)
+    delete = respx_mock.delete(
+        f'http://old.tmt2.invalid/api/matches/{session.tmt_match_id}'
+    ).respond(200)
+    _set_status(setup, status)
+
+    reconciler.tick(party.id)
+    db.session.rollback()
+
+    assert delete.called
+    assert repository.find_session(session.id).tmt_match_id is None
+    assert _save_tmt2(party, users, 'http://new.tmt2.invalid').is_ok()
+
+
+def test_paused_tournament_keeps_a_held_server(party, users, make_match):
+    setup = make_match()
+    session = _assigned(setup)
+    assert service.take_over(session.id, users[5].id).is_ok()
+    _set_status(setup, TournamentStatus.PAUSED)
+
+    reconciler.tick(party.id)
+    db.session.rollback()
+
+    assert repository.find_session(session.id).tmt_match_id is not None
+    assert len(_running(party)) == 1
+
+
+# -- the address of a TMT2 host that is gone --
+
+
+def _move_to_tmt2(party, session):
+    """Let the running session be one of a TMT2 host."""
+    db.session.execute(
+        update(DbTmt2PartySettings)
+        .filter_by(party_id=party.id)
+        .values(
+            mode=Tmt2Mode.TMT2.value,
+            base_url='http://old.tmt2.invalid',
+            access_token='token-1',  # noqa: S106
+        )
+    )
+    db.session.commit()
+    _patch_row(session, mode=Tmt2Mode.TMT2.value)
+
+
+def _abandoned_entries(party):
+    rows = db.session.scalars(
+        select(DbTournamentLogEntry).filter(
+            DbTournamentLogEntry.event_type == 'tmt2-servers-abandoned',
+            DbTournamentLogEntry.data['party_id'].astext == str(party.id),
+        )
+    ).all()
+    db.session.rollback()
+    return rows
+
+
+def test_address_of_a_dead_host_can_be_changed_after_taking_over(
+    party, users, make_match, respx_mock
+):
+    session = _assigned(make_match())
+    _move_to_tmt2(party, session)
+    old = f'http://old.tmt2.invalid/api/matches/{session.tmt_match_id}'
+    respx_mock.get(old).mock(side_effect=httpx.ConnectTimeout('gone'))
+    new = respx_mock.delete(url__startswith='http://new.tmt2.invalid')
+    _run(session)
+
+    refused = _save_tmt2(party, users, 'http://new.tmt2.invalid')
+    assert refused.unwrap_err() == settings_service.URL_CHANGE_ERROR
+
+    assert service.take_over(session.id, users[5].id).is_ok()
+    assert _save_tmt2(party, users, 'http://new.tmt2.invalid').is_ok()
+
+    stored = repository.find_session(session.id)
+    assert (stored.tmt_match_id, stored.release_pending) == (None, False)
+    assert (stored.server_password, stored.server_ip) == (None, None)
+    assert stored.webhook_token_hash is None
+    [entry] = _abandoned_entries(party)
+    assert entry.data['match_ids'] == [str(session.match_id)]
+    assert (entry.initiator_id, entry.tournament_id) == (users[5].id, None)
+
+    reconciler.tick(party.id)
+    db.session.rollback()
+    assert not new.called
+
+
+@pytest.mark.parametrize(
+    'answers',
+    [(200,), (401,), (500,), ('gone', 200)],
+    ids=['ok', 'token-refused', 'server-error', 'back-again'],
+)
+def test_reachable_host_keeps_the_address_locked(
+    party, users, make_match, respx_mock, answers
+):
+    session = _assigned(make_match())
+    _move_to_tmt2(party, session)
+    assert service.take_over(session.id, users[5].id).is_ok()
+    respx_mock.get(url__startswith='http://old.tmt2.invalid').mock(
+        side_effect=[
+            httpx.ConnectError('gone')
+            if answer == 'gone'
+            else httpx.Response(answer, json=[])
+            for answer in answers
+        ]
+    )
+    for _ in answers:
+        settings_service.test_connection(party.id)
+    db.session.rollback()
+
+    refused = _save_tmt2(party, users, 'http://new.tmt2.invalid')
+
+    assert refused.unwrap_err() == settings_service.URL_CHANGE_ERROR
+    assert repository.find_session(session.id).tmt_match_id is not None
+    assert _abandoned_entries(party) == []

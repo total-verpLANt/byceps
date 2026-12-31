@@ -200,6 +200,19 @@ def test_tournament_restarted_without_lost_results_shows_only_the_reason():
     assert row['details'] == 'Reason: Late team'
 
 
+def test_tournament_restarted_shows_the_deleted_highscore_entries():
+    row = _row(
+        'tournament-restarted',
+        {
+            'reason': 'Late team',
+            'confirmed_result_count': 0,
+            'score_entry_count': 5,
+        },
+    )
+
+    assert row['details'] == 'Reason: Late team · Entries deleted: 5'
+
+
 def test_tournament_restarted_belongs_on_the_seeding_audit_log():
     entry = SimpleNamespace(event_type='tournament-restarted', data={})
 

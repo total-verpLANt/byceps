@@ -15,6 +15,9 @@ from flask_babel import (
 )
 
 from byceps.services.menu_card import menu_card_service
+from byceps.services.menu_card.menu_card_image_service import (
+    find_remaining_paths,
+)
 from byceps.services.menu_card.menu_card_templates import TEMPLATES
 from byceps.services.menu_card.models import (
     MenuCard,
@@ -213,6 +216,7 @@ def unpublish(card_id):
     match menu_card_service.set_published(card.id, False):
         case Ok(_):
             flash_success(gettext('The menu is a draft again.'))
+            _report_remaining_images(card)
         case Err(error):
             flash_error(gettext(error))
 
@@ -228,10 +232,23 @@ def delete(card_id):
     match menu_card_service.delete_card(card.id):
         case Ok(_):
             flash_success(gettext('The menu has been deleted.'))
+            _report_remaining_images(card)
         case Err(error):
             flash_error(gettext(error))
 
     return redirect_to('.index_for_party', party_id=card.party_id)
+
+
+def _report_remaining_images(card: MenuCard) -> None:
+    """Name the image files that are still public, as nothing else does."""
+    if paths := find_remaining_paths(card.party_id, card.slug):
+        flash_error(
+            gettext(
+                'The image could not be removed and is still public. Delete'
+                ' these files on the server by hand: %(files)s',
+                files=', '.join(paths),
+            )
+        )
 
 
 def _build_row(card: MenuCard) -> dict:

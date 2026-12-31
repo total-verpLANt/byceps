@@ -239,13 +239,18 @@ def get_party_ids_with_coins() -> list[PartyID]:
     )
 
 
-def lock_settings(party_id: PartyID) -> None:
-    """Lock the settings row, so that only one recorder runs per party."""
-    db.session.execute(
+def lock_settings(party_id: PartyID, *, skip_locked: bool = False) -> bool:
+    """Lock the settings row, so that only one recorder runs per party.
+
+    Return whether a row was locked. With `skip_locked`, do not wait for
+    another holder.
+    """
+    locked = db.session.execute(
         select(DbPartyCoinSettings.party_id)
         .where(DbPartyCoinSettings.party_id == party_id)
-        .with_for_update()
-    )
+        .with_for_update(skip_locked=skip_locked)
+    ).first()
+    return locked is not None
 
 
 def has_movements(party_id: PartyID) -> bool:

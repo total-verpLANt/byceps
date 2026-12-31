@@ -138,7 +138,11 @@ def test_pin_of_an_inactive_message_has_no_effect():
         ({'withdrawn_at': NOW}, False),
         ({'expires_at': NOW}, True),
         ({'expires_at': NOW, 'hide_after_expiry': True}, False),
-        ({'expires_at': NOW, 'hide_after_expiry': True, 'resolved_at': NOW}, True),
+        (
+            {'expires_at': NOW, 'hide_after_expiry': True, 'resolved_at': NOW},
+            False,
+        ),
+        ({'expires_at': NOW + SECOND, 'hide_after_expiry': True, 'resolved_at': NOW}, True),
     ],
 )
 # fmt: on

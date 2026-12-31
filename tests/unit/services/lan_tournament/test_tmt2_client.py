@@ -326,6 +326,21 @@ def test_find_match_by_passthrough_rejects_non_list_body(respx_mock):
     assert result.unwrap_err() is Tmt2Error.INVALID_RESPONSE
 
 
+@pytest.mark.parametrize(
+    ('reported', 'expected'),
+    [('k7mwp3xqd2', 'k7mwp3xqd2'), ('', None), (None, None), (7, None)],
+)
+def test_get_match_returns_the_server_password(respx_mock, reported, expected):
+    respx_mock.get(f'{BASE_URL}/api/matches/m-1').respond(
+        200, json=_remote_body(serverPassword=reported)
+    )
+
+    match = tmt2_client.get_match(BASE_URL, TOKEN, 'm-1').unwrap()
+
+    assert match.server_password == expected
+    assert 'k7mwp3xqd2' not in repr(match)
+
+
 def test_get_match_maps_scores_and_state(respx_mock):
     respx_mock.get(f'{BASE_URL}/api/matches/m-1').respond(
         200, json=_remote_body(state='FINISHED', isStopped=True, isLive=False)

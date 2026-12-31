@@ -328,10 +328,15 @@ def test_get_leaderboard_best_score_only(mock_repo):
 
 @patch(
     'byceps.services.lan_tournament.tournament_score_service'
+    '.tournament_log_service'
+)
+@patch(
+    'byceps.services.lan_tournament.tournament_score_service'
     '.tournament_repository'
 )
 def test_delete_scores_for_tournament_calls_repository(
     mock_repo,
+    mock_log,
 ):
     """delete_scores_for_tournament delegates to repository
     and returns Ok."""

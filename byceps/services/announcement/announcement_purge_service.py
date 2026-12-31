@@ -153,14 +153,19 @@ def is_purge_overdue(party: Party, now: datetime) -> bool:
     if now < party.ends_at + PURGE_DUE_AFTER:
         return False
 
+    return has_stored_texts(party.id)
+
+
+def has_stored_texts(party_id: PartyID) -> bool:
+    """Tell if a purge would still delete a text."""
     # The log still has the texts of deleted messages.
-    return count_messages_with_text(party.id) > 0 or bool(
+    return count_messages_with_text(party_id) > 0 or bool(
         db.session.scalar(
             select(
                 or_(
-                    exists().where(*_entries_with_content(party.id)),
+                    exists().where(*_entries_with_content(party_id)),
                     exists().where(
-                        DbAnnouncementTemplate.party_id == party.id,
+                        DbAnnouncementTemplate.party_id == party_id,
                         DbAnnouncementTemplate.highlight != '',
                     ),
                 )

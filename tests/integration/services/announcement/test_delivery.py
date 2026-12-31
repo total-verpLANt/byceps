@@ -5,15 +5,19 @@ tests.integration.services.announcement.test_delivery
 
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from itertools import product
 
 import pytest
-from sqlalchemy import event as sqlalchemy_event
+from sqlalchemy import event as sqlalchemy_event, select, update
 
 from byceps.database import db
 from byceps.services.announcement import (
     announcement_delivery_service as delivery,
+    announcement_domain_service as rules,
+    announcement_repository,
     announcement_service as service,
 )
+from byceps.services.announcement.dbmodels import DbAnnouncement
 from byceps.services.announcement.models import (
     Accent,
     AnnouncementCategory,
@@ -278,3 +282,43 @@ def test_single_screen_message(event, other_event, overrides, found):
         delivery.find_single_screen_message(other_event.party.id, a.id, _now())
         is None
     )
+
+
+FLAGS = ('resolved', 'withdrawn', 'draft', 'expired', 'hide')
+
+
+@pytest.mark.parametrize(
+    'flags',
+    list(product((False, True), repeat=len(FLAGS))),
+    ids=lambda f: (
+        '-'.join(n for n, on in zip(FLAGS, f, strict=True) if on) or 'plain'
+    ),
+)
+def test_visibility_rule_and_query_agree(event, flags):
+    resolved, withdrawn, draft, expired, hide = flags
+    now = _now()
+    a = create(event)
+    db.session.execute(
+        update(DbAnnouncement)
+        .filter_by(id=a.id)
+        .values(
+            publish_at=now - timedelta(hours=2),
+            expires_at=now + timedelta(hours=-1 if expired else 1),
+            resolved_at=now - timedelta(minutes=90) if resolved else None,
+            withdrawn_at=now - timedelta(minutes=80) if withdrawn else None,
+            is_draft=draft,
+            hide_after_expiry=hide,
+        )
+    )
+    db.session.commit()
+    expected = not (withdrawn or draft or (expired and hide))
+
+    stored = announcement_repository.find_announcement(event.party.id, a.id)
+    queried = db.session.scalars(
+        select(DbAnnouncement.id).filter(
+            *delivery._visible_to_guests(event.party.id, now)
+        )
+    ).all()
+
+    assert rules.is_visible_to_guests(stored, now) is expected
+    assert (queried == [a.id]) is expected

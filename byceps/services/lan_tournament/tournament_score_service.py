@@ -5,6 +5,7 @@ from datetime import datetime, UTC
 
 from byceps.services.lan_tournament import (
     tournament_log_service,
+    tournament_match_service,
     tournament_repository,
     tournament_waitlist_repository,
 )
@@ -154,6 +155,9 @@ def submit_score(
 
     if score < 0:
         return Err('Score must not be negative.')
+
+    if score > tournament_match_service.MAX_MATCH_SCORE:
+        return Err(tournament_match_service.MAX_MATCH_SCORE_ERROR)
 
     if tournament.game_format != GameFormat.HIGHSCORE:
         return Err('Tournament mode must be HIGHSCORE to submit scores.')
@@ -493,11 +497,23 @@ def _close_refusal(tournament: Tournament) -> str | None:
 
 def delete_scores_for_tournament(
     tournament_id: TournamentID,
+    *,
+    initiator_id: UserID | None = None,
 ) -> Result[None, str]:
     """Delete all score submissions for a tournament."""
     refusal = _write_refusal(_lock(tournament_id))
     if refusal is not None:
         tournament_repository.rollback_session()
         return Err(refusal)
+    deleted = tournament_repository.get_submissions_for_tournament(
+        tournament_id
+    )
+    tournament_log_service.create_log_entry(
+        'score-submissions-deleted',
+        tournament_id,
+        initiator_id,
+        data={'count': len(deleted)},
+        commit=False,
+    )
     tournament_repository.delete_submissions_for_tournament(tournament_id)
     return Ok(None)

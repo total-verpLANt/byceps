@@ -51,18 +51,19 @@ from .models.tournament_status import TournamentStatus
 from .tournament_domain_service import game_format_for_phase
 from .tournament_log_service import create_log_entry
 from .tournament_tmt2_domain_service import (
+    MAP_POOL_TOO_SMALL_ERROR,
+    SERIES_LENGTHS,
+    VETO_FINISHED_ERROR,
     apply_step,
     best_of_for_match,
     current_step,
     draw_maps,
     free_maps,
-    MAP_POOL_TOO_SMALL_ERROR,
     maps_score,
     parse_map_pool,
     plan_veto,
-    SERIES_LENGTHS,
+    release_not_before,
     step_limit,
-    VETO_FINISHED_ERROR,
 )
 
 
@@ -87,6 +88,12 @@ NOTHING_TO_DISMISS_ERROR = 'There is nothing to dismiss for this match.'
 NO_UNCLEAR_RESULT_ERROR = 'There is no unclear result for this match.'
 NO_MAP_WINNER_ERROR = 'The maps do not name a winner.'
 SERIES_ERROR = 'The TMT2 connector plays a best of 1, 3 or 5.'
+TOO_MANY_WITHDRAWALS_ERROR = (
+    'You have taken back your ready mark too often. Please ask an orga.'
+)
+
+# Withdrawals of one side per match and pairing, once it had a server.
+MAX_WITHDRAWALS = 3
 
 CLOSED_REVOKED = 'revoked'
 CLOSED_PAUSED = 'paused'
@@ -95,6 +102,9 @@ CLOSED_DISABLED = 'disabled'
 CLOSED_TAKEN_OVER = 'taken_over'
 CLOSED_DISMISSED = 'dismissed'
 CLOSED_ACCEPTED = 'accepted'
+
+# Set on an open session: its release was caused by a player.
+PLAYER_RELEASE = 'player_release'
 
 # The connector leaves such a match alone for as long as the pairing lasts.
 _HANDS_OFF = frozenset({CLOSED_TAKEN_OVER, CLOSED_DISMISSED})
@@ -256,9 +266,13 @@ def _start_locked(
     if not repository.create_session_flush(session):
         return Ok(None)
 
+    mail = session.state != Tmt2State.VETO or not any(
+        data.get('state') == Tmt2State.VETO.value
+        for data in audit_history('tmt2-started', session)
+    )
     _audit('tmt2-started', session, None, {'state': session.state.value})
     effects.append(lambda: _ensure_tick(session.party_id))
-    _announce(effects, session)
+    _announce(effects, session, mail=mail)
     return Ok(session.id)
 
 
@@ -554,18 +568,23 @@ def withdraw_ready(
         if _confirmed_at(session, side) is None:
             return Ok(None)
 
+        assigned = _had_server(session)
+        if assigned and role != 'orga' and _is_at_limit(session, side):
+            return Err(TOO_MANY_WITHDRAWALS_ERROR)
+
         now = _now()
-        stored = _store(_back_to_ready_check(session, side, now), now)
+        changed = _back_to_ready_check(session, side, now)
+        if role != 'orga':
+            changed = _caused_by_player(session, changed)
+        stored = _store(changed, now)
         if stored.is_err():
             return Err(stored.unwrap_err())
         session = stored.unwrap()
 
-        _audit(
-            'tmt2-ready-withdrawn',
-            session,
-            initiator_id,
-            {'side': side.value, 'actor_role': role},
-        )
+        data: dict[str, Any] = {'side': side.value, 'actor_role': role}
+        if assigned:
+            data['after_assignment'] = True
+        _audit('tmt2-ready-withdrawn', session, initiator_id, data)
         _announce(effects, session, mail=False)
         return Ok(None)
 
@@ -597,6 +616,7 @@ def _back_to_ready_check(
     session = replace(
         session,
         release_pending=_needs_release(session),
+        closed_reason=None,
         state=Tmt2State.READY_CHECK,
         problem=None,
         alerted_at=None,
@@ -613,6 +633,62 @@ def _back_to_ready_check(
     if side is None:
         return replace(session, confirmed_at_a=None, confirmed_at_b=None)
     return _with_mark(session, side, None)
+
+
+def awaits_player_release(session: Tmt2Session) -> bool:
+    """Tell if the server must be asked before a player's release."""
+    return (
+        session.state != Tmt2State.CLOSED
+        and session.release_pending
+        and session.closed_reason == PLAYER_RELEASE
+    )
+
+
+def _caused_by_player(before: Tmt2Session, after: Tmt2Session) -> Tmt2Session:
+    # A release an orga asked for stays unconditional.
+    if not after.release_pending or (
+        before.release_pending and before.closed_reason != PLAYER_RELEASE
+    ):
+        return after
+    return replace(after, closed_reason=PLAYER_RELEASE)
+
+
+def audit_history(
+    event_type: str, session: Tmt2Session
+) -> list[dict[str, Any]]:
+    """Return the audit data of the session's match and pairing."""
+    return [
+        data
+        for data in repository.get_audit_data(
+            event_type, session.tournament_id, session.match_id
+        )
+        if data.get('pairing_generation') == session.pairing_generation
+    ]
+
+
+def _had_server(session: Tmt2Session) -> bool:
+    return bool(audit_history('tmt2-server-assigned', session))
+
+
+def _is_at_limit(session: Tmt2Session, side: MatchSide) -> bool:
+    withdrawals = sum(
+        1
+        for data in audit_history('tmt2-ready-withdrawn', session)
+        if data.get('side') == side.value
+        and data.get('after_assignment')
+        and data.get('actor_role') != 'orga'
+    )
+    return withdrawals >= MAX_WITHDRAWALS
+
+
+def _revoker_role(session: Tmt2Session, side: MatchSide) -> str | None:
+    """Return who revoked the readiness of the side last, if recorded."""
+    roles = [
+        data.get('actor_role')
+        for data in audit_history('match-ready-revoked', session)
+        if data.get('side') == side.value
+    ]
+    return roles[-1] if roles else None
 
 
 def _needs_release(session: Tmt2Session) -> bool:
@@ -658,12 +734,25 @@ def on_revoked(match_id: TournamentMatchID, side: MatchSide) -> None:
             ):
                 return Ok(None)
 
-            stored = _store(_back_to_ready_check(session, side, now), now)
+            role = _revoker_role(session, side)
+            assigned = _had_server(session)
+            if assigned and role != 'orga' and _is_at_limit(session, side):
+                return Ok(None)
+
+            changed = _back_to_ready_check(session, side, now)
+            if role != 'orga':
+                changed = _caused_by_player(session, changed)
+            stored = _store(changed, now)
             if stored.is_err():
                 return Err(stored.unwrap_err())
             session = stored.unwrap()
 
-            _audit('tmt2-ready-withdrawn', session, None, {'side': side.value})
+            data: dict[str, Any] = {'side': side.value}
+            if role is not None:
+                data['actor_role'] = role
+            if assigned:
+                data['after_assignment'] = True
+            _audit('tmt2-ready-withdrawn', session, None, data)
             _announce(effects, session, mail=False)
             return Ok(None)
 
@@ -733,6 +822,10 @@ def on_tournament_stopped(
                     continue
                 if completed and _is_for_third_place(session.match_id):
                     continue
+                if (paused or completed) and awaits_player_release(session):
+                    # The reconciler asks the server first.
+                    effects.append(partial(_request_reconcile, session.id))
+                    continue
                 if (
                     (paused or completed)
                     and session.state == Tmt2State.ASSIGNED
@@ -772,7 +865,11 @@ def on_connector_disabled(session_id: Tmt2SessionID) -> None:
 
         def operation(effects: _Effects) -> Result[None, str]:
             session = _lock_session(found)
-            if session is None or not is_unplayed(session):
+            if (
+                session is None
+                or not is_unplayed(session)
+                or awaits_player_release(session)
+            ):
                 return Ok(None)
             tournament = tournament_repository.get_tournament_for_update(
                 session.tournament_id
@@ -929,9 +1026,13 @@ def take_over(
         session: Tmt2Session, tournament: Tournament, now: datetime
     ) -> Result[Tmt2Session, str]:
         # Only a queued or failed create can have left an unused server.
-        release_server = session.release_pending or session.state in (
-            Tmt2State.WAITING,
-            Tmt2State.FAILED,
+        # A game may run while a player's release waits: keep that server.
+        held = (
+            awaits_player_release(session) and session.tmt_match_id is not None
+        )
+        release_server = not held and (
+            session.release_pending
+            or session.state in (Tmt2State.WAITING, Tmt2State.FAILED)
         )
         return Ok(_closed(session, CLOSED_TAKEN_OVER, release_server))
 
@@ -1191,7 +1292,9 @@ def _closed(
         release_pending=release_server,
         problem=None,
         step_deadline=None,
-        next_attempt_at=None,
+        next_attempt_at=(
+            release_not_before(session, _now()) if release_server else None
+        ),
     )
 
 
@@ -1224,6 +1327,7 @@ def _audit(
     data = {
         'match_id': str(session.match_id),
         'session_id': str(session.id),
+        'pairing_generation': session.pairing_generation,
         **extra,
     }
     if session.mode == Tmt2Mode.SIMULATOR:

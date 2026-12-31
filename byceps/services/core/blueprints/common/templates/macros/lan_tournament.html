@@ -9,6 +9,8 @@
     link_profiles=True,
     profile_url_endpoint=None
 ) -%}
+{#- A deleted account has no screen name. #}
+{%- set display_name = display_name or _('Deleted user') -%}
 {%- set has_hover_data = (
     (team_id and team_id in team_members_by_team_id)
     or (user_id and user_id in seats_by_user_id)

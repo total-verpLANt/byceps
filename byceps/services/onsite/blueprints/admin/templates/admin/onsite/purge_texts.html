@@ -21,8 +21,13 @@
       {% if purged %}
       <p>{{ icon('info') }} {{ _('All texts of this party are deleted. The log still shows who did what and when.') }}</p>
       {% else %}
+      {%- if count %}
       {%- set messages %}<b>{{ ngettext('%(num)s message', '%(num)s messages', count) }}</b>{% endset %}
       <p>{{ _('This concerns %(messages)s of %(party)s. Headlines, highlights, texts, screen texts, updates and the old versions in the log are deleted.', messages=messages, party=party.title) }}</p>
+      {%- else %}
+      <p>{{ _('No message of %(party)s has a text any more. Old texts in the log and highlights in the templates are deleted.', party=party.title) }}</p>
+      {%- endif %}
+      <p class="ann-f">{{ _('The log also loses the texts of its entries on shows, templates and names.') }}</p>
       <p class="ann-f">{{ _('Who did which action and when is kept. Timetable, servers and notes stay as they are.') }} <b>{{ _('This cannot be undone.') }}</b></p>
       {% if not is_over %}
       <div class="ann-note ann-warn ann-f">{{ icon('clock') }}<div>{{ _('Possible only after the party, from %(time)s. Otherwise running messages would suddenly be empty.', time=party.ends_at|datetimeformat('short')) }}</div></div>

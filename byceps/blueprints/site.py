@@ -80,7 +80,7 @@ def register_site_blueprints(
         ('services.user_profile.blueprints.site', '/users'),
     ]
 
-    if importlib_util.find_spec('byceps.services.lan_tournament.blueprints.site'):
+    if _has_module('byceps.services.lan_tournament.blueprints.site'):
         blueprints.append(
             ('services.lan_tournament.blueprints.site', '/lan-tournaments')
         )
@@ -90,17 +90,15 @@ def register_site_blueprints(
             'is not importable; skipping site blueprints for lan_tournament'
         )
 
-    if importlib_util.find_spec('byceps.services.pizza_delivery.blueprints.site'):
-        blueprints.append(
-            ('services.pizza_delivery.blueprints.site', '/pizza')
-        )
+    if _has_module('byceps.services.pizza_delivery.blueprints.site'):
+        blueprints.append(('services.pizza_delivery.blueprints.site', '/pizza'))
     else:
         log.warning(
             'Module byceps.services.pizza_delivery.blueprints.site '
             'is not importable; skipping site blueprints for pizza_delivery'
         )
 
-    if importlib_util.find_spec('byceps.services.menu_card.blueprints.site'):
+    if _has_module('byceps.services.menu_card.blueprints.site'):
         blueprints.append(('services.menu_card.blueprints.site', '/menu'))
     else:
         log.warning(
@@ -108,7 +106,7 @@ def register_site_blueprints(
             'is not importable; skipping site blueprints for menu_card'
         )
 
-    if importlib_util.find_spec('byceps.services.ticket_sale.blueprints.site'):
+    if _has_module('byceps.services.ticket_sale.blueprints.site'):
         blueprints.append(('services.ticket_sale.blueprints.site', None))
     else:
         log.warning(
@@ -116,12 +114,16 @@ def register_site_blueprints(
             'is not importable; skipping site blueprints for ticket_sale'
         )
 
+    # `onsite` and `projector` need `announcement`.
+    has_announcement = _has_module(
+        'byceps.services.announcement.blueprints.common.views'
+    )
     for package_path, url_prefix in (
         ('services.announcement.blueprints.common', None),
         ('services.onsite.blueprints.site', '/onsite'),
         ('services.projector.blueprints.site', '/projector'),
     ):
-        if _has_module(f'byceps.{package_path}.views'):
+        if has_announcement and _has_module(f'byceps.{package_path}.views'):
             blueprints.append((package_path, url_prefix))
         else:
             log.warning(

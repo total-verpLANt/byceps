@@ -34,7 +34,7 @@
   {%- if contestant.team_id %}
     {%- set _team = teams_by_id.get(contestant.team_id) %}{{ _team.name if _team else contestant.team_id }}
   {%- else %}
-    {%- set _user = participants_by_id.get(contestant.participant_id) %}{{ (_user.screen_name or '?') if _user else contestant.participant_id }}
+    {%- set _user = participants_by_id.get(contestant.participant_id) %}{{ (_user.screen_name or _('Deleted user')) if _user else contestant.participant_id }}
   {%- endif %}
 {%- endmacro %}
 
@@ -47,7 +47,7 @@
       {%- set _id = contestant.team_id or contestant.participant_id %}
       {%- set _team = teams_by_id.get(contestant.team_id) if contestant.team_id else none %}
       {%- set _user = participants_by_id.get(contestant.participant_id) if contestant.participant_id else none %}
-      {{ badge(_id, _team.name if _team else (_user.screen_name or '?') if _user else '?') }}
+      {{ badge(_id, _team.name if _team else (_user.screen_name or _('Deleted user')) if _user else '?') }}
       {#- No hover card here: the line-ups and the seat stand on the page. #}
       <span class="gv-duel-name">
         {%- if _user and not _user.deleted %}<a href="{{ url_for('user_profile.view', user_id=_user.id) }}">{{ side_name(contestant) }}</a>

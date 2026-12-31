@@ -183,6 +183,7 @@ class Tmt2RemoteMatch:
     server_port: int | None
     maps: tuple[SeriesMap, ...]
     current_map: int | None
+    server_password: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, kw_only=True)

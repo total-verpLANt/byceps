@@ -17,7 +17,6 @@ from .models.game_format import (
 from .models.tournament_request import (
     TournamentFieldGap,
     TournamentRequest,
-    TournamentRequestStatus,
 )
 
 
@@ -45,10 +44,6 @@ MAX_YEAR = 2100
 YEAR_RANGE_ERROR_MESSAGE = (
     f'Please enter a date between the years {MIN_YEAR} and {MAX_YEAR}.'
 )
-
-# How long an accepted request may sit without its tournament being
-# created before the admin queue flags it as stale.
-STALE_ACCEPTED_AFTER = timedelta(hours=48)
 
 # The fields a submitted request fills in.
 _SUPPLIED_FIELDS = [
@@ -441,28 +436,6 @@ def normalize_datetime_to_utc(dt: datetime) -> datetime:
         return dt.replace(tzinfo=UTC)
 
     return dt.astimezone(UTC)
-
-
-def is_stale_accepted(request: TournamentRequest, now: datetime) -> bool:
-    """Report whether an accepted request has waited too long for its
-    tournament.
-
-    F-17 is form-first: accepting a request does not create the
-    tournament, an admin still has to open the create form. True iff
-    the request is `accepted`, has been decided, and at least
-    `STALE_ACCEPTED_AFTER` has elapsed since. `now` is normalized
-    through `normalize_datetime_to_utc` (as is `decided_at`, which is
-    always aware in practice), so a naive `now` cannot raise.
-    """
-    if request.status is not TournamentRequestStatus.accepted:
-        return False
-
-    if request.decided_at is None:
-        return False
-
-    aware_now = normalize_datetime_to_utc(now)
-    decided_at = normalize_datetime_to_utc(request.decided_at)
-    return aware_now - decided_at >= STALE_ACCEPTED_AFTER
 
 
 def normalize_optional_text(value: str | None) -> str | None:

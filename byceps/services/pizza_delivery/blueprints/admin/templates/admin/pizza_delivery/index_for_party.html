@@ -2,12 +2,14 @@
 {% from 'macros/admin.html' import render_extra_in_heading %}
 {% from 'macros/icons.html' import render_icon %}
 {% from 'macros/misc.html' import render_tag %}
+{% from 'admin/pizza_delivery/_user_search.html' import render_user_search %}
 {% set current_page = 'pizza_delivery_admin' %}
 {% set current_page_party = party %}
 {% set page_title = _('Pizza Deliveries') %}
 
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style/pizza_delivery_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_user_search.css') }}">
 {% endblock %}
 
 {% block body %}
@@ -53,10 +55,10 @@
     <input type="hidden" name="number" value="{{ search }}">
     {%- set number_slot %}<strong data-pizza-add-number>{{ search }}</strong>{% endset %}
     <p>{{ _('Number %(number)s is not in the list yet.', number=number_slot) }}</p>
-    <label>{{ _('Guest (optional)') }}
-      <input type="text" name="username" value="{{ guest }}" maxlength="40" autocomplete="off" spellcheck="false"
-        {%- if guest_error %} autofocus aria-invalid="true" aria-describedby="pizza-delivery-guest-error"{% endif %}>
-    </label>
+    <div class="pizza-add-guest">
+      <label for="pizza-delivery-guest">{{ _('Guest (optional)') }}</label>
+      {{ render_user_search('pizza-delivery-guest', 'username', guest, user_suggestions, maxlength=40, autofocus=guest_error, error_id='pizza-delivery-guest-error' if guest_error else none) }}
+    </div>
     <button type="submit" class="button color-info">{{ render_icon('add') }} <span>{{ _('Add') }}</span></button>
     {%- if guest_error %}
     <p class="pizza-add-error" id="pizza-delivery-guest-error" role="alert">{{ guest_error }}</p>
@@ -152,4 +154,5 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='behavior/pizza_delivery_admin_sort.js') }}"></script>
 <script src="{{ url_for('static', filename='behavior/pizza_delivery_admin_list.js') }}"></script>
+<script src="{{ url_for('static', filename='behavior/lan_tournament_user_search.js') }}" defer></script>
 {% endblock %}

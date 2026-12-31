@@ -182,64 +182,6 @@ def test_admin_queue_requires_request_view_permission(app):
     user.has_permission.assert_called_with('lan_tournament.request_view')
 
 
-def test_admin_queue_computes_stale_request_ids(app):
-    """workspace-dim0.16 AC3: the queue view passes `stale_request_ids`,
-    limited to accepted requests decided at least 48h ago.
-
-    A submitted request is never stale, regardless of `decided_at`, and
-    a recently-accepted request is not yet stale either -- only the
-    accepted request decided 3 days ago belongs in the set.
-    """
-    now = datetime.now(UTC)
-    submitted = _make_tournament_request(
-        id='r-submitted',
-        status=TournamentRequestStatus.submitted,
-        proposer_id='u1',
-    )
-    fresh_accepted = _make_tournament_request(
-        id='r-fresh',
-        status=TournamentRequestStatus.accepted,
-        proposer_id='u2',
-        decided_at=now - timedelta(hours=1),
-    )
-    stale_accepted = _make_tournament_request(
-        id='r-stale',
-        status=TournamentRequestStatus.accepted,
-        proposer_id='u3',
-        decided_at=now - timedelta(days=3),
-    )
-    party = SimpleNamespace(id='p1')
-
-    with (
-        patch(f'{_V}.party_service') as mock_party_svc,
-        patch(f'{_V}.tournament_request_service') as mock_request_svc,
-        patch(f'{_V}.user_service') as mock_user_svc,
-        # `@templated` renders the returned dict via `render_template`,
-        # which needs a real template folder; stub it out to inspect
-        # the context dict the view builds without rendering it.
-        patch(
-            'byceps.util.framework.templating.render_template'
-        ) as mock_render_template,
-        app.test_request_context('/'),
-    ):
-        mock_party_svc.find_party.return_value = party
-        mock_request_svc.get_visible_requests_for_user.return_value = [
-            submitted,
-            fresh_accepted,
-            stale_accepted,
-        ]
-        mock_user_svc.get_users_indexed_by_id.return_value = {}
-        mock_render_template.return_value = 'rendered'
-        g.user = _make_user(
-            permissions=frozenset({'lan_tournament.request_view'})
-        )
-
-        views.requests_for_party(party.id)
-
-    context = mock_render_template.call_args.kwargs
-    assert context['stale_request_ids'] == {'r-stale'}
-
-
 # --------------------------------------------------------------------- #
 # Admin request detail -- created tournament (AC4)
 # --------------------------------------------------------------------- #

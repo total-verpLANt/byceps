@@ -1148,7 +1148,6 @@ def _render_queue(
     pending_requests,
     done_requests,
     gaps_by_request_id,
-    stale_request_ids=frozenset(),
     users_by_id=None,
     elimination_mode_labels=None,
     can_create=True,
@@ -1177,7 +1176,6 @@ def _render_queue(
         party=SimpleNamespace(id='p1', title='Some Party'),
         pending_requests=pending_requests,
         done_requests=done_requests,
-        stale_request_ids=stale_request_ids,
         gaps_by_request_id=gaps_by_request_id,
         users_by_id=users_by_id,
         status_counts=status_counts,
@@ -1299,9 +1297,7 @@ def test_requests_for_party_renders_empty_queue(queue_env):
 # --------------------------------------------------------------------- #
 
 
-def test_requests_for_party_has_no_stale_markers_regardless_of_stale_ids(
-    queue_env,
-):
+def test_requests_for_party_has_no_stale_markers(queue_env):
     """The stale-accepted warning and the red tag are gone."""
     accepted = _make_request(
         request_id='r1', number=7, proposer_id='u1', status='accepted'
@@ -1312,7 +1308,6 @@ def test_requests_for_party_has_no_stale_markers_regardless_of_stale_ids(
         pending_requests=[accepted],
         done_requests=[],
         gaps_by_request_id={'r1': _make_gap(blocking=[])},
-        stale_request_ids={'r1'},
     )
 
     assert 'class="is-accepted"' in out

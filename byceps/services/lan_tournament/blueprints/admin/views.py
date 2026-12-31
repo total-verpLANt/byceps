@@ -133,6 +133,9 @@ from byceps.services.lan_tournament.table_view_helpers import (
     SortColumn,
     TableSort,
 )
+from byceps.services.lan_tournament.text_validation import (
+    has_unstorable_character,
+)
 from byceps.services.lan_tournament.tournament_edit_conflict import (
     EditConflict,
 )
@@ -405,6 +408,14 @@ from .forms import (
 blueprint = create_blueprint('lan_tournament_admin', __name__)
 
 logger = logging.getLogger(__name__)
+
+
+@blueprint.before_request
+def refuse_unstorable_party_id() -> None:
+    """Answer 404 to a party ID that the database cannot take."""
+    party_id = (request.view_args or {}).get('party_id')
+    if party_id is not None and has_unstorable_character(party_id):
+        abort(404)
 
 
 @blueprint.before_request
@@ -1100,7 +1111,9 @@ def _lead_to_coin_acknowledgement(tournament, team_name, users, error_message):
             ' "%(team)s" with %(members)s again.',
             user=short.screen_name,
             team=team_name,
-            members=', '.join(u.screen_name for u in users),
+            members=', '.join(
+                u.screen_name or gettext('Deleted user') for u in users
+            ),
         )
     )
     form = AddParticipantForm(MultiDict({'screen_name': short.screen_name}))
@@ -3549,13 +3562,6 @@ def requests_for_party(party_id):
         key=lambda r: -r.created_at.timestamp(),
     )
 
-    now = datetime.now(UTC)
-    stale_request_ids = {
-        r.id
-        for r in pending_requests
-        if tournament_request_domain_service.is_stale_accepted(r, now)
-    }
-
     gaps_by_request_id = {
         r.id: tournament_request_domain_service.analyze_field_gap(r)
         for r in visible_requests
@@ -3569,7 +3575,6 @@ def requests_for_party(party_id):
         'party': party,
         'pending_requests': pending_requests,
         'done_requests': done_requests,
-        'stale_request_ids': stale_request_ids,
         'gaps_by_request_id': gaps_by_request_id,
         'users_by_id': users_by_id,
         'status_counts': status_counts,
@@ -5551,7 +5556,8 @@ def teams_for_tournament(tournament_id):
         'member_counts': member_counts,
         'waitlist_positions': positions,
         'captain_names': {
-            user_id: user.screen_name for user_id, user in captains.items()
+            user_id: user.screen_name or gettext('Deleted user')
+            for user_id, user in captains.items()
         },
         'may_delete_teams': tournament.tournament_status
         not in tournament_team_service.TEAM_DELETE_REFUSED_STATUSES,
@@ -5710,7 +5716,8 @@ def admin_add_team_member(team_id):
 
     form = AddTeamMemberForm(request.form)
     if not form.validate():
-        flash_error(gettext('Could not add member.'))
+        reason = next(iter(form.errors.values()))[0]
+        flash_error(f'{gettext("Could not add member.")} {reason}')
         return redirect_to('.view_team', team_id=team.id)
 
     user = form.user
@@ -9290,7 +9297,7 @@ def _populate_highscore_form_choices(
         ] + [
             (
                 str(p.id),
-                users_by_id[p.user_id].screen_name,
+                users_by_id[p.user_id].screen_name or gettext('Deleted user'),
             )
             for p in participants
             if p.user_id in users_by_id and p.removed_at is None
@@ -9390,7 +9397,10 @@ def highscore_submit(tournament_id):
     _populate_highscore_form_choices(form, tournament)
 
     if not form.validate():
-        flash_error(gettext('Invalid input.'))
+        name, errors = next(iter(form.errors.items()))
+        labels = {'score': gettext('Score'), 'note': gettext('Note')}
+        label = labels.get(name, gettext('Contestant'))
+        flash_error(f'{gettext("Invalid input.")} {label}: {errors[0]}')
         return redirect_to(
             '.highscore',
             tournament_id=tournament.id,
@@ -9445,7 +9455,7 @@ def highscore_delete_all(tournament_id):
         return redirect_to('.view', tournament_id=tournament.id)
 
     match tournament_score_service.delete_scores_for_tournament(
-        tournament.id,
+        tournament.id, initiator_id=g.user.id
     ):
         case Ok(_):
             flash_success(gettext('All scores have been deleted.'))
@@ -9465,11 +9475,13 @@ def _build_ffa_match_data_list(tournament_id: TournamentID):
     matches = tournament_match_service.get_matches_for_tournament_ordered(
         tournament_id
     )
-    match_data = []
-    for m in matches:
-        contestants = tournament_match_service.get_contestants_for_match(m.id)
-        match_data.append({'match': m, 'contestants': contestants})
-    return match_data
+    contestants_by_match = (
+        tournament_match_service.get_contestants_for_tournament(tournament_id)
+    )
+    return [
+        {'match': m, 'contestants': contestants_by_match.get(m.id, [])}
+        for m in matches
+    ]
 
 
 def _build_ffa_round_data(tournament_id: TournamentID, *, match_data=None):

@@ -113,6 +113,7 @@ EVENT_GROUPS: dict[str, EventGroup] = {
             'match-result-retracted',
             'match-ruling-created',
             'score-submission-voided',
+            'score-submissions-deleted',
         ),
     ),
     'participants': EventGroup(
@@ -209,6 +210,9 @@ EVENT_GROUPS: dict[str, EventGroup] = {
             'scheduled-action-run',
             'template-created',
             'template-deleted',
+            'tmt2-servers-abandoned',
+            'tmt2-settings-changed',
+            'tmt2-simulator-changed',
             'tournament-config-exported',
             'tournament-config-imported',
             'tournament-deleted',
@@ -255,6 +259,7 @@ EVENT_GROUPS: dict[str, EventGroup] = {
             'tmt2-result-entered',
             'tmt2-retry',
             'tmt2-server-assigned',
+            'tmt2-server-kept',
             'tmt2-server-released',
             'tmt2-session-closed',
             'tmt2-started',
@@ -321,6 +326,12 @@ EVENT_LABELS: dict[str, Callable[[], str]] = {
     'tmt2-result-entered': lambda: gettext('Result entered from the server'),
     'tmt2-server-assigned': lambda: gettext('Server assigned'),
     'tmt2-server-released': lambda: gettext('Server given back'),
+    'tmt2-server-kept': lambda: gettext('Server kept, the game has started'),
+    'tmt2-servers-abandoned': lambda: gettext(
+        'Servers given up at the old TMT2 address'
+    ),
+    'tmt2-settings-changed': lambda: gettext('TMT2 settings changed'),
+    'tmt2-simulator-changed': lambda: gettext('Simulator changed'),
     'tmt2-accept-maps-score': lambda: gettext('Server result accepted by maps'),
     'tmt2-dismiss': lambda: gettext('Server problem dismissed'),
     'tmt2-map-chosen': lambda: gettext('Map chosen in the veto'),
@@ -413,6 +424,7 @@ _DETAIL_LABELS: dict[str, Callable[[], str]] = {
     'lobbies': lambda: gettext('Lobby sizes'),
     'map_name': lambda: gettext('Map'),
     'match_count': lambda: gettext('Matches'),
+    'match_ids': lambda: gettext('Matches'),
     'member_names': lambda: gettext('Members'),
     'minimum': lambda: gettext('Minimum'),
     'missing_user_ids': lambda: gettext('Not on site'),
@@ -457,6 +469,7 @@ _DETAIL_LABELS: dict[str, Callable[[], str]] = {
     'round': lambda: gettext('Round'),
     'scope': lambda: gettext('Tie scope'),
     'score': lambda: gettext('Score'),
+    'score_entry_count': lambda: gettext('Deleted highscore entries'),
     'scores': lambda: gettext('Score'),
     'seconds_per_view': lambda: gettext('Seconds per view'),
     'seed_code': lambda: gettext('Seed code'),
@@ -500,6 +513,15 @@ _FIELD_LABELS: dict[str, Callable[[], str]] = {
     'special_rules': lambda: gettext('Special rules'),
     'notes': lambda: gettext('Notes'),
     'desired_template': lambda: gettext('Desired template'),
+    'mode': lambda: gettext('Mode'),
+    'base_url': lambda: gettext('TMT2 address'),
+    'access_token': lambda: gettext('Access token'),
+    'webhook_base_url': lambda: gettext('Webhook address'),
+    'log_address': lambda: gettext('Log address'),
+    'bot_user_id': lambda: gettext('Account for automatic results'),
+    'sim_answer': lambda: gettext('Simulated answer'),
+    'sim_server_count': lambda: gettext('Simulated servers'),
+    'sim_auto': lambda: gettext('Matches play themselves'),
 }
 
 _SCREEN_MODE_LABELS: dict[str, Callable[[], str]] = {
@@ -644,6 +666,7 @@ _DECIDED_WORDS: dict[str, Callable[[], str]] = {
 _HIDDEN_KEYS = frozenset(
     {
         'a',
+        'after_assignment',
         'b',
         'brand_id',
         'contestant_kind',
@@ -985,6 +1008,8 @@ def _said_by_context(event_type: str, data: Mapping[str, Any]) -> set[str]:
         return {'qualified'}
     if event_type == 'score-submission-voided':
         return {'contestant_id', 'reason', 'score'}
+    if event_type == 'score-submissions-deleted':
+        return {'count'}
     if event_type.startswith('participant-substitute-'):
         note = (
             {'note'}
@@ -1018,7 +1043,12 @@ def _said_by_context(event_type: str, data: Mapping[str, Any]) -> set[str]:
     if event_type.startswith('team-'):
         return {'reason', 'team_name'}
     if event_type == 'tournament-restarted':
-        return {'confirmed_result_count', 'reason', 'team_name'}
+        return {
+            'confirmed_result_count',
+            'reason',
+            'score_entry_count',
+            'team_name',
+        }
     if event_type == 'scheduled-action-run':
         return {'due_at', 'kind', 'outcome'}
     if event_type in ('seeding-reordered', 'seeding-tier-changed'):

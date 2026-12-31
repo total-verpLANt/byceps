@@ -104,3 +104,38 @@ def test_keeps_the_position_when_saving_is_refused():
 
   assert.deepEqual(scrolled, [120]);
 """)
+
+
+def test_closing_a_dialog_without_a_close_link_cleans_the_address():
+    _run("""
+  const replaced = [];
+  globalThis.history = { replaceState: (a, b, url) => replaced.push(url) };
+  const run = (link) => {
+    const listeners = {};
+    const dialog = {
+      removeAttribute: () => {},
+      showModal: () => {},
+      addEventListener: (name, listener) => (listeners[name] = listener),
+      querySelector: (selector) =>
+        selector === 'a[data-ann-close]' ? link : null,
+    };
+    globalThis.location = {
+      pathname: '/edit',
+      href: 'https://admin.example/edit?tpl=1&dialog=delete',
+    };
+    script.init({
+      addEventListener: () => {},
+      querySelector: () => dialog,
+      querySelectorAll: () => [dialog],
+    });
+    listeners.close();
+  };
+
+  run(null);
+  run({ pathname: '/list', href: 'https://admin.example/list' });
+
+  assert.deepEqual(replaced, [
+    'https://admin.example/edit?tpl=1',
+    'https://admin.example/list',
+  ]);
+""")

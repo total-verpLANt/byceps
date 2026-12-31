@@ -97,16 +97,15 @@ def is_pinned_at(a: Announcement, now: datetime) -> bool:
 
 def is_visible_to_guests(a: Announcement, now: datetime) -> bool:
     """Tell if guests see the announcement in the feed."""
-    status = status_at(a, now)
     return (
         a.in_guest_feed
-        and status
+        and status_at(a, now)
         not in (
             AnnouncementStatus.withdrawn,
             AnnouncementStatus.draft,
             AnnouncementStatus.scheduled,
         )
-        and not (status is AnnouncementStatus.expired and a.hide_after_expiry)
+        and not (a.hide_after_expiry and a.expires_at <= now)
     )
 
 

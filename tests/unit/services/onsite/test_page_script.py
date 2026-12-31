@@ -99,11 +99,14 @@ content.innerHTML = markup();
 
 const toast = element({ 'data-copied': 'Copied' });
 const badge = element({ 'data-onsite-unread': '' });
+const stale = element({ 'data-ons-stale': '', hidden: '' });
+let reloads = 0;
 let dialog = null;
 const root = {
   getAttribute: () => '/state',
   querySelector: (selector) =>
-    selector === '[data-ons-content]' ? content : toast,
+    ({ '[data-ons-content]': content, '[data-ons-stale]': stale })[selector] ||
+    toast,
 };
 const page = {
   hidden: false,
@@ -134,6 +137,8 @@ const env = {
   clipboard: { writeText: async (text) => copied.push(text) },
   getScroll: () => scroll,
   scrollTo: (x, y) => (scroll = [x, y]),
+  now: () => time,
+  reload: () => reloads++,
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 async function advance(ms) {

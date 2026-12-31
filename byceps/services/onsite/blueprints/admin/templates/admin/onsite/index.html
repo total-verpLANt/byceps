@@ -151,6 +151,7 @@
     {%- else %}{% set url = url_for('.entry_create', party_id=party.id) %}
     {%- endif %}
     {{ open_dialog('entry', _('Edit entry') if entry else _('New entry'), url) }}
+      {% if entry %}<input type="hidden" name="expected_revision" value="{{ entry.revision if kept_revision is none else kept_revision }}">{% endif %}
       <div class="ons-entry">
         <label class="ann-f">{{ _('Item name') }}<input name="title" maxlength="90" required autofocus value="{{ values.get('title', '') }}"></label>
         <label class="ann-f">{{ _('Location') }}<input name="place" maxlength="90" required value="{{ values.get('place', '') }}"></label>
@@ -211,6 +212,7 @@
     {%- else %}{% set url = url_for('.server_create', party_id=party.id) %}
     {%- endif %}
     {{ open_dialog('server', _('Address') if server else _('New: address'), url) }}
+      {% if server %}<input type="hidden" name="expected_revision" value="{{ server.revision if kept_revision is none else kept_revision }}">{% endif %}
       <label class="ann-f">{{ _('Item name') }}<input name="name" maxlength="90" required autofocus value="{{ values.get('name', '') }}"></label>
       <label class="ann-f">{{ _('IP with port or host name') }}<input name="address" maxlength="90" required value="{{ values.get('address', '') }}"></label>
       <label class="ann-f">{{ _('Kind') }}<select name="kind">
@@ -256,6 +258,7 @@
     {%- else %}{% set url = url_for('.note_create', party_id=party.id) %}
     {%- endif %}
     {{ open_dialog('note', _('Notice') if note else _('New: note'), url) }}
+      {% if note %}<input type="hidden" name="expected_revision" value="{{ note.revision if kept_revision is none else kept_revision }}">{% endif %}
       <label class="ann-f">{{ _('Item name') }}<input name="title" maxlength="90" required autofocus value="{{ values.get('title', '') }}"></label>
       <label class="ann-f">{{ _('Text') }}<textarea name="body" rows="4" maxlength="650" required>{{ values.get('body', '') }}</textarea></label>
     {{ dialog_foot(_('Save')) }}

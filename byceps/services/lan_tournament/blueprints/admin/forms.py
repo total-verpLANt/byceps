@@ -1147,6 +1147,8 @@ class HighscoreSubmitForm(LocalizedForm):
     contestant = SelectField(lazy_gettext('Contestant'))
     score = IntegerField(
         lazy_gettext('Score'),
-        validators=[InputRequired(), SafeNumberRange(min=0)],
+        validators=[InputRequired(), SafeNumberRange(min=0, max=999999999)],
     )
-    note = StringField(lazy_gettext('Note'), [storable_text])
+    note = StringField(
+        lazy_gettext('Note'), [Length(max=200), storable_text]
+    )

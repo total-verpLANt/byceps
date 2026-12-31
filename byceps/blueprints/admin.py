@@ -102,7 +102,7 @@ def register_admin_blueprints(
     if metrics_enabled:
         blueprints.append(('services.metrics.blueprints.metrics', '/metrics'))
 
-    if importlib_util.find_spec('byceps.services.lan_tournament.blueprints.admin'):
+    if _has_module('byceps.services.lan_tournament.blueprints.admin'):
         blueprints.append(
             ('services.lan_tournament.blueprints.admin', '/lan-tournaments')
         )
@@ -112,7 +112,7 @@ def register_admin_blueprints(
             'is not importable; skipping admin blueprints for lan_tournament'
         )
 
-    if importlib_util.find_spec('byceps.services.pizza_delivery.blueprints.admin'):
+    if _has_module('byceps.services.pizza_delivery.blueprints.admin'):
         blueprints.append(
             ('services.pizza_delivery.blueprints.admin', '/pizza-deliveries')
         )
@@ -122,7 +122,7 @@ def register_admin_blueprints(
             'is not importable; skipping admin blueprints for pizza_delivery'
         )
 
-    if importlib_util.find_spec('byceps.services.menu_card.blueprints.admin'):
+    if _has_module('byceps.services.menu_card.blueprints.admin'):
         blueprints.append(
             ('services.menu_card.blueprints.admin', '/menu-cards')
         )
@@ -132,12 +132,16 @@ def register_admin_blueprints(
             'is not importable; skipping admin blueprints for menu_card'
         )
 
+    # `onsite` and `projector` need `announcement`.
+    has_announcement = _has_module(
+        'byceps.services.announcement.blueprints.common.views'
+    )
     for package_path, url_prefix in (
         ('services.announcement.blueprints.common', None),
         ('services.onsite.blueprints.admin', '/onsite'),
         ('services.projector.blueprints.admin', '/projector'),
     ):
-        if _has_module(f'byceps.{package_path}.views'):
+        if has_announcement and _has_module(f'byceps.{package_path}.views'):
             blueprints.append((package_path, url_prefix))
         else:
             log.warning(

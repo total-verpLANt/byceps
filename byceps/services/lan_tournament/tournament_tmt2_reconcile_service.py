@@ -44,6 +44,7 @@ from .models.tmt2 import (
     Tmt2Mode,
     Tmt2PartySettings,
     Tmt2Problem,
+    Tmt2RemoteMatch,
     Tmt2Session,
     Tmt2SessionID,
     Tmt2State,
@@ -99,6 +100,7 @@ class Action(Enum):
     READ_PASSWORD = auto()
     POLL = auto()
     ENTER_RESULT = auto()
+    LET_GO = auto()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -131,7 +133,9 @@ def _candidates(
     release = session.release_pending and due
 
     if state == Tmt2State.CLOSED:
-        return [Action.RELEASE] if release else []
+        if release:
+            return [Action.RELEASE]
+        return [Action.LET_GO] if _is_held(session) and _is_over(facts) else []
 
     actions = [Action.RELEASE] if release else []
     status = facts.tournament_status
@@ -192,6 +196,27 @@ def _candidates(
         actions.append(Action.ENTER_RESULT)
 
     return actions
+
+
+def _is_held(session: Tmt2Session) -> bool:
+    """Tell if an orga took over a match that still holds its server."""
+    return (
+        session.closed_reason == session_service.CLOSED_TAKEN_OVER
+        and session.tmt_match_id is not None
+        and not session.release_pending
+    )
+
+
+def _is_over(facts: Facts) -> bool:
+    """Tell if nobody plays the match of a taken-over session any more."""
+    status = facts.tournament_status
+    return (
+        not facts.pairing_current
+        or facts.match_confirmed
+        or status == TournamentStatus.CANCELLED
+        # The match for third place may still be played after the final.
+        or (status == TournamentStatus.COMPLETED and not facts.third_place)
+    )
 
 
 def _goes_on(session: Tmt2Session, facts: Facts) -> bool:
@@ -391,6 +416,36 @@ def _alert(session: Tmt2Session) -> None:
     _transaction(operation)
 
 
+def _let_go(session: Tmt2Session) -> None:
+    """Release the server of a match that was taken over and is over.
+
+    Nobody polled the match, so a played one counts as ended just now.
+    """
+    match = tournament_repository.find_match_fresh(session.match_id)
+    played = (
+        match is not None
+        and match.pairing_generation == session.pairing_generation
+        and match.confirmed_by is not None
+    )
+    tournament_repository.rollback_session()
+
+    def operation(effects: list) -> None:
+        current = _lock_unchanged(session)
+        if current is None:
+            return
+        _store(
+            replace(
+                current,
+                release_pending=True,
+                next_attempt_at=(
+                    _now() + domain.RELEASE_DELAY if played else None
+                ),
+            )
+        )
+
+    _transaction(operation)
+
+
 # -- release --
 
 
@@ -414,6 +469,17 @@ def _release(session: Tmt2Session) -> None:
             return
         remote = found.unwrap()
         tmt_match_id = None if remote is None else remote.tmt_match_id
+    if tmt_match_id is not None and session_service.awaits_player_release(
+        session
+    ):
+        fetched = gateway.get_match(tmt_match_id, session=session)
+        if fetched.is_ok():
+            if _has_game(fetched.unwrap()):
+                _keep_server(session, fetched.unwrap())
+                return
+        elif fetched.unwrap_err() != tmt2_gateway.Tmt2Error.NOT_FOUND:
+            _release_failed(session, fetched.unwrap_err())
+            return
     if tmt_match_id is not None:
         deleted = gateway.delete_match(tmt_match_id, session=session)
         if deleted.is_err():
@@ -424,23 +490,63 @@ def _release(session: Tmt2Session) -> None:
         current = _lock_unchanged(session)
         if current is None:
             return
+        released = domain.without_server(current)
+        if released.closed_reason == session_service.PLAYER_RELEASE:
+            released = replace(released, closed_reason=None)
+        stored = _store(released)
+        if tmt_match_id is not None:
+            _audit('tmt2-server-released', stored, {})
+            _wake_queue(effects, stored)
+
+    _transaction(operation)
+
+
+def _has_game(remote: Tmt2RemoteMatch) -> bool:
+    """Tell if a map has started or the match is finished."""
+    return remote.state == 'FINISHED' or any(
+        m.state != 'NEXT' for m in remote.maps
+    )
+
+
+def _keep_server(session: Tmt2Session, remote: Tmt2RemoteMatch) -> None:
+    """Take a player's release back, since a game is on the server."""
+    server_ip = session.server_ip or remote.server_ip
+    server_port = session.server_port or remote.server_port
+    if server_ip is None or server_port is None:
+        _release_failed(session, tmt2_gateway.Tmt2Error.INVALID_RESPONSE)
+        return
+
+    def operation(effects: list) -> None:
+        current = _lock_unchanged(session)
+        if current is None:
+            return
+        now = _now()
+        # A finished match is entered by the next poll.
         stored = _store(
             replace(
                 current,
+                state=Tmt2State.LIVE,
                 release_pending=False,
-                tmt_match_id=None,
-                server_ip=None,
-                server_port=None,
-                server_password=None,
-                webhook_token_hash=None,
+                closed_reason=None,
+                tmt_match_id=remote.tmt_match_id,
+                server_ip=server_ip,
+                server_port=server_port,
+                confirmed_at_a=current.confirmed_at_a or now,
+                confirmed_at_b=current.confirmed_at_b or now,
+                queued_at=current.queued_at or now,
+                problem=None,
+                alerted_at=None,
+                assigned_at=now,
+                live_at=now,
+                polled_at=now,
+                maps=remote.maps,
                 attempts=0,
                 next_attempt_at=None,
                 last_error=None,
             )
         )
-        if tmt_match_id is not None:
-            _audit('tmt2-server-released', stored, {})
-            _wake_queue(effects, stored)
+        _audit('tmt2-server-kept', stored, {})
+        _add_event(stored, EVENT_STATE, stored.state.value)
 
     _transaction(operation)
 
@@ -503,8 +609,11 @@ def _create(session: Tmt2Session) -> None:
             )
             return
         # The hash of the running match is the one already stored.
-        password = _read_password_value(
-            gateway, session, remote.server_ip, remote.server_port
+        password = (
+            _read_password_value(
+                gateway, session, remote.server_ip, remote.server_port
+            )
+            or session.server_password
         )
         _apply_assigned(
             session,
@@ -531,6 +640,7 @@ def _create_new(
     gateway: tmt2_gateway.Gateway,
     session: Tmt2Session,
 ) -> None:
+    password = domain.generate_server_password()
     token = None
     token_hash = None
     if settings.webhook_base_url:
@@ -546,6 +656,8 @@ def _create_new(
                 current,
                 attempts=current.attempts + 1,
                 webhook_token_hash=token_hash,
+                # A create without an answer is taken up again later.
+                server_password=password,
                 next_attempt_at=_now() + CREATE_LEASE,
             )
         )
@@ -555,7 +667,7 @@ def _create_new(
         return
 
     try:
-        payload = _build_payload(settings, claimed, token)
+        payload = _build_payload(settings, claimed, password, token)
     except ValueError:
         _create_failed(
             claimed, tmt2_gateway.Tmt2Error.REJECTED, claimed.attempts
@@ -573,7 +685,8 @@ def _create_new(
         return
 
     match = created.unwrap()
-    password = _read_password_value(
+    # The server has the last word: its own configuration may set another.
+    actual = _read_password_value(
         gateway, claimed, match.server_ip, match.server_port
     )
     _apply_assigned(
@@ -581,12 +694,15 @@ def _create_new(
         match.tmt_match_id,
         match.server_ip,
         match.server_port,
-        password,
+        actual or password,
     )
 
 
 def _build_payload(
-    settings: Tmt2PartySettings, session: Tmt2Session, token: str | None
+    settings: Tmt2PartySettings,
+    session: Tmt2Session,
+    password: str,
+    token: str | None,
 ) -> dict[str, Any]:
     tournament = tournament_repository.get_tournament(session.tournament_id)
     party = party_service.find_party(session.party_id)
@@ -604,6 +720,8 @@ def _build_payload(
         team_b_name=name_b,
         team_b_contestant_id=session.contestant_b_id,
         maps=domain.series_maps(session.steps),
+        server_password=password,
+        closing_password=domain.generate_server_password(),
         webhook_base_url=settings.webhook_base_url,
         webhook_token=token,
         log_address=settings.log_address,
@@ -758,9 +876,11 @@ def _apply_assigned(
                 last_error=None,
             )
         )
+        mailed = session_service.audit_history('tmt2-server-assigned', stored)
         _audit('tmt2-server-assigned', stored, {})
         _add_event(stored, EVENT_STATE, stored.state.value)
-        effects.append(lambda: _send_mail('send_server_ready', stored))
+        if not mailed:
+            effects.append(lambda: _send_mail('send_server_ready', stored))
         _wake_queue(effects, stored)
 
     _transaction(operation)
@@ -836,6 +956,7 @@ def _poll(session: Tmt2Session) -> bool:
     fetched = tmt2_gateway.for_party(settings).get_match(
         session.tmt_match_id, session=session
     )
+    password = session.server_password
     if fetched.is_err():
         if fetched.unwrap_err() != tmt2_gateway.Tmt2Error.NOT_FOUND:
             return False
@@ -844,6 +965,9 @@ def _poll(session: Tmt2Session) -> bool:
     else:
         remote = fetched.unwrap()
         maps = remote.maps
+        reported = remote.server_password
+        if reported is not None and domain._is_console_safe(reported):
+            password = reported
         started = any(m.state != 'NEXT' for m in maps)
         # Only a finished match counts; a deleted one is merely stopped.
         if remote.state == 'FINISHED':
@@ -855,9 +979,14 @@ def _poll(session: Tmt2Session) -> bool:
         else:
             state = Tmt2State.ASSIGNED
 
-    if state == session.state and maps == session.maps:
+    unchanged = state == session.state and maps == session.maps
+    if unchanged and password == session.server_password:
         # A write would change the live state of every open page.
         return True
+    if password != session.server_password:
+        log.warning(
+            'tmt2_server_password_overridden', session_id=str(session.id)
+        )
 
     def operation(effects: list) -> None:
         current = _lock_unchanged(session)
@@ -869,6 +998,7 @@ def _poll(session: Tmt2Session) -> bool:
             current,
             state=state,
             maps=maps,
+            server_password=password,
             polled_at=now,
             live_at=current.live_at or (now if started else None),
         )
@@ -1005,7 +1135,7 @@ def _close_entered(session: Tmt2Session, score: tuple[int, int]) -> None:
                     release_pending=True,
                     problem=None,
                     step_deadline=None,
-                    next_attempt_at=None,
+                    next_attempt_at=domain.release_not_before(current, _now()),
                 )
             )
         _audit(
@@ -1028,6 +1158,7 @@ _HANDLERS: dict[Action, Callable[[Tmt2Session], bool | None]] = {
     Action.READ_PASSWORD: _read_password,
     Action.POLL: _poll,
     Action.ENTER_RESULT: _enter_result,
+    Action.LET_GO: _let_go,
 }
 
 
@@ -1204,6 +1335,9 @@ def _all_due_or_open(party_id: PartyID, now: datetime) -> list[Tmt2Session]:
 
 def _reconcile_due(party_id: PartyID) -> None:
     due = repository.get_due_sessions(_now(), party_id=party_id)
+    due += repository.get_held_sessions(
+        party_id, session_service.CLOSED_TAKEN_OVER
+    )
     tournament_repository.rollback_session()
     # Releases free servers, then the queue is served in its order.
     due.sort(key=lambda s: (not s.release_pending, s.queued_at or s.created_at))
@@ -1224,11 +1358,14 @@ def _next_delay(party_id: PartyID) -> timedelta | None:
 
     sessions = _all_due_or_open(party_id, _now())
     active = bool(_connector_tournaments(party_id))
+    held = repository.get_held_sessions(
+        party_id, session_service.CLOSED_TAKEN_OVER
+    )
     tournament_repository.rollback_session()
 
     if any(s.state in _FAST_STATES for s in sessions):
         return TICK_FAST
-    if active or sessions:
+    if active or sessions or held:
         return TICK_SLOW
     return None
 

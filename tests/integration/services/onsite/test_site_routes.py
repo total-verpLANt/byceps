@@ -420,14 +420,16 @@ def test_a_get_does_not_mark_as_read(site):
     )
 
 
-def _call_global(site, user, expression, path='/'):
+def _call_global(site, user, expression, path='/', permissions=frozenset()):
     """Evaluate a template global as a page of the site would."""
     with site.app.test_request_context(
         f'http://{site.app.config["HOST"]}{path}'
     ):
         site.app.preprocess_request()
         if user is not None:
-            g.user = CurrentUser.create_authenticated(user, None, frozenset())
+            g.user = CurrentUser.create_authenticated(
+                user, None, frozenset(permissions)
+            )
         return render_template_string(f'{{{{ {expression}|tojson }}}}')
 
 

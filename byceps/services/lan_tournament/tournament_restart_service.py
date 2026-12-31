@@ -59,6 +59,7 @@ class RestartImpact:
 
     match_count: int
     confirmed_result_count: int
+    score_entry_count: int
     playoffs_released: bool
 
 
@@ -110,6 +111,9 @@ def get_restart_impact(tournament_id: TournamentID) -> RestartImpact:
             for match_id in confirmed_ids
             if len(contestants.get(match_id, ())) >= 2
         ),
+        score_entry_count=len(
+            tournament_repository.get_submissions_for_tournament(tournament_id)
+        ),
         playoffs_released=tournament.playoff_released_at is not None,
     )
 
@@ -123,9 +127,9 @@ def restart_tournament_flush(
 ) -> Result[RestartOutcome, str]:
     """Take a running tournament back to `REGISTRATION_CLOSED` (flush only).
 
-    Delete every match, the playoff release, the leaderboard close and the
-    decisions, and every seeding draft but the initial one. Close the
-    substitutions. The caller holds the tournament
+    Delete every match and highscore entry, the playoff release, the
+    leaderboard close and the decisions, and every seeding draft but the
+    initial one. Close the substitutions. The caller holds the tournament
     lock, passes the tournament it read under it, rolls back on `Err` and
     owns the commit. Call `dispatch_restart_effects` after the commit.
     """
@@ -161,6 +165,9 @@ def restart_tournament_flush(
     )
     tournament_repository.clear_playoff_release(
         tournament.id, suspend_auto=False
+    )
+    tournament_repository.delete_submissions_for_tournament(
+        tournament.id, commit=False
     )
     leaderboard_was_closed = tournament.leaderboard_closed_at is not None
     tournament_repository.set_leaderboard_closed(tournament.id, None)
@@ -199,6 +206,7 @@ def restart_tournament_flush(
             'old_status': tournament.tournament_status.name,
             'match_count': impact.match_count,
             'confirmed_result_count': impact.confirmed_result_count,
+            'score_entry_count': impact.score_entry_count,
             'playoffs_were_released': impact.playoffs_released,
             'leaderboard_was_closed': leaderboard_was_closed,
             **(log_context or {}),

@@ -13,22 +13,29 @@ from uuid import uuid4
 
 from markupsafe import escape
 import pytest
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 from byceps.services.lan_tournament import (
     tournament_coin_service,
     tournament_participant_service,
     tournament_repository,
+    tournament_service,
     tournament_team_search_repository as search_repository,
     tournament_team_search_service,
     tournament_team_service,
 )
-from byceps.services.lan_tournament.models import ContestantType
+from byceps.services.lan_tournament.models import (
+    ContestantType,
+    TournamentStatus,
+)
 from byceps.services.lan_tournament.models.team_search import (
     TeamInvitationStatus,
 )
 from byceps.services.lan_tournament.models.tournament_details import (
     TournamentDetails,
 )
+from byceps.services.user import user_command_service
 
 from tests.integration.services.lan_tournament.test_waitlist_routes import (
     _get,
@@ -521,3 +528,179 @@ def test_used_up_invitations_hide_the_button(any_site_app, party, make_player):
 
     _, flashes = _post(app, team.captain, invite, user_id=str(player.id))
     assert flashes == [('danger', 'This team cannot invite this player again.')]
+
+
+def _search_url(tournament):
+    return f'{_url(tournament)}/team-search'
+
+
+def _join(tournament, make_player, team):
+    member = _player(tournament, make_player, 'Member')
+    participant = tournament_repository.find_participant_by_user(
+        tournament.id, member.id
+    )
+    joined = tournament_team_service.join_team(participant.id, team.id)
+    assert joined.is_ok(), joined.unwrap_err()
+    return member
+
+
+def _invitee(tournament, make_player, label):
+    user = _player(tournament, make_player, label)
+    result = tournament_team_search_service.set_player_post(
+        tournament.id, user.id, 'Looking for a team.'
+    )
+    assert result.is_ok(), result.unwrap_err()
+    return user
+
+
+def _sent_block(page):
+    assert page.count('Invitations</h3>') == 1
+    return page.split('Invitations</h3>')[1].split('</ul>')[0]
+
+
+def _withdraw_form(page, invitation):
+    action = f'action="{_invitation_url(invitation, "withdraw")}"'
+    assert page.count(action) == 1
+    return page.split(action)[1].split('</form>')[0]
+
+
+def test_search_page_lists_sent_invitations(any_site_app, party, make_player):
+    app = any_site_app
+    tournament = _tournament(party)
+    team = _team(tournament, make_player)
+    search = _search_url(tournament)
+    assert 'Withdraw</button>' not in _get(app, search, team.captain)
+    assert 'Invitations</h3>' not in _get(app, search, team.captain)
+
+    first = _invitee(tournament, make_player, 'First')
+    second = _invitee(tournament, make_player, 'Second')
+    invitations = [_invite(team, first), _invite(team, second)]
+
+    page = _get(app, search, team.captain)
+    block = _sent_block(page)
+    assert block.count('Invited on ') == 2
+    assert first.screen_name in block
+    assert second.screen_name in block
+    for invitation in invitations:
+        form = _withdraw_form(page, invitation)
+        assert 'name="next" value="search"' in form
+        assert f'name="tournament_id" value="{tournament.id}"' in form
+        assert 'Withdraw</button>' in form
+    # The button to this page belongs to the team page.
+    assert 'Find players' not in page
+
+    response, flashes = _post(
+        app,
+        team.captain,
+        _invitation_url(invitations[0], 'withdraw'),
+        next='search',
+        tournament_id=str(tournament.id),
+    )
+    assert flashes == [('success', 'The invitation has been withdrawn.')]
+    assert response.headers['Location'].endswith(search)
+    page = _get(app, search, team.captain)
+    assert _invitation_url(invitations[0], 'withdraw') not in page
+    assert first.screen_name not in _sent_block(page)
+    _withdraw_form(page, invitations[1])
+
+
+@pytest.mark.parametrize('target', ['https://evil.example/', '//evil.example'])
+def test_withdraw_ignores_outside_address(site_app, party, make_player, target):
+    tournament = _tournament(party)
+    team = _team(tournament, make_player)
+    invitation = _invite(team, _invitee(tournament, make_player, 'Invitee'))
+
+    response, flashes = _post(
+        site_app,
+        team.captain,
+        _invitation_url(invitation, 'withdraw'),
+        next=target,
+        tournament_id=target,
+    )
+
+    assert flashes == [('success', 'The invitation has been withdrawn.')]
+    assert response.headers['Location'].endswith(f'{SITE}/')
+    assert 'evil' not in response.headers['Location']
+
+
+def test_sent_invitations_are_for_the_captain_only(
+    any_site_app, party, make_player
+):
+    app = any_site_app
+    tournament = _tournament(party)
+    team = _team(tournament, make_player)
+    other = _team(tournament, make_player, 'Other')
+    member = _join(tournament, make_player, team)
+    invitee = _invitee(tournament, make_player, 'Invitee')
+    invitation = _invite(team, invitee)
+    elsewhere = _invitee(tournament, make_player, 'Elsewhere')
+    others_invitation = _invite(other, elsewhere)
+    withdraw = _invitation_url(invitation, 'withdraw')
+    search = _search_url(tournament)
+
+    page = _get(app, search, team.captain)
+    assert withdraw in page
+    assert _invitation_url(others_invitation, 'withdraw') not in page
+    assert elsewhere.screen_name not in _sent_block(page)
+
+    teamless = _player(tournament, make_player, 'Teamless')
+    for user in (member, teamless, make_player('Visitor'), None):
+        page = _get(app, search, user)
+        assert withdraw not in page
+        assert 'Invited on ' not in page
+        assert 'Invitations</h3>' not in page
+
+    closed = tournament_service.change_status(
+        tournament.id, TournamentStatus.REGISTRATION_CLOSED
+    )
+    assert closed.is_ok(), closed.unwrap_err()
+    page = _get(app, search, team.captain)
+    assert withdraw not in page
+    assert 'Invited on ' not in page
+
+
+def test_sent_invitation_names_are_safe(any_site_app, party, make_player):
+    app = any_site_app
+    tournament = _tournament(party)
+    team = _team(tournament, make_player)
+    hostile = _invitee(tournament, make_player, '<b>x</b>')
+    gone = _invitee(tournament, make_player, 'Gone')
+    invitations = [_invite(team, hostile), _invite(team, gone)]
+    user_command_service.delete_account(gone, gone, 'test')
+
+    for path in (_search_url(tournament), f'{SITE}/teams/{team.id}'):
+        page = _get(app, path, team.captain)
+        assert hostile.screen_name not in page
+        block = _sent_block(page)
+        assert str(escape(hostile.screen_name)) in block
+        assert 'Deleted user' in block
+        assert 'None' not in block
+        assert f'>{gone.id}<' not in block
+        for invitation in invitations:
+            _withdraw_form(page, invitation)
+
+
+def test_sent_invitations_cost_no_query_each(site_app, party, make_player):
+    tournament = _tournament(party)
+    team = _team(tournament, make_player)
+    search = _search_url(tournament)
+    statements = []
+
+    def _record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    def _count():
+        statements.clear()
+        event.listen(Engine, 'before_cursor_execute', _record)
+        try:
+            _get(site_app, search, team.captain)
+        finally:
+            event.remove(Engine, 'before_cursor_execute', _record)
+        return len(statements)
+
+    _invite(team, _invitee(tournament, make_player, 'One'))
+    _count()  # warm up
+    with_one = _count()
+    for name in ('Two', 'Three', 'Four'):
+        _invite(team, _invitee(tournament, make_player, name))
+    assert _count() == with_one

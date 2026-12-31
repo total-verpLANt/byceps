@@ -485,6 +485,7 @@ def test_restart_logs_reason_and_impact(build, admin):
         'old_status': 'ONGOING',
         'match_count': match_count,
         'confirmed_result_count': 1,
+        'score_entry_count': 0,
         'playoffs_were_released': False,
         'leaderboard_was_closed': False,
         'team_name': 'Latecomers',
@@ -509,6 +510,32 @@ def test_restart_reopens_a_closed_leaderboard(build_leaderboard, admin):
     (entry,) = _entries(tournament, 'tournament-restarted')
     assert entry.data['leaderboard_was_closed'] is True
     assert entry.data['playoffs_were_released'] is False
+
+
+def test_restart_deletes_the_highscore_entries(build_leaderboard, admin):
+    tournament = build_leaderboard()
+    other = build_leaderboard()
+    impact = restart_service.get_restart_impact(tournament.id)
+    assert impact.score_entry_count == 5
+
+    _restart(tournament, admin)
+
+    assert tournament_score_service.get_submissions(tournament.id) == []
+    assert len(tournament_score_service.get_submissions(other.id)) == 5
+    (entry,) = _entries(tournament, 'tournament-restarted')
+    assert entry.data['score_entry_count'] == 5
+
+
+def test_rolled_back_restart_keeps_the_highscore_entries(
+    build_leaderboard, admin
+):
+    tournament = build_leaderboard()
+
+    restarted = _restart_flush(tournament, admin)
+    assert restarted.is_ok(), restarted.unwrap_err()
+    db.session.rollback()
+
+    assert len(tournament_score_service.get_submissions(tournament.id)) == 5
 
 
 def test_restart_does_not_release_an_old_leaderboard_on_the_next_start(

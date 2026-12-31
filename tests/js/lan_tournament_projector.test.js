@@ -58,6 +58,8 @@ function setup({
   keys = ['a', 'b', 'c'],
   seconds = '20',
   attrs = {},
+  search = '',
+  storage,
 } = {}) {
   const stage = element();
   stage.children = keys.map(section);
@@ -112,6 +114,8 @@ function setup({
     clearTimeout: (id) => timers.delete(id),
     now: () => time,
     AbortController,
+    search,
+    storage,
   };
 
   const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -360,5 +364,77 @@ test('missing or unknown time zone falls back to the browser', () => {
     const screen = setup({ attrs: { 'data-now': NOW, ...zone } });
 
     assert.equal(screen.clock.textContent, local);
+  }
+});
+
+function memory() {
+  const items = new Map();
+  const storage = {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, value),
+  };
+  return () => storage;
+}
+
+// One turn of a combined show: a new page of the same screen.
+async function turn(options, ms = 20000) {
+  const screen = setup(options);
+  const shown = () => {
+    const [node] = screen.stage.children;
+    return screen.stage.children.length === 1
+      ? node.html.match(/(?:key="|<section (?!data))(\w+)/)[1]
+      : node.attrs['data-page-key'];
+  };
+  const seen = [shown()];
+  if (ms >= 15000) {
+    await screen.advance(15000);
+    await screen.answer(response(json(options.keys || ['a', 'b', 'c'])));
+    seen.push(shown());
+  }
+  return seen;
+}
+
+test('in a show each turn goes on after the page shown last', async () => {
+  const options = {
+    seconds: '15',
+    search: '?embedded=1',
+    storage: memory(),
+  };
+
+  assert.deepEqual(await turn(options), ['a', 'b']);
+  assert.deepEqual(await turn(options), ['c', 'a']);
+  assert.deepEqual(await turn(options), ['b', 'c']);
+  // A turn shorter than a page still moves on.
+  assert.deepEqual(await turn(options, 0), ['a']);
+  assert.deepEqual(await turn(options, 0), ['b']);
+});
+
+test('a vanished page is followed by the one in its place', async () => {
+  const options = { search: '?x=1&embedded=1', storage: memory() };
+  await turn({ ...options, keys: ['a', 'b', 'c'] }, 0);
+  await turn({ ...options, keys: ['a', 'b', 'c'] }, 0);
+
+  // `b` is gone: `c` has moved into its place.
+  assert.deepEqual(await turn({ ...options, keys: ['a', 'c'] }, 0), ['c']);
+});
+
+test('a stand-alone screen starts with its first page', async () => {
+  const storage = memory();
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await turn({ seconds: '15', storage }), ['a', 'b']);
+  }
+  assert.equal(storage().getItem('ltp-page:/lan-tournaments/screens/halle/state'), null);
+});
+
+test('a show without usable storage gives no error', async () => {
+  const refused = () => {
+    throw new Error('SecurityError');
+  };
+  const full = () => ({ getItem: () => 'no JSON', setItem: refused });
+
+  for (const storage of [undefined, refused, full]) {
+    const options = { seconds: '15', search: '?embedded=1', storage };
+    assert.deepEqual(await turn(options), ['a', 'b']);
+    assert.deepEqual(await turn(options), ['a', 'b']);
   }
 });

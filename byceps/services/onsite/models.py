@@ -56,6 +56,7 @@ class ScheduleEntry:
     original_starts_at: datetime | None
     original_ends_at: datetime | None
     tournament_id: UUID | None
+    revision: int = 1
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -67,6 +68,7 @@ class Server:
     kind: ServerKind
     hidden: bool
     position: int
+    revision: int = 1
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,6 +78,7 @@ class Note:
     title: str
     body: str
     position: int
+    revision: int = 1
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -676,6 +676,21 @@
   display: none;
 }
 
+.ons-stale {
+  position: fixed;
+  z-index: 8;
+  bottom: 72px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - var(--gv-pad) * 2);
+  padding: 9px 16px;
+  border: 1px solid var(--gv-err);
+  border-radius: var(--gv-radius);
+  background: var(--gv-raise);
+  font-weight: 700;
+}
+
 
 /* edit mode */
 

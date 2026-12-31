@@ -7,11 +7,16 @@ from dataclasses import replace
 from datetime import datetime
 
 import pytest
+from sqlalchemy import select
 
+from byceps.database import db
 from byceps.services.lan_tournament import (
     tournament_repository,
     tournament_tmt2_repository as repository,
     tournament_tmt2_settings_service as service,
+)
+from byceps.services.lan_tournament.dbmodels.tournament_log_entry import (
+    DbTournamentLogEntry,
 )
 from byceps.services.lan_tournament.models.tmt2 import (
     SimAnswer,
@@ -263,3 +268,58 @@ def test_connection_counts_free_servers(party_id, bot):
     assert service.test_connection(party_id).unwrap_err() == (
         'TMT2 refused the access token.'
     )
+
+
+def test_address_change_refused_with_open_session(party_id, bot):
+    assert _save(party_id, bot).is_ok()
+    session = _open_session(party_id)
+    other = {'base_url': 'http://other.example', 'expected_revision': 1}
+
+    refused = _save(party_id, bot, **other)
+
+    assert refused.unwrap_err() == service.URL_CHANGE_ERROR
+    assert service.get_settings(party_id).base_url == URL
+
+    closed = replace(session, state=Tmt2State.CLOSED)
+    assert repository.update_session_flush(closed) is not None
+    tournament_repository.commit_session()
+
+    assert _save(party_id, bot, **other).is_ok()
+
+
+def test_changes_are_audited_without_values(party_id, bot):
+    assert _save(party_id, bot).is_ok()
+    assert _save(party_id, bot, access_token='new-' + TOKEN, expected_revision=1).is_ok()
+    assert service.save_sim_answer(
+        party_id, SimAnswer.UNREACHABLE, initiator_id=bot.id
+    ).is_ok()
+    assert service.save_sim_flow(
+        party_id, server_count=4, auto=True, initiator_id=bot.id
+    ).is_ok()
+
+    entries = [
+        e
+        for e in db.session.scalars(
+            select(DbTournamentLogEntry)
+            .filter(DbTournamentLogEntry.data['party_id'].astext == party_id)
+            .order_by(DbTournamentLogEntry.id)
+        )
+    ]
+
+    assert [(e.event_type, e.data['changed_fields']) for e in entries] == [
+        (
+            'tmt2-settings-changed',
+            [
+                'mode',
+                'base_url',
+                'access_token',
+                'bot_user_id',
+            ],
+        ),
+        ('tmt2-settings-changed', ['access_token']),
+        ('tmt2-simulator-changed', ['sim_answer']),
+        ('tmt2-simulator-changed', ['sim_server_count', 'sim_auto']),
+    ]
+    assert all(e.tournament_id is None for e in entries)
+    assert all(e.initiator_id == bot.id for e in entries)
+    assert TOKEN not in str([e.data for e in entries])

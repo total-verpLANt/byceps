@@ -268,7 +268,8 @@ def test_all_contestant_and_reset_writers_are_adapted():
         },
         '_delete_contestant_from_match_flush': {
             'handle_defwin_for_removed_participant', 'handle_defwin_for_removed_team',
-            '_unconfirm_match_impl',
+            '_unconfirm_match_impl', '_confirm_walkover_flush',
+            '_drop_removed_sides_flush',
         },
         '_delete_contestants_for_match_flush': {
             'clear_bracket', '_unconfirm_match_impl', '_delete_matches_flush',

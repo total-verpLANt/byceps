@@ -41,7 +41,6 @@ from .tmt2_client import Tmt2Error
 
 SERVER_IP = '127.0.0.1'
 FIRST_PORT = 27015
-SERVER_PASSWORD = 'demo'  # noqa: S105
 ROUNDS_TO_WIN = 13
 AUTO_ROUND_INTERVAL = timedelta(seconds=5)
 
@@ -185,7 +184,8 @@ class SimulatorBackend:
         if ip != SERVER_IP or port not in self._ports():
             return Err(Tmt2Error.REJECTED)
 
-        return Ok(f'sv_password = {SERVER_PASSWORD}')
+        # The simulator keeps no password; the caller knows what it sent.
+        return Ok('sv_password = ')
 
     def list_game_servers(
         self, *, timeout: httpx.Timeout | None = None

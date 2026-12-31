@@ -9,7 +9,7 @@
   const clear = search.querySelector('[data-pizza-clear]');
   const hint = document.getElementById('pizza-delivery-hint');
   const add = document.getElementById('pizza-delivery-add');
-  const addButton = add.querySelector('button');
+  const addButton = add.querySelector('button[type="submit"]');
   const table = document.querySelector('table[data-pizza-delivery-sortable]');
   const noMatch = document.getElementById('pizza-delivery-no-match');
   const selection = document.getElementById('pizza-delivery-selection');

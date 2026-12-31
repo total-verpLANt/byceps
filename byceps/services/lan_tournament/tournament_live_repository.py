@@ -5,6 +5,7 @@ byceps.services.lan_tournament.tournament_live_repository
 
 from sqlalchemy import (
     and_,
+    cast,
     CompoundSelect,
     null,
     or_,
@@ -80,10 +81,6 @@ _SUBMISSION_COLUMNS = (
     DbScoreSubmission.team_id,
     DbScoreSubmission.score,
 )
-_DECISION_COLUMNS = (
-    DbQualificationDecision.scope,
-    DbQualificationDecision.decided_at,
-)
 
 _IS_OPEN_DISPUTE = and_(
     DbMatchRuling.kind == RulingKind.DISPUTE.value,
@@ -124,18 +121,21 @@ def get_tournament_rows(tournament_id: TournamentID) -> list[list[tuple]]:
             )
             .order_by(DbScoreSubmission.id)
         ),
+        # Decisions and disqualifications in one statement, to keep the
+        # check cheap.
         _rows(
-            select(*_DECISION_COLUMNS)
-            .where(DbQualificationDecision.tournament_id == tournament_id)
-            .order_by(DbQualificationDecision.id)
-        ),
-        _rows(
-            select(
-                DbTournamentDisqualification.id,
-                DbTournamentDisqualification.lifted_at,
-            )
-            .where(DbTournamentDisqualification.tournament_id == tournament_id)
-            .order_by(DbTournamentDisqualification.id)
+            union_all(
+                select(
+                    DbQualificationDecision.scope.label('key'),
+                    DbQualificationDecision.decided_at.label('at'),
+                ).where(DbQualificationDecision.tournament_id == tournament_id),
+                select(
+                    cast(DbTournamentDisqualification.id, db.UnicodeText),
+                    DbTournamentDisqualification.lifted_at,
+                ).where(
+                    DbTournamentDisqualification.tournament_id == tournament_id
+                ),
+            ).order_by('key', 'at')
         ),
         _rows(_session_revisions(DbTmt2Session.tournament_id == tournament_id)),
     ]
@@ -148,7 +148,7 @@ def get_match_rows(
     session.
 
     The open disputes of other matches are included, as they can lock
-    this one.
+    this one. The session row also tells if that session is open.
     """
     return [
         _rows(
@@ -181,7 +181,7 @@ def get_match_rows(
             _session_revisions(
                 DbTmt2Session.tournament_id == tournament_id,
                 DbTmt2Session.match_id == match_id,
-            )
+            ).add_columns(DbTmt2Session.state != Tmt2State.CLOSED.value)
         ),
     ]
 

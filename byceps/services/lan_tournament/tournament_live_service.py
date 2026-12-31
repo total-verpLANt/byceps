@@ -19,9 +19,22 @@ from .models.tournament_match import TournamentMatchID
 
 def get_match_state(tournament: Tournament, match_id: TournamentMatchID) -> str:
     """Return the state value of the match page."""
-    rows = tournament_live_repository.get_match_rows(tournament.id, match_id)
+    return get_match_check(tournament, match_id)[0]
 
-    return _digest('match', [_tournament_part(tournament), rows])
+
+def get_match_check(
+    tournament: Tournament, match_id: TournamentMatchID
+) -> tuple[str, bool]:
+    """Return the state value and if the match has an open server session."""
+    *rows, sessions = tournament_live_repository.get_match_rows(
+        tournament.id, match_id
+    )
+    has_session = any(is_open for _, _, is_open in sessions)
+    rows.append(
+        [(session_id, revision) for session_id, revision, _ in sessions]
+    )
+
+    return _digest('match', [_tournament_part(tournament), rows]), has_session
 
 
 def get_tournament_state(tournament: Tournament) -> str:

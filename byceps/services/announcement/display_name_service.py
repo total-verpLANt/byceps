@@ -3,8 +3,11 @@ byceps.services.announcement.display_name_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
+from dataclasses import replace
+from datetime import datetime
 from enum import Enum
 
+from byceps.database import db
 from byceps.services.brand import brand_setting_service
 from byceps.services.party import party_setting_service
 from byceps.services.party.models import Party, PartyID
@@ -13,7 +16,8 @@ from byceps.services.site.models import SiteID
 from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok, Result
 
-from . import announcement_domain_service as rules
+from . import announcement_domain_service as rules, announcement_log_service
+from .models import LoggedName, Origin
 
 
 MAX_NAME_LENGTH = 40
@@ -89,12 +93,38 @@ def set_name(
         return Err(rules.FORBIDDEN_CHARACTER_ERROR)
 
     setting_name = _get_setting_name(key, locale)
-    if value:
-        party_setting_service.create_or_update_setting(
-            party_id, setting_name, value
+    old_value = (
+        party_setting_service.find_setting_value(party_id, setting_name) or ''
+    )
+    if value == old_value:
+        return Ok(None)
+
+    before = LoggedName(
+        party_id=party_id,
+        name_key=key.value,
+        locale=locale,
+        value=old_value,
+    )
+    try:
+        # The setting service commits, which writes the entry too.
+        announcement_log_service.log_change(
+            before,
+            replace(before, value=value),
+            'name-changed' if value else 'name-removed',
+            Origin.onsite,
+            initiator_id,
+            datetime.utcnow(),
+            subject_fields=('name_key', 'locale'),
         )
-    else:
-        party_setting_service.remove_setting(party_id, setting_name)
+        if value:
+            party_setting_service.create_or_update_setting(
+                party_id, setting_name, value
+            )
+        else:
+            party_setting_service.remove_setting(party_id, setting_name)
+    except Exception:
+        db.session.rollback()
+        raise
 
     return Ok(None)
 

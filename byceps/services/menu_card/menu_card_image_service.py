@@ -54,6 +54,22 @@ def get_image_paths(party_id: PartyID, slug: str, page_count: int) -> list[str]:
     ]
 
 
+def find_remaining_paths(party_id: PartyID, slug: str) -> list[str]:
+    """Return the served paths of the files a removal has left."""
+    try:
+        pages = _find_pages(get_image_dir(party_id), slug)
+    except OSError:
+        log.exception(
+            'Could not read the images of a menu.',
+            party_id=party_id,
+            slug=slug,
+        )
+        # Unknown, so better name the first page than claim success.
+        return get_image_paths(party_id, slug, 1)
+
+    return [f'/data/parties/{party_id}/menus/{path.name}' for _, path in pages]
+
+
 def write_files(directory: Path, slug: str, documents: Sequence[str]) -> None:
     """Replace the menu's files with one file per document."""
     targets = [

@@ -41,6 +41,7 @@ NOT_CLOSED_ERROR = 'Only a resolved or expired message can be reopened.'
 ALREADY_PUBLISHED_ERROR = 'The message is already published.'
 NOT_WITHDRAWABLE_ERROR = 'The message cannot be withdrawn.'
 NOT_WITHDRAWN_ERROR = 'The message is not withdrawn.'
+TEXTS_DELETED_ERROR = 'The texts of this message have been deleted.'
 NOT_DELETABLE_ERROR = (
     'Only drafts, scheduled and withdrawn messages can be deleted.'
 )
@@ -202,6 +203,9 @@ def add_update(
     """Add an update, or an addendum to a resolved or expired message."""
 
     def rule(a: Announcement, now: datetime) -> _Change:
+        if not a.title:
+            return Err(TEXTS_DELETED_ERROR)
+
         status = rules.status_at(a, now)
         if status is AnnouncementStatus.active:
             kind, operation = UpdateKind.update, 'updated'
@@ -289,6 +293,8 @@ def reopen(
     """Activate a resolved or expired announcement again, unpinned."""
 
     def rule(a: Announcement, now: datetime) -> _Change:
+        if not a.title:
+            return Err(TEXTS_DELETED_ERROR)
         if rules.status_at(a, now) not in _CLOSED:
             return Err(NOT_CLOSED_ERROR)
         if expires_at <= now:
@@ -421,6 +427,8 @@ def restore(
     """Make a withdrawn announcement visible again, not pinned."""
 
     def rule(a: Announcement, now: datetime) -> _Change:
+        if not a.title:
+            return Err(TEXTS_DELETED_ERROR)
         if a.withdrawn_at is None:
             return Err(NOT_WITHDRAWN_ERROR)
 

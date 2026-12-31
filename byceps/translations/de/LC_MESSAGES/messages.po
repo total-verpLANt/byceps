@@ -25251,3 +25251,136 @@ msgstr[1] "%(num)s Meldungen"
 
 msgid "This concerns %(messages)s of %(party)s. Headlines, highlights, texts, screen texts, updates and the old versions in the log are deleted."
 msgstr "Es geht um %(messages)s von %(party)s. Gelöscht werden Überschriften, Hervorhebungen, Texte, Beamer-Texte, Updates und die alten Fassungen im Protokoll."
+
+msgid "The team name must not be empty."
+msgstr "Der Teamname darf nicht leer sein."
+
+msgid "The texts of this message have been deleted."
+msgstr "Die Texte dieser Meldung wurden gelöscht."
+
+msgid "The entry has been changed in the meantime."
+msgstr "Der Eintrag wurde inzwischen geändert."
+
+msgid "The address has been changed in the meantime."
+msgstr "Die Adresse wurde inzwischen geändert."
+
+msgid "The note has been changed in the meantime."
+msgstr "Der Hinweis wurde inzwischen geändert."
+
+#, python-format
+msgid "Texts deleted: %(messages)s."
+msgstr "Texte gelöscht: %(messages)s."
+
+msgid "This page could not be updated for a while. It may be out of date."
+msgstr "Diese Seite konnte seit einiger Zeit nicht aktualisiert werden. Die Angaben sind vielleicht veraltet."
+
+msgid "The game server reports the result of this match. Please ask an orga."
+msgstr "Das Ergebnis dieses Matches meldet der Spielserver. Bitte frag bei einer Orga nach."
+
+msgid "All score entries deleted"
+msgstr "Alle Ergebniseinträge gelöscht"
+
+msgid "Entries deleted: %(count)s"
+msgstr "Gelöschte Einträge: %(count)s"
+
+#: byceps/services/menu_card/menu_card_service.py
+msgid "Somebody else has saved a change in the meantime. Your input is still in the form. Save again to overwrite that change."
+msgstr "Jemand anderes hat inzwischen eine Änderung gespeichert. Deine Eingaben stehen noch im Formular. Speichere erneut, um die andere Änderung zu überschreiben."
+
+#: byceps/services/menu_card/blueprints/admin/views.py
+#, python-format
+msgid "The image could not be removed and is still public. Delete these files on the server by hand: %(files)s"
+msgstr "Das Bild konnte nicht entfernt werden und ist noch öffentlich. Lösche diese Dateien auf dem Server von Hand: %(files)s"
+
+msgid "You have taken back your ready mark too often. Please ask an orga."
+msgstr "Du hast deine Bereit-Meldung zu oft zurückgenommen. Bitte wende dich an ein Orga-Mitglied."
+
+msgid "The TMT2 address can only be changed while no match is open."
+msgstr "Die TMT2-Adresse lässt sich nur ändern, wenn keine Partie offen ist."
+
+msgid "Server kept, the game has started"
+msgstr "Server behalten, das Spiel läuft schon"
+
+msgid "TMT2 settings changed"
+msgstr "TMT2-Einstellungen geändert"
+
+msgid "Simulator changed"
+msgstr "Simulator geändert"
+
+msgid "TMT2 address"
+msgstr "TMT2-Adresse"
+
+msgid "Webhook address"
+msgstr "Webhook-Adresse"
+
+msgid "Log address"
+msgstr "Log-Adresse"
+
+msgid "Simulated answer"
+msgstr "Simulierte Antwort"
+
+msgid "Matches play themselves"
+msgstr "Partien spielen sich selbst"
+
+msgid "The strip shows pinned messages only, and only to orgas and guests who are checked in."
+msgstr "Im Streifen stehen nur angeheftete Meldungen, und nur für Orgas und eingecheckte Gäste."
+
+msgid "All screens, at the top of the guest page and in the strip for orgas and checked-in guests."
+msgstr "Alle Bildschirme, oben auf der Gästeseite und im Streifen für Orgas und eingecheckte Gäste."
+
+msgid "Pinned: top of the guest page and strip for orgas and checked-in guests"
+msgstr "Angeheftet: Gästeseite oben und Streifen für Orgas und eingecheckte Gäste"
+
+msgid "For orgas and checked-in guests"
+msgstr "Für Orgas und eingecheckte Gäste"
+
+msgid "Servers given up at the old TMT2 address"
+msgstr "Server unter der alten TMT2-Adresse aufgegeben"
+
+msgid "Show created"
+msgstr "Show angelegt"
+
+msgid "Show changed"
+msgstr "Show geändert"
+
+msgid "Show deleted"
+msgstr "Show gelöscht"
+
+msgid "Template changed"
+msgstr "Vorlage geändert"
+
+msgid "Template hidden"
+msgstr "Vorlage ausgeblendet"
+
+msgid "Template restored"
+msgstr "Vorlage wiederhergestellt"
+
+msgid "Name changed"
+msgstr "Name geändert"
+
+msgid "Name removed"
+msgstr "Name entfernt"
+
+msgid "Unknown screen"
+msgstr "Unbekannter Bildschirm"
+
+msgid "All changes to messages, shows, templates and names"
+msgstr "Alle Änderungen an Meldungen, Shows, Vorlagen und Namen"
+
+msgid "Rotation"
+msgstr "Rotation"
+
+msgid "No message of %(party)s has a text any more. Old texts in the log and highlights in the templates are deleted."
+msgstr "Keine Meldung von %(party)s hat noch einen Text. Gelöscht werden alte Texte im Protokoll und Hervorhebungen in den Vorlagen."
+
+msgid "The log also loses the texts of its entries on shows, templates and names."
+msgstr "Im Protokoll werden auch die Texte der Einträge zu Shows, Vorlagen und Namen gelöscht."
+
+#, python-format
+msgid "%(n)s highscore entry will be deleted."
+msgid_plural "%(n)s highscore entries will be deleted."
+msgstr[0] "%(n)s Highscore-Eintrag wird gelöscht."
+msgstr[1] "%(n)s Highscore-Einträge werden gelöscht."
+
+msgid "Deleted highscore entries"
+msgstr "Gelöschte Highscore-Einträge"

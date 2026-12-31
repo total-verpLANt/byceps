@@ -357,6 +357,9 @@ def _parse_remote_match(data: object) -> Tmt2RemoteMatch | None:
         if _is_nonempty_str(ip) and _is_port(port):
             server_ip, server_port = ip, port
 
+    # TMT2 reads it every 30 seconds; it is empty before the first time.
+    password = data.get('serverPassword')
+
     return Tmt2RemoteMatch(
         tmt_match_id=tmt_match_id,
         state=state,
@@ -366,6 +369,7 @@ def _parse_remote_match(data: object) -> Tmt2RemoteMatch | None:
         server_port=server_port,
         maps=maps,
         current_map=current_map,
+        server_password=password if _is_nonempty_str(password) else None,
     )
 
 

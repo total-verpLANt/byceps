@@ -168,13 +168,13 @@ def index():
     party = get_party_or_404()
     now = datetime.utcnow()
 
-    if not onsite_access_service.may_view(g.user.id, party.id):
+    if not onsite_access_service.may_view(g.user, party.id):
         context = _build_frame_context(party, now)
         return render_template(
             'site/onsite/index.html', gate='denied', **context
         ), 403
 
-    if _is_edit_requested(party):
+    if _is_edit_requested():
         return edit_views.render_edit_page(
             party,
             dialog=request.args.get('dialog'),
@@ -197,7 +197,7 @@ def state():
     """Return the rendered content of the page and the unread count."""
     party = get_party_or_404()
     now = datetime.utcnow()
-    edit = _is_edit_requested(party)
+    edit = _is_edit_requested()
     if not edit:
         _require_open_page(party, now)
 
@@ -235,7 +235,7 @@ def onsite_navigation() -> NavigationItem | None:
         return None
 
     now = datetime.utcnow()
-    if not onsite_access_service.may_view(g.user.id, party.id) or not _is_open(
+    if not onsite_access_service.may_view(g.user, party.id) or not _is_open(
         party, now
     ):
         return None
@@ -251,7 +251,7 @@ def onsite_navigation() -> NavigationItem | None:
 
 @blueprint.app_template_global()
 def announcement_strip() -> list[StripItem]:
-    """Return the pinned messages for checked-in guests."""
+    """Return the pinned messages for orgas and checked-in guests."""
     party = g.party
     if (
         not party
@@ -266,23 +266,23 @@ def announcement_strip() -> list[StripItem]:
     if (
         not items
         or not _is_open(party, now)
-        or not onsite_access_service.is_checked_in(g.user.id, party.id)
+        or not onsite_access_service.may_see_strip(g.user, party.id)
     ):
         return []
 
     return items
 
 
-def get_edit_rights(party_id: PartyID) -> EditRights:
-    """Return what the current user may edit for the party."""
+def get_edit_rights() -> EditRights:
+    """Return what the current user may edit."""
     return EditRights(
-        page=onsite_access_service.may_edit(g.user, party_id),
-        messages=onsite_access_service.may_edit_messages(g.user, party_id),
+        page=onsite_access_service.may_edit(g.user),
+        messages=onsite_access_service.may_edit_messages(g.user),
     )
 
 
-def _is_edit_requested(party: Party) -> bool:
-    return request.args.get('edit') == '1' and get_edit_rights(party.id).any
+def _is_edit_requested() -> bool:
+    return request.args.get('edit') == '1' and get_edit_rights().any
 
 
 def get_party_or_404() -> Party:
@@ -300,7 +300,7 @@ def _is_open(party: Party, now: datetime) -> bool:
 
 def _require_open_page(party: Party, now: datetime) -> None:
     if not g.user.authenticated or not onsite_access_service.may_view(
-        g.user.id, party.id
+        g.user, party.id
     ):
         abort(403)
 
@@ -336,7 +336,7 @@ def _resolve_name(key: NameKey, party: Party) -> str:
 
 def _build_frame_context(party: Party, now: datetime) -> dict:
     """Return what every variant of the page needs."""
-    orga = get_edit_rights(party.id).any
+    orga = get_edit_rights().any
     return {
         'admin_url': _find_admin_url(party) if orga else None,
         'edit': False,
@@ -411,7 +411,7 @@ def build_page_context(
 
     `edit` has an effect only as far as the user's rights go.
     """
-    rights = get_edit_rights(party.id)
+    rights = get_edit_rights()
     edit_page = edit and rights.page
     edit_messages = edit and rights.messages
 
@@ -623,7 +623,7 @@ def _build_server_context(party: Party, now: datetime, edit: bool) -> dict:
             'starts_time': format_time(party.starts_at, 'HH:mm'),
         }
 
-    show_hidden = edit and get_edit_rights(party.id).page
+    show_hidden = edit and get_edit_rights().page
 
     return {
         'outside_window': not in_window,

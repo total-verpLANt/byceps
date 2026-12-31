@@ -5,7 +5,7 @@
 --   addresses and venue information of a party, and grants the
 --   onsite permissions to the role `orga`.
 --
--- Idempotent: IF NOT EXISTS on the tables and the indexes,
+-- Idempotent: IF NOT EXISTS on the tables, indexes and columns,
 --   ON CONFLICT DO NOTHING on the grants.
 -- Apply before the new code is deployed.
 -- Transaction-wrapped.
@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS onsite_schedule_entries (
     original_starts_at TIMESTAMP WITHOUT TIME ZONE,
     original_ends_at TIMESTAMP WITHOUT TIME ZONE,
     tournament_id UUID,
+    revision INTEGER NOT NULL DEFAULT 1,
     CONSTRAINT ck_onsite_schedule_entries_times
         CHECK (tournament_id IS NOT NULL
             OR (starts_at IS NOT NULL AND ends_at IS NOT NULL)),
@@ -54,6 +55,7 @@ CREATE TABLE IF NOT EXISTS onsite_servers (
     kind TEXT NOT NULL,
     hidden BOOLEAN NOT NULL,
     position INTEGER NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
     CONSTRAINT ck_onsite_servers_kind
         CHECK (kind IN ('game', 'voice', 'server'))
 );
@@ -66,11 +68,20 @@ CREATE TABLE IF NOT EXISTS onsite_notes (
     party_id TEXT NOT NULL REFERENCES parties(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
     body TEXT NOT NULL,
-    position INTEGER NOT NULL
+    position INTEGER NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE INDEX IF NOT EXISTS ix_onsite_notes_party_id
     ON onsite_notes (party_id);
+
+-- For databases where an earlier version of this script has run.
+ALTER TABLE onsite_schedule_entries
+    ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE onsite_servers
+    ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE onsite_notes
+    ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
 
 INSERT INTO authz_role_permissions (role_id, permission_id)
 SELECT r.id, p.permission_id

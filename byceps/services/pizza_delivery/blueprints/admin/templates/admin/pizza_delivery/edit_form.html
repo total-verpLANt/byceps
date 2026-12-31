@@ -1,9 +1,15 @@
 {% extends 'layout/admin/base.html' %}
 {% from 'macros/admin.html' import render_backlink %}
-{% from 'macros/forms.html' import form_buttons, form_field %}
+{% from 'macros/forms.html' import form_buttons %}
+{% from 'admin/pizza_delivery/_user_search.html' import render_user_search %}
 {% set current_page = 'pizza_delivery_admin' %}
 {% set current_page_party = party %}
 {% set page_title = _('Edit Delivery') %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/pizza_delivery_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/lan_tournament_user_search.css') }}">
+{% endblock %}
 
 {% block before_body %}
 {{ render_backlink(url_for('.index_for_party', party_id=party.id), _('Pizza Deliveries')) }}
@@ -15,7 +21,10 @@
 
   <form action="{{ url_for('.update', entry_id=entry.id) }}" method="post">
     <div class="box">
-      {{ form_field(form.username, placeholder=_('Username (optional)'), autofocus=true) }}
+      <div class="pizza-edit-user">
+        {{ form.username.label }}
+        {{ render_user_search('username', 'username', form.username.data or '', user_suggestions, autofocus=true) }}
+      </div>
       <p class="form-caption dimmed">{{ _('If a username is provided, the user will be notified when their delivery is ready.') }}</p>
     </div>
 
@@ -23,3 +32,7 @@
   </form>
 
 {%- endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='behavior/lan_tournament_user_search.js') }}" defer></script>
+{% endblock %}

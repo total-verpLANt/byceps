@@ -60,7 +60,7 @@
             {{ _team.name if _team else contestant.team_id|string }}
           {%- elif contestant.participant_id -%}
             {%- set _user = participants_by_id.get(contestant.participant_id) -%}
-            {{ _user.screen_name if _user else contestant.participant_id|string }}
+            {{ (_user.screen_name or _('Deleted user')) if _user else contestant.participant_id|string }}
           {%- else -%}
             {{ _('defwin') }}
           {%- endif -%}
@@ -85,7 +85,7 @@
       {{ _team.name if _team else contestant.team_id|string }}
     {%- elif contestant.participant_id -%}
       {%- set _user = participants_by_id.get(contestant.participant_id) -%}
-      {{ _user.screen_name if _user else contestant.participant_id|string }}
+      {{ (_user.screen_name or _('Deleted user')) if _user else contestant.participant_id|string }}
     {%- else -%}
       {{ _('defwin') }}
     {%- endif -%}
@@ -162,7 +162,7 @@
         {% set team = teams_by_id.get(c.team_id) if c.team_id else none %}
         {% set participant = participants_by_id.get(c.participant_id) if c.participant_id else none %}
       <dt>{{ _('Side A') if side == 'a' else _('Side B') }}</dt>
-      <dd data-side-state="{{ side }}">{{ team.name if team else participant.screen_name if participant else (c.team_id or c.participant_id)|string }} · <span aria-hidden="true">{{ '✓' if side_ready_at else '○' }}</span> {{ _('Ready') if side_ready_at else _('Not ready') }}</dd>
+      <dd data-side-state="{{ side }}">{{ team.name if team else (participant.screen_name or _('Deleted user')) if participant else (c.team_id or c.participant_id)|string }} · <span aria-hidden="true">{{ '✓' if side_ready_at else '○' }}</span> {{ _('Ready') if side_ready_at else _('Not ready') }}</dd>
       {% endfor %}
       {% if readiness.supports_readiness and readiness.pairing_valid %}
         {% for side, label, timestamp in [
@@ -651,7 +651,7 @@
               {{ _team.name if _team else _key }}
             {%- else %}
               {%- set _user = participants_by_id.get(contestant.participant_id) -%}
-              {{ _user.screen_name if _user else _key }}
+              {{ (_user.screen_name or _('Deleted user')) if _user else _key }}
             {%- endif %}
           </label>
           <input class='lt-correct__score' type='number'

@@ -27,6 +27,9 @@
     {{ _('Creating this team restarts the tournament. All matches are deleted, the tournament returns to "Registration closed" and has to be seeded and started again.') }}
     {{ ngettext('%(n)s match will be deleted.', '%(n)s matches will be deleted.', restart_impact.match_count, n=restart_impact.match_count) }}
     {{ ngettext('%(n)s confirmed result will be lost.', '%(n)s confirmed results will be lost.', restart_impact.confirmed_result_count, n=restart_impact.confirmed_result_count) }}
+    {%- if restart_impact.score_entry_count %}
+    {{ ngettext('%(n)s highscore entry will be deleted.', '%(n)s highscore entries will be deleted.', restart_impact.score_entry_count, n=restart_impact.score_entry_count) }}
+    {%- endif %}
     {%- if restart_impact.playoffs_released %}
     {{ _('The playoffs have been released. They are deleted as well and have to be released again.') }}
     {%- endif %}

@@ -281,7 +281,7 @@ def test_simulator_plays_behind_the_same_gateway(party_id):
     ).unwrap()
 
     assert found == polled
-    assert password == 'sv_password = demo'
+    assert password == 'sv_password = '
     assert [e.kind for e in _events(party_id)] == [
         'read_password',
         'create_match',

@@ -7,8 +7,8 @@
       <li class="gv-st-row">
         <span class="gv-st-name">
           {%- if _user and not _user.deleted -%}
-            <a href="{{ url_for('user_profile.view', user_id=_user.id) }}" class="lt-hover-name-link">{{ _user.screen_name }}</a>
-          {%- elif _user %}{{ _user.screen_name }}
+            <a href="{{ url_for('user_profile.view', user_id=_user.id) }}" class="lt-hover-name-link">{{ _user.screen_name or _('Deleted user') }}</a>
+          {%- elif _user %}{{ _user.screen_name or _('Deleted user') }}
           {%- else %}{{ member.user_id|string }}{% endif %}
           {%- if member.user_id == team.captain_user_id %} <span class="gv-stamp gv-stamp--accent">{{ _('Captain') }}</span>{% endif %}
           <small class="gv-st-sub">{{ _('Joined') }} {{ member.created_at|dateformat }}</small>
@@ -123,7 +123,7 @@
     <p class="gv-muted">{{ _('Whoever leaves the team is signed off from the tournament.') }}</p>
     {%- endif %}
 
-    {%- if can_manage_team and team_members|rejectattr('user_id', 'equalto', team.captain_user_id)|list %}
+    {%- if can_transfer_captain|default(can_manage_team) and team_members|rejectattr('user_id', 'equalto', team.captain_user_id)|list %}
     <div class="team-management-ui">
       <h4>{{ _('Transfer captain') }}</h4>
       <form action="{{ url_for('.site_transfer_captain', tournament_id=tournament.id, team_id=team.id) }}" method="post" class="gv-team-join">
@@ -133,7 +133,7 @@
           {%- if member.user_id != team.captain_user_id %}
           {%- set _user = users_by_id.get(member.user_id) %}
           <option value="{{ member.user_id }}">
-            {%- if _user %}{{ _user.screen_name }}{% else %}{{ member.user_id|string }}{% endif -%}
+            {%- if _user %}{{ _user.screen_name or _('Deleted user') }}{% else %}{{ member.user_id|string }}{% endif -%}
           </option>
           {%- endif %}
           {%- endfor %}

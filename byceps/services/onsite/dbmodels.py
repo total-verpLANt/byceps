@@ -6,6 +6,7 @@ byceps.services.onsite.dbmodels
 from datetime import datetime
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from byceps.database import db
@@ -77,6 +78,7 @@ class DbScheduleEntry(db.Model):
     original_ends_at: Mapped[datetime | None]
     # No foreign key: the tournament module is optional.
     tournament_id: Mapped[UUID | None] = mapped_column(db.Uuid)
+    revision: Mapped[int] = mapped_column(default=1, server_default=text('1'))
 
     def __init__(
         self,
@@ -122,6 +124,7 @@ class DbServer(db.Model):
     kind: Mapped[str] = mapped_column(db.UnicodeText)
     hidden: Mapped[bool]
     position: Mapped[int]
+    revision: Mapped[int] = mapped_column(default=1, server_default=text('1'))
 
     def __init__(
         self,
@@ -155,6 +158,7 @@ class DbNote(db.Model):
     title: Mapped[str] = mapped_column(db.UnicodeText)
     body: Mapped[str] = mapped_column(db.UnicodeText)
     position: Mapped[int]
+    revision: Mapped[int] = mapped_column(default=1, server_default=text('1'))
 
     def __init__(
         self,

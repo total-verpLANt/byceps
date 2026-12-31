@@ -3,7 +3,7 @@ byceps.services.onsite.onsite_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Read and change the on-site page of a party. All times are naive UTC.
-Every writer refuses anyone who is not an orga of the party.
+The writers check no right; the routes do.
 """
 
 from collections.abc import Callable
@@ -41,6 +41,9 @@ MAX_NOTE_LENGTH = 650
 UNKNOWN_ENTRY_ERROR = 'The timetable entry does not exist.'
 UNKNOWN_SERVER_ERROR = 'The address does not exist.'
 UNKNOWN_NOTE_ERROR = 'The note does not exist.'
+STALE_ENTRY_ERROR = 'The entry has been changed in the meantime.'
+STALE_SERVER_ERROR = 'The address has been changed in the meantime.'
+STALE_NOTE_ERROR = 'The note has been changed in the meantime.'
 UNKNOWN_TOURNAMENT_ERROR = 'The tournament does not exist.'
 LINKED_ENTRY_ERROR = 'The time of this entry comes from the tournament.'
 NOT_LINKED_ERROR = 'This entry has no tournament.'
@@ -193,6 +196,7 @@ def update_entry(
     starts_at: datetime | None,
     ends_at: datetime | None,
     tournament_id: UUID | None = None,
+    expected_revision: int | None,
     initiator_id: UserID,
 ) -> Result[ScheduleEntry, str]:
     """Change a timetable entry.
@@ -202,6 +206,9 @@ def update_entry(
     """
 
     def change(entry: ScheduleEntry) -> Result[ScheduleEntry, str]:
+        if entry.revision != expected_revision:
+            return Err(STALE_ENTRY_ERROR)
+
         texts = _clean_names(title, place)
         if texts.is_err():
             return Err(texts.unwrap_err())
@@ -212,8 +219,7 @@ def update_entry(
         if timed.is_err():
             return timed
 
-        onsite_repository.update_entry(timed.unwrap())
-        return timed
+        return Ok(_store_entry(timed.unwrap()))
 
     return _change_entry(party_id, entry_id, initiator_id, change)
 
@@ -254,8 +260,7 @@ def start_entry_now(
         started = replace(
             entry, starts_at=now, ends_at=min(now + duration, party_end)
         )
-        onsite_repository.update_entry(started)
-        return Ok(started)
+        return Ok(_store_entry(started))
 
     return _change_entry(party_id, entry_id, initiator_id, change)
 
@@ -278,8 +283,7 @@ def end_entry_now(
             return Err(ENTRY_NOT_RUNNING_ERROR)
 
         ended = replace(entry, ends_at=now)
-        onsite_repository.update_entry(ended)
-        return Ok(ended)
+        return Ok(_store_entry(ended))
 
     return _change_entry(party_id, entry_id, initiator_id, change)
 
@@ -295,8 +299,7 @@ def accept_moved_time(
             return Err(NOT_LINKED_ERROR)
 
         accepted = replace(entry, starts_at=tournament.start_time)
-        onsite_repository.update_entry(accepted)
-        return Ok(accepted)
+        return Ok(_store_entry(accepted))
 
     return _change_entry(party_id, entry_id, initiator_id, change)
 
@@ -344,26 +347,39 @@ def update_server(
     name: str,
     address: str,
     kind: ServerKind,
-    hidden: bool,
+    expected_revision: int | None,
     initiator_id: UserID,
 ) -> Result[Server, str]:
     """Change a server address."""
 
     def change(server: Server) -> Result[Server, str]:
+        if server.revision != expected_revision:
+            return Err(STALE_SERVER_ERROR)
+
         texts = _clean_names(name, address)
         if texts.is_err():
             return Err(texts.unwrap_err())
         clean_name, clean_address = texts.unwrap()
 
         changed = replace(
-            server,
-            name=clean_name,
-            address=clean_address,
-            kind=kind,
-            hidden=hidden,
+            server, name=clean_name, address=clean_address, kind=kind
         )
-        onsite_repository.update_server(changed)
-        return Ok(changed)
+        return Ok(_store_server(changed))
+
+    return _change_server(party_id, server_id, initiator_id, change)
+
+
+def set_server_visibility(
+    party_id: PartyID,
+    server_id: ServerID,
+    *,
+    hidden: bool,
+    initiator_id: UserID,
+) -> Result[Server, str]:
+    """Show or hide a server address."""
+
+    def change(server: Server) -> Result[Server, str]:
+        return Ok(_store_server(replace(server, hidden=hidden)))
 
     return _change_server(party_id, server_id, initiator_id, change)
 
@@ -414,17 +430,26 @@ def update_note(
     *,
     title: str,
     body: str,
+    expected_revision: int | None,
     initiator_id: UserID,
 ) -> Result[Note, str]:
     """Change a piece of venue information."""
 
     def change(note: Note) -> Result[Note, str]:
+        if note.revision != expected_revision:
+            return Err(STALE_NOTE_ERROR)
+
         texts = _clean_note(title, body)
         if texts.is_err():
             return Err(texts.unwrap_err())
         clean_title, clean_body = texts.unwrap()
 
-        changed = replace(note, title=clean_title, body=clean_body)
+        changed = replace(
+            note,
+            title=clean_title,
+            body=clean_body,
+            revision=note.revision + 1,
+        )
         onsite_repository.update_note(changed)
         return Ok(changed)
 
@@ -464,6 +489,18 @@ def _write[T](
         raise
 
     return result
+
+
+def _store_entry(entry: ScheduleEntry) -> ScheduleEntry:
+    stored = replace(entry, revision=entry.revision + 1)
+    onsite_repository.update_entry(stored)
+    return stored
+
+
+def _store_server(server: Server) -> Server:
+    stored = replace(server, revision=server.revision + 1)
+    onsite_repository.update_server(stored)
+    return stored
 
 
 def _change_entry(

@@ -222,7 +222,7 @@
                 {%- if contestant.team_id -%}
                   {{ teams_by_id.get(contestant.team_id).name|default(contestant.team_id|string) }}
                 {%- elif contestant.participant_id -%}
-                  {{ participants_by_id.get(contestant.participant_id).screen_name|default(contestant.participant_id|string) }}
+                  {{ (participants_by_id[contestant.participant_id].screen_name or _('Deleted user')) if contestant.participant_id in participants_by_id else contestant.participant_id|string }}
                 {%- endif -%}
               </span>
             </label>
@@ -255,7 +255,7 @@
       <div>
         {%- for comment in comments %}
         <div class='comment'>
-          <div class='comment-author'>{{ comment_users_by_id.get(comment.created_by, {}).screen_name|default(comment.created_by|string, true) }}
+          <div class='comment-author'>{{ (comment_users_by_id[comment.created_by].screen_name or _('Deleted user')) if comment.created_by in comment_users_by_id else comment.created_by|string }}
             {%- if comment.context == 'orga_confirmation' %} · {{ render_icon('success') }} {{ _('Match confirmation by the tournament orga') }}{%- endif %}
             {%- if comment.id in outdated_comment_ids|default([]) %} <span class="ov-stamp gv-stamp">{{ _('Outdated') }}</span>{%- endif %}</div>
           <div class='comment-text'>{{ comment.comment }}</div>

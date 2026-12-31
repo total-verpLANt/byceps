@@ -133,5 +133,5 @@
     <div class="pra-site-body"><strong>{{ _('Tournaments') }}</strong><p class="pra-web-count"{% if own %} data-none="{{ _('No strip') }}" data-without="{{ strip_count(others) }}" data-with="{{ strip_count(others + 1) }}"{% endif %}>{{ strip_count(total) }}</p></div>
   </div>
 </div>
-<div class="ann-pad ann-dim">{{ _('The strip shows pinned messages only, and only to guests who are checked in.') }}</div>
+<div class="ann-pad ann-dim">{{ _('The strip shows pinned messages only, and only to orgas and guests who are checked in.') }}</div>
 {% endmacro %}

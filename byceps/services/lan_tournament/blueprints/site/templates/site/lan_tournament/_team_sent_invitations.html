@@ -1,16 +1,30 @@
-{#- Open invitations and substitute requests of the team, on the team page. -#}
-{%- set may_invite = is_captain and is_team_member and team_search_enabled %}
-{%- set invitations = sent_invitations|default([]) if may_invite else [] %}
-{%- set requests = pending_substitutions|default([]) %}
+{#- Open invitations and substitute requests of the team, on the team page.
+    The team search page shows the invitations only; its view passes them to
+    the captain alone. -#}
+{%- set on_search = active_tab|default('') == 'team_search' %}
+{%- set may_invite = not on_search and is_captain and is_team_member and team_search_enabled %}
+{%- set invitations = sent_invitations|default([]) if on_search or may_invite else [] %}
+{%- set requests = [] if on_search else pending_substitutions|default([]) %}
 {%- if invitations or requests %}
-<h3 class="title gv-panel-title gv-invites-title">{{ _('Invitations') }}</h3>
+<h3 class="title gv-panel-title{% if not on_search %} gv-invites-title{% endif %}">{{ _('Invitations') }}</h3>
 <ul class="gv-find">
   {%- for invitation, invitee_name in invitations %}
   <li>
-    <b><a href="{{ url_for('user_profile.view', user_id=invitation.user_id) }}">{{ invitee_name }}</a></b>
+    <b>
+      {%- if invitee_name -%}
+        <a href="{{ url_for('user_profile.view', user_id=invitation.user_id) }}">{{ invitee_name }}</a>
+      {%- else -%}
+        {{ _('Deleted user') }}
+      {%- endif -%}
+    </b>
     <form action="{{ url_for('.withdraw_invitation', invitation_id=invitation.id) }}" method="post">
+      {%- if on_search %}
+      <input type="hidden" name="next" value="search">
+      <input type="hidden" name="tournament_id" value="{{ tournament.id }}">
+      {%- else %}
       <input type="hidden" name="next" value="team">
       <input type="hidden" name="team_id" value="{{ team.id }}">
+      {%- endif %}
       <button type="submit" class="button is-compact secondary gv-btn">{{ _('Withdraw') }}</button>
     </form>
     <q>{{ _('Invited on %(date)s', date=invitation.created_at|dateformat) }}</q>

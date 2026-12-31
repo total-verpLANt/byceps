@@ -1006,13 +1006,13 @@ def test_create_form_loads_scripts_in_order(env, ctx):
     out = _render(env, _make_form())
 
     order = [
-        'behavior/lan_tournament_ffa.js',
         'behavior/lan_tournament_create_wizard_rules.js',
         'behavior/lan_tournament_create_wizard_image.js',
         'behavior/lan_tournament_create_wizard.js',
     ]
     positions = [out.index(name) for name in order]
     assert positions == sorted(positions)
+    assert 'lan_tournament_ffa' not in out
     assert 'style/lan_tournament_create_wizard.css' in _TEMPLATE.read_text()
 
 

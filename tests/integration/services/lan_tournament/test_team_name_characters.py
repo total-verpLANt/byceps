@@ -221,7 +221,7 @@ def test_site_update_shows_the_refusal(site_app, tournament, player):
 
     response, messages = _request(site_app, player, url, name='A\nB', tag='ORG')
 
-    assert response.status_code == 302
+    assert response.status_code == 200
     assert any(text in messages for text in SHOWN)
     assert _state(tournament.id) == [('Original', 'ORG', None)]
 

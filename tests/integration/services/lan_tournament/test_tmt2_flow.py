@@ -354,9 +354,17 @@ class World:
 
     # -- the end of a match --
 
+    def release_after_kick(self, match_id):
+        """Release the server once TMT2 has had time to kick the players."""
+        session = self.session(match_id)
+        assert session.release_pending
+        assert session.next_attempt_at > session.polled_at
+        self.patch(match_id, next_attempt_at=None)
+        return self.reconcile(match_id)
+
     def assert_entered(self, tournament, match_id, scores):
         """`scores` are those of side A and side B."""
-        session = self.session(match_id)
+        session = self.release_after_kick(match_id)
         assert session.state == Tmt2State.CLOSED, session
         assert session.closed_reason == 'result_entered'
         assert not session.release_pending
@@ -618,7 +626,7 @@ def test_unclear_round_score_is_entered_with_one_click(world):
     service.accept_maps_score(session.id, world.orga.id).unwrap()
     world.queue.pump()
 
-    session = world.session(match.id)
+    session = world.release_after_kick(match.id)
     assert session.state == Tmt2State.CLOSED
     assert not session.release_pending
     assert world.match(match.id).confirmed_by == world.orga.id
@@ -776,6 +784,37 @@ def test_manual_result_during_a_live_match_stays(world):
     assert not world.audit(tournament, 'tmt2-result-entered')
 
 
+@pytest.mark.parametrize('stage', ['veto', 'live'])
+def test_a_player_cannot_report_while_the_server_session_is_open(world, stage):
+    tournament = world.tournament(elimination=EliminationMode.ROUND_ROBIN)
+    match = world.playable(tournament)[0]
+    if stage == 'veto':
+        world.both_ready(match.id)
+    else:
+        world.to_server(match.id)
+        world.play(match.id, 'JOIN', 'ROUND_A')
+    session = world.session(match.id)
+    scores = {
+        world.identity(session, A): 0,
+        world.identity(session, B): 0,
+    }
+    captain = world.captain(match.id, B)
+
+    refused = tournament_match_service.set_match_scores(
+        match.id, captain, scores
+    )
+
+    assert refused.unwrap_err() == (
+        tournament_match_service.SERVER_MATCH_REPORT_ERROR
+    )
+    assert world.match(match.id).confirmed_by is None
+    assert world.session(match.id).state != Tmt2State.CLOSED
+
+    tournament_match_service.admin_set_and_confirm_match(
+        match.id, world.orga.id, scores
+    ).unwrap()
+
+
 def test_two_matches_that_end_in_the_same_tick(world, queue):
     tournament = world.tournament()
     first, second = world.playable(tournament)
@@ -819,8 +858,8 @@ def test_same_job_twice_changes_nothing_more(world):
     reconciler.reconcile(closed.id)
     world.queue.pump()
 
-    world.assert_entered(tournament, match.id, (13, 0))
     assert world.session(match.id).revision == closed.revision
+    world.assert_entered(tournament, match.id, (13, 0))
     assert len(world.audit(tournament, 'tmt2-result-entered')) == 1
     assert len(world.audit(tournament, 'tmt2-server-assigned')) == 1
 

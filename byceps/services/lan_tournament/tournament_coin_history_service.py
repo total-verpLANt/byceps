@@ -51,20 +51,32 @@ def record_all() -> None:
 def record_party(party_id: PartyID) -> None:
     """Record the movements of one party, if it uses coins.
 
-    Like `record_all`, it discards what is pending and never raises.
+    Like `record_all`, it discards what is pending and never raises. It
+    does not wait for another recorder of the party.
     """
     try:
         tournament_repository.rollback_session()
         if tournament_coin_service.is_enabled(party_id):
-            record_movements(party_id)
+            record_movements(party_id, skip_locked=True)
     except Exception:
         logger.exception('Could not record the coin movements')
         tournament_repository.rollback_session()
 
 
-def record_movements(party_id: PartyID) -> list[CoinMovement]:
-    """Store what changed since the last run, and return it."""
-    tournament_coin_repository.lock_settings(party_id)
+def record_movements(
+    party_id: PartyID, *, skip_locked: bool = False
+) -> list[CoinMovement]:
+    """Store what changed since the last run, and return it.
+
+    With `skip_locked`, return nothing if another run holds the lock; a
+    later run records the difference.
+    """
+    locked = tournament_coin_repository.lock_settings(
+        party_id, skip_locked=skip_locked
+    )
+    if skip_locked and not locked:
+        tournament_repository.rollback_session()
+        return []
 
     recorded = {
         binding.participant_id: binding

@@ -7,6 +7,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
+from hashlib import sha256
 from itertools import count
 import re
 import unicodedata
@@ -15,7 +16,15 @@ from byceps.services.party.models import PartyID
 from byceps.util.result import Err, Ok, Result
 from byceps.util.uuid import generate_uuid7
 
-from .models import MenuCard, MenuCardID, MenuItemID, MenuSectionID
+from .models import (
+    MenuCard,
+    MenuCardID,
+    MenuCode,
+    MenuItem,
+    MenuItemID,
+    MenuSection,
+    MenuSectionID,
+)
 
 
 MAX_TITLE_LENGTH = 40
@@ -47,6 +56,55 @@ _PRICE_PATTERN = re.compile(r'[0-9]{1,4}(?:[.,][0-9]{1,2})?')
 _BIDI_CONTROLS = frozenset(
     '\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069'
 )
+
+
+# What the forms of the editor edit, and nothing else.
+_FORM_FIELDS: dict[type, tuple[str, ...]] = {
+    MenuCard: (
+        'title',
+        'ribbon_text',
+        'theme',
+        'compact_header',
+        'legend_for_extras',
+        'notice',
+    ),
+    MenuSection: (
+        'title',
+        'kind',
+        'icon',
+        'size_note',
+        'deposit_note',
+        'has_deposit',
+        'hidden',
+    ),
+    MenuItem: (
+        'name',
+        'description',
+        'price',
+        'remark',
+        'is_virgin',
+        'is_vegan',
+        'has_deposit',
+        'codes',
+        'hidden',
+    ),
+}
+
+
+def fingerprint_form(obj: MenuCard | MenuSection | MenuItem) -> str:
+    """Identify the values an editor form is loaded with."""
+    return _fingerprint(
+        tuple(getattr(obj, name) for name in _FORM_FIELDS[type(obj)])
+    )
+
+
+def fingerprint_codes(codes: tuple[MenuCode, ...]) -> str:
+    """Identify the legend the code form is loaded with."""
+    return _fingerprint(tuple((entry.code, entry.text) for entry in codes))
+
+
+def _fingerprint(values: tuple) -> str:
+    return sha256(repr(values).encode()).hexdigest()
 
 
 def parse_price(text: str) -> Result[Decimal, str]:

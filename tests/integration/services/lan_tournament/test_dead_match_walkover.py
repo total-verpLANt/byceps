@@ -610,7 +610,9 @@ def test_retraction_walks_through_an_empty_match(start):
     assert beyond in affected
     assert empty not in affected
     assert not b.confirmed(beyond)
-    b.win(source, honest)
+    # The removed winner leaves the reopened match to the other side.
+    assert b.sides(source.id) == [honest]
+    assert b.confirmed(source.id)
     b.play_out()
     assert b.is_completed
 

@@ -780,7 +780,9 @@ def _parse(
     if action != 'draft' and not (reach == 'pin' or all_screens or keys):
         return Err(NO_SCREEN_ERROR)
 
-    validation = rules.validate_draft(draft, now)
+    validation = rules.validate_draft(
+        draft, now, stored_title=a.title if a else None
+    )
     if validation.is_err():
         return Err(validation.unwrap_err())
 

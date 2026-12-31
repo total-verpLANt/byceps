@@ -33,7 +33,10 @@ from byceps.services.orga_team import orga_team_service
 from byceps.services.party.dbmodels import DbParty
 from byceps.services.site import site_service
 from byceps.services.site.models import SiteID
-from byceps.services.ticketing import ticket_creation_service
+from byceps.services.ticketing import (
+    ticket_creation_service,
+    ticket_service,
+)
 
 from tests.helpers import create_site, generate_token, log_in_user
 
@@ -214,6 +217,61 @@ def test_strip_only_for_checked_in_users(
     assert ('Pizza is here' in page) == shown
     # once for the head and the body together
     assert len(calls) == (0 if user is None else 1)
+
+
+@pytest.mark.parametrize(
+    'permission', ['onsite.view', 'onsite.manage', 'announcement.publish']
+)
+def test_strip_for_orgas_without_ticket_or_check_in(
+    site, make_admin, permission
+):
+    site.publish('Pizza is here')
+    orga = make_admin({permission})
+
+    page = _html(site.get(orga))
+
+    assert STRIP in page
+    assert 'Pizza is here' in page
+    assert STRIP not in _html(site.get(orga, '/onsite/'))
+
+
+@pytest.mark.parametrize('window', ['closed', 'early'])
+def test_no_strip_for_orgas_outside_the_opening_window(
+    site, make_admin, window
+):
+    site.publish('Pizza is here')
+    onsite_service.set_settings(
+        site.party.id,
+        mode=OnsiteMode.closed if window == 'closed' else OnsiteMode.auto,
+        opens_at=datetime.utcnow() + timedelta(hours=1)
+        if window == 'early'
+        else None,
+        closes_at=None,
+        initiator_id=site.orga.id,
+    ).unwrap()
+
+    page = _html(site.get(make_admin({'onsite.manage'})))
+
+    assert STRIP not in page
+    assert 'Pizza is here' not in page
+
+
+def test_orga_strip_runs_no_check_in_query(site, make_user, monkeypatch):
+    site.publish('Pinned')
+    user = make_user()
+
+    def fail(*args):
+        raise AssertionError('check-in was queried')
+
+    monkeypatch.setattr(ticket_service, 'get_tickets_used_by_user', fail)
+
+    with site.app.test_request_context(f'http://{HOST}{PAGE}'):
+        site.app.preprocess_request()
+        g.user = CurrentUser.create_authenticated(
+            user, None, frozenset({'onsite.view'})
+        )
+
+        assert [item.title for item in announcement_strip()] == ['Pinned']
 
 
 def test_strip_lists_the_pins_and_links_the_page(site):

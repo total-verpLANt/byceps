@@ -18,6 +18,7 @@ from . import (
     tournament_repository,
     tournament_ruling_repository,
     tournament_seeding_repository,
+    tournament_tmt2_repository,
 )
 from .events import (
     ContestantAdvancedEvent,
@@ -2307,6 +2308,8 @@ def _process_defwin_entries(
     advanced_events: list[ContestantAdvancedEvent] = []
     confirmed_events: list[MatchConfirmedEvent] = []
     completed_events: list[TournamentCompletedEvent] = []
+    removed = tournament_repository.get_removed_contestant_ids(tournament_id)
+    stale: list[TournamentMatchID] = []
 
     # Each entry's contestant has already been deleted from its match
     # by the caller, so `remaining` below reflects the post-deletion
@@ -2320,6 +2323,12 @@ def _process_defwin_entries(
             continue
 
         sole = remaining[0]
+        # Round robin and group walkovers give no title and are kept.
+        if contestant_id(sole) in removed and _is_knockout_match(
+            tournament_repository.get_tournament(tournament_id), match
+        ):
+            stale.append(match.id)
+            continue
 
         # --- Advancement (requires next_match_id) ---
         if match.next_match_id is not None:
@@ -2408,8 +2417,12 @@ def _process_defwin_entries(
                             occurred_at=now,
                             initiator=None,
                             tournament_id=tournament_id,
-                            winner_team_id=champion.team_id,
-                            winner_participant_id=champion.participant_id,
+                            winner_team_id=champion.team_id
+                            if champion
+                            else None,
+                            winner_participant_id=champion.participant_id
+                            if champion
+                            else None,
                         )
                     )
                 elif not completed_events:
@@ -2431,22 +2444,27 @@ def _process_defwin_entries(
 
     outcome = DefwinResult(advanced_events, confirmed_events, completed_events)
     if initiator_id is not None:
-        for _contestant, match in entries:
-            for target_id in (match.next_match_id, match.loser_next_match_id):
-                settled = _settle_walkovers_flush(
-                    target_id,
-                    initiator_id,
-                    outcome,
-                    **_changed(changed_at),
+        targets = [(m, m) for m in stale]
+        targets += [
+            (match.id, target_id)
+            for _contestant, match in entries
+            for target_id in (match.next_match_id, match.loser_next_match_id)
+        ]
+        for source_id, target_id in targets:
+            settled = _settle_walkovers_flush(
+                target_id,
+                initiator_id,
+                outcome,
+                **_changed(changed_at),
+            )
+            if settled.is_err():
+                logger.warning(
+                    'Auto-complete failed for tournament %s '
+                    'after walkover behind match %s: %s',
+                    tournament_id,
+                    source_id,
+                    settled.unwrap_err(),
                 )
-                if settled.is_err():
-                    logger.warning(
-                        'Auto-complete failed for tournament %s '
-                        'after walkover behind match %s: %s',
-                        tournament_id,
-                        match.id,
-                        settled.unwrap_err(),
-                    )
 
     return outcome
 
@@ -2508,6 +2526,8 @@ def _settle_walkovers_flush(
         if len(contestants) != 1:
             return Ok(None)
     elif len(contestants) > 1 or _can_still_deliver(match, 1):
+        # Look again if the walk reaches it over its other feeder.
+        visited.discard(match_id)
         return Ok(None)
     elif contestants:
         confirmed = _confirm_walkover_flush(
@@ -2542,7 +2562,21 @@ def _confirm_walkover_flush(
     *,
     changed_at: datetime | None = None,
 ) -> Result[None, str]:
-    """Advance the sole contestant, confirm, and complete if decisive."""
+    """Advance the sole contestant, confirm, and complete if decisive.
+
+    A removed contestant is taken out of the match instead.
+    """
+    removed = tournament_repository.get_removed_contestant_ids(
+        match.tournament_id
+    )
+    if contestant_id(sole) in removed:
+        _delete_contestant_from_match_flush(
+            match.id,
+            team_id=sole.team_id,
+            participant_id=sole.participant_id,
+            **_changed(changed_at),
+        )
+        return Ok(None)
     now = datetime.now(UTC)
     advanced = _advance_winner(match, sole, now, changed_at=changed_at)
     if advanced.is_err():
@@ -2590,12 +2624,88 @@ def _confirm_walkover_flush(
                 occurred_at=now,
                 initiator=None,
                 tournament_id=match.tournament_id,
-                winner_team_id=champion.team_id,
-                winner_participant_id=champion.participant_id,
+                winner_team_id=champion.team_id if champion else None,
+                winner_participant_id=champion.participant_id
+                if champion
+                else None,
             )
         )
 
     return Ok(None)
+
+
+def _is_knockout_match(
+    tournament: Tournament, match: TournamentMatch
+) -> bool:
+    return (
+        match.group_order is None
+        and not _decided_by_placements(tournament, match)
+        and _elimination_mode_of(tournament, match)
+        != EliminationMode.ROUND_ROBIN
+    )
+
+
+def _drop_removed_sides_flush(
+    tournament_id: TournamentID,
+    match_ids: Iterable[TournamentMatchID],
+    initiator_id: UserID,
+    *,
+    changed_at: datetime | None = None,
+) -> Result[tuple[DefwinResult, bool], str]:
+    """Take removed sides out of reopened knockout matches and settle them.
+
+    Return the walkover events and whether any entry was dropped. Flush
+    only.
+    """
+    outcome = DefwinResult([], [], [])
+    removed = tournament_repository.get_removed_contestant_ids(tournament_id)
+    if not removed:
+        return Ok((outcome, False))
+
+    tournament = tournament_repository.get_tournament(tournament_id)
+    dropped: list[TournamentMatchID] = []
+    for match_id in match_ids:
+        match = tournament_repository.find_match(match_id)
+        if (
+            match is None
+            or match.confirmed_by is not None
+            or not _is_knockout_match(tournament, match)
+        ):
+            continue
+
+        gone = [
+            c
+            for c in tournament_repository.get_contestants_for_match(match_id)
+            if contestant_id(c) in removed
+        ]
+        for c in gone:
+            _delete_contestant_from_match_flush(
+                match_id,
+                team_id=c.team_id,
+                participant_id=c.participant_id,
+                **_changed(changed_at),
+            )
+        if gone:
+            dropped.append(match_id)
+
+    # Settle only after every entry is gone, so no walkover meets one.
+    for match_id in dropped:
+        settled = _settle_walkovers_flush(
+            match_id, initiator_id, outcome, **_changed(changed_at)
+        )
+        if settled.is_err():
+            return Err(settled.unwrap_err())
+
+    return Ok((outcome, bool(dropped)))
+
+
+def _dispatch_walkover_events(outcome: DefwinResult) -> None:
+    for confirmed in outcome.confirmed:
+        match_confirmed.send(None, event=confirmed)
+    for completed in outcome.completed:
+        tournament_completed.send(None, event=completed)
+    for advanced in outcome.advanced:
+        contestant_advanced.send(None, event=advanced)
 
 
 def _determine_loser(
@@ -2720,6 +2830,11 @@ def get_user_match_role(
         return MatchUserRole(contestant=contestant, is_loser=False, can_confirm=False, can_submit=False)
 
 
+SERVER_MATCH_REPORT_ERROR = (
+    'The game server reports the result of this match. Please ask an orga.'
+)
+
+
 def set_match_scores(
     match_id: TournamentMatchID,
     initiator_id: UserID,
@@ -2768,6 +2883,14 @@ def set_match_scores(
     locked = _refuse_phase1_change_after_release(tournament, match)
     if locked.is_err():
         return _reject(locked.unwrap_err())
+
+    # The match page hides the report form for such a session.
+    session = tournament_tmt2_repository.find_open_session_for_match(match_id)
+    if (
+        session is not None
+        and session.pairing_generation == match.pairing_generation
+    ):
+        return _reject(SERVER_MATCH_REPORT_ERROR)
 
     validation = _validate_score_submission(
         match,
@@ -3735,9 +3858,15 @@ def is_final_match(
 def find_final_winner(
     tournament: Tournament,
 ) -> TournamentMatchToContestant | None:
-    """Return the winner of the confirmed final of a 1v1 bracket, or `None`."""
+    """Return the champion that the confirmed results define, or `None`."""
+    if is_plain_round_robin(tournament):
+        return _find_plain_round_robin_winner(tournament)
+
     phase = 2 if _has_playoffs(tournament) else 1
-    if game_format_for_phase(tournament, phase) != GameFormat.ONE_V_ONE:
+    game_format = game_format_for_phase(tournament, phase)
+    if game_format == GameFormat.FREE_FOR_ALL:
+        return _find_ffa_winner(tournament)
+    if game_format != GameFormat.ONE_V_ONE:
         return None
 
     for match in tournament_repository.get_matches_for_tournament(
@@ -3748,10 +3877,75 @@ def find_final_winner(
 
         contestants = tournament_repository.get_contestants_for_match(match.id)
         if len(contestants) == 1:
-            return contestants[0]  # walkover
+            return _active_champion(match, contestants[0])  # walkover
 
         result = determine_match_winner(contestants)
-        return result.unwrap() if result.is_ok() else None
+        winner = result.unwrap() if result.is_ok() else None
+        return None if winner is None else _active_champion(match, winner)
+
+    return None
+
+
+def _active_champion(
+    final: TournamentMatch,
+    winner: TournamentMatchToContestant,
+) -> TournamentMatchToContestant | None:
+    """Return the winner of the final, else the other finalist, unless both
+    are removed or disqualified.
+    """
+    removed = tournament_repository.get_removed_contestant_ids(
+        final.tournament_id
+    )
+    if contestant_id(winner) not in removed:
+        return winner
+
+    return next(
+        (
+            c
+            for c in tournament_repository.get_contestants_for_match(final.id)
+            if contestant_id(c) not in removed
+        ),
+        None,
+    )
+
+
+def _find_ffa_winner(
+    tournament: Tournament,
+) -> TournamentMatchToContestant | None:
+    """Return the winner of a free-for-all's deciding results, if any."""
+    matches = tournament_repository.get_matches_for_tournament(tournament.id)
+    for match in matches:
+        if match.confirmed_by is None or not is_final_match(match, tournament):
+            continue
+        if match.bracket == Bracket.GRAND_FINAL and any(
+            m.confirmed_by is None
+            for m in matches
+            if m.bracket == Bracket.GRAND_FINAL and m.round == match.round
+        ):
+            continue
+
+        contestants = tournament_repository.get_contestants_for_match(match.id)
+        plan = _single_survivor_source_plan(match, tournament)
+        if plan is None:
+            winner = next((c for c in contestants if c.placement == 1), None)
+        else:
+            by_match = tournament_repository.get_contestants_for_tournament(
+                tournament.id
+            )
+            winner = next(
+                (
+                    c
+                    for entries in by_match.values()
+                    for c in entries
+                    if contestant_id(c) == plan.survivors[0]
+                ),
+                None,
+            )
+        if winner is None or contestant_id(
+            winner
+        ) in tournament_repository.get_removed_contestant_ids(tournament.id):
+            return None
+        return winner
 
     return None
 
@@ -3889,7 +4083,7 @@ def ffa_round_consumed(
 def _try_auto_complete_tournament(
     match: TournamentMatch,
     tournament: Tournament,
-    winner: TournamentMatchToContestant,
+    winner: TournamentMatchToContestant | None,
     *,
     changed_at: datetime | None = None,
 ) -> Result[bool, str]:
@@ -3912,8 +4106,8 @@ def _try_auto_complete_tournament(
 
     winner_set = tournament_repository.set_tournament_winner(
         match.tournament_id,
-        winner_team_id=winner.team_id,
-        winner_participant_id=winner.participant_id,
+        winner_team_id=winner.team_id if winner else None,
+        winner_participant_id=winner.participant_id if winner else None,
     )
     if winner_set.is_err():
         return Err(winner_set.unwrap_err())
@@ -3932,29 +4126,31 @@ def _try_auto_complete_tournament(
 def _resolve_champion(
     match: TournamentMatch,
     winner: TournamentMatchToContestant,
-) -> TournamentMatchToContestant:
+) -> TournamentMatchToContestant | None:
     """Return who wins the tournament if this match completes it.
 
     That is the match winner, except in the game for places 2 and 3:
-    there it is the winner of the final.
+    there it is the winner of the final. A removed one is passed over.
     """
     final = _find_final_before_third_place(match)
     if final is None:
-        return winner
+        return _active_champion(match, winner)
 
     contestants = tournament_repository.get_contestants_for_match(final.id)
     if len(contestants) == 1:
-        return contestants[0]  # walkover
+        return _active_champion(final, contestants[0])  # walkover
 
     result = determine_match_winner(contestants)
     champion = result.unwrap() if result.is_ok() else None
-    return champion if champion is not None else winner
+    if champion is None:
+        return _active_champion(match, winner)
+    return _active_champion(final, champion)
 
 
 def _complete_without_second_place_match(
     final: TournamentMatch,
     tournament: Tournament,
-    champion: TournamentMatchToContestant,
+    champion: TournamentMatchToContestant | None,
     initiator_id: UserID,
     *,
     changed_at: datetime | None = None,
@@ -4077,6 +4273,26 @@ def plain_round_robin_standing(
     )
 
 
+def _find_plain_round_robin_winner(
+    tournament: Tournament,
+) -> TournamentMatchToContestant | None:
+    """Return the winner once all matches count and first place is clear."""
+    standing = plain_round_robin_standing(tournament)
+    if (
+        standing.total_match_count == 0
+        or standing.open_match_count
+        or not standing.ranking.entries
+    ):
+        return None
+
+    winner_id = qualification_domain.plain_round_robin_winner(
+        standing.ranking
+    )
+    if winner_id.is_err() or _has_open_dispute(tournament.id):
+        return None
+    return standing.contestants[winner_id.unwrap()]
+
+
 def try_complete_plain_round_robin(
     tournament: Tournament,
     *,
@@ -4095,20 +4311,9 @@ def try_complete_plain_round_robin(
     if tournament.tournament_status is not TournamentStatus.ONGOING:
         return Ok(None)
 
-    standing = plain_round_robin_standing(tournament)
-    if (
-        standing.total_match_count == 0
-        or standing.open_match_count
-        or not standing.ranking.entries
-    ):
+    winner = _find_plain_round_robin_winner(tournament)
+    if winner is None:
         return Ok(None)
-
-    winner_id = qualification_domain.plain_round_robin_winner(
-        standing.ranking
-    )
-    if winner_id.is_err() or _has_open_dispute(tournament.id):
-        return Ok(None)
-    winner = standing.contestants[winner_id.unwrap()]
 
     winner_set = tournament_repository.set_tournament_winner(
         tournament.id,
@@ -4500,8 +4705,10 @@ def _confirm_match_impl(
         completed_event = TournamentCompletedEvent(
             occurred_at=now, initiator=None,
             tournament_id=tid,
-            winner_team_id=champion.team_id,
-            winner_participant_id=champion.participant_id,
+            winner_team_id=champion.team_id if champion else None,
+            winner_participant_id=champion.participant_id
+            if champion
+            else None,
         )
     elif walkovers.completed:
         completed_event = walkovers.completed[0]
@@ -5146,6 +5353,27 @@ def unconfirm_match(
         result.unwrap()
     )
 
+    deleted_ids = {event.match_id for event in deleted_events}
+    try:
+        dropped = _drop_removed_sides_flush(
+            tournament_id,
+            [e.match_id for e in events if e.match_id not in deleted_ids],
+            initiator_id,
+            **_changed(changed_at),
+        )
+    except Exception:
+        tournament_repository.rollback_session()
+        raise
+    if dropped.is_err():
+        tournament_repository.rollback_session()
+        return Err(dropped.unwrap_err())
+    walkovers, _ = dropped.unwrap()
+    ready_events = _collect_ready_match_events(
+        {event.match_id for event in walkovers.advanced},
+        tournament_id,
+        datetime.now(UTC),
+    )
+
     gate = _coin_gate_flush(
         tournament_id,
         before,
@@ -5162,8 +5390,9 @@ def unconfirm_match(
         return Err(timing.unwrap_err())
 
     pending = _pending_invitations_flush(
-        {event.match_id for event in events}
-        - {event.match_id for event in deleted_events}, datetime.now(UTC),
+        ({event.match_id for event in events}
+         | {event.match_id for event in ready_events})
+        - deleted_ids, datetime.now(UTC),
     )
     # Single commit for the entire cascade.
     try:
@@ -5187,6 +5416,9 @@ def unconfirm_match(
                     occurred_at=now, initiator=None, tournament_id=tournament_id,
                 ),
             )
+        _dispatch_walkover_events(walkovers)
+        for event in ready_events:
+            match_ready.send(None, event=event)
     finally:
         tournament_readiness_service.dispatch_pending_invitations(pending)
 
@@ -5878,6 +6110,34 @@ def correct_match_result(
         confirmed_events = [confirmed_event]
         scores_applied = True
 
+    deleted_ids = {event.match_id for event in retract_deleted_events}
+    try:
+        dropped = _drop_removed_sides_flush(
+            tournament_id,
+            [
+                e.match_id
+                for e in retract_events
+                if e.match_id not in deleted_ids
+            ],
+            initiator_id,
+            **_changed(changed_at),
+        )
+    except Exception:
+        tournament_repository.rollback_session()
+        raise
+    if dropped.is_err():
+        tournament_repository.rollback_session()
+        return Err(dropped.unwrap_err())
+    walkovers, any_dropped = dropped.unwrap()
+    if any_dropped:
+        # A pairing with a removed side is not ready.
+        ready_events = _collect_ready_match_events(
+            {event.match_id for event in ready_events}
+            | {event.match_id for event in walkovers.advanced},
+            tournament_id,
+            datetime.now(UTC),
+        )
+
     gate = _coin_gate_flush(
         tournament_id,
         before,
@@ -5927,6 +6187,7 @@ def correct_match_result(
             contestant_advanced.send(None, event=event)
         for event in created_events:
             match_created.send(None, event=event)
+        _dispatch_walkover_events(walkovers)
         for event in ready_events:
             match_ready.send(None, event=event)
     finally:

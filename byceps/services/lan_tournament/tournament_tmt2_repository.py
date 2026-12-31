@@ -27,6 +27,7 @@ from .dbmodels.tmt2 import (
     DbTmt2Session,
     DbTmt2SimMatch,
 )
+from .dbmodels.tournament_log_entry import DbTournamentLogEntry
 from .models.tmt2 import (
     SeriesMap,
     SimAnswer,
@@ -280,6 +281,61 @@ def get_due_sessions(
         conditions.append(DbTmt2Session.party_id == party_id)
 
     return _get_sessions(*conditions)
+
+
+def get_held_sessions(
+    party_id: PartyID, closed_reason: str
+) -> list[Tmt2Session]:
+    """Return the sessions closed for that reason that keep a server."""
+    return _get_sessions(
+        DbTmt2Session.party_id == party_id,
+        _is_closed_with_server(),
+        DbTmt2Session.closed_reason == closed_reason,
+        DbTmt2Session.release_pending.is_(False),
+    )
+
+
+def get_closed_sessions_with_server(
+    party_id: PartyID, mode: Tmt2Mode
+) -> list[Tmt2Session]:
+    """Return the closed sessions whose match the backend still holds,
+    whether its release is pending or not yet due.
+    """
+    return _get_sessions(
+        DbTmt2Session.party_id == party_id,
+        DbTmt2Session.mode == mode.value,
+        _is_closed_with_server(),
+    )
+
+
+def get_sessions_by_ids(
+    session_ids: Iterable[Tmt2SessionID],
+) -> dict[Tmt2SessionID, Tmt2Session]:
+    """Return the sessions with those IDs, by ID."""
+    session_ids = list(session_ids)
+    if not session_ids:
+        return {}
+
+    return {s.id: s for s in _get_sessions(DbTmt2Session.id.in_(session_ids))}
+
+
+def get_audit_data(
+    event_type: str,
+    tournament_id: TournamentID,
+    match_id: TournamentMatchID,
+) -> list[dict[str, Any]]:
+    """Return the data of those audit entries of the match, oldest first."""
+    return list(
+        db.session.scalars(
+            select(DbTournamentLogEntry.data)
+            .filter(
+                DbTournamentLogEntry.tournament_id == tournament_id,
+                DbTournamentLogEntry.event_type == event_type,
+                DbTournamentLogEntry.data['match_id'].astext == str(match_id),
+            )
+            .order_by(DbTournamentLogEntry.occurred_at, DbTournamentLogEntry.id)
+        )
+    )
 
 
 def get_waiting_sessions(party_id: PartyID) -> list[Tmt2Session]:
@@ -559,6 +615,13 @@ def delete_sim_match_flush(sim_match_id: UUID) -> None:
 
 
 # -- helpers --
+
+
+def _is_closed_with_server():
+    return and_(
+        DbTmt2Session.state == Tmt2State.CLOSED.value,
+        DbTmt2Session.tmt_match_id.is_not(None),
+    )
 
 
 def _is_open():

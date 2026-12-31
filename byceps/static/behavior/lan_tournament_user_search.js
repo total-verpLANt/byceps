@@ -1,5 +1,6 @@
 /* Search field for users, with its own suggestion list. Without this
-   script the native list of the input stays in use. */
+   script the native list of the input stays in use.
+   `data-user-search="fill"`: a choice only fills the field. */
 
 (function () {
   'use strict';
@@ -54,6 +55,7 @@
     }
 
     const form = input.form;
+    const fillOnly = root.dataset.userSearch === 'fill';
     const people = Array.from(source.options, function (option) {
       return { name: option.value, meta: option.dataset.meta || '' };
     });
@@ -163,10 +165,19 @@
     function choose(name) {
       input.value = name;
       showClear();
-      submit();
+      if (fillOnly) {
+        close();
+      } else {
+        submit();
+      }
     }
 
-    input.addEventListener('focus', open);
+    input.addEventListener('focus', function () {
+      // The list would cover the message about a rejected name.
+      if (!fillOnly || input.getAttribute('aria-invalid') !== 'true') {
+        open();
+      }
+    });
     input.addEventListener('click', function () {
       if (popup.hidden) {
         open();
@@ -221,7 +232,7 @@
       showClear();
       input.focus();
       close();
-      if (root.hasAttribute('data-filtered')) {
+      if (!fillOnly && root.hasAttribute('data-filtered')) {
         form.requestSubmit();
       }
     });
@@ -230,7 +241,7 @@
     // a fragment loads no new page, but takes the focus: restore both.
     const argument = input.name;
     form.addEventListener('submit', function () {
-      if (input.value.trim() !== '') {
+      if (fillOnly || input.value.trim() !== '') {
         return;
       }
       const focused = document.activeElement === input;

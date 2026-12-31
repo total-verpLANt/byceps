@@ -19,7 +19,7 @@
         <td class="lt-score-entries__who">{{ row.contestant }}</td>
         <td class="number">{{ entry.score }}</td>
         <td>{{ entry.submitted_at|dateformat }}, {{ entry.submitted_at|timeformat('short') }}</td>
-        <td>{% if row.submitter %}{{ row.submitter.screen_name }}{% endif %}</td>
+        <td>{% if row.submitter %}{{ (row.submitter.screen_name or _('Deleted user')) }}{% endif %}</td>
         <td class="lt-score-entries__state">
           {%- if not entry.is_official %}
           {{ render_tag(_('Void'), class='color-danger') }}

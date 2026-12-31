@@ -201,7 +201,13 @@
       // Else a reload opens the dialog again.
       const back = dialog.querySelector('a[data-ann-close]');
       dialog.addEventListener('close', () => {
-        history.replaceState(null, '', back.href);
+        let url = back?.href;
+        if (!url) {
+          url = new URL(location.href);
+          url.searchParams.delete('dialog');
+          url = url.href;
+        }
+        history.replaceState(null, '', url);
       });
 
       dialog.addEventListener('click', event => {

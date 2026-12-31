@@ -43,6 +43,7 @@
   </div>
   {%- if not gate %}
   <div class="ons-toast" role="status" data-ons-toast data-copied="{{ _('Copied') }}"></div>
+  <div class="ons-stale" role="status" data-ons-stale hidden>{{ _('This page could not be updated for a while. It may be out of date.') }}</div>
   {%- endif %}
   {#- Outside the content: a refresh must not remove an open dialog. #}
   {%- if edit and dialog %}

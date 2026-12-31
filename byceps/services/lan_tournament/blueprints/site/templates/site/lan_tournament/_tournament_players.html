@@ -18,9 +18,9 @@
         <span class="ov-name-text">
         {%- if _user -%}
           {%- if not _user.deleted -%}
-            <a href="{{ url_for('user_profile.view', user_id=_user.id) }}" class="lt-hover-name-link">{{ _user.screen_name }}</a>
+            <a href="{{ url_for('user_profile.view', user_id=_user.id) }}" class="lt-hover-name-link">{{ (_user.screen_name or _('Deleted user')) }}</a>
           {%- else -%}
-            {{ _user.screen_name }}
+            {{ (_user.screen_name or _('Deleted user')) }}
           {%- endif -%}
         {%- else -%}
           {{ participant.user_id|string }}

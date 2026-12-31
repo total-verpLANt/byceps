@@ -35,7 +35,7 @@
         <dt>{{ card.count_label }}</dt>
         <dd>{{ card.count }}</dd>
         <dt>{{ _('Last changed') }}</dt>
-        <dd>{{ card.updated_by.screen_name if card.updated_by else _('Unknown') }} · {{ card.draft.updated_at|datetimeformat }}</dd>
+        <dd>{{ (card.updated_by.screen_name or _('Deleted user')) if card.updated_by else _('Unknown') }} · {{ card.draft.updated_at|datetimeformat }}</dd>
       </dl>
       <div class="button-row lt-admin-list__card-actions">
         <a class="button color-primary" href="{{ url_for('.create_form', party_id=party.id, draft=card.draft.id) }}">{{ _('Resume') }}</a>

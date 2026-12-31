@@ -5,6 +5,9 @@
 --   updates, read marks, templates and audit log. Grants the
 --   permissions to the roles `orga` and `brand_admin`, if present.
 --
+-- Before a party is deleted: purge its message texts (admin, "Delete
+--   texts"). The log has no foreign key and keeps them otherwise.
+--
 -- Idempotent: IF NOT EXISTS on the tables and the indexes,
 -- ON CONFLICT DO NOTHING on the grants.
 -- Apply before the new code is deployed.

@@ -59,6 +59,10 @@ SAME_PARTY_ERROR = 'Choose a different party to copy from.'
 OTHER_BRAND_ERROR = 'Menus can only be copied within the same brand.'
 NO_CARDS_SELECTED_ERROR = 'Select at least one menu.'
 FOREIGN_CARD_ERROR = 'A selected menu does not belong to that party.'
+STALE_FORM_ERROR = (
+    'Somebody else has saved a change in the meantime. Your input is still'
+    ' in the form. Save again to overwrite that change.'
+)
 
 _SLUG_CONSTRAINT = 'uq_menu_cards_slug'
 
@@ -166,6 +170,7 @@ def update_head(
     compact_header: bool,
     legend_for_extras: bool,
     notice: str,
+    loaded: str | None = None,
 ) -> Result[MenuCard, str]:
     """Update title, ribbon, theme, header size, legend and notice."""
     texts = _clean_texts(
@@ -186,6 +191,9 @@ def update_head(
     def change(card: MenuCard) -> Result[bool, str]:
         if replace(card, **fields) == card:
             return Ok(False)
+
+        if _is_stale(loaded, rules.fingerprint_form(card)):
+            return Err(STALE_FORM_ERROR)
 
         menu_card_repository.update_card(
             card.id, slug=card.slug, published=card.published, **fields
@@ -241,7 +249,10 @@ def delete_card(card_id: MenuCardID) -> Result[MenuCard, str]:
 
 
 def update_codes(
-    card_id: MenuCardID, codes: Sequence[tuple[int, str]]
+    card_id: MenuCardID,
+    codes: Sequence[tuple[int, str]],
+    *,
+    loaded: str | None = None,
 ) -> Result[MenuCard, str]:
     """Replace the legend of additive and allergen codes."""
     if len(codes) > MAX_CODES_PER_CARD:
@@ -279,6 +290,9 @@ def update_codes(
 
         if card.codes == new_codes:
             return Ok(False)
+
+        if _is_stale(loaded, rules.fingerprint_codes(card.codes)):
+            return Err(STALE_FORM_ERROR)
 
         menu_card_repository.replace_codes(card.id, new_codes)
         return Ok(True)
@@ -339,6 +353,7 @@ def update_section(
     deposit_note: str,
     has_deposit: bool,
     hidden: bool,
+    loaded: str | None = None,
 ) -> Result[MenuCard, str]:
     """Update a section."""
     texts = _clean_section_texts(title, size_note, deposit_note)
@@ -360,6 +375,9 @@ def update_section(
 
         if replace(section, **fields) == section:
             return Ok(False)
+
+        if _is_stale(loaded, rules.fingerprint_form(section)):
+            return Err(STALE_FORM_ERROR)
 
         menu_card_repository.update_section(section.id, **fields)
         return Ok(True)
@@ -452,6 +470,7 @@ def update_item(
     has_deposit: bool,
     codes: Sequence[int],
     hidden: bool,
+    loaded: str | None = None,
 ) -> Result[MenuCard, str]:
     """Update an entry, except for its sold-out state."""
     parsed = _parse_item_fields(name, description, price, remark, codes)
@@ -474,6 +493,9 @@ def update_item(
 
         if replace(item, **fields) == item:
             return Ok(False)
+
+        if _is_stale(loaded, rules.fingerprint_form(item)):
+            return Err(STALE_FORM_ERROR)
 
         menu_card_repository.update_item(item.id, **fields)
         return Ok(True)
@@ -632,6 +654,10 @@ def _change_card(
         sync_images(changed_card.party_id, changed_card.slug)
 
     return Ok(changed_card)
+
+
+def _is_stale(loaded: str | None, current: str) -> bool:
+    return loaded is not None and loaded != current
 
 
 def _change_section(

@@ -11,6 +11,7 @@ from sqlalchemy import update
 
 from byceps.database import db
 from byceps.services.announcement import (
+    announcement_log_service,
     announcement_purge_service,
     announcement_repository,
     announcement_service,
@@ -20,12 +21,16 @@ from byceps.services.announcement.announcement_form_helpers import (
     CONFIRM_SENSITIVE_ERROR,
     to_local_input,
 )
-from byceps.services.announcement.dbmodels import DbAnnouncement
+from byceps.services.announcement.dbmodels import (
+    DbAnnouncement,
+    DbAnnouncementLogEntry,
+)
 from byceps.services.announcement.display_name_service import NameKey
 from byceps.services.announcement.models import (
     Accent,
     AnnouncementCategory,
     AnnouncementDraft,
+    AnnouncementLogEntryID,
     AnnouncementPriority,
     DisplayMode,
     Origin,
@@ -42,6 +47,7 @@ from byceps.services.onsite import onsite_service
 from byceps.services.onsite.models import OnsiteMode, ServerKind
 from byceps.services.party import party_service
 from byceps.services.party.models import PartyID
+from byceps.util.uuid import generate_uuid7
 
 from tests.helpers import generate_token, log_in_user
 from tests.integration.services.announcement.conftest import expire
@@ -594,7 +600,12 @@ def test_unchanged_entry_times_keep_their_seconds(client, party, admin):
 
     response = client.post(
         url(party, f'/entries/{entry.id}'),
-        data={'title': 'Renamed', 'place': 'Stage', **values},
+        data={
+            'title': 'Renamed',
+            'place': 'Stage',
+            'expected_revision': str(entry.revision),
+            **values,
+        },
     )
 
     assert response.status_code == 302
@@ -789,3 +800,211 @@ def test_overdue_purge_is_reminded(client, make_orga_party, admin):
 
 def test_unknown_party_is_not_found(client):
     assert client.get(f'{BASE_URL}/onsite/parties/nope').status_code == 404
+
+
+def _edit_cases(party, admin):
+    """Return path, form and query of the dialog for each editable object."""
+    entry = make_entry(party, admin)
+    server = make_server(party, admin)
+    note = make_note(party, admin)
+    return [
+        (
+            f'/entries/{entry.id}',
+            {
+                'place': 'Stage',
+                'starts_at': '2099-01-01T10:00',
+                'ends_at': '2099-01-01T11:00',
+            },
+            'title',
+            entry,
+            onsite_service.find_entry,
+            onsite_service.STALE_ENTRY_ERROR,
+        ),
+        (
+            f'/servers/{server.id}',
+            {'address': '10.0.0.9', 'kind': 'game'},
+            'name',
+            server,
+            onsite_service.find_server,
+            onsite_service.STALE_SERVER_ERROR,
+        ),
+        (
+            f'/notes/{note.id}',
+            {'body': 'Typed body'},
+            'title',
+            note,
+            onsite_service.find_note,
+            onsite_service.STALE_NOTE_ERROR,
+        ),
+    ]
+
+
+def test_stale_save_keeps_the_input_and_can_be_repeated(client, party, admin):
+    for path, form, name_field, item, find_item, error in _edit_cases(
+        party, admin
+    ):
+        first = form | {name_field: 'First', 'expected_revision': '1'}
+        assert client.post(url(party, path), data=first).status_code == 302
+
+        second = form | {name_field: 'Typed by B', 'expected_revision': '1'}
+        refused = client.post(url(party, path), data=second)
+
+        html = refused.get_data(as_text=True)
+        assert refused.status_code == 422, path
+        assert error in html, path
+        assert 'value="Typed by B"' in html, path
+        assert 'name="expected_revision" value="2"' in html, path
+        stored = find_item(party.id, item.id)
+        assert getattr(stored, name_field) == 'First', path
+
+        second['expected_revision'] = '2'
+        assert client.post(url(party, path), data=second).status_code == 302
+        stored = find_item(party.id, item.id)
+        assert getattr(stored, name_field) == 'Typed by B', path
+
+
+def test_purge_names_the_number_of_messages(client, make_orga_party, admin):
+    party = make_orga_party(ends_in=timedelta(seconds=-1))
+    make_message(party, admin)
+    make_message(party, admin, title='Second')
+
+    client.post(url(party, '/purge-texts'), data={'confirm': '1'})
+
+    with client.session_transaction() as session:
+        flashes = [str(message) for message in session['_flashes']]
+    assert any('2 messages' in message for message in flashes), flashes
+
+
+def _refusable_case(party, admin, kind):
+    """Return the edit case of a form that the view can refuse itself."""
+    entry_case, server_case, _ = _edit_cases(party, admin)
+    if kind == 'entry':
+        return (*entry_case, {'ends_at': '0026-01-01T11:00'})
+    return (*server_case, {'kind': 'nonsense'})
+
+
+@pytest.mark.parametrize('kind', ['entry', 'server'])
+def test_input_error_does_not_lose_the_conflict(client, party, admin, kind):
+    path, form, name, item, find_item, error, bad = _refusable_case(
+        party, admin, kind
+    )
+    first = form | {name: 'From A', 'expected_revision': '1'}
+    assert client.post(url(party, path), data=first).status_code == 302
+
+    second = form | {name: 'From B', 'expected_revision': '1'}
+    refused = client.post(url(party, path), data=second | bad)
+    assert refused.status_code == 422
+    assert 'name="expected_revision" value="1"' in refused.get_data(
+        as_text=True
+    )
+
+    conflict = client.post(url(party, path), data=second)
+
+    html = conflict.get_data(as_text=True)
+    assert conflict.status_code == 422
+    assert error in html
+    assert 'name="expected_revision" value="2"' in html
+    assert getattr(find_item(party.id, item.id), name) == 'From A'
+
+    second['expected_revision'] = '2'
+    assert client.post(url(party, path), data=second).status_code == 302
+    assert getattr(find_item(party.id, item.id), name) == 'From B'
+
+
+@pytest.mark.parametrize('kind', ['entry', 'server'])
+def test_corrected_input_saves_at_the_first_try(client, party, admin, kind):
+    path, form, name, item, find_item, _, bad = _refusable_case(
+        party, admin, kind
+    )
+    data = form | {name: 'Typed', 'expected_revision': '1'}
+    refused = client.post(url(party, path), data=data | bad)
+    assert 'name="expected_revision" value="1"' in refused.get_data(
+        as_text=True
+    )
+
+    assert client.post(url(party, path), data=data).status_code == 302
+    assert getattr(find_item(party.id, item.id), name) == 'Typed'
+
+
+@pytest.mark.parametrize('sent', [None, '"><script>x()</script>'])
+@pytest.mark.parametrize('kind', ['entry', 'server'])
+def test_bad_revision_is_not_reflected_or_replaced(
+    client, party, admin, kind, sent
+):
+    path, form, name, item, find_item, error, bad = _refusable_case(
+        party, admin, kind
+    )
+    data = form | {name: 'Typed'}
+    if sent is not None:
+        data['expected_revision'] = sent
+
+    refused = client.post(url(party, path), data=data | bad)
+
+    html = refused.get_data(as_text=True)
+    assert 'name="expected_revision" value=""' in html
+    assert '<script>x()' not in html
+
+    conflict = client.post(
+        url(party, path), data=data | {'expected_revision': ''}
+    )
+
+    html = conflict.get_data(as_text=True)
+    assert error in html
+    assert 'name="expected_revision" value="1"' in html
+    assert getattr(find_item(party.id, item.id), name) != 'Typed'
+
+
+def test_purge_stays_reported_behind_later_log_entries(
+    client, make_orga_party, admin
+):
+    party = make_orga_party(ends_in=timedelta(seconds=-1))
+    make_message(party, admin)
+    client.post(url(party, '/purge-texts'), data={'confirm': '1'})
+    for _ in range(announcement_log_service.ENTRIES_PER_PAGE + 1):
+        db.session.add(
+            DbAnnouncementLogEntry(
+                AnnouncementLogEntryID(generate_uuid7()),
+                datetime.utcnow(),
+                party.id,
+                None,
+                'name-changed',
+                None,
+                Origin.onsite.value,
+                admin.id,
+                None,
+                None,
+            )
+        )
+    db.session.commit()
+
+    html = client.get(url(party, '/purge-texts')).get_data(as_text=True)
+
+    assert 'All texts of this party are deleted.' in html
+
+
+def test_purge_is_offered_again_for_texts_logged_later(
+    client, make_orga_party, admin
+):
+    party = make_orga_party(ends_in=timedelta(seconds=-1))
+    make_message(party, admin)
+    purge_url = url(party, '/purge-texts')
+    client.post(purge_url, data={'confirm': '1'})
+    display_name_service.set_name(
+        party.id,
+        NameKey.guest_heading,
+        'de',
+        'Vor Ort',
+        initiator_id=admin.id,
+    ).unwrap()
+
+    html = client.get(purge_url).get_data(as_text=True)
+    assert 'All texts of this party are deleted.' not in html
+    assert 'name="confirm"' in html
+    assert '0 messages' not in html
+    assert 'has a text any more' in html
+
+    client.post(purge_url, data={'confirm': '1'})
+    html = client.get(purge_url).get_data(as_text=True)
+    assert '0 messages' not in html
+    assert 'Texts deleted.' in html
+    assert 'All texts of this party are deleted.' in html

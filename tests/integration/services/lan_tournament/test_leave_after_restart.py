@@ -8,6 +8,8 @@ Leave a tournament or lose a team before the start, also after a restart.
 # Imported fixtures are also parameter names.
 # ruff: noqa: F811
 
+from datetime import datetime, UTC
+
 import pytest
 from sqlalchemy import text
 
@@ -30,6 +32,10 @@ from byceps.services.lan_tournament.models.elimination_mode import (
 )
 from byceps.services.lan_tournament.models.game_format import GameFormat
 from byceps.services.lan_tournament.models.score_ordering import ScoreOrdering
+from byceps.services.lan_tournament.models.score_submission import (
+    ScoreSubmission,
+    ScoreSubmissionID,
+)
 from byceps.services.lan_tournament.models.tournament_details import (
     TournamentDetails,
 )
@@ -262,6 +268,11 @@ def _highscore(build, users, *indexes):
 
 
 def _restarted_highscore(build, users, *indexes):
+    """Build a restarted highscore with scores from before the restart.
+
+    A restart deletes the scores. Older restarts kept them, so they are
+    stored again.
+    """
     tournament, scored = _highscore(build, users, *indexes)
     _ok(
         tournament_restart_service.create_team_with_restart(
@@ -273,6 +284,21 @@ def _restarted_highscore(build, users, *indexes):
             initiator_id=users[TICKETLESS].id,
         )
     )
+    for score, team in enumerate(scored, start=1):
+        assert _score_count(team.id) == 0
+        tournament_repository.create_score_submission(
+            ScoreSubmission(
+                id=ScoreSubmissionID(generate_uuid7()),
+                tournament_id=tournament.id,
+                participant_id=None,
+                team_id=team.id,
+                score=score,
+                submitted_at=datetime.now(UTC).replace(tzinfo=None),
+                submitted_by=None,
+                is_official=True,
+                note=None,
+            )
+        )
     return tournament, scored
 
 

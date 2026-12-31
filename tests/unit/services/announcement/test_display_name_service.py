@@ -42,6 +42,11 @@ def settings(monkeypatch):
         'remove_setting',
         lambda owner, name: store.pop((owner, name), None),
     )
+    monkeypatch.setattr(
+        service.announcement_log_service,
+        'log_change',
+        lambda *args, **kwargs: None,
+    )
 
     return store
 

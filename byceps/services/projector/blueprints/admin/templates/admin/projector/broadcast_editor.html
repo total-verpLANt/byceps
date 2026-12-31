@@ -118,7 +118,7 @@
           {% for value, label, hint in [
             ('none', _('No, only on the screens'), _('Anyone who has the link to a screen sees it there.')),
             ('feed', _('Also on the guest page “%(name)s”', name=nav_name), _('Among the messages, for everyone with a ticket.')),
-            ('pin', _('Pin'), _('All screens, at the top of the guest page and in the strip for checked-in guests.')),
+            ('pin', _('Pin'), _('All screens, at the top of the guest page and in the strip for orgas and checked-in guests.')),
           ] %}
           <label class="ann-check"><input type="radio" name="reach" value="{{ value }}"{% if form.reach == value %} checked{% endif %}><span><b>{{ label }}</b><span class="ann-dim">{{ hint }}</span></span></label>
           {% endfor %}
@@ -225,7 +225,7 @@
           <tr><td><b>{{ _('Screens') }}</b></td><td>{{ review.screens }}</td></tr>
           <tr><td><b>{{ _('Screen text') }}</b></td><td>{{ [draft.title, draft.highlight, review.text]|select|join(' · ') }}</td></tr>
           <tr><td><b>{{ _('Website') }}</b></td><td>
-            {%- if draft.pinned_until %}{{ _('Pinned: top of the guest page and strip for checked-in guests') }}
+            {%- if draft.pinned_until %}{{ _('Pinned: top of the guest page and strip for orgas and checked-in guests') }}
             {%- elif draft.in_guest_feed %}{{ _('Guest page') }}
             {%- else %}{{ _('No') }}
             {%- endif -%}

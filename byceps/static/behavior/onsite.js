@@ -4,7 +4,8 @@
  *
  * Replace the content every 30 seconds and keep what the guest has set:
  * scroll position, open details, focus, tab, search text and status.
- * Any failed answer keeps the present content.
+ * Any failed answer keeps the present content. After two minutes of them a
+ * notice appears; a 403 or 404 loads the page again, once.
  *
  * Node: `module.exports`. Browser: starts on its own.
  */
@@ -14,6 +15,7 @@
   var POLL_MS = 30000;
   var TIMEOUT_MS = 10000;
   var TOAST_MS = 3200;
+  var STALE_MS = 120000;
 
   function isUsable(response, payload) {
     if (response.status !== 200 || response.redirected) {
@@ -47,6 +49,12 @@
       scrollTo: function (x, y) {
         window.scrollTo(x, y);
       },
+      now: function () {
+        return Date.now();
+      },
+      reload: function () {
+        window.location.reload();
+      },
     };
   }
 
@@ -60,6 +68,9 @@
     var content = page.querySelector('[data-ons-content]');
     var toast = page.querySelector('[data-ons-toast]');
     var stateUrl = page.getAttribute('data-state-url');
+    var stale = page.querySelector('[data-ons-stale]');
+    var goodAt = env.now();
+    var reloaded = false;
     var category = 'all';
     var status = 'all';
     var search = '';
@@ -228,23 +239,47 @@
       return answer;
     }
 
+    function good() {
+      goodAt = env.now();
+      stale.hidden = true;
+    }
+
+    function failed() {
+      if (env.now() - goodAt >= STALE_MS) {
+        stale.hidden = false;
+      }
+    }
+
     function load() {
       if (paused()) {
         return Promise.resolve();
       }
       return request(stateUrl, { headers: { Accept: 'application/json' } })
         .then(function (response) {
+          // The session or the page is gone: show what the server says now.
+          if (
+            (response.status === 403 || response.status === 404) &&
+            !reloaded &&
+            !paused()
+          ) {
+            reloaded = true;
+            env.reload();
+          }
           return response.json().then(function (payload) {
+            if (!isUsable(response, payload)) {
+              failed();
+              return;
+            }
+            good();
             // A dialog may have opened while the answer was on its way.
-            if (isUsable(response, payload) && !paused()) {
+            if (!paused()) {
               replace(payload.html);
               count(payload.unread);
             }
           });
         })
-        .catch(function () {
-          // Keep the present content.
-        });
+        // Keep the present content.
+        .catch(failed);
     }
 
     function done() {

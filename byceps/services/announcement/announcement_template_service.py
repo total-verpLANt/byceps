@@ -6,6 +6,7 @@ The built-in templates exist in code only. A row with the same
 `builtin_key` replaces or hides one for a party.
 """
 
+from datetime import datetime
 from typing import Any, NamedTuple
 
 from sqlalchemy import select
@@ -17,13 +18,14 @@ from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok, Result
 from byceps.util.uuid import generate_uuid7
 
-from . import announcement_domain_service as rules
+from . import announcement_domain_service as rules, announcement_log_service
 from .dbmodels import DbAnnouncementTemplate
 from .models import (
     Accent,
     AnnouncementTemplate,
     AnnouncementTemplateID,
     DisplayMode,
+    Origin,
 )
 
 
@@ -96,18 +98,10 @@ def get_templates(party_id: PartyID) -> list[AnnouncementTemplate]:
     changed = {t.builtin_key: t for t in db_templates if t.builtin_key}
 
     templates = []
-    for key, builtin in _BUILTINS.items():
+    for key in _BUILTINS:
         db_template = changed.get(key)
         if db_template is None:
-            templates.append(
-                AnnouncementTemplate(
-                    id=None,
-                    party_id=party_id,
-                    builtin_key=key,
-                    highlight='',
-                    **builtin._asdict(),
-                )
-            )
+            templates.append(_to_builtin_template(party_id, key))
         elif not db_template.hidden:
             templates.append(_to_template(db_template))
 
@@ -163,6 +157,8 @@ def save_template(
         'hidden': False,
     }
 
+    before = None
+    operation = 'template-created'
     if template_id is not None:
         db_template = _lock_template(party_id, template_id)
         if db_template is None or (
@@ -170,11 +166,28 @@ def save_template(
         ):
             return Err(UNKNOWN_TEMPLATE_ERROR)
 
+        if db_template.hidden:
+            operation = 'template-restored'
+        else:
+            before = _to_template(db_template)
+            operation = 'template-changed'
+
         for name, value in values.items():
             setattr(db_template, name, value)
     elif builtin_key is not None:
         if builtin_key not in _BUILTINS:
             return Err(UNKNOWN_TEMPLATE_ERROR)
+
+        db_old = _lock_builtin(party_id, builtin_key)
+        if db_old is not None and db_old.hidden:
+            operation = 'template-restored'
+        else:
+            before = (
+                _to_template(db_old)
+                if db_old is not None
+                else _to_builtin_template(party_id, builtin_key)
+            )
+            operation = 'template-changed'
 
         template_id = _upsert_builtin(party_id, builtin_key, values, values)
         db_template = db.session.get_one(
@@ -190,6 +203,7 @@ def save_template(
         db.session.add(db_template)
 
     template = _to_template(db_template)
+    _log(before, template, operation, initiator_id)
     db.session.commit()
 
     return Ok(template)
@@ -210,15 +224,24 @@ def delete_template(
         ):
             return Err(UNKNOWN_TEMPLATE_ERROR)
 
+        template = _to_template(db_template)
         if db_template.builtin_key is None:
             db.session.delete(db_template)
-        else:
+            _log(template, None, 'template-deleted', initiator_id)
+        elif not db_template.hidden:
             db_template.hidden = True
+            _log(template, None, 'template-hidden', initiator_id)
     else:
         if builtin_key is None or builtin_key not in _BUILTINS:
             return Err(UNKNOWN_TEMPLATE_ERROR)
 
         builtin = _BUILTINS[builtin_key]
+        db_old = _lock_builtin(party_id, builtin_key)
+        if db_old is None:
+            template = _to_builtin_template(party_id, builtin_key)
+            _log(template, None, 'template-hidden', initiator_id)
+        elif not db_old.hidden:
+            _log(_to_template(db_old), None, 'template-hidden', initiator_id)
 
         values = builtin._asdict() | {
             'highlight': '',
@@ -231,6 +254,23 @@ def delete_template(
     db.session.commit()
 
     return Ok(None)
+
+
+def _log(
+    before: AnnouncementTemplate | None,
+    after: AnnouncementTemplate | None,
+    operation: str,
+    initiator_id: UserID,
+) -> None:
+    announcement_log_service.log_change(
+        before,
+        after,
+        operation,
+        Origin.projector,
+        initiator_id,
+        datetime.utcnow(),
+        subject_fields=('title',),
+    )
 
 
 def _upsert_builtin(
@@ -263,6 +303,28 @@ def _lock_template(
         .filter_by(id=template_id, party_id=party_id)
         .with_for_update()
     ).one_or_none()
+
+
+def _lock_builtin(
+    party_id: PartyID, builtin_key: str
+) -> DbAnnouncementTemplate | None:
+    return db.session.scalars(
+        select(DbAnnouncementTemplate)
+        .filter_by(party_id=party_id, builtin_key=builtin_key)
+        .with_for_update()
+    ).one_or_none()
+
+
+def _to_builtin_template(
+    party_id: PartyID, builtin_key: str
+) -> AnnouncementTemplate:
+    return AnnouncementTemplate(
+        id=None,
+        party_id=party_id,
+        builtin_key=builtin_key,
+        highlight='',
+        **_BUILTINS[builtin_key]._asdict(),
+    )
 
 
 def _to_template(

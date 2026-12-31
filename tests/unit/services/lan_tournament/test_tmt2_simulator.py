@@ -356,7 +356,7 @@ def test_server_password(store):
     backend = _backend()
 
     assert backend.read_server_password('127.0.0.1', 27016).unwrap() == (
-        'sv_password = demo'
+        'sv_password = '
     )
     assert backend.read_server_password('127.0.0.1', 27099).unwrap_err() == (
         Tmt2Error.REJECTED

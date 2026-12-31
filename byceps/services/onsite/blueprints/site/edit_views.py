@@ -4,8 +4,7 @@ byceps.services.onsite.blueprints.site.edit_views
 
 The edit mode of the guest page: its dialogs and POST routes.
 
-Every POST route checks the right for the party of the current site
-before it looks anything up.
+Every POST route checks the right before it looks anything up.
 """
 
 from datetime import datetime, timedelta
@@ -78,6 +77,11 @@ MESSAGE_DIALOGS = (
     'delete',
 )
 PAGE_DIALOGS = ('entry', 'server', 'delete-server', 'note', 'delete-note')
+STALE_ERRORS = (
+    onsite_service.STALE_ENTRY_ERROR,
+    onsite_service.STALE_SERVER_ERROR,
+    onsite_service.STALE_NOTE_ERROR,
+)
 
 
 # -------------------------------------------------------------------- #
@@ -97,7 +101,7 @@ def render_edit_page(
     The caller has checked that the user may edit.
     """
     now = datetime.utcnow()
-    rights = get_edit_rights(party.id)
+    rights = get_edit_rights()
 
     if not (
         (dialog in MESSAGE_DIALOGS and rights.messages)
@@ -116,6 +120,7 @@ def render_edit_page(
         'gate': None,
         'dialog': dialog,
         'error': error,
+        'kept_revision': _get_kept_revision(error),
         'values': values,
         'now': now,
     }
@@ -279,7 +284,7 @@ def _require(may_edit):
         @wraps(func)
         def wrapper(**kwargs):
             party = get_party_or_404()
-            if not may_edit(g.user, party.id):
+            if not may_edit(g.user):
                 abort(403)
             return func(party, **kwargs)
 
@@ -312,6 +317,23 @@ def _refuse_dialog(party: Party, dialog: str, item_id: UUID | None, error: str):
         values=request.form,
         error=error,
     )
+
+
+def _get_expected_revision() -> int | None:
+    return request.form.get('expected_revision', type=int)
+
+
+def _get_kept_revision(error: str | None) -> str | None:
+    """Return the revision for the form shown again, `None` for the
+    stored one.
+
+    Only after a conflict may the next save overwrite the current values.
+    """
+    if error is None or error in STALE_ERRORS:
+        return None
+
+    revision = _get_expected_revision()
+    return '' if revision is None else str(revision)
 
 
 # -------------------------------------------------------------------- #
@@ -642,7 +664,12 @@ def _save_entry(party: Party, entry: ScheduleEntry | None):
     if entry is None:
         result = onsite_service.create_entry(party.id, **fields)
     else:
-        result = onsite_service.update_entry(party.id, entry.id, **fields)
+        result = onsite_service.update_entry(
+            party.id,
+            entry.id,
+            expected_revision=_get_expected_revision(),
+            **fields,
+        )
 
     if result.is_err():
         return refused(result.unwrap_err())
@@ -744,13 +771,17 @@ def _save_server(party: Party, server: Server | None):
         'name': request.form.get('name', ''),
         'address': request.form.get('address', ''),
         'kind': kind,
-        'hidden': server.hidden if server else False,
         'initiator_id': g.user.id,
     }
     if server is None:
-        result = onsite_service.create_server(party.id, **fields)
+        result = onsite_service.create_server(party.id, hidden=False, **fields)
     else:
-        result = onsite_service.update_server(party.id, server.id, **fields)
+        result = onsite_service.update_server(
+            party.id,
+            server.id,
+            expected_revision=_get_expected_revision(),
+            **fields,
+        )
 
     if result.is_err():
         return refused(result.unwrap_err())
@@ -764,12 +795,9 @@ def server_set_visibility(party, server_id):
     """Show or hide a server address."""
     server = _get_server_or_404(party, server_id)
 
-    result = onsite_service.update_server(
+    result = onsite_service.set_server_visibility(
         party.id,
         server.id,
-        name=server.name,
-        address=server.address,
-        kind=server.kind,
         hidden=request.form.get('hidden') == '1',
         initiator_id=g.user.id,
     )
@@ -821,7 +849,12 @@ def _save_note(party: Party, note: Note | None):
     if note is None:
         result = onsite_service.create_note(party.id, **fields)
     else:
-        result = onsite_service.update_note(party.id, note.id, **fields)
+        result = onsite_service.update_note(
+            party.id,
+            note.id,
+            expected_revision=_get_expected_revision(),
+            **fields,
+        )
 
     if result.is_err():
         return _refuse_dialog(

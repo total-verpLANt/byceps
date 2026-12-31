@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 from babel.messages.pofile import read_po
 import pytest
+from sqlalchemy import event
 
 from byceps.database import db
 from byceps.services.lan_tournament import (
@@ -719,3 +720,37 @@ def test_new_texts_have_a_german_translation():
 
     assert len(wanted) > 20
     assert missing == []
+
+
+def test_log_queries_do_not_grow_with_the_sessions(client, party, make_match):
+    def add(count):
+        for _ in range(count):
+            session = shared._queue(make_match())
+            _log(
+                party,
+                'result',
+                '13:7',
+                session_id=session.id,
+                match_id=session.match_id,
+            )
+
+    def queries():
+        statements = []
+
+        def record(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        db.session.rollback()
+        event.listen(db.engine, 'before_cursor_execute', record)
+        try:
+            _get(client, _url(party))
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', record)
+        return len(statements)
+
+    add(2)
+    queries()
+    for_two = queries()
+    add(8)
+
+    assert queries() == for_two

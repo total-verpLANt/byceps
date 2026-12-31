@@ -14,6 +14,7 @@ from flask_babel import (
     get_locale,
     gettext,
     lazy_gettext,
+    ngettext,
 )
 
 from byceps.services.announcement import (
@@ -111,6 +112,11 @@ NAME_FIELDS = (
     ),
 )
 NAME_LOCALES = ('de', 'en')
+STALE_ERRORS = (
+    onsite_service.STALE_ENTRY_ERROR,
+    onsite_service.STALE_SERVER_ERROR,
+    onsite_service.STALE_NOTE_ERROR,
+)
 TOURNAMENT_STATUS_LABELS = {
     'DRAFT': lazy_gettext('Draft'),
     'REGISTRATION_OPEN': lazy_gettext('Open for registration'),
@@ -202,6 +208,7 @@ def render_page(
         'dialog': None,
         'values': values,
         'error': error,
+        'kept_revision': _get_kept_revision(error),
     }
 
     if tab == 'news':
@@ -611,7 +618,12 @@ def _save_entry(party: Party, entry: ScheduleEntry | None):
     if entry is None:
         result = onsite_service.create_entry(party.id, **fields)
     else:
-        result = onsite_service.update_entry(party.id, entry.id, **fields)
+        result = onsite_service.update_entry(
+            party.id,
+            entry.id,
+            expected_revision=_get_expected_revision(),
+            **fields,
+        )
 
     if result.is_err():
         return refused(result.unwrap_err())
@@ -723,13 +735,17 @@ def _save_server(party: Party, server):
         'name': request.form.get('name', ''),
         'address': request.form.get('address', ''),
         'kind': kind,
-        'hidden': server.hidden if server else False,
         'initiator_id': g.user.id,
     }
     if server is None:
-        result = onsite_service.create_server(party.id, **fields)
+        result = onsite_service.create_server(party.id, hidden=False, **fields)
     else:
-        result = onsite_service.update_server(party.id, server.id, **fields)
+        result = onsite_service.update_server(
+            party.id,
+            server.id,
+            expected_revision=_get_expected_revision(),
+            **fields,
+        )
 
     if result.is_err():
         return refused(result.unwrap_err())
@@ -745,12 +761,9 @@ def server_set_visibility(party_id, server_id):
     party = get_party_or_404(party_id)
     server = _get_server_or_404(party, server_id)
 
-    result = onsite_service.update_server(
+    result = onsite_service.set_server_visibility(
         party.id,
         server.id,
-        name=server.name,
-        address=server.address,
-        kind=server.kind,
         hidden=request.form.get('hidden') == '1',
         initiator_id=g.user.id,
     )
@@ -807,7 +820,12 @@ def _save_note(party: Party, note):
     if note is None:
         result = onsite_service.create_note(party.id, **fields)
     else:
-        result = onsite_service.update_note(party.id, note.id, **fields)
+        result = onsite_service.update_note(
+            party.id,
+            note.id,
+            expected_revision=_get_expected_revision(),
+            **fields,
+        )
 
     if result.is_err():
         return render_page(
@@ -957,25 +975,28 @@ def purge_texts(party_id):
             party, error=gettext(result.unwrap_err())
         ), 422
 
-    flash_success(gettext('Texts deleted.'))
+    count = result.unwrap()
+    if count:
+        messages = ngettext('%(num)s message', '%(num)s messages', count)
+        flash_success(
+            gettext('Texts deleted: %(messages)s.', messages=messages)
+        )
+    else:
+        flash_success(gettext('Texts deleted.'))
     return redirect_to('.purge_texts_form', party_id=party.id)
 
 
 def _render_purge_page(party: Party, *, error: str | None = None):
     now = datetime.utcnow()
     count = announcement_purge_service.count_messages_with_text(party.id)
-    entries = announcement_log_service.get_entries_for_party(
-        party.id, page=1
-    ).items
-
     return render_template(
         'admin/onsite/purge_texts.html',
         party=party,
         page_title=_resolve_name(NameKey.onsite_admin, party),
         count=count,
         is_over=now >= party.ends_at,
-        purged=not count
-        and any(e.operation == 'texts-purged' for e in entries),
+        purged=announcement_log_service.has_entry(party.id, 'texts-purged')
+        and not announcement_purge_service.has_stored_texts(party.id),
         can_view=g.user.has_permission('onsite.view')
         and g.user.has_permission('announcement.view_log'),
         error=error,
@@ -984,6 +1005,23 @@ def _render_purge_page(party: Party, *, error: str | None = None):
 
 # -------------------------------------------------------------------- #
 # lookups
+
+
+def _get_expected_revision() -> int | None:
+    return request.form.get('expected_revision', type=int)
+
+
+def _get_kept_revision(error: str | None) -> str | None:
+    """Return the revision for the form shown again, `None` for the
+    stored one.
+
+    Only after a conflict may the next save overwrite the current values.
+    """
+    if error is None or error in STALE_ERRORS:
+        return None
+
+    revision = _get_expected_revision()
+    return '' if revision is None else str(revision)
 
 
 def get_party_or_404(party_id: str) -> Party:

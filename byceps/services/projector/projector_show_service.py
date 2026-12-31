@@ -6,12 +6,15 @@ Combined shows of several screens of a party.
 """
 
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from datetime import datetime
 from itertools import count
 import re
 import unicodedata
 
 from byceps.database import db
+from byceps.services.announcement import announcement_log_service
+from byceps.services.announcement.models import Origin
 from byceps.services.party.models import PartyID
 from byceps.services.user.models import UserID
 from byceps.util.result import Err, Ok, Result
@@ -24,6 +27,7 @@ from .models import (
     ProjectorShow,
     ProjectorShowID,
     ProjectorShowItem,
+    ScreenSource,
 )
 
 
@@ -46,6 +50,17 @@ UNKNOWN_SOURCE_ERROR = 'The screen does not exist.'
 STALE_REVISION_ERROR = (
     'The show has been changed in the meantime. Reload the page.'
 )
+
+
+@dataclass(frozen=True, kw_only=True)
+class _LoggedShow:
+    """A show as the log holds it, with the titles of its screens."""
+
+    party_id: PartyID
+    name: str
+    orientation: Orientation
+    announcements_only: bool
+    items: tuple[dict[str, str | int], ...]
 
 
 def create_show(
@@ -78,6 +93,7 @@ def create_show(
             items=(),
         )
         projector_show_repository.add_show(show)
+        _log(None, _to_logged(show, {}), 'show-created', initiator_id)
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -115,7 +131,7 @@ def update_show(
         if item.source_key.startswith('show:'):
             return Err(NESTED_SHOW_ERROR)
 
-    known_keys = {s.key for s in screen_source_service.get_sources(party_id)}
+    sources = _get_sources_by_key(party_id)
 
     try:
         show = projector_show_repository.lock_show(party_id, show_id)
@@ -127,7 +143,7 @@ def update_show(
             db.session.rollback()
             return Err(STALE_REVISION_ERROR)
 
-        allowed_keys = known_keys | {item.source_key for item in show.items}
+        allowed_keys = sources.keys() | {item.source_key for item in show.items}
         if any(item.source_key not in allowed_keys for item in items):
             db.session.rollback()
             return Err(UNKNOWN_SOURCE_ERROR)
@@ -141,6 +157,12 @@ def update_show(
             items=tuple(items),
         )
         projector_show_repository.update_show(changed_show)
+        _log(
+            _to_logged(show, sources),
+            _to_logged(changed_show, sources),
+            'show-changed',
+            initiator_id,
+        )
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -153,6 +175,8 @@ def delete_show(
     party_id: PartyID, show_id: ProjectorShowID, *, initiator_id: UserID
 ) -> Result[ProjectorShow, str]:
     """Delete a show and return what it was."""
+    sources = _get_sources_by_key(party_id)
+
     try:
         show = projector_show_repository.lock_show(party_id, show_id)
         if show is None:
@@ -160,6 +184,7 @@ def delete_show(
             return Err(UNKNOWN_SHOW_ERROR)
 
         projector_show_repository.delete_show(show.id)
+        _log(_to_logged(show, sources), None, 'show-deleted', initiator_id)
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -200,6 +225,49 @@ def get_playable_items(show: ProjectorShow) -> list[PlayableShowItem]:
         for item in show.items
         if item.source_key in sources
     ]
+
+
+def _get_sources_by_key(party_id: PartyID) -> dict[str, ScreenSource]:
+    return {s.key: s for s in screen_source_service.get_sources(party_id)}
+
+
+def _to_logged(
+    show: ProjectorShow, sources: dict[str, ScreenSource]
+) -> _LoggedShow:
+    return _LoggedShow(
+        party_id=show.party_id,
+        name=show.name,
+        orientation=show.orientation,
+        announcements_only=show.announcements_only,
+        items=tuple(
+            {
+                'key': item.source_key,
+                # empty if the screen no longer exists
+                'title': sources[item.source_key].title
+                if item.source_key in sources
+                else '',
+                'seconds': item.seconds,
+            }
+            for item in show.items
+        ),
+    )
+
+
+def _log(
+    before: _LoggedShow | None,
+    after: _LoggedShow | None,
+    operation: str,
+    initiator_id: UserID,
+) -> None:
+    announcement_log_service.log_change(
+        before,
+        after,
+        operation,
+        Origin.projector,
+        initiator_id,
+        datetime.utcnow(),
+        subject_fields=('name',),
+    )
 
 
 def _clean_name(name: str) -> Result[str, str]:

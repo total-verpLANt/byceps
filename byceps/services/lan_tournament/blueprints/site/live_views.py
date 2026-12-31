@@ -14,7 +14,6 @@ from byceps.services.lan_tournament import (
     tournament_live_service,
     tournament_match_service,
     tournament_tmt2_reconcile_service,
-    tournament_tmt2_repository,
 )
 from byceps.services.lan_tournament.models.tournament import Tournament
 from byceps.services.lan_tournament.models.tournament_match import (
@@ -77,16 +76,17 @@ def match_live_state(match_id):
         abort(404)
 
     tournament = _get_visible_tournament_or_404(match.tournament_id)
-    if _wants_tick(tournament, match.id):
+    state, has_session = tournament_live_service.get_match_check(
+        tournament, match.id
+    )
+    if _wants_tick(tournament, has_session):
         # Restart a lost tick chain; it decides itself whether one is due.
         tournament_tmt2_reconcile_service.ensure_tick(tournament.party_id)
 
-    return _answer(
-        tournament_live_service.get_match_state(tournament, match.id)
-    )
+    return _answer(state)
 
 
-def _wants_tick(tournament: Tournament, match_id: TournamentMatchID) -> bool:
+def _wants_tick(tournament: Tournament, has_session: bool) -> bool:
     status = tournament.tournament_status
     if status in (TournamentStatus.ONGOING, TournamentStatus.PAUSED):
         if tournament.details.tmt2_enabled:
@@ -95,10 +95,7 @@ def _wants_tick(tournament: Tournament, match_id: TournamentMatchID) -> bool:
         return False
 
     # A session can outlive the switch and the completion.
-    return (
-        tournament_tmt2_repository.find_open_session_for_match(match_id)
-        is not None
-    )
+    return has_session
 
 
 @blueprint.get('/<tournament_id>/live')

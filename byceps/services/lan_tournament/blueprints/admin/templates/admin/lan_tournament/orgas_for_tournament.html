@@ -37,7 +37,7 @@
       <tr>
         <td>
           {%- if _user -%}
-            {{ _user.screen_name }}
+            {{ (_user.screen_name or _('Deleted user')) }}
           {%- else -%}
             {{ orga.user_id|string }}
           {%- endif -%}

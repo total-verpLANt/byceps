@@ -115,25 +115,25 @@ th[aria-sort="descending"] .pizza-sort-button::after {
   margin: 0;
 }
 
-.pizza-add label {
+.pizza-add-guest {
   display: flex;
+  flex: 0 1 26rem;
   align-items: center;
   gap: 0.5rem;
-}
-
-.pizza-add input {
-  width: 11rem;
   min-width: 0;
-  height: 2.25rem;
-  padding: 0 0.5rem;
-  border: 1px solid #999999;
-  border-radius: var(--border-radius);
-  background-color: #ffffff;
-  font-size: 1rem;
 }
 
-.pizza-add input[aria-invalid="true"] {
+.pizza-add .user-search-field:has(input[aria-invalid="true"]) {
   border: 2px solid #c62222;
+}
+
+.pizza-edit-user {
+  margin-bottom: 0.5rem;
+}
+
+.pizza-edit-user label {
+  display: block;
+  margin-bottom: 0.25rem;
 }
 
 .pizza-add .pizza-add-error {
@@ -252,8 +252,7 @@ table[data-pizza-delivery-sortable] tr[hidden],
     flex-basis: 100%;
   }
 
-  .pizza-add label,
-  .pizza-add label input,
+  .pizza-add-guest,
   .pizza-add .button {
     flex: 1 1 auto;
   }

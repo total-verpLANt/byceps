@@ -24,7 +24,6 @@ from structlog.testing import capture_logs
 from byceps.database import db
 from byceps.services.lan_tournament import (
     notification_handlers,
-    tmt2_simulator,
     tournament_notification_service as notifications,
     tournament_orga_service,
     tournament_projector_service,
@@ -63,7 +62,6 @@ SERVER_PASSWORD = 'pw-SENTINEL-55e1'
 RCON_PASSWORD = 'rcon-SENTINEL-90bf'
 SERVER_IP = '10.213.7.99'
 SERVER_PORT = 27917
-SIM_PASSWORD = 'sim-SENTINEL-31aa'
 ADDRESS = f'{SERVER_IP}:{SERVER_PORT}'
 CONNECT_LINE = f'password "{SERVER_PASSWORD}"; connect {ADDRESS}'
 
@@ -665,7 +663,6 @@ def test_simulator_pages_hold_no_password(
     admin_app, monkeypatch,
 ):  # fmt: skip
     """The simulator page exists only in simulator mode."""
-    monkeypatch.setattr(tmt2_simulator, 'SERVER_PASSWORD', SIM_PASSWORD)
     monkeypatch.setattr(
         notifications.email_service, 'enqueue_message', lambda message: None
     )
@@ -694,7 +691,8 @@ def test_simulator_pages_hold_no_password(
     )
     tournament = world.tournament()
     match = world.playable(tournament)[0]
-    assert world.to_server(match.id).server_password == SIM_PASSWORD
+    password = world.to_server(match.id).server_password
+    assert password
     client = make_client(admin_app, user_id=people['admin'].id)
 
     for path in (
@@ -705,4 +703,4 @@ def test_simulator_pages_hold_no_password(
     ):
         response = client.get(f'{ADMIN}{path}')
         assert response.status_code == 200, path
-        assert SIM_PASSWORD not in _body(response), path
+        assert password not in _body(response), path

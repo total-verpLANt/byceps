@@ -11,7 +11,7 @@ import re
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, event
 from structlog.testing import capture_logs
 
 from byceps.database import db
@@ -623,3 +623,30 @@ def test_update_with_marker_replaces_the_connector(
 
     assert stored.tmt2_enabled is False
     assert stored.tmt2_step_seconds is None
+
+
+def test_queries_do_not_grow_with_the_sessions(
+    client, party, make_match, no_sessions
+):
+    def queries():
+        statements = []
+
+        def record(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        db.session.rollback()
+        event.listen(db.engine, 'before_cursor_execute', record)
+        try:
+            _get(client, _url(party))
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', record)
+        return len(statements)
+
+    for _ in range(2):
+        _queue(make_match())
+    queries()
+    for_two = queries()
+    for _ in range(8):
+        _queue(make_match())
+
+    assert queries() == for_two

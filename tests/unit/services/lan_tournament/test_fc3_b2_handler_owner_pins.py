@@ -63,6 +63,7 @@ def test_match_ready_has_exactly_the_audited_emitters():
         ('tournament_match_service.py', 'dispatch_generation_events'),
         ('tournament_match_service.py', '_dispatch_confirmation_effects'),
         ('tournament_match_service.py', 'correct_match_result'),
+        ('tournament_match_service.py', 'unconfirm_match'),
     }
 
 
@@ -73,6 +74,7 @@ def test_match_ready_emitting_owners_reconcile_and_dispatch_their_ids():
         'admin_set_and_confirm_match',
         'confirm_match',
         'correct_match_result',
+        'unconfirm_match',
     ):
         assert '_pending_invitations_flush' in _call_names(functions[name]), (
             name

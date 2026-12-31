@@ -57,7 +57,14 @@ def _grant(user, permissions):
     authz_service.assign_role_to_user(role_id, user)
 
 
-def _make_orga(site, party_id, permissions):
+def _make_permitted(site, permissions):
+    user = site.make_user()
+    _grant(user, permissions)
+    return user
+
+
+def _make_orga(site, party_id, permissions=frozenset()):
+    """Create a member of the party's orga team."""
     user = site.make_user()
     team = orga_team_service.create_team(party_id, generate_token())
     orga_team_service.create_membership(team.id, user.id, None)
@@ -181,7 +188,7 @@ def test_one_right_shows_only_its_controls(
     hidden,
 ):
     _fill(site)
-    user = _make_orga(site, site.party.id, {permission})
+    user = _make_permitted(site, {permission})
 
     text = _text(site.get(user, '/onsite/?edit=1'))
 
@@ -207,14 +214,9 @@ def _post_routes(app):
 
 
 @pytest.mark.parametrize(
-    'kind', ['anonymous', 'guest', 'orga of another party', 'orga unpermitted']
+    'kind', ['anonymous', 'guest', 'stranger', 'viewer', 'team member']
 )
-def test_guest_post_to_an_edit_route_is_refused(
-    site,
-    make_party,
-    make_brand,
-    kind,
-):
+def test_guest_post_to_an_edit_route_is_refused(site, kind):
     routes = _post_routes(site.app)
     assert len(routes) >= 22
 
@@ -222,12 +224,12 @@ def test_guest_post_to_an_edit_route_is_refused(
         user = None
     elif kind == 'guest':
         user = site.guest()
-        _grant(user, BOTH)  # permitted, but no orga
-    elif kind == 'orga of another party':
-        other = make_party(make_brand(), title=generate_token())
-        user = _make_orga(site, other.id, BOTH)
+    elif kind == 'stranger':
+        user = site.make_user()
+    elif kind == 'viewer':
+        user = _make_permitted(site, {'onsite.view'})
     else:
-        user = _make_orga(site, site.party.id, set())
+        user = _make_orga(site, site.party.id)
 
     for path in routes:
         # Unknown IDs: 403 shows that nothing was looked up.
@@ -240,17 +242,57 @@ def test_guest_post_to_an_edit_route_is_refused(
     assert onsite_service.get_notes(site.party.id) == []
 
 
-def test_orga_of_another_party_cannot_edit(
-    site,
-    make_party,
-    make_brand,
-):
+def test_team_membership_alone_gives_no_access(site):
     _fill(site)
-    other = make_party(make_brand(), title=generate_token())
-    user = _make_orga(site, other.id, BOTH)
+    user = _make_orga(site, site.party.id)
 
-    assert site.get(user, '/onsite/?edit=1').status_code == 403
+    for path in ('/onsite/', '/onsite/?edit=1'):
+        response = site.get(user, path)
+        assert response.status_code == 403, path
+        assert 'ons-gate' in _text(response)
+    assert site.get(user, '/onsite/state').status_code == 403
     assert site.get(user, '/onsite/state?edit=1').status_code == 403
+    assert (
+        test_site_routes._call_global(site, user, 'onsite_navigation()')
+        == 'null'
+    )
+
+
+def test_role_without_a_team_gets_page_navigation_and_edit_mode(site):
+    site.publish('Doors open')
+    user = _make_permitted(site, BOTH)
+
+    page = site.get(user)
+    edit = site.get(user, '/onsite/?edit=1')
+    saved = site.post(
+        user, '/onsite/notes', {'title': 'WLAN', 'body': 'No password.'}
+    )
+
+    assert page.status_code == 200
+    assert 'Doors open' in _text(page)
+    assert 'edit=1' in _text(page)
+    assert 'ons-orga' in _text(edit)
+    assert saved.status_code == 302
+    assert [n.title for n in onsite_service.get_notes(site.party.id)] == [
+        'WLAN'
+    ]
+    assert (
+        test_site_routes._call_global(
+            site, user, '(onsite_navigation().unread)', permissions=BOTH
+        )
+        == '1'
+    )
+
+
+def test_viewer_sees_the_page_but_no_edit_mode(site):
+    site.publish('Still a draft', is_draft=True)
+    user = _make_permitted(site, {'onsite.view'})
+
+    response = site.get(user, '/onsite/?edit=1')
+
+    assert response.status_code == 200
+    assert 'ons-orga' not in _text(response)
+    assert 'Still a draft' not in _text(response)
 
 
 def test_orga_sees_the_closed_page(site, orga):
@@ -438,7 +480,12 @@ def test_entry_edit_keeps_the_seconds(site, orga):
     response = site.post(
         orga,
         f'/onsite/entries/{entry.id}',
-        {'title': 'Big quiz', 'place': entry.place, 'tournament_id': ''}
+        {
+            'title': 'Big quiz',
+            'place': entry.place,
+            'tournament_id': '',
+            'expected_revision': entry.revision,
+        }
         | times,
     )
 
@@ -512,3 +559,128 @@ def test_purged_updates_leave_nothing_behind(site, orga):
 
     assert 'ons-thread' not in text
     assert '<strong>Update' not in text
+
+
+def test_stale_note_save_is_refused_and_keeps_the_input(site, orga):
+    note = _make_note(site)
+    path = f'/onsite/notes/{note.id}'
+    dialog = site.get(orga, f'/onsite/?edit=1&dialog=note&id={note.id}')
+    assert 'name="expected_revision" value="1"' in _text(dialog)
+
+    first = {'title': 'From A', 'body': 'A', 'expected_revision': 1}
+    assert site.post(orga, path, first).status_code == 302
+
+    second = {'title': 'From B', 'body': 'B', 'expected_revision': 1}
+    refused = site.post(orga, path, second)
+
+    html = _text(refused)
+    assert refused.status_code == 422
+    assert onsite_service.STALE_NOTE_ERROR in html
+    assert 'value="From B"' in html
+    assert 'name="expected_revision" value="2"' in html
+    assert onsite_service.get_notes(site.party.id)[0].title == 'From A'
+
+    second['expected_revision'] = 2
+    assert site.post(orga, path, second).status_code == 302
+    assert onsite_service.get_notes(site.party.id)[0].title == 'From B'
+
+
+def _timed_objects(site, orga):
+    """Return path, form, input error, finder and object of the forms that
+    can be refused before the service is asked.
+    """
+    entry = onsite_service.create_entry(
+        site.party.id,
+        title='Quiz',
+        place='Stage',
+        starts_at=datetime(2099, 1, 1, 10),
+        ends_at=datetime(2099, 1, 1, 11),
+        initiator_id=orga.id,
+    ).unwrap()
+    server = onsite_service.create_server(
+        site.party.id,
+        name='TeamSpeak',
+        address='10.0.0.5:9987',
+        kind=ServerKind.voice,
+        hidden=False,
+        initiator_id=orga.id,
+    ).unwrap()
+    return {
+        'entry': (
+            f'/onsite/entries/{entry.id}',
+            {
+                'title': 'Quiz',
+                'place': 'Stage',
+                'starts_at': '2099-01-01T10:00',
+                'ends_at': '2099-01-01T11:00',
+            },
+            'title',
+            {'ends_at': '0026-01-01T11:00'},
+            onsite_service.find_entry,
+            entry,
+            onsite_service.STALE_ENTRY_ERROR,
+        ),
+        'server': (
+            f'/onsite/servers/{server.id}',
+            {'name': 'TeamSpeak', 'address': '10.0.0.9', 'kind': 'game'},
+            'name',
+            {'kind': 'nonsense'},
+            onsite_service.find_server,
+            server,
+            onsite_service.STALE_SERVER_ERROR,
+        ),
+    }
+
+
+@pytest.mark.parametrize('kind', ['entry', 'server'])
+def test_input_error_does_not_lose_the_conflict(site, orga, kind):
+    path, form, name, bad, find, item, stale = _timed_objects(site, orga)[kind]
+    first = form | {name: 'From A', 'expected_revision': '1'}
+    assert site.post(orga, path, first).status_code == 302
+
+    second = form | {name: 'From B', 'expected_revision': '1'}
+    refused = site.post(orga, path, second | bad)
+    assert refused.status_code == 422
+    assert 'name="expected_revision" value="1"' in _text(refused)
+
+    conflict = site.post(orga, path, second)
+
+    assert conflict.status_code == 422
+    assert stale in _text(conflict)
+    assert 'name="expected_revision" value="2"' in _text(conflict)
+    assert getattr(find(site.party.id, item.id), name) == 'From A'
+
+    second['expected_revision'] = '2'
+    assert site.post(orga, path, second).status_code == 302
+    assert getattr(find(site.party.id, item.id), name) == 'From B'
+
+
+@pytest.mark.parametrize('kind', ['entry', 'server'])
+def test_corrected_input_saves_at_the_first_try(site, orga, kind):
+    path, form, name, bad, find, item, _ = _timed_objects(site, orga)[kind]
+    data = form | {name: 'Typed', 'expected_revision': '1'}
+    refused = site.post(orga, path, data | bad)
+    assert 'name="expected_revision" value="1"' in _text(refused)
+
+    assert site.post(orga, path, data).status_code == 302
+    assert getattr(find(site.party.id, item.id), name) == 'Typed'
+
+
+@pytest.mark.parametrize('sent', [None, '"><script>x()</script>'])
+@pytest.mark.parametrize('kind', ['entry', 'server'])
+def test_bad_revision_is_not_reflected_or_replaced(site, orga, kind, sent):
+    path, form, name, bad, find, item, stale = _timed_objects(site, orga)[kind]
+    data = form | {name: 'Typed'}
+    if sent is not None:
+        data['expected_revision'] = sent
+
+    refused = site.post(orga, path, data | bad)
+
+    assert 'name="expected_revision" value=""' in _text(refused)
+    assert '<script>x()' not in _text(refused)
+
+    conflict = site.post(orga, path, data | {'expected_revision': ''})
+
+    assert stale in _text(conflict)
+    assert 'name="expected_revision" value="1"' in _text(conflict)
+    assert getattr(find(site.party.id, item.id), name) != 'Typed'

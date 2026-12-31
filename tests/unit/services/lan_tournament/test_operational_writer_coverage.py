@@ -464,6 +464,7 @@ NO_TIMING = {
     ('tournament_schedule_service.py', '_close'): 'closes a planned action; status changes go through change_status',
     ('tournament_tmt2_settings_service.py', 'save_settings'): 'connector party settings, no match',
     ('tournament_tmt2_settings_service.py', '_save_sim'): 'connector party settings, no match',
+    ('tournament_tmt2_settings_service.py', '_forget_health'): 'connector health, no match fact',
     ('tmt2_gateway.py', '_write'): 'connector health and log, no match fact',
     ('blueprints/site/server_views.py', '_record_webhook'): 'connector health, no match fact',
     ('tmt2_simulator.py', '_own_transaction'): 'the simulator table stands for the external server; no match fact',

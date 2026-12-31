@@ -32,11 +32,15 @@ def _make_orga(party, user):
     orga_team_service.create_membership(team.id, user.id, None)
 
 
+def _current(user, permissions=()):
+    return CurrentUser.create_authenticated(user, None, frozenset(permissions))
+
+
 def test_ticket_user_may_view(admin_app, party, category, make_user):
     user = make_user()
     ticket_creation_service.create_ticket(category, user, user=user)
 
-    assert onsite_access_service.may_view(user.id, party.id)
+    assert onsite_access_service.may_view(_current(user), party.id)
 
 
 def test_buyer_without_a_used_ticket_may_not(
@@ -45,7 +49,7 @@ def test_buyer_without_a_used_ticket_may_not(
     buyer = make_user()
     ticket_creation_service.create_ticket(category, buyer)
 
-    assert not onsite_access_service.may_view(buyer.id, party.id)
+    assert not onsite_access_service.may_view(_current(buyer), party.id)
 
 
 def test_transfer_moves_the_access(admin_app, party, category, make_user):
@@ -57,15 +61,26 @@ def test_transfer_moves_the_access(admin_app, party, category, make_user):
         ticket.id, friend, owner
     ).unwrap()
 
-    assert not onsite_access_service.may_view(owner.id, party.id)
-    assert onsite_access_service.may_view(friend.id, party.id)
+    assert not onsite_access_service.may_view(_current(owner), party.id)
+    assert onsite_access_service.may_view(_current(friend), party.id)
 
 
-def test_orga_without_a_ticket_may_view(admin_app, party, make_user):
-    orga = make_user()
-    _make_orga(party, orga)
+@pytest.mark.parametrize(
+    'permission', ['onsite.view', 'onsite.manage', 'announcement.publish']
+)
+def test_permission_without_ticket_or_team_may_view(
+    admin_app, party, make_user, permission
+):
+    user = _current(make_user(), {permission})
 
-    assert onsite_access_service.may_view(orga.id, party.id)
+    assert onsite_access_service.may_view(user, party.id)
+
+
+def test_team_membership_alone_gives_no_access(admin_app, party, make_user):
+    user = make_user()
+    _make_orga(party, user)
+
+    assert not onsite_access_service.may_view(_current(user), party.id)
 
 
 def test_revoked_ticket_gives_no_access(admin_app, party, category, make_user):
@@ -74,7 +89,7 @@ def test_revoked_ticket_gives_no_access(admin_app, party, category, make_user):
 
     ticket_revocation_service.revoke_ticket(ticket.id, user)
 
-    assert not onsite_access_service.may_view(user.id, party.id)
+    assert not onsite_access_service.may_view(_current(user), party.id)
 
 
 def test_checked_in_only_after_check_in(admin_app, party, category, make_user):
@@ -89,38 +104,51 @@ def test_checked_in_only_after_check_in(admin_app, party, category, make_user):
     assert onsite_access_service.is_checked_in(user.id, party.id)
 
 
+@pytest.mark.parametrize(
+    'permission', ['onsite.view', 'onsite.manage', 'announcement.publish']
+)
+def test_permission_may_see_strip_without_check_in(
+    admin_app, party, make_user, permission
+):
+    user = _current(make_user(), {permission})
+
+    assert onsite_access_service.may_see_strip(user, party.id)
+
+
+def test_guest_may_see_strip_only_after_check_in(
+    admin_app, party, category, make_user
+):
+    user = make_user()
+    ticket = ticket_creation_service.create_ticket(category, user, user=user)
+    _make_orga(party, user)
+
+    assert not onsite_access_service.may_see_strip(_current(user), party.id)
+
+    ticket.user_checked_in = True
+    db.session.commit()
+
+    assert onsite_access_service.may_see_strip(_current(user), party.id)
+
+
 # fmt: off
 @pytest.mark.parametrize(
-    ('is_orga', 'permissions', 'may_edit', 'may_edit_messages'),
+    ('permissions', 'may_edit', 'may_edit_messages'),
     [
-        (True,  {'onsite.manage'},        True,  False),
-        (True,  {'announcement.publish'}, False, True),
-        (True,  set(),                    False, False),
-        (False, {'onsite.manage', 'announcement.publish'}, False, False),
+        ({'onsite.manage'},                         True,  False),
+        ({'announcement.publish'},                  False, True),
+        ({'onsite.manage', 'announcement.publish'}, True,  True),
+        ({'onsite.view'},                           False, False),
+        (set(),                                     False, False),
     ],
 )
 # fmt: on
-def test_editing_needs_permission_and_orga(
-    admin_app,
-    party,
-    make_user,
-    is_orga,
-    permissions,
-    may_edit,
-    may_edit_messages,
+def test_editing_needs_its_permission(
+    admin_app, make_user, permissions, may_edit, may_edit_messages
 ):
-    user = make_user()
-    if is_orga:
-        _make_orga(party, user)
-    current = CurrentUser.create_authenticated(
-        user, None, frozenset(permissions)
-    )
+    user = _current(make_user(), permissions)
 
-    assert onsite_access_service.may_edit(current, party.id) == may_edit
-    assert (
-        onsite_access_service.may_edit_messages(current, party.id)
-        == may_edit_messages
-    )
+    assert onsite_access_service.may_edit(user) == may_edit
+    assert onsite_access_service.may_edit_messages(user) == may_edit_messages
 
 
 def test_state_leaks_no_addresses_before_the_party(
@@ -148,7 +176,6 @@ def test_state_leaks_no_addresses_before_the_party(
     db.session.commit()
 
     orga = make_user()
-    _make_orga(party, orga)
     onsite_service.create_server(
         party.id,
         name='Counter server',

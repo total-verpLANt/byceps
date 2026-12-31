@@ -115,6 +115,7 @@ def update_entry(entry: ScheduleEntry) -> None:
         original_starts_at=entry.original_starts_at,
         original_ends_at=entry.original_ends_at,
         tournament_id=entry.tournament_id,
+        revision=entry.revision,
     )
 
 
@@ -170,6 +171,7 @@ def update_server(server: Server) -> None:
         address=server.address,
         kind=server.kind.value,
         hidden=server.hidden,
+        revision=server.revision,
     )
 
 
@@ -215,7 +217,13 @@ def add_note(note: Note) -> None:
 
 def update_note(note: Note) -> None:
     """Replace the texts of a note."""
-    _update(DbNote, note.id, title=note.title, body=note.body)
+    _update(
+        DbNote,
+        note.id,
+        title=note.title,
+        body=note.body,
+        revision=note.revision,
+    )
 
 
 def delete_note(note_id: NoteID) -> None:
@@ -245,7 +253,7 @@ def _find_db(model, party_id: PartyID, object_id: UUID, lock: bool):
 
 
 def _update(
-    model, object_id: UUID, **values: str | bool | datetime | UUID | None
+    model, object_id: UUID, **values: str | bool | int | datetime | UUID | None
 ):
     db.session.execute(update(model).filter_by(id=object_id).values(**values))
 
@@ -272,6 +280,7 @@ def _to_entry(db_entry: DbScheduleEntry) -> ScheduleEntry:
         original_starts_at=db_entry.original_starts_at,
         original_ends_at=db_entry.original_ends_at,
         tournament_id=db_entry.tournament_id,
+        revision=db_entry.revision,
     )
 
 
@@ -284,6 +293,7 @@ def _to_server(db_server: DbServer) -> Server:
         kind=ServerKind(db_server.kind),
         hidden=db_server.hidden,
         position=db_server.position,
+        revision=db_server.revision,
     )
 
 
@@ -294,4 +304,5 @@ def _to_note(db_note: DbNote) -> Note:
         title=db_note.title,
         body=db_note.body,
         position=db_note.position,
+        revision=db_note.revision,
     )

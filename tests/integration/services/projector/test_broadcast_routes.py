@@ -814,3 +814,28 @@ def test_new_announcement_takes_the_screen_of_the_overview(
 
     html = client.get(url(party, '?tab=news')).get_data(as_text=True)
     assert '/broadcasts/new"' in html
+
+
+def test_an_unchanged_stored_title_may_stay_long(client, party, admin, screen):
+    message = make_message(party, admin)
+    title = 'x' * 40
+    db.session.execute(
+        update(DbAnnouncement)
+        .where(DbAnnouncement.id == message.id)
+        .values(title=title)
+    )
+    db.session.commit()
+    revision = str(found(party, message.id).revision)
+
+    def release(headline: str):
+        return client.post(
+            url(party, f'/broadcasts/{message.id}/release'),
+            data=form(screen, title=headline, expected_revision=revision),
+        )
+
+    refused = release('y' * 40)
+    assert refused.status_code == 422
+    assert 'must have 1 to 32 characters' in refused.get_data(as_text=True)
+
+    assert release(title).status_code == 302
+    assert found(party, message.id).title == title

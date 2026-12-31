@@ -187,7 +187,6 @@ def _visible_to_guests(party_id: PartyID, now: datetime) -> tuple:
         DbAnnouncement.withdrawn_at.is_(None),
         DbAnnouncement.publish_at <= now,
         or_(
-            DbAnnouncement.resolved_at.is_not(None),
             DbAnnouncement.expires_at > now,
             ~DbAnnouncement.hide_after_expiry,
         ),

@@ -52,7 +52,14 @@ let time = 0;
 let nextId = 1;
 const timers = new Map();
 const requests = [];
+const items = new Map();
+const storage = {
+  getItem: (key) => items.get(key) ?? null,
+  setItem: (key, value) => items.set(key, value),
+};
 const env = {
+  search: '',
+  storage: () => storage,
   fetch: (url, options) =>
     new Promise((resolve, reject) => {
       requests.push({ url, options, resolve, reject, at: time });
@@ -96,6 +103,14 @@ function response(payload, overrides = {}) {
 async function answer(result) {
   requests.at(-1).resolve(result);
   await settle();
+}
+
+// One turn of a combined show: the screen loads anew.
+function reload(count) {
+  stage.innerHTML = pages(count);
+  delete attrs['data-turning'];
+  timers.clear();
+  screen.init(page, env);
 }
 
 screen.init(page, env);
@@ -293,5 +308,55 @@ def test_pages_take_turns_while_the_server_cannot_be_reached():
     await advance(9000);
     await advance(6000);
     assert.deepEqual(visible(), [1]);
+    console.log('done');
+    """)
+
+
+def test_in_a_show_each_turn_goes_on_after_the_page_shown_last():
+    run_scenario("""
+    env.search = '?embedded=1';
+    reload(3);
+    assert.deepEqual(visible(), [1]);
+    await advance(15000);
+    assert.deepEqual(visible(), [2]);
+
+    reload(3);
+    assert.deepEqual(visible(), [3]);
+    reload(3);
+    assert.deepEqual(visible(), [1]);
+    reload(3);
+    assert.deepEqual(visible(), [2]);
+    reload(1);
+    assert.deepEqual(visible(), [1]);
+    console.log('done');
+    """)
+
+
+def test_a_stand_alone_screen_starts_with_its_first_page():
+    run_scenario("""
+    for (let turn = 0; turn < 2; turn++) {
+      reload(3);
+      assert.deepEqual(visible(), [1]);
+      await advance(15000);
+      assert.deepEqual(visible(), [2]);
+    }
+    assert.equal(items.size, 0);
+    console.log('done');
+    """)
+
+
+def test_a_show_without_usable_storage_gives_no_error():
+    run_scenario("""
+    env.search = '?embedded=1';
+    const refused = () => {
+      throw new Error('SecurityError');
+    };
+    for (const broken of [undefined, refused]) {
+      env.storage = broken;
+      reload(2);
+      assert.deepEqual(visible(), [1]);
+      await advance(15000);
+      assert.deepEqual(visible(), [2]);
+    }
     console.log('done');
     """)

@@ -7,6 +7,7 @@ from random import Random
 from uuid import UUID
 
 import pytest
+from sqlalchemy import update
 
 from byceps.database import db
 from byceps.services.lan_tournament import (
@@ -23,6 +24,7 @@ from byceps.services.lan_tournament import (
     tournament_tmt2_session_service as service,
     tournament_tmt2_settings_service as settings_service,
 )
+from byceps.services.lan_tournament.dbmodels.tmt2 import DbTmt2Session
 from byceps.services.lan_tournament.models.tmt2 import (
     SimAnswer,
     Tmt2Mode,
@@ -386,6 +388,18 @@ def test_own_entry_is_closed_and_audited_once(
     queued = list(queue.now)
     queue.run_inline = False
     for _ in queued:
+        after = _reconcile(session)
+
+    # TMT2 kicks the players first.
+    assert after.release_pending
+    assert after.next_attempt_at > after.polled_at
+    db.session.execute(
+        update(DbTmt2Session)
+        .filter_by(id=session.id)
+        .values(next_attempt_at=None)
+    )
+    db.session.commit()
+    for _ in range(2):
         after = _reconcile(session)
 
     assert after.state == Tmt2State.CLOSED

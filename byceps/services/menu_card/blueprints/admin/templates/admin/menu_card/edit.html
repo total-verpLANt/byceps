@@ -43,6 +43,9 @@
   {%- if form_error %}
   <p class="mca-error mce-span-6" role="alert">{{ form_error }}</p>
   {%- endif %}
+  {%- if item %}
+  <input type="hidden" name="loaded" value="{{ loaded or fingerprint_form(item) }}">
+  {%- endif %}
   <div class="mce-span-4">
     <label class="mca-label" for="mce-name">{{ _('Name') }}</label>
     <input class="mca-input" type="text" id="mce-name" name="name" value="{{ values.name }}" maxlength="60" autofocus{{ invalid(errors, 'name', 'mce-name') }}>
@@ -104,6 +107,9 @@
 <form class="mce-form" action="{{ url_for('.update_section', section_id=section.id) if section else url_for('.create_section', card_id=card.id) }}" method="post">
   {%- if form_error %}
   <p class="mca-error mce-span-6" role="alert">{{ form_error }}</p>
+  {%- endif %}
+  {%- if section %}
+  <input type="hidden" name="loaded" value="{{ loaded or fingerprint_form(section) }}">
   {%- endif %}
   <div class="mce-span-6">
     <label class="mca-label" for="mce-section-title">{{ _('Title') }}</label>
@@ -279,6 +285,7 @@
     {%- if head_error %}
     <p class="mca-error" role="alert">{{ head_error }}</p>
     {%- endif %}
+    <input type="hidden" name="loaded" value="{{ loaded or fingerprint_form(card) }}">
     <label class="mca-label" for="mce-title">{{ _('Title') }}</label>
     <input class="mca-input" type="text" id="mce-title" name="title" value="{{ head_values.title }}" maxlength="40"{{ invalid(head_errors, 'title', 'mce-title') }}>
     {{- field_error(head_errors, 'title', 'mce-title') }}
@@ -312,6 +319,7 @@
     {%- if code_form_error %}
     <p class="mca-error" role="alert">{{ code_form_error }}</p>
     {%- endif %}
+    <input type="hidden" name="loaded" value="{{ loaded or fingerprint_codes(card.codes) }}">
     <div class="mce-code-row" aria-hidden="true">
       <span class="mca-label">{{ _('Code') }}</span>
       <span class="mca-label">{{ _('Meaning') }}</span>

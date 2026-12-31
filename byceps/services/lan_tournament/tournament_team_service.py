@@ -241,6 +241,9 @@ def _validate_image_url(image_url: str | None) -> Result[None, str]:
     return Ok(None)
 
 
+_EMPTY_TEAM_NAME_ERROR = 'The team name must not be empty.'
+
+
 def _breaks_single_line(*values: str | None) -> bool:
     return any(
         value is not None
@@ -391,6 +394,9 @@ def _validate_new_team(
 
     if _breaks_single_line(name, tag):
         return Err(SINGLE_LINE_TEAM_NAME_ERROR)
+
+    if not name_key(name):
+        return Err(_EMPTY_TEAM_NAME_ERROR)
 
     # Check for duplicate team name
     existing = tournament_repository.find_active_team_by_name(
@@ -942,6 +948,9 @@ def update_team(
         tag if tag != (team.tag.upper() if team.tag else None) else None,
     ):
         return Err(SINGLE_LINE_TEAM_NAME_ERROR)
+
+    if name != team.name and not name_key(name):
+        return Err(_EMPTY_TEAM_NAME_ERROR)
 
     # Check for duplicate team name (skip if unchanged)
     if name_key(name) != name_key(team.name):

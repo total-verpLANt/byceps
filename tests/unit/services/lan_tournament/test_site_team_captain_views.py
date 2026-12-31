@@ -569,13 +569,17 @@ def test_update_team_service_error_flashes_error(app):
 
         raw_fn = views.update_team.__wrapped__
 
-        with app.test_request_context(
-            '/',
-            method='POST',
-            data={'name': 'Duplicate', 'description': ''},
+        with (
+            app.test_request_context(
+                '/',
+                method='POST',
+                data={'name': 'Duplicate', 'description': ''},
+            ),
+            patch(f'{_V}.update_team_form') as render_form,
         ):
             raw_fn(TOURNAMENT_ID_STR, TEAM_ID_STR)
 
+    render_form.assert_called_once()
     mocks['flash_error'].assert_called_once()
     mocks['flash_success'].assert_not_called()
 

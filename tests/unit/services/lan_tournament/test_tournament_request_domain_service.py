@@ -3,7 +3,6 @@ tests.unit.services.lan_tournament.test_tournament_request_domain_service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 """
 
-from dataclasses import replace
 from datetime import datetime, timedelta, timezone, UTC
 
 import pytest
@@ -21,7 +20,6 @@ from byceps.services.lan_tournament.tournament_request_domain_service import (
     allowed_elimination_modes,
     analyze_field_gap,
     contains_disallowed_control_char,
-    is_stale_accepted,
     is_within_service_datetime_bounds,
     is_year_in_range,
     MAX_YEAR,
@@ -29,7 +27,6 @@ from byceps.services.lan_tournament.tournament_request_domain_service import (
     MIN_YEAR,
     normalize_datetime_to_utc,
     normalize_optional_text,
-    STALE_ACCEPTED_AFTER,
     validate_request_fields,
     YEAR_RANGE_ERROR_MESSAGE,
 )
@@ -1047,53 +1044,3 @@ def test_normalize_datetime_to_utc_is_idempotent_on_aware_utc_input():
     dt = datetime(2025, 6, 15, 14, 0, 0, tzinfo=UTC)
 
     assert normalize_datetime_to_utc(dt) == dt
-
-
-# -------------------------------------------------------------------- #
-# is_stale_accepted
-
-
-_STALE_CHECK_NOW = datetime(2025, 6, 15, 14, 0, 0, tzinfo=UTC)
-
-
-def _make_decided_request(*, status, decided_at):
-    return replace(_make_request(), status=status, decided_at=decided_at)
-
-
-# fmt: off
-@pytest.mark.parametrize(
-    ('label', 'status', 'decided_at_age', 'expected'),
-    [
-        ('submitted_undecided',      TournamentRequestStatus.submitted,          None,                              False),
-        ('accepted_47h59m',          TournamentRequestStatus.accepted,           timedelta(hours=47, minutes=59),   False),
-        ('accepted_exactly_48h',     TournamentRequestStatus.accepted,           timedelta(hours=48),                True),
-        ('accepted_10d',             TournamentRequestStatus.accepted,           timedelta(days=10),                 True),
-        ('accepted_undecided',       TournamentRequestStatus.accepted,           None,                              False),
-        ('tournament_created_10d',   TournamentRequestStatus.tournament_created, timedelta(days=10),                False),
-        ('rejected_10d',             TournamentRequestStatus.rejected,           timedelta(days=10),                False),
-    ],
-)
-# fmt: on
-def test_is_stale_accepted(label, status, decided_at_age, expected):
-    decided_at = (
-        _STALE_CHECK_NOW - decided_at_age
-        if decided_at_age is not None
-        else None
-    )
-    request = _make_decided_request(status=status, decided_at=decided_at)
-
-    assert is_stale_accepted(request, _STALE_CHECK_NOW) is expected
-
-
-def test_is_stale_accepted_uses_the_48_hour_threshold_constant():
-    assert STALE_ACCEPTED_AFTER == timedelta(hours=48)
-
-
-def test_is_stale_accepted_does_not_raise_on_a_naive_now():
-    naive_now = datetime(2025, 6, 15, 14, 0, 0)
-    request = _make_decided_request(
-        status=TournamentRequestStatus.accepted,
-        decided_at=_STALE_CHECK_NOW - timedelta(days=10),
-    )
-
-    assert is_stale_accepted(request, naive_now) is True

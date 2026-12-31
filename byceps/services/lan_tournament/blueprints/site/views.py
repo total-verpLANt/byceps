@@ -296,6 +296,7 @@ def record_coin_movements(response):
     party = getattr(g, 'party', None)
     if (
         request.method not in {'GET', 'HEAD', 'OPTIONS'}
+        and response.status_code < 400
         and user is not None
         and user.authenticated
         and party
@@ -2296,10 +2297,9 @@ def create_team(tournament_id):
             eligible = tournament_team_service.check_team_creation(
                 tournament, g.user.id
             ).is_ok()
-            return redirect_to(
-                '.create_team_form' if eligible else '.view',
-                tournament_id=tournament.id,
-            )
+            if not eligible:
+                return redirect_to('.view', tournament_id=tournament.id)
+            return create_team_form(tournament.id, form)
 
 
 @blueprint.get('/teams/<team_id>')
@@ -2395,6 +2395,9 @@ def view_team(team_id):
         is_captain
         and _is_captain_management_allowed(tournament)
     )
+    can_transfer_captain = is_captain and _is_captain_transfer_allowed(
+        tournament
+    )
 
     is_own_team_bracket = is_team_member and any(
         _is_bracket_match(tournament, match)
@@ -2423,7 +2426,6 @@ def view_team(team_id):
         and _registration_open(tournament)
         else []
     )
-    invitee_names = _screen_names({i.user_id for i in sent_invitations})
 
     return {
         'tournament': tournament,
@@ -2432,10 +2434,7 @@ def view_team(team_id):
         'coins_enabled': tournament_coin_service.is_enabled(
             tournament.party_id
         ),
-        'sent_invitations': [
-            (invitation, invitee_names[invitation.user_id])
-            for invitation in sent_invitations
-        ],
+        'sent_invitations': _sent_invitation_rows(sent_invitations),
         'team_members': team_members,
         'active_members': [m for m in team_members if not m.substitute_player],
         'substitute_members': [m for m in team_members if m.substitute_player],
@@ -2457,6 +2456,7 @@ def view_team(team_id):
         'is_own_team_bracket': is_own_team_bracket,
         'is_captain': is_captain,
         'can_manage_team': can_manage_team,
+        'can_transfer_captain': can_transfer_captain,
         'can_join_team': can_join_team,
         'no_free_place': no_free_place,
         'ticket_required': ticket_required,
@@ -2619,7 +2619,18 @@ def _is_captain_management_allowed(tournament) -> bool:
     )
 
 
-def _require_team_captain(tournament, team):
+def _is_captain_transfer_allowed(tournament) -> bool:
+    """Return True if the captain may hand over the role.
+
+    Also after the registration closed, so that the captain can leave.
+    """
+    return (
+        tournament.tournament_status == TournamentStatus.REGISTRATION_CLOSED
+        or _is_captain_management_allowed(tournament)
+    )
+
+
+def _require_team_captain(tournament, team, *, is_allowed=None):
     """Abort with 403 if the current user is not the team captain.
 
     A captain whose participant row was removed no longer counts.
@@ -2635,7 +2646,8 @@ def _require_team_captain(tournament, team):
     if g.user.id not in _get_team_member_user_ids(team.id):
         abort(403)
 
-    if not _is_captain_management_allowed(tournament):
+    is_allowed = is_allowed or _is_captain_management_allowed
+    if not is_allowed(tournament):
         flash_error(gettext('Team management is not available at this time.'))
         abort(403)
 
@@ -2724,11 +2736,7 @@ def update_team(tournament_id, team_id):
                     error=gettext(error_message),
                 )
             )
-            return redirect_to(
-                '.update_team_form',
-                tournament_id=tournament.id,
-                team_id=team.id,
-            )
+            return update_team_form(tournament.id, team.id, form)
 
 
 @blueprint.post('/<tournament_id>/teams/<team_id>/transfer_captain')
@@ -2743,7 +2751,9 @@ def site_transfer_captain(tournament_id, team_id):
     if team.tournament_id != tournament.id:
         abort(404)
 
-    _require_team_captain(tournament, team)
+    _require_team_captain(
+        tournament, team, is_allowed=_is_captain_transfer_allowed
+    )
 
     new_captain_user_id = request.form.get('new_captain_id', '').strip()
 
@@ -3139,6 +3149,9 @@ def team_search(tournament_id):
     )
 
     return context | {
+        'sent_invitations': _sent_invitation_rows(
+            board.sent_invitations if registration_open else ()
+        ),
         'player_names': _screen_names({p.user_id for p in board.players}),
         'team_positions': {
             listed.team.id: _team_waitlist_position(queue, listed.team.id)
@@ -3322,6 +3335,17 @@ def _own_invitations(tournament) -> list[tuple]:
         return []
 
     return _named_invitations(tournament.party_id, {tournament.id})
+
+
+def _sent_invitation_rows(invitations) -> list[tuple]:
+    """Return (invitation, screen name), with no name for a deleted account."""
+    if not invitations:
+        return []
+
+    users_by_id = user_service.get_users_indexed_by_id(
+        {i.user_id for i in invitations}
+    )
+    return [(i, users_by_id[i.user_id].screen_name) for i in invitations]
 
 
 def _list_invitations(party_id, tournaments, *, balance=None) -> dict:

@@ -5,6 +5,9 @@
  * change the script fetches all pages as rendered HTML. An answer that
  * fails keeps the pages at hand and the rotation goes on.
  *
+ * In a combined show (`embedded=1`) the screen loads anew on each turn and
+ * goes on after the page it showed last.
+ *
  * Node: `module.exports`. Browser: the global `LtProjector`.
  */
 (function (root, factory) {
@@ -122,6 +125,33 @@
         return window.performance.now();
       },
       AbortController: window.AbortController,
+      search: window.location.search,
+      storage: function () {
+        return window.sessionStorage;
+      },
+    };
+  }
+
+  // What a screen in a show keeps across its loads. Storage may be refused.
+  function showMemory(env, name) {
+    var embedded = /[?&]embedded=1(&|$)/.test(env.search || '');
+    return {
+      read: function () {
+        try {
+          return embedded ? JSON.parse(env.storage().getItem(name)) : null;
+        } catch (error) {
+          return null;
+        }
+      },
+      write: function (value) {
+        try {
+          if (embedded) {
+            env.storage().setItem(name, JSON.stringify(value));
+          }
+        } catch (error) {
+          // The next load starts with the first page.
+        }
+      },
     };
   }
 
@@ -148,6 +178,7 @@
     var answeredAt = env.now();
     var serverTime = Date.parse(root.getAttribute('data-now'));
     var failed = false;
+    var memory = showMemory(env, 'ltp-page:' + stateUrl);
 
     function delay() {
       if (pages.length > 1) {
@@ -187,13 +218,22 @@
       bars.replaceChildren.apply(bars, items);
     }
 
+    function showAfter(lastKey, lastIndex) {
+      key = nextKey(pages, lastKey, lastIndex);
+      index = indexOfKey(pages, key);
+      var holder = document.createElement('template');
+      holder.innerHTML = pages[index].html;
+      stage.replaceChildren(holder.content);
+    }
+
+    function remember() {
+      memory.write({ key: key, index: index });
+    }
+
     function change() {
       if (pages.length) {
-        key = nextKey(pages, key, index);
-        index = indexOfKey(pages, key);
-        var holder = document.createElement('template');
-        holder.innerHTML = pages[index].html;
-        stage.replaceChildren(holder.content);
+        showAfter(key, index);
+        remember();
       }
       showBars();
       showTimes();
@@ -251,6 +291,11 @@
       }, TICK_MS);
     }
 
+    var last = memory.read();
+    if (last && pages.length) {
+      showAfter(last.key, last.index);
+    }
+    remember();
     showBars();
     showTimes();
     schedule();

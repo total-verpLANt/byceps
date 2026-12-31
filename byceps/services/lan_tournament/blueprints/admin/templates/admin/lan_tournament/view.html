@@ -406,7 +406,7 @@
           {%- set unused = names.append(contestant_team.name if contestant_team else contestant.team_id|string) %}
         {%- elif contestant.participant_id %}
           {%- set contestant_user = participants_by_id.get(contestant.participant_id) %}
-          {%- set unused = names.append(contestant_user.screen_name if contestant_user else contestant.participant_id|string) %}
+          {%- set unused = names.append((contestant_user.screen_name or _('Deleted user')) if contestant_user else contestant.participant_id|string) %}
         {%- else %}
           {%- set unused = names.append('—') %}
         {%- endif %}

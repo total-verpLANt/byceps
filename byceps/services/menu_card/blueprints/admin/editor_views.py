@@ -133,7 +133,11 @@ def update_head(card_id):
 
     if errors:
         return _render_editor(
-            card, tab='head', head_values=values, head_errors=errors
+            card,
+            tab='head',
+            head_values=values,
+            head_errors=errors,
+            loaded=request.form.get('loaded'),
         )
 
     match menu_card_service.update_head(
@@ -144,16 +148,19 @@ def update_head(card_id):
         compact_header=values['compact_header'],
         legend_for_extras=values['legend_for_extras'],
         notice=values['notice'],
+        loaded=request.form.get('loaded'),
     ):
         case Ok(_):
             flash_success(gettext('The changes have been saved.'))
             return redirect_to('.edit', card_id=card.id, tab='head')
         case Err(error):
+            card, loaded = _reload_if_stale(card, error)
             return _render_editor(
                 card,
                 tab='head',
                 head_values=values,
                 head_error=gettext(error),
+                loaded=loaded,
             )
 
 
@@ -212,19 +219,27 @@ def update_codes(card_id):
 
     if errors:
         return _render_editor(
-            card, tab='codes', code_rows=rows, code_errors=errors
+            card,
+            tab='codes',
+            code_rows=rows,
+            code_errors=errors,
+            loaded=request.form.get('loaded'),
         )
 
-    match menu_card_service.update_codes(card.id, entries):
+    match menu_card_service.update_codes(
+        card.id, entries, loaded=request.form.get('loaded')
+    ):
         case Ok(_):
             flash_success(gettext('The changes have been saved.'))
             return redirect_to('.codes', card_id=card.id)
         case Err(error):
+            card, loaded = _reload_if_stale(card, error)
             return _render_editor(
                 card,
                 tab='codes',
                 code_rows=rows,
                 code_form_error=gettext(error),
+                loaded=loaded,
             )
 
 
@@ -289,19 +304,27 @@ def update_section(section_id):
 
     if errors:
         return _render_editor(
-            card, open_form=open_form, values=values, errors=errors
+            card,
+            open_form=open_form,
+            values=values,
+            errors=errors,
+            loaded=request.form.get('loaded'),
         )
 
-    match menu_card_service.update_section(section.id, **fields):
+    match menu_card_service.update_section(
+        section.id, **fields, loaded=request.form.get('loaded')
+    ):
         case Ok(_):
             flash_success(gettext('The changes have been saved.'))
             return _back_to_section(card.id, section.id)
         case Err(error):
+            card, loaded = _reload_if_stale(card, error)
             return _render_editor(
                 card,
                 open_form=open_form,
                 values=values,
                 form_error=gettext(error),
+                loaded=loaded,
             )
 
 
@@ -372,14 +395,16 @@ def update_item(item_id):
     card, item = _get_item_or_404(item_id)
 
     values, errors, fields = _read_item_form()
+    loaded = request.form.get('loaded')
 
     if not errors and fields is not None:
-        match menu_card_service.update_item(item.id, **fields):
+        match menu_card_service.update_item(item.id, **fields, loaded=loaded):
             case Ok(_):
                 flash_success(gettext('The changes have been saved.'))
                 return _back_to_item(card.id, item.id)
             case Err(error):
                 form_error = gettext(error)
+                card, loaded = _reload_if_stale(card, error)
     else:
         form_error = _unknown_code_message(fields)
 
@@ -389,6 +414,7 @@ def update_item(item_id):
         values=values,
         errors=errors,
         form_error=form_error,
+        loaded=loaded,
     )
 
 
@@ -511,6 +537,17 @@ def _back_to_section(card_id, section_id):
 
 def _back_to_item(card_id, item_id):
     return redirect_to('.edit', card_id=card_id, _anchor=f'item-{item_id}')
+
+
+def _reload_if_stale(card: MenuCard, error: str):
+    """Return the menu and the fingerprint for the form shown again.
+
+    Only after a conflict may the next save overwrite the current values.
+    """
+    if error != menu_card_service.STALE_FORM_ERROR:
+        return card, request.form.get('loaded')
+
+    return _get_card_or_404(card.id), None
 
 
 # -------------------------------------------------------------------- #
@@ -776,6 +813,10 @@ def _render_editor(card: MenuCard, **state):
         'used': {},
         'code_errors': {},
         'code_form_error': None,
+        # Set if a form is shown again with its input.
+        'loaded': None,
+        'fingerprint_form': rules.fingerprint_form,
+        'fingerprint_codes': rules.fingerprint_codes,
     }
     context.update(state)
 

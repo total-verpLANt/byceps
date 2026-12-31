@@ -15,7 +15,7 @@
 <section class="ann-card">
   <header>
     <h2>{{ _('Log') }}</h2>
-    <span class="ann-dim">{{ _('All changes to messages, from both areas') }}</span>
+    <span class="ann-dim">{{ _('All changes to messages, shows, templates and names') }}</span>
     {% if purge_url %}<a class="ann-btn ann-flat ann-del ann-sp" href="{{ purge_url }}">{{ _trash() }}{{ _('Delete texts') }}</a>{% endif %}
   </header>
   <div class="ann-scroll">
@@ -35,7 +35,7 @@
           </td>
           <td><b>{{ row.operation }}</b></td>
           <td>
-            {% if row.title %}{{ row.title }}{% elif entry.announcement_id %}<span class="ann-dim">{{ _('Text deleted') }}</span>{% else %}–{% endif %}
+            {% if row.title %}{{ row.title }}{% elif entry.operation != 'texts-purged' %}<span class="ann-dim">{{ _('Text deleted') }}</span>{% else %}–{% endif %}
             {% if row.changes %}
             <details>
               <summary class="ann-dim">{{ _('Before and after') }}</summary>

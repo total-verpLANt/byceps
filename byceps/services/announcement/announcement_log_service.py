@@ -8,7 +8,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
 
 from byceps.database import db, paginate, Pagination
@@ -79,6 +79,61 @@ def log(
     db.session.flush()
 
 
+def log_change(
+    before: Any,
+    after: Any,
+    operation: str,
+    module: Origin,
+    initiator_id: UserID,
+    now: datetime,
+    *,
+    subject_fields: tuple[str, ...] = (),
+) -> None:
+    """Add the entry for a change that concerns no message; flush only.
+
+    `before` and `after` are dataclasses with a `party_id`. A change holds
+    the changed fields and `subject_fields`; without one, nothing is added.
+    """
+    subject = after or before
+    old = _to_json(before)
+    new = _to_json(after)
+    if before is not None and after is not None:
+        changed = {name for name in new if old[name] != new[name]}
+        if not changed:
+            return
+
+        names = [n for n in new if n in changed or n in subject_fields]
+        old = {name: old[name] for name in names}
+        new = {name: new[name] for name in names}
+
+    db.session.add(
+        DbAnnouncementLogEntry(
+            AnnouncementLogEntryID(generate_uuid7()),
+            now,
+            subject.party_id,
+            None,
+            operation,
+            None,
+            module.value,
+            initiator_id,
+            old if before is not None else None,
+            new if after is not None else None,
+        )
+    )
+    db.session.flush()
+
+
+def has_entry(party_id: PartyID, operation: str) -> bool:
+    """Tell if the party's log has an entry for that operation."""
+    stmt = select(
+        exists().where(
+            DbAnnouncementLogEntry.party_id == party_id,
+            DbAnnouncementLogEntry.operation == operation,
+        )
+    )
+    return bool(db.session.scalar(stmt))
+
+
 def record_due_transitions(party_id: PartyID, now: datetime) -> None:
     """Add the missing entries for automatic steps; flush only."""
     published = set(
@@ -137,7 +192,7 @@ def get_entries_for_party(party_id: PartyID, *, page: int) -> Pagination:
     return paginate(stmt, page, ENTRIES_PER_PAGE, item_mapper=_to_entry)
 
 
-def _to_json(a: Announcement | None) -> dict[str, Any]:
+def _to_json(a: Any) -> dict[str, Any]:
     if a is None:
         return {}
 

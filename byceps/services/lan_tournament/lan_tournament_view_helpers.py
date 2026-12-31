@@ -4208,6 +4208,7 @@ _SEEDING_EVENT_LABELS: dict[str, Callable[[], str]] = {
     ),
     'qualification-tie-withdrawn': lambda: gettext('Decision withdrawn'),
     'score-submission-voided': lambda: gettext('Score entry voided'),
+    'score-submissions-deleted': lambda: gettext('All score entries deleted'),
     'playoffs-released': lambda: gettext('Playoffs released'),
     'playoffs-unreleased': lambda: gettext('Release undone'),
     'playoffs-shortfall': lambda: gettext('Released with fewer qualifiers'),
@@ -4744,6 +4745,9 @@ def _restart_event_details(data: Mapping[str, Any]) -> str:
                 '%(n)s result deleted', '%(n)s results deleted', lost, n=lost
             )
         )
+    entries = data.get('score_entry_count')
+    if _is_count(entries) and entries > 0:
+        parts.append(gettext('Entries deleted: %(count)s', count=entries))
     team_name = data.get('team_name')
     if isinstance(team_name, str):
         parts.append(gettext('New team %(name)s', name=team_name))
@@ -5116,6 +5120,11 @@ def _seeding_event_details(
         )
     if event_type == 'score-submission-voided':
         return _void_score_event_details(data, names or {})
+    if event_type == 'score-submissions-deleted':
+        count = data.get('count')
+        if not _is_count(count):
+            return ''
+        return gettext('Entries deleted: %(count)s', count=count)
     if event_type in _DISQUALIFICATION_EVENTS:
         return _disqualification_event_details(data, users_by_id or {})
     if event_type.startswith('participant-'):

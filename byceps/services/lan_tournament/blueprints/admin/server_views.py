@@ -771,24 +771,21 @@ def _log_match_titles(party: Party, entries: list[Tmt2LogEntry]) -> dict:
         t.id for t in tournament_repository.get_tournaments_for_party(party.id)
     }
 
-    sides_by_match_id = {}
-    for tournament_id in {m.tournament_id for m in matches}:
-        if tournament_id not in party_tournament_ids:
-            continue
-        own = [m for m in matches if m.tournament_id == tournament_id]
-        names = _names_by_contestant_id(
-            tournament_id, [contestants.get(m.id, []) for m in own]
-        )
-        for match in own:
-            sides_by_match_id[match.id] = [
-                (c.id, names.get(c.id) or '–')
-                for c in contestants.get(match.id, [])
-            ]
-
-    session_ids = {e.session_id for e in entries if e.session_id is not None}
-    sessions = {
-        i: tournament_tmt2_repository.find_session(i) for i in session_ids
+    own = [m for m in matches if m.tournament_id in party_tournament_ids]
+    names = _names_by_contestant_id(
+        None, [contestants.get(m.id, []) for m in own]
+    )
+    sides_by_match_id = {
+        match.id: [
+            (c.id, names.get(c.id) or '–')
+            for c in contestants.get(match.id, [])
+        ]
+        for match in own
     }
+
+    sessions = tournament_tmt2_repository.get_sessions_by_ids(
+        {e.session_id for e in entries if e.session_id is not None}
+    )
 
     titles = {}
     for entry in entries:
@@ -1004,16 +1001,9 @@ def _match_links(
         for t in tournament_repository.get_tournaments_for_party(party.id)
     }
 
-    names: dict[UUID, str | None] = {}
-    for tournament_id in {m.tournament_id for m in matches.values()}:
-        names |= _names_by_contestant_id(
-            tournament_id,
-            [
-                contestants.get(m.id, [])
-                for m in matches.values()
-                if m.tournament_id == tournament_id
-            ],
-        )
+    names = _names_by_contestant_id(
+        None, [contestants.get(m.id, []) for m in matches.values()]
+    )
 
     links = {}
     for session in sessions:
@@ -1033,8 +1023,18 @@ def _match_links(
 def _names_by_contestant_id(
     tournament_id, contestants_list
 ) -> dict[UUID, str | None]:
+    # With all participants at hand, no lookup asks for a tournament,
+    # so one call covers several and `tournament_id` may be `None`.
+    participants = tournament_repository.get_participants_by_ids(
+        {
+            c.participant_id
+            for contestants in contestants_list
+            for c in contestants
+            if c.participant_id
+        }
+    )
     teams, users = build_contestant_name_lookups(
-        tournament_id, contestants_list
+        tournament_id, contestants_list, participants=participants
     )
     names: dict[UUID, str | None] = {}
     for contestants in contestants_list:
@@ -1159,25 +1159,19 @@ def _session_rows(party: Party) -> list[dict]:
         )
     }
 
+    links = _match_links(party, sessions)
+
     rows: list[dict] = []
     for session in sessions:
-        tournament = tournament_repository.find_tournament(
-            session.tournament_id
-        )
-        match = tournament_repository.find_match(session.match_id)
-        if tournament is None or match is None:
+        link = links.get(session.id)
+        if link is None:
             continue
 
-        contestants = tournament_repository.get_contestants_for_match(match.id)
-        names = _names_by_contestant_id(tournament.id, [contestants])
-
         rows.append(
-            {
+            link
+            | {
                 'session_id': session.id,
                 'tmt_match_id': session.tmt_match_id,
-                'match_id': match.id,
-                'title': _title(session, names),
-                'subtitle': f'{tournament.name}, {build_match_label(match)}',
                 'state': session.state.value,
                 'needs_orga': _needs_orga(session),
                 'detail': _state_detail(session, places.get(session.id)),

@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from flask import abort, current_app, g, request, Response, url_for
 from flask_babel import gettext
 
@@ -19,6 +21,7 @@ from byceps.services.pizza_delivery.models import (
     PizzaDeliveryEntryID,
     PizzaDeliveryStatus,
 )
+from byceps.services.ticketing import ticket_service
 from byceps.services.user import user_service
 from byceps.util.framework.blueprint import create_blueprint
 from byceps.util.framework.flash import flash_error, flash_notice, flash_success
@@ -71,6 +74,8 @@ def index_for_party(party_id, search=None, guest='', guest_error=None):
     # Resolve usernames for linked entries.
     user_ids = [e.created_by_id for e in entries]
     user_ids.extend(e.user_id for e in entries if e.user_id is not None)
+    ticket_user_ids = ticket_service.get_ticket_users_for_party(party.id)
+    user_ids.extend(ticket_user_ids)
     users_by_id = user_service.get_users_indexed_by_id(
         set(user_ids), include_avatars=False
     )
@@ -109,6 +114,9 @@ def index_for_party(party_id, search=None, guest='', guest_error=None):
         'guest_error': guest_error,
         'guests_by_entry_id': guests_by_entry_id,
         'users_by_id': users_by_id,
+        'user_suggestions': _build_user_suggestions(
+            entries, ticket_user_ids, users_by_id
+        ),
         'email_templates_configured': email_templates_configured,
     }
 
@@ -183,10 +191,19 @@ def edit_form(entry_id, erroneous_form=None):
                 username = user.screen_name
         form = UpdateEntryForm(data={'username': username})
 
+    entries = pizza_delivery_service.get_entries_for_party(party.id, limit=None)
+    ticket_user_ids = ticket_service.get_ticket_users_for_party(party.id)
+    users_by_id = user_service.get_users_indexed_by_id(
+        ticket_user_ids, include_avatars=False
+    )
+
     return {
         'party': party,
         'entry': entry,
         'form': form,
+        'user_suggestions': _build_user_suggestions(
+            entries, ticket_user_ids, users_by_id
+        ),
     }
 
 
@@ -406,6 +423,26 @@ def _format_numbers(numbers: list[str], limit: int = 20) -> str:
         text += f', +{hidden}'
 
     return text
+
+
+def _build_user_suggestions(entries, user_ids, users_by_id):
+    """Return name and linked numbers of those users, sorted by name."""
+    numbers_by_user_id = defaultdict(list)
+    for entry in entries:
+        if entry.user_id is not None:
+            numbers_by_user_id[entry.user_id].append(f'#{entry.number}')
+
+    suggestions = [
+        {
+            'name': users_by_id[user_id].screen_name,
+            'meta': _format_numbers(
+                sorted(numbers_by_user_id.get(user_id, [])), limit=3
+            ),
+        }
+        for user_id in user_ids
+        if user_id in users_by_id and users_by_id[user_id].screen_name
+    ]
+    return sorted(suggestions, key=lambda s: (s['name'].casefold(), s['name']))
 
 
 def _get_party_or_404(party_id):

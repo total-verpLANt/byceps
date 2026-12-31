@@ -5,11 +5,12 @@ byceps.services.lan_tournament.tournament_tmt2_domain_service
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 import hashlib
 import hmac
 from random import Random
 import re
+import secrets
 from typing import Any
 import unicodedata
 
@@ -21,7 +22,9 @@ from .models.elimination_mode import EliminationMode
 from .models.tmt2 import (
     SeriesMap,
     Tmt2Problem,
+    Tmt2Session,
     Tmt2SessionID,
+    Tmt2State,
     VetoKind,
     VetoStep,
 )
@@ -66,6 +69,13 @@ _SERVER_PASSWORD = re.compile(r'^sv_password = ([^\r\n]*)', re.MULTILINE)
 _TEAM_A_FALLBACK = 'Team A'
 _TEAM_B_FALLBACK = 'Team B'
 _CONSOLE_PASSWORD_MAX = 128
+# Players may have to type it: no characters that look alike.
+_PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'  # noqa: S105
+_PASSWORD_LENGTH = 10
+
+# TMT2 kicks the players about 60 seconds after the end of a match, then
+# it frees the server itself. An earlier release would skip the kick.
+RELEASE_DELAY = timedelta(seconds=120)
 
 
 def sanitize_rcon_text(value: str, max_length: int) -> str:
@@ -353,6 +363,8 @@ def build_create_payload(
     team_b_name: str,
     team_b_contestant_id: TournamentMatchToContestantID,
     maps: Sequence[str],
+    server_password: str,
+    closing_password: str,
     webhook_base_url: str | None,
     webhook_token: str | None,
     log_address: str | None,
@@ -362,6 +374,9 @@ def build_create_payload(
     `maps` are the maps to play, in order. A name that does not match
     `MAP_NAME_PATTERN` raises `ValueError`: TMT2 puts map names into rcon
     commands.
+
+    `server_password` is valid for this match. TMT2 sets
+    `closing_password`, which nobody gets, before it frees the server.
     """
     if not maps or not all(MAP_NAME_PATTERN.match(name) for name in maps):
         raise ValueError('The maps hold an invalid map name.')
@@ -386,7 +401,11 @@ def build_create_payload(
         ],
         'gameServer': None,
         'rconCommands': {
-            'init': [f'hostname "{sanitize_rcon_text(hostname, HOSTNAME_MAX)}"']
+            'init': [
+                f'hostname "{sanitize_rcon_text(hostname, HOSTNAME_MAX)}"',
+                f'sv_password "{server_password}"',
+            ],
+            'end': [f'sv_password "{closing_password}"'],
         },
         'mode': 'SINGLE',
         'matchEndAction': 'KICK_ALL',
@@ -422,6 +441,13 @@ def token_matches(token: str | None, token_hash: str) -> bool:
     )
 
 
+def generate_server_password() -> str:
+    """Return a random password for one match."""
+    return ''.join(
+        secrets.choice(_PASSWORD_ALPHABET) for _ in range(_PASSWORD_LENGTH)
+    )
+
+
 def parse_server_password(rcon_response: str) -> str | None:
     """Extract the value of `sv_password` from an rcon response."""
     match = _SERVER_PASSWORD.search(rcon_response)
@@ -436,4 +462,38 @@ def _is_console_safe(text: str) -> bool:
     return (
         0 < len(text) <= _CONSOLE_PASSWORD_MAX
         and sanitize_rcon_text(text, len(text)) == text
+    )
+
+
+def release_not_before(session: Tmt2Session, now: datetime) -> datetime | None:
+    """Return when the server may be released, `None` for at once.
+
+    After a played match TMT2 still has to kick the players. A match that
+    was stopped on TMT2 has no such end.
+    """
+    if (
+        session.state not in (Tmt2State.FINISHED, Tmt2State.NEEDS_ORGA)
+        or session.problem == Tmt2Problem.STOPPED
+        or session.tmt_match_id is None
+        or session.polled_at is None
+    ):
+        return None
+
+    due = session.polled_at + RELEASE_DELAY
+    return due if due > now else None
+
+
+def without_server(session: Tmt2Session) -> Tmt2Session:
+    """Return the session holding no server, secrets or pending release."""
+    return replace(
+        session,
+        release_pending=False,
+        tmt_match_id=None,
+        server_ip=None,
+        server_port=None,
+        server_password=None,
+        webhook_token_hash=None,
+        attempts=0,
+        next_attempt_at=None,
+        last_error=None,
     )

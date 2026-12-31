@@ -18,7 +18,7 @@
    6. Request box
    7. Image: drop zone, staged image, upload state
    8. Image picker
-   9. Point-table editor, groups and preview
+   9. Groups and preview
   10. Review
   11. Notices and messages
   12. Header, summary, tabs and participant view
@@ -512,8 +512,7 @@
 }
 
 .lt-wiz-layout .form-control-block.invalid :is(input, textarea).form-control:not([type='checkbox']):not([type='radio']),
-.lt-wiz-layout :is(input, textarea).form-control:not([type='checkbox']):not([type='radio'])[aria-invalid='true'],
-.lt-wiz-layout .ffa-point-card__value[aria-invalid='true'] {
+.lt-wiz-layout :is(input, textarea).form-control:not([type='checkbox']):not([type='radio'])[aria-invalid='true'] {
   background-color: var(--lt-wiz-error-wash);
   border-color: var(--lt-wiz-error-edge);
   box-shadow: inset 0 0 0 1px var(--lt-wiz-error-edge);
@@ -1187,85 +1186,12 @@
 
 
 /* ────────────────────────────────────────────────────────────────
-   9. Point-table editor, groups and preview
+   9. Groups and preview
    ──────────────────────────────────────────────────────────────── */
 
 .lt-wiz-toolbar-label {
   align-self: center;
   font-size: 0.75rem;
-}
-
-/* The point editor looks as drafted; the shared editor styles stay as they are. */
-
-.lt-wiz-layout .ffa-point-editor {
-  margin-bottom: 0.25rem;
-  margin-top: 0;
-}
-
-.lt-wiz-layout .ffa-point-editor > .form-label {
-  color: inherit;
-  font-size: 0.875rem;
-  font-weight: normal;
-  margin-bottom: 0.25rem;
-}
-
-.lt-wiz-layout .ffa-point-editor__toolbar button {
-  border: 1px solid #d0d0d0;
-  border-radius: 0.5rem;
-  color: var(--lt-wiz-ink-soft);
-  font: inherit;
-  font-size: 0.8125rem;
-  padding: 0.3rem 0.7rem;
-}
-
-.lt-wiz-layout .ffa-point-editor__toolbar button:hover {
-  border-color: #0088ee;
-}
-
-.lt-wiz-layout .ffa-point-cards {
-  box-shadow: none;
-}
-
-.lt-wiz-layout .ffa-point-cards:empty::before {
-  color: #888888;
-  content: attr(data-wiz-empty);
-  font-size: 0.8125rem;
-  font-style: italic;
-  padding: 0;
-}
-
-.lt-wiz-layout .ffa-point-card {
-  cursor: default;
-  padding: 0.3rem 0.45rem;
-}
-
-.lt-wiz-layout .ffa-point-card:hover {
-  border-color: #e2e2e2;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  transform: none;
-}
-
-.lt-wiz-layout .ffa-point-card__place {
-  color: var(--lt-wiz-ink-soft);
-  padding: 0.1rem 0.35rem;
-}
-
-.lt-wiz-layout .ffa-point-card__value {
-  border-color: #cccccc;
-  font: inherit;
-  font-size: 0.875rem;
-  padding: 0.2rem 0.3rem;
-  text-align: center;
-  width: 3.25rem;
-}
-
-.lt-wiz-layout .ffa-point-card__remove {
-  color: #888888;
-  font-size: 0.95rem;
-}
-
-.lt-wiz-layout .ffa-point-card__remove:hover {
-  color: #ffffff;
 }
 
 .lt-wiz-layout .form-check-label {

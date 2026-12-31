@@ -9,7 +9,7 @@ and bulk score deletion.
 
 from contextlib import contextmanager
 from datetime import datetime, UTC
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from flask import Flask
@@ -201,7 +201,9 @@ def _call_highscore_delete_all(app):
     raw_fn = views.highscore_delete_all.__wrapped__
 
     with app.test_request_context('/', method='POST'):
-        return raw_fn(TOURNAMENT_ID_STR)
+        with patch(f'{_V}.g') as mock_g:
+            mock_g.user.id = USER_ID
+            return raw_fn(TOURNAMENT_ID_STR)
 
 
 @pytest.mark.parametrize(
@@ -347,7 +349,7 @@ def test_highscore_delete_all_scores(app):
         _call_highscore_delete_all(app)
 
     mocks['score_svc'].delete_scores_for_tournament.assert_called_once_with(
-        TOURNAMENT_ID,
+        TOURNAMENT_ID, initiator_id=ANY
     )
     mocks['flash_success'].assert_called_once()
     mocks['flash_error'].assert_not_called()

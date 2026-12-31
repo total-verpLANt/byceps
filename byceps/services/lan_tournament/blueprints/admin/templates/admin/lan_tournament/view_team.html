@@ -74,7 +74,7 @@
         <div class="data-value">
           {%- set captain_user = users_by_id.get(team.captain_user_id) %}
           {%- if captain_user %}
-            {{ captain_user.screen_name }}
+            {{ (captain_user.screen_name or _('Deleted user')) }}
           {%- else %}
             {{ _('Unknown') }}
           {%- endif %}
@@ -124,7 +124,7 @@
         <tr>
           <td>
             {%- if user %}
-              {{ user.screen_name }}
+              {{ (user.screen_name or _('Deleted user')) }}
               {%- if member.user_id == team.captain_user_id %}
                 <span class="tag color-info">{{ _('Captain') }}</span>
               {%- endif %}
@@ -209,7 +209,7 @@
   {%- set can_administrate = g.user.has_permission('lan_tournament.administrate') %}
   {%- macro substitution_user(user_id) -%}
     {%- set _user = users_by_id.get(user_id) -%}
-    {{ _user.screen_name if _user else _('Unknown') }}
+    {{ (_user.screen_name or _('Deleted user')) if _user else _('Unknown') }}
   {%- endmacro %}
   <h2>{{ _('Substitutions') }} {{ render_extra_in_heading(substitutions|length) }}</h2>
 

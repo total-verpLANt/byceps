@@ -186,8 +186,8 @@
         {%- if review.pinned %}{{ _('At the top, with the full text') }}{% elif review.in_feed %}{{ _('In the messages') }}{% else %}{{ _('No') }}{% endif -%}
       </span></div></li>
     <li data-ann-row="site"{% if not review.pinned %} class="ann-no"{% endif %}>{{ icon('site') }}<div><b>{{ _('Strip on the website') }}</b>
-      <span data-ann-text data-on="{{ _('For checked-in guests') }}" data-off="{{ _('No, only pinned messages') }}">
-        {%- if review.pinned %}{{ _('For checked-in guests') }}{% else %}{{ _('No, only pinned messages') }}{% endif -%}
+      <span data-ann-text data-on="{{ _('For orgas and checked-in guests') }}" data-off="{{ _('No, only pinned messages') }}">
+        {%- if review.pinned %}{{ _('For orgas and checked-in guests') }}{% else %}{{ _('No, only pinned messages') }}{% endif -%}
       </span></div></li>
     {%- set selected = ngettext('%(num)s screen', '%(num)s screens', review.selected_screens) if review.selected_screens else _('No') %}
     {%- set all = _('All %(count)s screens', count=screen_count) %}

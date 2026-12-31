@@ -26,6 +26,10 @@ from byceps.services.lan_tournament.models import (
     GameFormat,
     TournamentStatus,
 )
+from byceps.services.lan_tournament.models.score_submission import (
+    ScoreSubmission,
+    ScoreSubmissionID,
+)
 from byceps.services.lan_tournament.models.tournament_participant import (
     TournamentParticipant,
     TournamentParticipantID,
@@ -297,6 +301,7 @@ def test_admin_create_team_form_shows_the_restart_warning(
     assert 'Creating this team restarts the tournament.' in body
     assert f'{match_count} matches will be deleted.' in body
     assert '0 confirmed results will be lost.' in body
+    assert 'highscore' not in body
     assert 'The playoffs have been released.' not in body
     assert 'name="confirm_restart"' in body
     assert 'name="reason"' in body
@@ -305,6 +310,35 @@ def test_admin_create_team_form_shows_the_restart_warning(
     assert 'onsubmit="return confirm(this.dataset.confirm)"' in body
     assert 'Restart tournament and create team' in body
     assert 'lan_tournament_match_admin.css' in body
+
+
+def test_admin_create_team_form_names_the_highscore_entries(
+    admin_app, build, admin
+):
+    tournament = build(ONGOING)
+    (team, *_) = tournament_repository.get_teams_for_tournament(tournament.id)
+    for score in (70, 80):
+        tournament_repository.create_score_submission(
+            ScoreSubmission(
+                id=ScoreSubmissionID(generate_uuid7()),
+                tournament_id=tournament.id,
+                participant_id=None,
+                team_id=team.id,
+                score=score,
+                submitted_at=datetime.now(UTC).replace(tzinfo=None),
+                submitted_by=None,
+                is_official=True,
+                note=None,
+            )
+        )
+
+    with http_client(admin_app, user_id=admin.id) as client:
+        response = client.get(
+            f'{ADMIN_URL}/tournaments/{tournament.id}/teams/create'
+        )
+
+    body = response.get_data(as_text=True)
+    assert '2 highscore entries will be deleted.' in body
 
 
 def test_admin_create_team_refuses_without_confirmation_and_keeps_the_bracket(

@@ -27,6 +27,7 @@ from .announcement_service import (
     NOT_ACTIVE_ERROR,
     STALE_ERROR,
 )
+from .display_name_service import NameKey
 from .models import (
     Accent,
     Announcement,
@@ -98,6 +99,16 @@ OPERATION_LABELS = {
     'restored': lazy_gettext('Restored'),
     'deleted': lazy_gettext('Deleted'),
     'texts-purged': lazy_gettext('Texts deleted'),
+    'show-created': lazy_gettext('Show created'),
+    'show-changed': lazy_gettext('Show changed'),
+    'show-deleted': lazy_gettext('Show deleted'),
+    'template-created': lazy_gettext('Template created'),
+    'template-changed': lazy_gettext('Template changed'),
+    'template-deleted': lazy_gettext('Template deleted'),
+    'template-hidden': lazy_gettext('Template hidden'),
+    'template-restored': lazy_gettext('Template restored'),
+    'name-changed': lazy_gettext('Name changed'),
+    'name-removed': lazy_gettext('Name removed'),
 }
 FIELD_LABELS = {
     'title': lazy_gettext('Headline'),
@@ -122,6 +133,44 @@ FIELD_LABELS = {
     'hide_after_expiry': lazy_gettext('Hide after expiry'),
     'resolved_at': lazy_gettext('Resolved'),
     'withdrawn_at': lazy_gettext('Withdrawn'),
+    # shows, templates and display names
+    'name': lazy_gettext('Name'),
+    'value': lazy_gettext('Text for this party'),
+    'orientation': lazy_gettext('Format'),
+    'announcements_only': lazy_gettext('Announcements only'),
+    'items': lazy_gettext('Screens'),
+    'minutes': lazy_gettext('Duration'),
+}
+# Values that entries without a message hold as keys.
+_CHOICE_LABELS = {
+    'orientation': {
+        'landscape': lazy_gettext('Landscape'),
+        'portrait': lazy_gettext('Portrait'),
+    },
+    'accent': {
+        'orange': lazy_gettext('GV orange'),
+        'blue': lazy_gettext('Blue'),
+        'green': lazy_gettext('Green'),
+        'red': lazy_gettext('Red'),
+    },
+    'display_mode': {
+        'banner': lazy_gettext('Banner'),
+        'fullscreen': lazy_gettext('Fullscreen'),
+        'rotation': lazy_gettext('Rotation'),
+    },
+}
+_NAME_KEY_LABELS = {
+    NameKey.guest_navigation: lazy_gettext('Menu item on the website'),
+    NameKey.guest_heading: lazy_gettext('Heading of the guest page'),
+    NameKey.browser_title: lazy_gettext('Title in the browser tab'),
+    NameKey.onsite_admin: lazy_gettext('Area “On Site” in the admin'),
+    NameKey.projector_admin: lazy_gettext(
+        'Area “Projector Shows” in the admin'
+    ),
+}
+_LANGUAGE_LABELS = {
+    'de': lazy_gettext('German'),
+    'en': lazy_gettext('English'),
 }
 
 _UNPUBLISHED = (AnnouncementStatus.draft, AnnouncementStatus.scheduled)
@@ -626,20 +675,29 @@ def _build_log_row(
 ) -> LogRow:
     before, after = entry.before, entry.after
 
-    title = (after or {}).get('title') or (before or {}).get('title')
+    subject = after or before or {}
+    title = subject.get('title') or subject.get('name')
+    if 'name_key' in subject:
+        language = _LANGUAGE_LABELS.get(subject['locale'], subject['locale'])
+        label = _NAME_KEY_LABELS[NameKey(subject['name_key'])]
+        title = f'{label} ({language})'
     if not title and entry.announcement_id is not None:
         title = titles.get(entry.announcement_id)
+
+    # Without a message, a change also holds what tells its subject.
+    of_message = entry.announcement_id is not None
 
     changes: tuple[tuple[str, str, str], ...] = ()
     if before is not None and after is not None:
         changes = tuple(
             (
                 str(FIELD_LABELS[name]),
-                _format_log_value(name, before.get(name)),
-                _format_log_value(name, after.get(name)),
+                _format_log_value(name, before.get(name), of_message),
+                _format_log_value(name, after.get(name), of_message),
             )
             for name in FIELD_LABELS
             if name in after
+            and (of_message or before.get(name) != after.get(name))
         )
 
     return LogRow(
@@ -660,9 +718,17 @@ def _format_operation(entry: AnnouncementLogEntry) -> str:
     return str(OPERATION_LABELS.get(entry.operation, entry.operation))
 
 
-def _format_log_value(name: str, value: Any) -> str:
+def _format_log_value(name: str, value: Any, of_message: bool) -> str:
     if value is None:
         return ''
+    if not of_message and name in _CHOICE_LABELS:
+        return str(_CHOICE_LABELS[name].get(value, value))
+    if name == 'items':
+        return ', '.join(
+            f'{item["title"] or lazy_gettext("Unknown screen")}'
+            f' ({item["seconds"]} s)'
+            for item in value
+        )
     if isinstance(value, bool):
         return str(lazy_gettext('Yes') if value else lazy_gettext('No'))
     if isinstance(value, list):

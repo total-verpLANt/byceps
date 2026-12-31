@@ -26,7 +26,7 @@ from byceps.services.announcement.models import Accent, DisplayMode
 from byceps.services.party import party_service
 from byceps.services.party.dbmodels import DbParty
 
-from .conftest import act, create
+from .conftest import act, create, expire
 
 
 SECRET = 'S3CR3T'
@@ -247,3 +247,37 @@ def test_log_of_a_deleted_message_keeps_the_purge_overdue(event):
     _purge(event, party).unwrap()
 
     assert not purge.is_purge_overdue(party, due_at)
+
+
+def find(event, a):
+    return announcement_repository.find_announcement(event.party.id, a.id)
+
+
+def test_purged_message_cannot_be_restored_or_extended(event):
+    closed = create(event)
+    expire(closed)
+    hidden = create(event)
+    party = _end_party(event)
+    _purge(event, party).unwrap()
+    by_id = {a.id: a for a in _announcements(event)}
+
+    restored = act(service.restore, event, by_id[hidden.id])
+
+    assert restored.unwrap_err() == service.TEXTS_DELETED_ERROR
+    assert find(event, hidden).withdrawn_at is not None
+
+    # As left behind by a restore before this check.
+    db.session.execute(
+        update(DbAnnouncement).filter_by(id=closed.id).values(withdrawn_at=None)
+    )
+    db.session.commit()
+    for writer, args in (
+        (service.add_update, ('Late.',)),
+        (
+            service.reopen,
+            ('Again.', datetime.utcnow() + timedelta(hours=1)),
+        ),
+    ):
+        refused = act(writer, event, find(event, closed), *args)
+        assert refused.unwrap_err() == service.TEXTS_DELETED_ERROR
+    assert [u.text for u in find(event, closed).updates] == []
