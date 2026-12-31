@@ -1,0 +1,274 @@
+{% from 'admin/projector/_icons.html' import icon %}
+{% from 'common/announcement/_editor.html' import when %}
+{% from 'admin/projector/_macros.html' import web_site, web_switch %}
+
+{%- if template_mode %}
+  {%- set heading = _('Edit template') if template else _('Create template') %}
+  {%- set back = url_for('.index', party_id=party.id, tab='tpl') %}
+{%- else %}
+  {%- set heading = _('Edit the running announcement') if running else _('Prepare announcement') %}
+  {%- set back = url_for('.index', party_id=party.id, tab='news') %}
+{%- endif %}
+
+{#- The message as `projector_banner.js` shows it, in the real screen. #}
+{% macro preview_box(source, data=none) -%}
+  <div class="pra-view{{ ' pra-portrait' if source and source.orientation.value == 'portrait' }}" data-pra-preview
+       data-brand="{{ party.title }}"
+       data-label="{{ _('Orga info') }}"
+       data-count="{{ _('Announcement %(number)s / %(total)s', number='{number}', total='{total}') }}"
+       data-pause="{{ _('Break') }}"
+       {%- if data %} data-title="{{ data.title }}" data-highlight="{{ data.highlight }}" data-text="{{ data.text }}" data-accent="{{ data.accent }}" data-mode="{{ data.mode }}" data-at-top="{{ '1' if data.at_top }}" data-only="{{ '1' if source and source.announcements_only }}"{% endif %}>
+    <div class="pra-view-content">
+      {%- if source and preview_urls.get(source.key) %}<iframe src="{{ preview_urls[source.key] }}" title="{{ source.title }}" loading="lazy" tabindex="-1" inert sandbox="allow-scripts allow-same-origin"></iframe>{% endif -%}
+    </div>
+    <div class="pb-frame"></div>
+  </div>
+{%- endmacro %}
+
+<form id="pra-editor" method="post" action="{{ save_url }}" data-pra-editor
+      data-template="{{ '1' if template_mode }}"
+      data-fallback="{{ fallback_text }}"
+      data-headline="{{ _('Headline') }}">
+  {#- Enter in a field takes the first submit button. #}
+  <button type="submit" class="pra-default" name="action" value="{{ 'save' if template_mode else 'review' }}" tabindex="-1" aria-hidden="true"></button>
+  {% if template_mode %}
+    {% if template %}
+    <input type="hidden" name="template_id" value="{{ form.template_id|default('') }}">
+    <input type="hidden" name="builtin_key" value="{{ form.builtin_key|default('') }}">
+    {% endif %}
+  {% else %}
+    {% if message %}<input type="hidden" name="expected_revision" value="{{ form.expected_revision|default('') }}">{% endif %}
+    <input type="hidden" name="shown_minutes" value="{{ form.shown_minutes|default('') }}">
+  {% endif %}
+
+  <div class="ann-row pra-toolbar">
+    <a class="ann-btn ann-flat" href="{{ back }}">‹ {{ _('Back') }}</a>
+    <h2>{{ heading }}</h2>
+    {% if not template_mode %}
+    <button type="submit" class="ann-sp" name="action" value="template">{{ _('Save as template') }}</button>
+    {% endif %}
+  </div>
+
+  <div class="ann-two">
+    <section class="ann-card">
+      <div class="ann-pad">
+        {% if on_air %}
+        <div class="ann-note">{{ icon('info') }}<div>{{ _('The previous version keeps running until you release the new one.') }}</div></div>
+        {% endif %}
+        {% if not template_mode %}
+        <label>{{ _('Use a template') }}<select name="template" data-pra-template>
+          <option value="">{{ _('Free text') }}</option>
+          {% for t in templates %}<option value="{{ template_ref(t) }}">{{ t.title }}</option>{% endfor %}
+        </select></label>
+        <button type="submit" class="ann-f" name="action" value="load-template" data-pra-load>{{ _('Apply template') }}</button>
+        {% endif %}
+        <label class="ann-f">{{ _('Headline') }}<input name="title" maxlength="32" value="{{ form.title|default('') }}"></label>
+        <label class="ann-f">{{ _('Highlight') }}<input name="highlight" maxlength="32" placeholder="{{ _('e.g. number plate or team name') }}" value="{{ form.highlight|default('') }}"></label>
+        <label class="ann-f">{{ _('Message text') }}<textarea name="body" rows="2" maxlength="125">
+{{ form.body|default('') }}</textarea></label>
+        <div class="ann-pair ann-f">
+          <label>{{ _('Display') }}<select name="mode">
+            {% for mode, label in modes.items() %}
+            <option value="{{ mode.value }}" data-hint="{{ mode_hints[mode] }}"{% if form.mode == mode.value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select></label>
+          <label>{{ _('Banner position') }}<select name="at_top">
+            <option value=""{% if not form.at_top|default('') %} selected{% endif %}>{{ _('Bottom') }}</option>
+            <option value="1"{% if form.at_top|default('') %} selected{% endif %}>{{ _('Top') }}</option>
+          </select></label>
+        </div>
+        <p class="ann-dim" data-pra-hint>{% for mode, hint in mode_hints.items() if mode.value == form.mode %}{{ hint }}{% endfor %}</p>
+        <div class="ann-pair ann-f">
+          <label>{{ _('Accent colour') }}<select name="accent">
+            {% for accent, label in accents.items() %}
+            <option value="{{ accent.value }}"{% if form.accent == accent.value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select></label>
+          <label>{{ _('Total duration (minutes)') }}<input type="number" name="minutes" min="1" max="720" required value="{{ form.minutes|default('') }}"></label>
+        </div>
+        {% if not template_mode %}
+        <div class="ann-pair ann-f">
+          <label>{{ _('Per round (seconds)') }}<input type="number" name="seconds" min="5" max="120" required value="{{ form.seconds|default('') }}"></label>
+        </div>
+        {% endif %}
+        <label class="ann-check ann-f"><input type="checkbox" name="sensitive" value="1"{% if form.sensitive|default('') %} checked{% endif %}><span>{{ _('Contains personal details, for example a number plate') }}</span></label>
+
+        {% if not template_mode %}
+        <fieldset>
+          <legend>{{ _('On which screens?') }}</legend>
+          <div data-pra-targets>
+            <div class="ann-row pra-radios">
+              <label class="ann-check"><input type="radio" name="all_screens" value="1"{% if form.all_screens|default('') %} checked{% endif %}>{{ _('All screens') }}</label>
+              <label class="ann-check"><input type="radio" name="all_screens" value=""{% if not form.all_screens|default('') %} checked{% endif %}>{{ _('Selected screens') }}</label>
+            </div>
+            <div class="pra-screens" data-pra-list>
+              {% for s in sources %}
+              <label class="ann-check"><input type="checkbox" name="screen_key" value="{{ s.key }}"{% if s.key in form.screen_keys %} checked{% endif %}><span>{{ s.title }} <span class="ann-dim">{{ kind_labels[s.kind] }} · {{ orientation_short_labels[s.orientation] }}</span></span></label>
+              {% else %}
+              <p class="ann-dim">{{ _('There are no screens yet.') }}</p>
+              {% endfor %}
+            </div>
+          </div>
+          <p class="ann-dim" data-pra-count
+             data-all="{{ _('All %(number)s screens, also ones created later.', number=sources|length) }}"
+             data-some="{{ _('%(selected)s of %(number)s selected.', selected='{selected}', number=sources|length) }}"></p>
+        </fieldset>
+        <fieldset>
+          <legend>{{ _('On the website too?') }}</legend>
+          {% for value, label, hint in [
+            ('none', _('No, only on the screens'), _('Anyone who has the link to a screen sees it there.')),
+            ('feed', _('Also on the guest page “%(name)s”', name=nav_name), _('Among the messages, for everyone with a ticket.')),
+            ('pin', _('Pin'), _('All screens, at the top of the guest page and in the strip for checked-in guests.')),
+          ] %}
+          <label class="ann-check"><input type="radio" name="reach" value="{{ value }}"{% if form.reach == value %} checked{% endif %}><span><b>{{ label }}</b><span class="ann-dim">{{ hint }}</span></span></label>
+          {% endfor %}
+        </fieldset>
+        <fieldset>
+          <legend>{{ _('When?') }}</legend>
+          {% if running %}
+          <p class="ann-dim">{{ _('Already running. The duration counts from the new release.') }}</p>
+          {% else %}
+          <div class="ann-pair">
+            <label>{{ _('Broadcast start') }}<select name="start">
+              <option value=""{% if not form.start|default('') %} selected{% endif %}>{{ _('Immediately after the release') }}</option>
+              <option value="1"{% if form.start|default('') %} selected{% endif %}>{{ _('At a certain time') }}</option>
+            </select></label>
+            <label data-pra-at>{{ _('Point in time') }}<input type="datetime-local" name="start_at" value="{{ form.start_at|default('') }}"></label>
+          </div>
+          {% endif %}
+        </fieldset>
+        {% endif %}
+      </div>
+      <div class="ann-df">
+        <span class="ann-err" role="alert"></span>
+        {% if template_mode %}
+          {% if template %}
+          <a class="ann-btn ann-flat ann-del" href="{{ url_for('.template_edit', party_id=party.id, tpl=template_ref_value, dialog='delete') }}">{{ _('Delete template') }}</a>
+          {% endif %}
+          <button type="submit" class="ann-prim" name="action" value="save">{{ _('Save template') }}</button>
+        {% else %}
+          {% if deletable %}
+          <a class="ann-btn ann-flat ann-del" href="{{ url_for('.broadcast_edit', party_id=party.id, message_id=message.id, dialog='delete') }}">{{ _('Delete') }}</a>
+          {% endif %}
+          {% if not running %}
+          <button type="submit" name="action" value="draft">{{ _('Save draft') }}</button>
+          {% endif %}
+          <button type="submit" class="ann-prim" name="action" value="review">{{ _('Check release') }}</button>
+        {% endif %}
+      </div>
+    </section>
+
+    <div>
+      <section class="ann-card">
+        <header><h2>{{ _('Preview') }}</h2></header>
+        <div class="ann-pad">
+          {% if sources %}
+          <label>{{ _('Screen') }}<select data-pra-screen>
+            {% for s in sources %}
+            <option value="{{ s.key }}" data-url="{{ preview_urls.get(s.key, '') }}" data-orientation="{{ s.orientation.value }}" data-only="{{ '1' if s.announcements_only }}"{% if s.key == preview_source.key %} selected{% endif %}>{{ s.title }} · {{ orientation_short_labels[s.orientation] }}</option>
+            {% endfor %}
+          </select></label>
+          <div class="ann-f">{{ preview_box(preview_source) }}</div>
+          <p class="ann-dim ann-f" data-pra-note
+             data-missed="{{ _('The announcement does not run on this screen.') }}"
+             data-only="{{ _('This screen shows every announcement as fullscreen.') }}"></p>
+          <div class="ann-note ann-warn ann-f" data-pra-long hidden>{{ icon('warn') }}<div>{{ _('The text is too long for this screen. Please shorten it.') }}</div></div>
+          {% else %}
+          <p class="ann-dim">{{ _('There are no screens yet.') }}</p>
+          {% endif %}
+        </div>
+      </section>
+
+      {% if not template_mode %}
+      <section class="ann-card">
+        <header>
+          <h2>{{ _('Website preview') }}</h2>
+          {{ web_switch() }}
+        </header>
+        {{ web_site(party, nav_name, strip_items, own={
+          'title': form.title|default(''),
+          'text': fallback_text or form.body|default(''),
+          'pinned': form.reach == 'pin',
+        }) }}
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{% if editor_dialog == 'release' %}
+{%- set draft = review.draft %}
+<dialog class="ann ann-dialog pra-dialog ann-small" open aria-labelledby="pra-dialog-title">
+  <form method="post" action="{{ release_url }}">
+    {% for name, value in form.items() if name not in ['screen_keys', 'confirm_sensitive', 'template'] %}
+    <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    {% for key in form.screen_keys %}
+    <input type="hidden" name="screen_key" value="{{ key }}">
+    {% endfor %}
+    <div class="ann-dh">
+      <h2 id="pra-dialog-title">{{ _('Release announcement') }}</h2>
+      <button type="submit" class="ann-flat" name="action" value="back" formaction="{{ save_url }}" formnovalidate data-pra-close aria-label="{{ _('Close') }}">{{ icon('close') }}</button>
+    </div>
+    <div class="ann-db">
+      {% if review.source %}
+      {{ preview_box(review.source, {
+        'title': draft.title, 'highlight': draft.highlight, 'text': review.text,
+        'accent': draft.accent.value, 'mode': draft.display_mode.value,
+        'at_top': draft.banner_at_top,
+      }) }}
+      <p class="ann-dim ann-f">{{ _('This is how it looks on “%(name)s”.', name=review.source.title) }}</p>
+      {% endif %}
+      <table class="ann-f">
+        <tbody>
+          <tr><td><b>{{ _('Display') }}</b></td><td>{{ modes[draft.display_mode] }}</td></tr>
+          <tr><td><b>{{ _('Screens') }}</b></td><td>{{ review.screens }}</td></tr>
+          <tr><td><b>{{ _('Screen text') }}</b></td><td>{{ [draft.title, draft.highlight, review.text]|select|join(' · ') }}</td></tr>
+          <tr><td><b>{{ _('Website') }}</b></td><td>
+            {%- if draft.pinned_until %}{{ _('Pinned: top of the guest page and strip for checked-in guests') }}
+            {%- elif draft.in_guest_feed %}{{ _('Guest page') }}
+            {%- else %}{{ _('No') }}
+            {%- endif -%}
+          </td></tr>
+          <tr><td><b>{{ _('Running time') }}</b></td><td>
+            {%- if review.planned %}{{ _('from %(time)s', time=when(draft.publish_at, now)) }}
+            {%- else %}{{ _('Immediately') }}
+            {%- endif %}, {{ _('until %(time)s', time=when(review.ends_at, now)) -}}
+          </td></tr>
+        </tbody>
+      </table>
+      {% if review.others %}
+      <div class="ann-note ann-f">{{ icon('info') }}<div>{{ _('Takes turns with: %(titles)s', titles=review.others|join(', ')) }}</div></div>
+      {% endif %}
+      {% if review.ask %}
+      <div class="ann-note ann-warn ann-f">{{ icon('warn') }}<label class="ann-check"><input type="checkbox" name="confirm_sensitive" value="1" required autofocus><span>{{ _('The personal details may be on the guest page.') }}</span></label></div>
+      {% endif %}
+    </div>
+    <div class="ann-df">
+      <span class="ann-err" role="alert">{% if error %}{{ _(error) }}{% endif %}</span>
+      <button type="submit" name="action" value="back" formaction="{{ save_url }}" formnovalidate data-pra-close>{{ _('Cancel') }}</button>
+      <button type="submit" class="ann-prim">{{ _('Schedule release') if review.planned else _('Release now') }}</button>
+    </div>
+  </form>
+</dialog>
+{% elif editor_dialog == 'delete' %}
+<dialog class="ann ann-dialog pra-dialog ann-small" open aria-labelledby="pra-dialog-title">
+  {%- if template_mode %}
+  <form method="post" action="{{ url_for('.template_delete', party_id=party.id) }}">
+    <input type="hidden" name="template_id" value="{{ form.template_id|default('') }}">
+    <input type="hidden" name="builtin_key" value="{{ form.builtin_key|default('') }}">
+  {%- else %}
+  <form method="post" action="{{ url_for('.broadcast_delete', party_id=party.id, message_id=message.id) }}">
+    <input type="hidden" name="expected_revision" value="{{ message.revision }}">
+  {%- endif %}
+    <div class="ann-dh">
+      <h2 id="pra-dialog-title">{{ _('Delete template?') if template_mode else _('Delete announcement?') }}</h2>
+    </div>
+    <div class="ann-db"><p><b>{{ template.title if template_mode else message.title }}</b></p></div>
+    <div class="ann-df">
+      <a class="ann-btn" href="{{ url_for('.template_edit', party_id=party.id, tpl=template_ref_value) if template_mode else url_for('.broadcast_edit', party_id=party.id, message_id=message.id) }}" data-pra-close>{{ _('Cancel') }}</a>
+      <button type="submit" class="ann-danger">{{ _('Delete') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}

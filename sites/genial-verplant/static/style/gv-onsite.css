@@ -1,0 +1,960 @@
+/* Guest page "Vor Ort", its edit mode and the dialogs. Colours come from the
+   tokens of gv-base.css. */
+
+.ons {
+  --ons-line: var(--gv-line);
+  --ons-cream-sub: color-mix(in srgb, var(--gv-cream-ink) 72%, var(--gv-cream));
+  --ons-cream-err: color-mix(in srgb, var(--gv-err) 40%, var(--gv-cream-ink));
+  padding-bottom: 56px;
+  background: var(--gv-paper);
+}
+
+.ons [hidden] {
+  display: none !important;
+}
+
+.ons-wrap {
+  width: calc(100% - var(--gv-pad) * 2);
+  max-width: 1400px;
+  margin-inline: auto;
+}
+
+.ons h1,
+.ons h2,
+.ons h3,
+.ons p {
+  margin: 0;
+}
+
+.ons h2 {
+  font-size: 2rem;
+  line-height: 1.18;
+}
+
+.ons h3 {
+  margin: 6px 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ons p {
+  color: var(--gv-lead);
+  overflow-wrap: anywhere;
+}
+
+.ons p,
+.ons-updates p {
+  white-space: pre-line;
+}
+
+.ons a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ons-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ons-between {
+  justify-content: space-between;
+}
+
+.ons .ons-accent {
+  color: var(--gv-orange);
+}
+
+
+/* controls */
+
+.ons button,
+.ons input,
+.ons select,
+.ons .ons-btn {
+  border: 1px solid var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+  background: var(--gv-raise);
+  color: var(--gv-ink);
+  font: inherit;
+}
+
+.ons button,
+.ons .ons-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.ons button:hover,
+.ons .ons-btn:hover {
+  border-color: var(--gv-orange);
+  color: var(--gv-orange);
+}
+
+.ons .ons-go,
+.ons .ons-cta {
+  border-color: var(--gv-orange);
+  background: var(--gv-orange);
+  color: var(--gv-on-orange);
+}
+
+.ons .ons-go:hover,
+.ons .ons-cta:hover {
+  border-color: var(--gv-orange-hi);
+  background: var(--gv-orange-hi);
+  color: var(--gv-on-orange);
+}
+
+.ons .ons-del {
+  color: var(--gv-err);
+}
+
+.ons .ons-del:hover {
+  border-color: var(--gv-err);
+  color: var(--gv-err);
+}
+
+.ons .ons-link {
+  min-height: 0;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--gv-orange);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.ons .ons-link:hover {
+  text-decoration: underline;
+}
+
+.ons .ons-link:disabled {
+  color: var(--gv-sub);
+  cursor: default;
+  text-decoration: none;
+}
+
+
+/* hero */
+
+.ons-hero {
+  position: relative;
+  margin: 22px 0 30px;
+  overflow: hidden;
+  padding: 27px 34px;
+  border-radius: var(--gv-radius);
+  background:
+    linear-gradient(90deg, var(--gv-base) 1%,
+      color-mix(in srgb, var(--gv-base) 96%, transparent) 19%,
+      color-mix(in srgb, var(--gv-base) 10%, transparent) 73%),
+    url('../images/band-halle-1600.webp') 50% 49% / cover;
+}
+
+.ons-hero::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 118px;
+  height: 13px;
+  background: repeating-linear-gradient(-60deg, var(--gv-orange) 0 7px,
+    transparent 7px 12px);
+}
+
+.ons .ons-hero h1 {
+  margin: 7px 0;
+  font-size: clamp(2.875rem, 6vw, 4.875rem);
+  line-height: 1.13;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.ons-hero .ons-row {
+  font-weight: 600;
+}
+
+.ons-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.ons-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gv-ok);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gv-ok) 13%, transparent);
+}
+
+.ons-dot.ons-off {
+  background: var(--gv-sub);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gv-sub) 13%, transparent);
+}
+
+.ons-jump {
+  display: none;
+}
+
+.ons-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 4%;
+}
+
+
+/* pinned messages */
+
+.ons-pins {
+  margin-bottom: 30px;
+}
+
+.ons-pin {
+  margin-bottom: 12px;
+  padding: 21px 24px;
+  border-left: 6px solid var(--gv-orange);
+  border-radius: var(--gv-radius);
+  background: var(--gv-cream);
+  color: var(--gv-cream-ink);
+}
+
+.ons-pin .ons-meta {
+  color: var(--gv-cream-accent);
+}
+
+.ons-pin .ons-meta svg {
+  flex: none;
+}
+
+.ons-pin .ons-meta time {
+  margin-left: auto;
+  color: var(--ons-cream-sub);
+  letter-spacing: 0;
+}
+
+.ons .ons-pin .ons-red {
+  color: var(--ons-cream-err);
+}
+
+.ons .ons-pin h3 {
+  font: 400 1.875rem/1.26 var(--gv-heading);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.ons .ons-pin p,
+.ons .ons-pin .ons-updates {
+  max-width: 60ch;
+  color: var(--gv-cream-ink);
+}
+
+.ons .ons-pin .ons-link {
+  color: var(--gv-cream-accent);
+}
+
+.ons-pin :focus-visible {
+  outline-color: var(--gv-cream-focus);
+}
+
+.ons-until {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--gv-cream-accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+
+/* feed */
+
+.ons .ons-read {
+  margin: 0;
+}
+
+.ons-tabs {
+  display: flex;
+  gap: 20px;
+  overflow: auto;
+  border-bottom: 1px solid var(--ons-line);
+}
+
+.ons .ons-tabs button {
+  padding: 14px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--gv-sub);
+  white-space: nowrap;
+}
+
+.ons .ons-tabs button[aria-pressed='true'] {
+  color: var(--gv-orange);
+  box-shadow: inset 0 -3px var(--gv-orange);
+}
+
+.ons .ons-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.ons-filters {
+  margin: 14px 0 18px;
+}
+
+.ons .ons-filters input,
+.ons .ons-filters select {
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.875rem;
+}
+
+.ons .ons-filters input {
+  flex: 1;
+}
+
+.ons-date {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  color: var(--gv-sub);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.ons-date::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ons-line);
+}
+
+.ons-feed article {
+  display: flex;
+  gap: 14px;
+  padding: 19px 0;
+  border-bottom: 1px solid var(--ons-line);
+}
+
+.ons-feed article:last-child {
+  border-bottom: 0;
+}
+
+.ons-feed article > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ons-feed .ons-urgent {
+  padding-left: 14px;
+  border-left: 4px solid var(--gv-err);
+}
+
+.ons-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ons-line);
+  border-radius: var(--gv-radius);
+  background: var(--gv-raise);
+  color: var(--gv-orange);
+}
+
+.ons-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.ons-stamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  color: var(--gv-sub);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.ons-stamp time {
+  margin-left: auto;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ons-new {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--gv-orange);
+  color: var(--gv-on-orange);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.ons .ons-good {
+  color: var(--gv-ok);
+}
+
+.ons .ons-red {
+  color: var(--gv-err);
+}
+
+.ons-wait {
+  color: var(--gv-warn);
+}
+
+.ons .ons-past h3,
+.ons .ons-past p,
+.ons .ons-past .ons-icon {
+  color: var(--gv-sub);
+}
+
+.ons-past .ons-icon {
+  background: var(--gv-panel);
+}
+
+.ons details.ons-thread {
+  margin: 4px 0 0;
+}
+
+.ons-thread summary {
+  display: inline-block;
+  list-style: none;
+}
+
+.ons-thread summary::-webkit-details-marker {
+  display: none;
+}
+
+.ons-updates {
+  margin: 12px 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--gv-line-ui);
+  font-size: 0.9375rem;
+}
+
+.ons-updates strong {
+  font-size: 0.8125rem;
+}
+
+.ons-updates p {
+  margin-bottom: 9px;
+}
+
+.ons .ons-empty {
+  padding: 20px 0;
+  color: var(--gv-sub);
+}
+
+
+/* timetable, addresses, information */
+
+.ons-panel {
+  margin: 18px 0 32px;
+  padding: 0 20px;
+  border: 1px solid var(--ons-line);
+  border-radius: var(--gv-radius);
+  background: var(--gv-panel);
+}
+
+.ons-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 0;
+}
+
+.ons-entry + .ons-entry,
+.ons-entry + .ons-panelhead {
+  border-top: 1px solid var(--ons-line);
+}
+
+.ons-entry > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ons-entry strong,
+.ons-entry small {
+  display: block;
+}
+
+.ons-entry > svg {
+  flex: none;
+  width: 23px;
+  height: 23px;
+  color: var(--gv-orange);
+}
+
+.ons small {
+  color: var(--gv-sub);
+  font-size: 0.875rem;
+}
+
+.ons small .ons-accent {
+  color: var(--gv-orange);
+}
+
+.ons small.ons-moved {
+  color: var(--gv-warn);
+}
+
+.ons-slot {
+  flex: none;
+  min-width: 50px;
+  color: var(--gv-orange);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.ons-panelhead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 0 0;
+  color: var(--gv-sub);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.ons-panelhead.ons-now,
+.ons-live .ons-slot {
+  color: var(--gv-ok);
+}
+
+.ons-live {
+  border-left: 3px solid var(--gv-ok);
+}
+
+.ons details.ons-allplan {
+  padding: 6px 0 12px;
+}
+
+.ons-allplan summary {
+  list-style: none;
+}
+
+.ons-allplan summary::-webkit-details-marker {
+  display: none;
+}
+
+.ons-thread summary::after,
+.ons-allplan summary::after {
+  content: ' \2193' / '';
+  white-space: pre;
+}
+
+.ons-thread[open] > summary::after,
+.ons-allplan[open] > summary::after {
+  content: ' \2191' / '';
+}
+
+/* An open `details` tells its own state; this works without the script. */
+.ons-thread:not([open]) .ons-opened,
+.ons-thread[open] .ons-closed,
+.ons-allplan:not([open]) .ons-opened,
+.ons-allplan[open] .ons-closed,
+.ons-panel:not(:has(> .ons-allplan[open])) > .ons-panelhead .ons-opened,
+.ons-panel:not(:has(> .ons-allplan[open])) > .ons-panelhead.ons-opened,
+.ons-panel:has(> .ons-allplan[open]) > .ons-panelhead .ons-closed,
+.ons-panel:has(> .ons-allplan[open]) > [data-ons-short],
+.ons-panel:has(> .ons-allplan[open]) > .ons-empty {
+  display: none;
+}
+
+/* The toggle stays below the entries. */
+.ons details.ons-allplan[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.ons-allplan[open] > summary {
+  order: 1;
+  align-self: flex-start;
+}
+
+.ons code {
+  display: block;
+  color: var(--gv-lead);
+  font: 0.875rem monospace;
+  user-select: all;
+}
+
+.ons .ons-copy {
+  padding: 9px;
+  background: none;
+  line-height: 0;
+}
+
+.ons .ons-copy svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ons-panel > details {
+  padding: 14px 0;
+}
+
+.ons-panel > details + details {
+  border-top: 1px solid var(--ons-line);
+}
+
+.ons-panel > details > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.ons-panel > details > p {
+  margin-top: 6px;
+  font-size: 0.9375rem;
+}
+
+
+/* closed, early and without access */
+
+.ons-gate {
+  max-width: 640px;
+  margin: 10px 0 40px;
+}
+
+.ons-gate h2 {
+  margin-bottom: 12px;
+}
+
+.ons-gate p + p {
+  margin-top: 12px;
+}
+
+.ons .ons-cta {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 10px 18px;
+  border-radius: var(--gv-radius);
+}
+
+.ons-toast {
+  position: fixed;
+  z-index: 8;
+  bottom: 20px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 9px 16px;
+  border: 1px solid var(--gv-line-ui);
+  border-radius: var(--gv-radius);
+  background: var(--gv-raise);
+  font-weight: 700;
+}
+
+.ons-toast:empty {
+  display: none;
+}
+
+
+/* edit mode */
+
+.ons-orga {
+  border-bottom: 1px solid var(--gv-orange);
+  background: color-mix(in srgb, var(--gv-orange) 9%, var(--gv-panel));
+}
+
+.ons-orga .ons-wrap {
+  flex-wrap: wrap;
+  padding: 9px 0;
+}
+
+.ons-orga strong {
+  color: var(--gv-orange);
+}
+
+.ons-orga .ons-wrap > span:not(.ons-row) {
+  flex: 1;
+  min-width: 220px;
+  color: var(--gv-lead);
+  font-size: 0.875rem;
+}
+
+.ons-orga b {
+  color: var(--gv-warn);
+}
+
+.ons button svg,
+.ons .ons-btn svg {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+}
+
+.ons-ed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 11px;
+}
+
+.ons-ed form {
+  margin: 0;
+}
+
+.ons-dest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  color: var(--gv-sub);
+  font-size: 0.8125rem;
+}
+
+.ons-dest svg {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  color: var(--gv-orange);
+  vertical-align: -2px;
+}
+
+.ons .ons-pin .ons-dest svg {
+  color: var(--gv-cream-accent);
+}
+
+.ons .ons-pin .ons-dest {
+  color: var(--ons-cream-sub);
+}
+
+.ons .ons-pin .ons-ed button,
+.ons .ons-pin .ons-ed .ons-btn {
+  border-color: var(--ons-cream-sub);
+  background: var(--gv-cream);
+  color: var(--gv-cream-ink);
+}
+
+.ons .ons-pin .ons-ed button:hover,
+.ons .ons-pin .ons-ed .ons-btn:hover {
+  border-color: var(--gv-cream-accent);
+  color: var(--gv-cream-accent);
+}
+
+.ons .ons-pin .ons-ed .ons-del {
+  color: var(--ons-cream-err);
+}
+
+
+/* dialogs: the editor of announcement_admin.css on the dark design */
+
+dialog.ann.ons-dialog {
+  border: 1px solid var(--gv-line-ui);
+  background: var(--gv-panel);
+  color: var(--gv-ink);
+  color-scheme: dark;
+}
+
+.ann.ons-dialog {
+  --ann-blue: var(--gv-orange);
+  --ann-blue-dark: var(--gv-orange-hi);
+  --ann-line: var(--gv-line);
+  --ann-text: var(--gv-ink);
+  --ann-dim: var(--gv-sub);
+  font-family: var(--gv-body);
+}
+
+.ann.ons-dialog h2 {
+  margin: 0;
+  font-family: var(--gv-body);
+  font-size: 1.125rem;
+  text-transform: none;
+}
+
+.ann.ons-dialog h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.ann.ons-dialog .ann-df,
+.ann.ons-dialog .ann-review {
+  background: var(--gv-panel);
+}
+
+.ann.ons-dialog .ann-review {
+  border: 1px solid var(--gv-line);
+}
+
+.ann.ons-dialog .ann-review li {
+  border-color: var(--gv-line);
+}
+
+.ann.ons-dialog .ann-review li.ann-no,
+.ann.ons-dialog .ann-review li.ann-no .ann-svg {
+  color: var(--gv-sub);
+}
+
+.ann.ons-dialog button,
+.ann.ons-dialog .ann-btn,
+.ann.ons-dialog input:not([type='checkbox'], [type='radio'], [type='hidden']),
+.ann.ons-dialog select,
+.ann.ons-dialog textarea {
+  border-color: var(--gv-line-ui);
+  background: var(--gv-raise);
+  color: var(--gv-ink);
+}
+
+.ann.ons-dialog button:hover,
+.ann.ons-dialog .ann-btn:hover {
+  border-color: var(--gv-orange);
+  background: var(--gv-raise);
+  color: var(--gv-ink);
+}
+
+.ann.ons-dialog button.ann-prim,
+.ann.ons-dialog button.ann-prim:hover {
+  border-color: var(--gv-orange);
+  background: var(--gv-orange);
+  color: var(--gv-on-orange);
+}
+
+.ann.ons-dialog button.ann-prim:hover {
+  background: var(--gv-orange-hi);
+}
+
+.ann.ons-dialog button.ann-danger,
+.ann.ons-dialog button.ann-danger:hover {
+  border-color: var(--gv-err);
+  background: var(--gv-err);
+  color: var(--gv-on-orange);
+}
+
+.ann.ons-dialog .ann-flat,
+.ann.ons-dialog button.ann-flat:hover,
+.ann.ons-dialog .ann-btn.ann-flat:hover {
+  border-color: transparent;
+  background: none;
+  color: var(--gv-orange);
+}
+
+.ann.ons-dialog button.ann-del,
+.ann.ons-dialog button.ann-del:hover {
+  margin-right: auto;
+  color: var(--gv-err);
+}
+
+.ann.ons-dialog .ann-err {
+  color: var(--gv-err);
+}
+
+.ann.ons-dialog input[type='checkbox'] {
+  accent-color: var(--gv-orange);
+}
+
+.ann.ons-dialog :focus-visible {
+  outline: 3px solid var(--gv-focus);
+  outline-offset: 2px;
+}
+
+.ann.ons-dialog .ann-note,
+.ann.ons-dialog .ann-note.ann-warn {
+  background: color-mix(in srgb, var(--gv-warn) 14%, var(--gv-panel));
+  color: var(--gv-ink);
+}
+
+
+@media (max-width: 800px) {
+  .ons-hero {
+    margin: 10px 0 14px;
+    padding: 18px 14px;
+    background-image:
+      linear-gradient(90deg, var(--gv-base) 1%,
+        color-mix(in srgb, var(--gv-base) 85%, transparent) 45%,
+        color-mix(in srgb, var(--gv-base) 20%, transparent)),
+      url('../images/band-halle-960.webp');
+  }
+
+  .ons-meta {
+    font-size: 0.625rem;
+    letter-spacing: 1px;
+  }
+
+  .ons-jump {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .ons .ons-jump a {
+    flex: 1;
+    padding: 9px 4px;
+    border: 1px solid var(--gv-line-ui);
+    border-radius: var(--gv-radius);
+    background: var(--gv-raise);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+
+  .ons-cols {
+    display: block;
+  }
+
+  .ons-cols aside {
+    margin-top: 30px;
+  }
+
+  .ons-feed article {
+    gap: 10px;
+  }
+
+  .ons-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ons-pin {
+    padding: 16px;
+  }
+
+  .ons .ons-pin h3 {
+    font-size: 1.5rem;
+  }
+
+  .ons-panel {
+    padding: 0 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .ons-orga .ons-wrap > .ons-row {
+    width: 100%;
+  }
+
+  .ons-orga .ons-btn {
+    flex: 1;
+  }
+
+  .ons-between {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,68 @@
+{% from 'admin/projector/_icons.html' import icon %}
+
+{%- if dialog == 'link' %}{% set heading = _('Link to the screen') %}
+{%- elif dialog == 'embed' %}{% set heading = _('Embed') %}
+{%- elif dialog == 'new-show' %}{% set heading = _('Create show') %}
+{%- elif dialog == 'end' %}{% set heading = _('End announcement?') %}
+{%- else %}{% set heading = _('Delete show?') %}
+{%- endif %}
+
+<dialog class="ann ann-dialog ann-small" id="pra-{{ dialog }}" open aria-labelledby="pra-dialog-title">
+  {%- if dialog == 'new-show' %}
+  <form method="post" action="{{ url_for('.show_create', party_id=party.id) }}">
+  {%- elif dialog == 'delete-show' %}
+  <form method="post" action="{{ url_for('.show_delete', party_id=party.id, show_id=show.id) }}">
+  {%- elif dialog == 'end' %}
+  <form method="post" action="{{ url_for('.broadcast_end', party_id=party.id, message_id=ending.id) }}">
+    <input type="hidden" name="expected_revision" value="{{ ending.revision }}">
+    <input type="hidden" name="tab" value="{{ tab }}">
+  {%- endif %}
+    <div class="ann-dh">
+      <h2 id="pra-dialog-title">{{ heading }}</h2>
+      <a class="ann-btn ann-flat" href="{{ back_url }}" data-ann-close aria-label="{{ _('Close') }}">{{ icon('close') }}</a>
+    </div>
+    <div class="ann-db">
+      {% if dialog in ['link', 'embed'] %}
+        {% if addresses %}
+        <label>{{ _('Code, for example for an OBS source') if dialog == 'embed' else _('Address') }}<textarea class="pra-address" rows="3" readonly>{{ addresses }}</textarea></label>
+        <p class="ann-dim ann-f">{{ _('Anyone with this address can see the display without a login.') }}</p>
+        {% else %}
+        <p>{{ _('No site serves this party, so there is no address for this screen.') }}</p>
+        {% endif %}
+      {% elif dialog == 'new-show' %}
+        <label>{{ _('Item name') }}<input name="name" maxlength="40" required autofocus value="{{ values.name }}"></label>
+        <label class="ann-f">{{ _('Format') }}<select name="orientation">
+          {% for o, label in orientation_labels.items() %}
+          <option value="{{ o.value }}"{% if values.orientation == o.value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select></label>
+      {% elif dialog == 'end' %}
+        <p><b>{{ ending.title }}{% if ending.highlight %} · {{ ending.highlight }}{% endif %}</b></p>
+        <p class="ann-f">
+          {%- if ending_pinned %}{{ _('It disappears at once from all screens and from the strip on the website.') }}
+          {%- else %}{{ _('It disappears from all screens at once.') }}
+          {%- endif %}
+          {%- if ending.in_guest_feed %} {{ _('The message stays on the guest page “%(name)s”.', name=nav_name) }}{% endif -%}
+        </p>
+      {% else %}
+        <p><b>{{ show.name }}</b></p>
+        <p class="ann-f">{{ _('The link stops working. A screen that still shows this show must be changed to another address, because it gets no messages any more.') }}</p>
+      {% endif %}
+    </div>
+    <div class="ann-df">
+      <span class="ann-err" role="alert">{% if error %}{{ _(error) }}{% endif %}</span>
+      <a class="ann-btn" href="{{ back_url }}" data-ann-close>{{ _('Cancel') }}</a>
+      {% if dialog == 'new-show' %}
+      <button type="submit" class="ann-prim">{{ _('Create show') }}</button>
+      {% elif dialog == 'delete-show' %}
+      <button type="submit" class="ann-danger">{{ _('Delete show') }}</button>
+      {% elif dialog == 'end' %}
+      <button type="submit" class="ann-danger">{{ _('End now') }}</button>
+      {% elif addresses %}
+      <button type="button" class="ann-prim" data-pra-copy data-copied="{{ _('Copied') }}" hidden>{{ _('Copy') }}</button>
+      {% endif %}
+    </div>
+  {%- if dialog in ['new-show', 'delete-show', 'end'] %}
+  </form>
+  {%- endif %}
+</dialog>

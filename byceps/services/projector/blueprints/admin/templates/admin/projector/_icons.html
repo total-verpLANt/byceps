@@ -1,0 +1,15 @@
+{%- macro icon(name) -%}
+{%- set d = {
+  'plus': 'M4 12h16M12 4v16',
+  'link': 'M10 14l4-4 M8 11l-3 3a4 4 0 0 0 5 5l3-3 M16 13l3-3a4 4 0 0 0-5-5l-3 3',
+  'screen': 'M3 4h18v12H3Z M8 21h8M12 16v5',
+  'tablet': 'M5 2h14v20H5Z M10 19h4',
+  'orga': 'M3 9h5l12-5v15L8 14H3Z M6 14l2 7h4l-2-6',
+  'up': 'M5 15l7-7 7 7',
+  'down': 'M5 9l7 7 7-7',
+  'close': 'M5 5l14 14M19 5 5 19',
+  'info': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.5',
+  'warn': 'M12 3 2 21h20Z M12 10v5 M12 18v.2',
+}[name] -%}
+<svg class="ann-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ d }}"/></svg>
+{%- endmacro %}

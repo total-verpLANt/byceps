@@ -1,0 +1,111 @@
+/* Projector Shows admin, on top of announcement_admin.css. */
+
+.ann.pra .pra-title { font-size: 30px; margin: 0; letter-spacing: -.8px; }
+.ann .pra-toolbar { margin-bottom: 16px; }
+.ann.pra input[type=number] { text-align: left; }
+.ann .pra-switch .ann-btn { min-height: 31px; padding: 3px 10px; font-size: 13px; font-weight: 400; }
+.ann .pra-switch .ann-btn.pra-on { background: #e0effa; border-color: #4a94cc; color: var(--ann-blue-dark); font-weight: 700; }
+
+/* overview */
+.ann .pra-split { display: grid; grid-template-columns: 304px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ann .pra-split > * { min-width: 0; }
+.ann .pra-device { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 16px; border-top: 1px solid var(--ann-line); color: inherit; text-decoration: none; }
+.ann .pra-device:first-child { border-top: 0; }
+.ann .pra-device:hover { background: #f4f9fd; text-decoration: none; }
+.ann .pra-device > span:not(.ann-tag) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ann .pra-device b, .ann .pra-device small { display: block; }
+.ann .pra-device small { color: var(--ann-dim); font-size: 12px; }
+.ann .pra-device .ann-svg { color: #66727d; }
+.ann .pra-device[aria-current] { background: #e7f2fc; box-shadow: inset 3px 0 var(--ann-blue); }
+.ann .pra-device[aria-current] .ann-svg { color: var(--ann-blue); }
+.ann .pra-picture { display: grid; place-items: center; background: #202020; }
+.ann .pra-picture > * { width: 100%; }
+.ann .pra-picture p { background: #fff; }
+.ann .pra-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 16px; }
+.ann .pra-controls .ann-btn, .ann .pra-actions .ann-btn { min-height: 31px; padding: 3px 10px; font-size: 13px; }
+.ann .pra-stage-portrait { display: grid; grid-template-columns: minmax(0, 1fr) 180px; }
+.ann .pra-stage-portrait .pra-picture > * { width: min(100%, 320px); }
+.ann .pra-stage-portrait .pra-controls { flex-direction: column; align-items: stretch; justify-content: flex-start; }
+
+/* previews: the real screens */
+.ann .pra-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+.ann .pra-frame.pra-portrait { aspect-ratio: 9 / 16; }
+.ann .ann-two .pra-frame.pra-portrait { width: 60%; margin: 0 auto; }
+.ann .pra-frame iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; transform-origin: 0 0; }
+
+/* website preview */
+.ann .pra-web { background: #e7ebee; }
+.ann .pra-site { background: #131312; color: #faf8f1; }
+.ann .pra-site.pra-phone { max-width: 375px; margin: 0 auto; }
+.ann .pra-site-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 12px 4%; background: #0e0e0e; }
+.ann .pra-strip { padding: 8px 4%; background: #3b3423; border-block: 1px solid #ffcf5c; overflow-wrap: anywhere; }
+.ann .pra-strip summary { cursor: pointer; }
+.ann .pra-strip i { margin-right: 12px; color: #ffcf5c; font-style: normal; font-weight: 700; }
+.ann .pra-strip div { padding: 8px 0 0; }
+.ann .pra-heads > span:not([hidden]) ~ span:not([hidden])::before { content: ' · '; }
+.ann .pra-more { margin-left: 12px; font-weight: 700; white-space: nowrap; }
+.ann .pra-site-body { padding: 18px 4%; }
+.ann .pra-site-body strong { font-size: 22px; text-transform: uppercase; }
+
+/* tables */
+.ann .pra-actions { flex-wrap: nowrap; }
+.ann .pra-label { display: none; }
+
+/* show editor */
+.ann form .pra-default { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; pointer-events: none; }
+.ann .pra-item { border-top: 1px solid var(--ann-line); }
+.ann .pra-position { width: 18px; }
+.ann .pra-item-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 4px; }
+.ann .pra-seconds { display: flex; align-items: center; gap: 5px; font-weight: 400; }
+.ann .pra-seconds input:not([type=hidden]) { width: 68px; margin: 0; }
+.ann .pra-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; border-top: 1px solid var(--ann-line); }
+.ann .pra-add label { flex: 1; min-width: 200px; }
+.ann textarea.pra-address { overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .ann .pra-split { grid-template-columns: minmax(0, 1fr); }
+  .ann .pra-devices { display: flex; overflow: auto; }
+  .ann .pra-device { flex: none; min-width: 210px; border-top: 0; border-right: 1px solid var(--ann-line); }
+  .ann .pra-stage-portrait { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 800px) {
+  .ann .pra-item-actions { width: 100%; justify-content: flex-start; padding-left: 32px; }
+}
+
+@media (max-width: 560px) {
+  .ann .pra-actions { flex-wrap: wrap; }
+  .ann .pra-label { display: inline; }
+}
+
+/* messages and templates */
+.ann .pra-actions form { margin: 0; }
+.ann .pra-actions button, .ann .pra-actions .ann-btn { min-height: 31px; padding: 3px 10px; font-size: 13px; }
+.ann td .ann-tag { margin-top: 3px; }
+.ann td a b { color: var(--ann-blue); }
+.ann .pra-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #ff9815; }
+.ann .pra-dot.pra-blue { background: #77d7ff; }
+.ann .pra-dot.pra-green { background: #7ce7be; }
+.ann .pra-dot.pra-red { background: #ff8a80; }
+
+/* editor */
+.ann form .pra-toolbar h2 { margin-right: 8px; }
+.ann .pra-radios { gap: 18px; }
+.ann .pra-screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; padding: 3px 11px; border: 1px solid var(--ann-line); border-radius: 5px; overflow-wrap: anywhere; }
+.ann fieldset .ann-check .ann-dim { display: inline; }
+.ann fieldset .ann-check b + .ann-dim { display: block; }
+.ann .ann-card > .ann-df { position: static; border-radius: 0 0 8px 8px; }
+.ann .pra-view { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; text-align: left; }
+.ann .pra-view.pra-portrait { width: 62%; margin-inline: auto; aspect-ratio: 9 / 16; }
+.ann .pra-view-content { position: absolute; inset: 0; overflow: hidden; }
+.ann .pra-view-content iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; }
+.ann .pra-view > .pb-frame { position: absolute; z-index: 1; }
+.ann .pra-dialog td:first-child { width: 1%; white-space: nowrap; }
+.ann .pra-dialog .pra-view.pra-portrait { width: 45%; }
+.ann .pra-dialog table td { overflow-wrap: anywhere; }
+.ann .pra-dialog .ann-scroll, .ann .pra-dialog table { table-layout: auto; }
+.ann .pra-strip[hidden] { display: none; }
+
+@media (max-width: 560px) {
+  .ann .pra-screens { grid-template-columns: minmax(0, 1fr); }
+}

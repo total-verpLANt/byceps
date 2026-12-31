@@ -1,0 +1,204 @@
+/*
+ * Messages on a screen. Sizes follow the box `.pb-frame`.
+ * A site sets `--pb-font` and `--pb-font-display`.
+ */
+.pb-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  container-type: size;
+  pointer-events: none;
+}
+
+.pb-frame * { box-sizing: border-box; min-width: 0; }
+
+.pb-orange { --pb-tone: #ff9815; }
+.pb-blue { --pb-tone: #77d7ff; }
+.pb-green { --pb-tone: #7ce7be; }
+.pb-red { --pb-tone: #ff8a80; }
+
+.pb-band {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.8cqw;
+  min-height: 11cqh;
+  max-height: 22cqh;
+  overflow: hidden;
+  padding: 1cqh 2.4cqw;
+  background: var(--pb-tone);
+  color: #171a1f;
+  font-family: var(--pb-font, 'Reddit Sans', Arial, sans-serif);
+  font-size: calc(2.2cqw * var(--pb-z, 1));
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.pb-band.pb-top { top: 0; bottom: auto; }
+
+.pb-band .pb-title {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  font-size: .82em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pb-band .pb-title::before,
+.pb-label::before {
+  content: '';
+  width: 1.45em;
+  height: 1.45em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 9h5l12-5v15L8 14H3Z M6 14l2 7h4l-2-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 9h5l12-5v15L8 14H3Z M6 14l2 7h4l-2-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.pb-band .pb-highlight {
+  padding-left: .8em;
+  border-left: .07em solid #171a1f70;
+  white-space: nowrap;
+}
+
+/* They must not overlap: `fitText` shrinks the banner instead. */
+.pb-band :is(.pb-title, .pb-highlight) { flex: none; }
+
+.pb-band .pb-text { font-weight: 600; overflow-wrap: anywhere; }
+
+.pb-slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 16% minmax(0, 1fr) 13%;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 5cqw;
+  background: #101010;
+  color: #faf8f1;
+  font-family: var(--pb-font, 'Reddit Sans', Arial, sans-serif);
+  font-size: 1.65cqw;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pb-mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  border-bottom: .16cqh solid #393937;
+  color: #bcbcb7;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.pb-brand {
+  overflow: hidden;
+  color: #faf8f1;
+  font: 400 1.49em var(--pb-font-display, Anton, Impact, 'Arial Narrow', sans-serif);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.pb-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .5em;
+}
+
+.pb-label::before { background: var(--pb-tone); }
+
+.pb-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+  gap: 2.6cqh;
+  min-height: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: calc(1cqw * var(--pb-z, 1));
+}
+
+.pb-copy > * { max-width: 100%; margin: 0; }
+
+.pb-copy h3 {
+  color: var(--pb-tone);
+  font: 400 4em/1.18 var(--pb-font-display, Anton, Impact, 'Arial Narrow', sans-serif);
+  text-transform: uppercase;
+}
+
+.pb-copy h4 {
+  font: 400 11em/1.13 var(--pb-font-display, Anton, Impact, 'Arial Narrow', sans-serif);
+}
+
+.pb-copy p {
+  font-size: 3.25em;
+  font-weight: 700;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.pb-foot {
+  display: flex;
+  align-items: center;
+  border-top: .5cqh solid var(--pb-tone);
+  color: #bcbcb7;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+@container (orientation: portrait) {
+  .pb-band {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.5cqw 3cqw;
+    min-height: 13cqh;
+    padding: 2.6cqw 4cqw;
+    font-size: calc(4.7cqw * var(--pb-z, 1));
+    text-align: center;
+  }
+
+  .pb-band .pb-title { font-size: .79em; }
+  .pb-band :is(.pb-title, .pb-highlight) { flex: 0 1 auto; white-space: normal; }
+  .pb-band .pb-highlight { padding-left: .64em; border-left-width: .09em; }
+  .pb-band .pb-text { width: 100%; font-size: .94em; text-wrap: balance; }
+
+  .pb-slide {
+    grid-template-rows: 12% minmax(0, 1fr) 10%;
+    padding: 0 6cqw;
+    font-size: 2.8cqw;
+  }
+
+  .pb-brand { font-size: 1.68em; }
+  .pb-copy h3 { font-size: 7em; }
+  .pb-copy h4 { font-size: 14em; line-height: 1.2; }
+  .pb-copy p { font-size: 6.5em; line-height: 1.25; }
+}
+
+/* The content shrinks to make room for a banner. */
+html.pb-has-banner { background: #000; }
+
+/* Pages that size themselves by their box. */
+html.pb-has-banner :is(.ltp-screen, .pb-content) {
+  height: calc(100vh - var(--pb-band));
+}
+
+html.pb-banner-top :is(.ltp-screen, .pb-content) {
+  position: relative;
+  top: var(--pb-band);
+}
+
+/* Menu cards size themselves by the window, so scale them as a whole. */
+html.pb-has-banner .mc-stage {
+  transform: scale(var(--pb-scale));
+  transform-origin: 50% 0;
+}
+
+html.pb-banner-top .mc-stage { transform-origin: 50% 100%; }

@@ -20,5 +20,9 @@
 <div class="mc-stage" data-menu-card-screen data-state-url="{{ state_url }}" data-revision="{{ card.revision }}">
 {% include 'common/menu_card/_screen_pages.html' %}
 </div>
+{%- if projector_banner_url is defined %}
+{%- set screen_key = 'menu:' ~ request.view_args['slug'] ~ ':' ~ request.view_args['orientation'] %}
+{% include 'site/projector/_banner.html' %}
+{%- endif %}
 </body>
 </html>

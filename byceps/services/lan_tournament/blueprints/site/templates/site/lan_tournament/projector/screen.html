@@ -31,5 +31,9 @@
     </div>
   </div>
 </div>
+{%- if projector_banner_url is defined %}
+{%- set screen_key = 'tournament:' ~ request.view_args['slug'] %}
+{% include 'site/projector/_banner.html' %}
+{%- endif %}
 </body>
 </html>

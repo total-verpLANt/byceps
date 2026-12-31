@@ -1,0 +1,123 @@
+{#- Controls of the edit mode, one per `edit_slot`. `_content.html` shows
+    them only as far as the user's rights go; the server checks each POST. -#}
+
+{%- macro open_link(name, label, key, id=none, symbol=none) -%}
+  <a class="ons-btn{% if name == 'new' %} ons-go{% elif name.startswith('delete') %} ons-del{% endif %}" href="{{ url_for('.index', edit=1, dialog=name, id=id) }}" data-ons-focus="{{ key }}">
+    {%- if symbol %}{{ icon(symbol) }}{% endif %}{{ label }}</a>
+{%- endmacro %}
+
+{%- macro post_button(url, label, key, field=none, value=none, symbol=none) %}
+  <form method="post" action="{{ url }}">
+  {%- if field %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endif -%}
+    <button type="submit" class="ons-btn" data-ons-focus="{{ key }}">
+      {%- if symbol %}{{ icon(symbol) }}{% endif %}{{ label }}</button>
+  </form>
+{%- endmacro %}
+
+{%- if edit_slot == 'bar' %}
+<div class="ons-orga">
+  <div class="ons-wrap ons-row">
+    <strong>{{ _('Orga') }}</strong>
+    <span>
+      {{- _('You are editing the page. Changes are live at once.') if edit else _('This is how guests see the page.') }}
+      {%- if closed_note %} <b>{{ closed_note }}</b>{% endif %}</span>
+    <span class="ons-row">
+    {%- if edit %}
+      <a class="ons-btn" href="{{ url_for('.index') }}" data-ons-focus="guest-view">{{ icon('eye') }}{{ _('Guest view') }}</a>
+    {%- else %}
+      <a class="ons-btn ons-go" href="{{ url_for('.index', edit=1) }}" data-ons-focus="edit-page">{{ _('Edit page') }}</a>
+    {%- endif %}
+    {%- if admin_url %}
+      <a class="ons-btn" href="{{ admin_url }}" data-ons-focus="admin">{{ _('To the admin') }}</a>
+    {%- endif %}
+    </span>
+  </div>
+</div>
+
+{%- elif edit_slot == 'heading' %}
+  {%- if section == 'messages' %}
+    {{ open_link('new', _('New message'), 'new-message', symbol='plus') }}
+  {%- elif section == 'plan' %}
+    {{ open_link('entry', _('New entry'), 'new-entry', symbol='plus') }}
+  {%- elif section == 'server' %}
+    {{ open_link('server', _('New address'), 'new-server', symbol='plus') }}
+  {%- else %}
+    {{ open_link('note', _('New note'), 'new-note', symbol='plus') }}
+  {%- endif %}
+
+{%- elif edit_slot == 'message' %}
+  {%- set row = message.row %}
+  {%- set a = row.a %}
+  {%- set status = message.status %}
+  {%- if message.destinations %}
+  <div class="ons-dest">{% for symbol, text in message.destinations %}<span>{{ icon(symbol) }}{{ text }}</span>{% endfor %}</div>
+  {%- endif %}
+  {#- A purged message offers no actions. #}
+  {%- if a.title %}
+  <div class="ons-ed">
+    {%- macro act(operation, label, symbol=none) %}
+      {{- post_button(url_for('.message_' ~ operation, message_id=a.id), label, operation ~ '-' ~ a.id, 'expected_revision', a.revision, symbol) }}
+    {%- endmacro %}
+    {%- macro link(name, label, symbol=none) %}
+      {{ open_link(name, label, name ~ '-' ~ a.id, a.id, symbol) }}
+    {%- endmacro %}
+    {%- if status == 'active' %}
+      {{- link('update', _('Update')) }}
+      {{- link('resolve', _('Resolve')) }}
+      {%- if row.pinned %}{{ act('unpin', _('Unpin'), 'pin') }}{% else %}{{ link('pin', _('Pin'), 'pin') }}{% endif %}
+    {%- elif status in ['resolved', 'expired'] %}
+      {{- link('addendum', _('Write addendum')) }}
+      {{- link('reopen', _('Reopen')) }}
+    {%- elif status == 'withdrawn' %}
+      {{- act('restore', _('Restore')) }}
+    {%- elif status == 'draft' and a.sensitive %}
+      {#- Publishing needs the confirmation in the editor. #}
+      {{- link('edit', _('Publish now')) }}
+    {%- else %}
+      {{- act('publish', _('Publish now')) }}
+    {%- endif %}
+    {%- if not (status == 'draft' and a.sensitive) %}{{ link('edit', _('Edit')) }}{% endif %}
+    {%- if status in ['active', 'resolved', 'expired'] %}
+      {{- link('withdraw', _('Withdraw')) }}
+    {%- else %}
+      {{- link('delete', _('Delete')) }}
+    {%- endif %}
+  </div>
+  {%- endif %}
+
+{%- elif edit_slot == 'entry' %}
+  {%- if entry.state == 'hidden' %}
+  <small class="ons-moved">{{ _('Tournament cancelled or draft, hidden for guests') }}</small>
+  {%- endif %}
+  <div class="ons-ed">
+  {%- if entry.can_accept %}
+    {{- post_button(url_for('.entry_accept', entry_id=entry.id), _('Remove the notice'), 'accept-' ~ entry.id) }}
+  {%- endif %}
+  {%- if entry.tournament_url %}
+    <a class="ons-btn" href="{{ entry.tournament_url }}" data-ons-focus="tournament-{{ entry.id }}">{{ _('To the tournament') }}</a>
+  {%- endif %}
+  {%- if entry.can_start %}
+    {{- post_button(url_for('.entry_start', entry_id=entry.id), _('Start now'), 'start-' ~ entry.id) }}
+  {%- endif %}
+  {%- if entry.can_end %}
+    {{- post_button(url_for('.entry_end', entry_id=entry.id), _('End now'), 'end-' ~ entry.id) }}
+  {%- endif %}
+    {{ open_link('entry', _('Edit'), 'entry-' ~ entry.id, entry.id) }}
+  </div>
+
+{%- elif edit_slot == 'server' %}
+  {%- if server.hidden %}
+  <small class="ons-moved">{{ _('Hidden for guests') }}</small>
+  {%- endif %}
+  <div class="ons-ed">
+    {{- post_button(url_for('.server_set_visibility', server_id=server.id), _('Show on page') if server.hidden else _('Hide from page'), 'visibility-' ~ server.id, 'hidden', '0' if server.hidden else '1', 'eye' if server.hidden else 'off') }}
+    {{ open_link('server', _('Edit'), 'server-' ~ server.id, server.id) }}
+    {{ open_link('delete-server', _('Delete'), 'delete-server-' ~ server.id, server.id) }}
+  </div>
+
+{%- elif edit_slot == 'note' %}
+  <div class="ons-ed">
+    {{ open_link('note', _('Edit'), 'note-edit-' ~ note.id, note.id) }}
+    {{ open_link('delete-note', _('Delete'), 'delete-note-' ~ note.id, note.id) }}
+  </div>
+{%- endif %}

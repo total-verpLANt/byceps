@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ g.party.title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/projector_banner.css') }}">
+  {%- include 'site/projector/_fonts.html' %}
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #101010; cursor: none; }
+  </style>
+</head>
+<body>
+<template data-projector-brand>{% include 'site/projector/_brand.html' %}</template>
+<div class="pb-frame" data-single-message
+     data-state-url="{{ state_url }}"
+     data-brand="{{ g.party.title }}"
+     data-label="{{ _('Orga info') }}"
+     data-count="{{ _('Announcement %(number)s / %(total)s', number='{number}', total='{total}') }}"
+     data-pause="{{ _('Break') }}"></div>
+{#- The banner script has the render functions; it starts nothing here. #}
+<script src="{{ url_for('static', filename='behavior/projector_banner.js') }}" defer></script>
+<script src="{{ url_for('static', filename='behavior/projector_show.js') }}" defer></script>
+</body>
+</html>

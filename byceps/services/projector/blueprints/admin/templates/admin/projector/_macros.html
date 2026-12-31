@@ -1,0 +1,137 @@
+{% from 'admin/projector/_icons.html' import icon %}
+{% from 'common/announcement/_editor.html' import when %}
+
+
+{#- `short` (the overview) leaves the status tag out. -#}
+{% macro cast_table(rows, party, now, onsite_name, mode_labels, can_publish, tab) %}
+<div class="ann-scroll">
+  <table>
+    <thead><tr><th>{{ _('Announcement') }}</th><th>{{ _('Display') }}</th><th>{{ _('Website') }}</th><th>{{ _('Time left') }}</th><th>{{ _('Actions') }}</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      {%- set a = row.a %}
+      <tr>
+        <td>
+          {%- if row.url %}<a href="{{ row.url }}"><b>{{ a.title }}</b></a>
+          {%- else %}<b>{{ a.title or _('Text deleted') }}</b>
+          {%- endif -%}
+          <div class="ann-dim">
+          {%- if a.highlight %}{{ a.highlight }}
+          {%- elif row.from_onsite %}{{ _('from %(area)s', area=onsite_name) }}
+          {%- endif -%}
+          </div>
+          {% if tab != 'over' %}<span class="ann-tag{{ ' ann-ok' if row.cast == 'active' else (' ann-warn' if row.cast != 'ended') }}">{{ row.label }}</span>{% endif %}
+        </td>
+        <td>{{ mode_labels[a.display_mode] }}<div class="ann-dim">{{ row.where }}</div></td>
+        <td>{{ row.website }}</td>
+        <td class="ann-nowrap">
+          {%- if row.cast == 'active' %}{{ _('%(number)s min.', number=row.minutes_left) }}<div class="ann-dim">{{ _('until %(time)s', time=when(row.ends_at, now)) }}</div>
+          {%- elif row.cast == 'scheduled' %}{{ _('from %(time)s', time=when(a.publish_at, now)) }}
+          {%- else %}–
+          {%- endif -%}
+        </td>
+        <td>
+          {%- if can_publish and a.title %}
+          <div class="ann-row pra-actions">
+            {% if row.cast == 'active' %}
+            <form method="post" action="{{ url_for('.broadcast_extend', party_id=party.id, message_id=a.id) }}">
+              <input type="hidden" name="expected_revision" value="{{ a.revision }}">
+              <input type="hidden" name="tab" value="{{ tab }}">
+              <button type="submit">{{ _('+5 min.') }}</button>
+            </form>
+            <a class="ann-btn ann-flat ann-del" href="{{ url_for('.index', party_id=party.id, tab=tab, dialog='end', message=a.id) }}">{{ _('End broadcast') }}</a>
+            {% elif row.from_onsite %}
+              {%- if row.cast == 'ended' %}<a class="ann-btn" href="{{ url_for('.broadcast_new', party_id=party.id, again=a.id) }}">{{ _('Send again') }}</a>{% endif %}
+            {% elif row.cast == 'ended' %}
+            <a class="ann-btn" href="{{ url_for('.broadcast_new', party_id=party.id, again=a.id) }}">{{ _('Send again') }}</a>
+            {% else %}
+            <a class="ann-btn" href="{{ url_for('.broadcast_edit', party_id=party.id, message_id=a.id, dialog='release') }}">{{ _('Release') }}</a>
+            {% endif %}
+          </div>
+          {%- endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="ann-dim">{{ _('No announcements.') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+
+{% macro source_icon(source) -%}
+  {%- if source.announcements_only %}{{ icon('orga') }}
+  {%- elif source.orientation.value == 'portrait' %}{{ icon('tablet') }}
+  {%- else %}{{ icon('screen') }}
+  {%- endif -%}
+{%- endmacro %}
+
+
+{% macro preview(url, title, orientation) -%}
+<div class="pra-frame{{ ' pra-portrait' if orientation.value == 'portrait' }}">
+  <iframe src="{{ url }}" title="{{ title }}" loading="lazy" tabindex="-1" inert sandbox="allow-scripts allow-same-origin"></iframe>
+</div>
+{%- endmacro %}
+
+
+{#- `dialog_url(name)` carries the screen; `urls` are its site addresses. -#}
+{% macro screen_actions(source, urls, edit_url, dialog_url) -%}
+  {% if urls %}<a class="ann-btn" href="{{ urls[0] }}" target="_blank" rel="noopener">{{ icon('screen') }}{{ _('Open this screen') }}</a>{% endif %}
+  <a class="ann-btn" href="{{ dialog_url }}&amp;dialog=link">{{ icon('link') }}{{ _('Screen link') }}</a>
+  <a class="ann-btn" href="{{ dialog_url }}&amp;dialog=embed">{{ _('Embed') }}</a>
+  {% if edit_url %}<a class="ann-btn" href="{{ edit_url }}">{{ _('Edit') }}</a>{% endif %}
+{%- endmacro %}
+
+
+{#- Above the website preview. `url(out, phone)` makes links; without it the
+    editor's script works the buttons. -#}
+{% macro web_switch(checked_in=true, phone=false, url=none) %}
+<nav class="ann-row ann-sp pra-switch" aria-label="{{ _('Preview mode') }}"{% if not url %} data-pra-web-switch hidden{% endif %}>
+  {% if url %}
+  <a class="ann-btn{{ ' pra-on' if checked_in }}" href="{{ url(false, phone) }}"{% if checked_in %} aria-current="true"{% endif %}>{{ _('Checked in') }}</a>
+  <a class="ann-btn{{ ' pra-on' if not checked_in }}" href="{{ url(true, phone) }}"{% if not checked_in %} aria-current="true"{% endif %}>{{ _('Not checked in') }}</a>
+  <a class="ann-btn" href="{{ url(not checked_in, not phone) }}">{{ _('Desktop') if phone else _('Phone') }}</a>
+  {% else %}
+  <button type="button" class="ann-btn pra-on" data-pra-web="in" aria-pressed="true">{{ _('Checked in') }}</button>
+  <button type="button" class="ann-btn" data-pra-web="out" aria-pressed="false">{{ _('Not checked in') }}</button>
+  <button type="button" class="ann-btn" data-pra-web="device" data-desktop="{{ _('Desktop') }}" data-phone="{{ _('Phone') }}">{{ _('Phone') }}</button>
+  {% endif %}
+</nav>
+{% endmacro %}
+
+
+{%- macro strip_count(number) -%}
+  {%- if number %}{{ ngettext('%(num)s pinned message in the strip', '%(num)s pinned messages in the strip', number) }}
+  {%- else %}{{ _('No strip') }}
+  {%- endif -%}
+{%- endmacro %}
+
+
+{#- The website with the strip of `items`. `own` is the message in the
+    editor: `title`, `text` and whether it is `pinned`. -#}
+{% macro web_site(party, nav_name, items, phone=false, own=none) %}
+{%- set others = items|length %}
+{%- set total = others + (1 if own and own.pinned else 0) %}
+<div class="pra-web">
+  <div class="pra-site{{ ' pra-phone' if phone }}">
+    <div class="pra-site-head"><b>{{ party.title }}</b><span>{{ _('Tournaments') }} &nbsp; {{ nav_name }}</span></div>
+    {% if items or own %}
+    <details class="pra-strip" data-others="{{ others }}"{% if not total %} hidden{% endif %}>
+      <summary><i>{{ _('Orga info') }}</i><span class="pra-heads">
+        {%- if own %}<span data-pra-own data-pra-own-title{% if not own.pinned %} hidden{% endif %}>{{ own.title }}</span>{% endif %}
+        {%- for item in items %}<span>{{ item.title }}</span>{% endfor -%}
+      </span><span class="pra-more"{% if own %} data-without="{{ _('All (%(number)s)', number=others) }}" data-with="{{ _('All (%(number)s)', number=others + 1) }}"{% endif %}>{{ _('All (%(number)s)', number=total) }}</span></summary>
+      {% if own %}
+      <div data-pra-own{% if not own.pinned %} hidden{% endif %}><b data-pra-own-title>{{ own.title }}</b><p data-pra-own-text>{{ own.text }}</p></div>
+      {% endif %}
+      {% for item in items %}
+      <div><b>{{ item.title }}</b><p>{{ item.text }}</p></div>
+      {% endfor %}
+    </details>
+    {% endif %}
+    <div class="pra-site-body"><strong>{{ _('Tournaments') }}</strong><p class="pra-web-count"{% if own %} data-none="{{ _('No strip') }}" data-without="{{ strip_count(others) }}" data-with="{{ strip_count(others + 1) }}"{% endif %}>{{ strip_count(total) }}</p></div>
+  </div>
+</div>
+<div class="ann-pad ann-dim">{{ _('The strip shows pinned messages only, and only to guests who are checked in.') }}</div>
+{% endmacro %}

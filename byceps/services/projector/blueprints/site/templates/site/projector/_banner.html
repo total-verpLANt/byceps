@@ -1,0 +1,14 @@
+{#- Messages on a screen page. Expects `screen_key`; `announcements_only` is
+    optional. A site can override this to load its fonts and set `--pb-font`
+    and `--pb-font-display`. -#}
+<link rel="stylesheet" href="{{ url_for('static', filename='style/projector_banner.css') }}">
+{% include 'site/projector/_fonts.html' %}
+<template data-projector-brand>{% include 'site/projector/_brand.html' %}</template>
+<div class="pb-frame" data-projector-banner
+     data-messages-url="{{ projector_banner_url(screen_key) }}"
+     {%- if announcements_only|default(false) %} data-announcements-only{% endif %}
+     data-brand="{{ g.party.title }}"
+     data-label="{{ _('Orga info') }}"
+     data-count="{{ _('Announcement %(number)s / %(total)s', number='{number}', total='{total}') }}"
+     data-pause="{{ _('Break') }}"></div>
+<script src="{{ url_for('static', filename='behavior/projector_banner.js') }}" defer></script>

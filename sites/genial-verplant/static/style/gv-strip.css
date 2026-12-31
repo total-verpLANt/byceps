@@ -1,0 +1,91 @@
+/* Pinned messages below the header. Colours come from gv-base.css. */
+
+.gv-strip {
+  border-block: 1px solid var(--gv-warn);
+  background: color-mix(in srgb, var(--gv-warn) 14%, var(--gv-panel));
+}
+
+.gv-strip summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-block: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.gv-strip summary::-webkit-details-marker {
+  display: none;
+}
+
+.gv-strip summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.gv-strip-label {
+  color: var(--gv-warn);
+  font-weight: 700;
+}
+
+.gv-strip-heads {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gv-strip-more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.gv-strip[open] .gv-strip-more .gv-i {
+  rotate: 180deg;
+}
+
+.gv-strip-body {
+  padding-bottom: 16px;
+}
+
+.gv-strip-item {
+  padding-block: 11px;
+  border-top: 1px solid color-mix(in srgb, var(--gv-warn) 33%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.gv-strip-item b {
+  display: block;
+  font-size: 1.0625rem;
+}
+
+.gv-strip-item p {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--gv-lead);
+  white-space: pre-line;
+}
+
+.gv-strip-body > a {
+  color: var(--gv-warn);
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .gv-strip-label {
+    display: none;
+  }
+
+  .gv-strip-heads {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}

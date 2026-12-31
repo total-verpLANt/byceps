@@ -1,0 +1,14 @@
+{% from 'admin/projector/_macros.html' import cast_table %}
+
+<div class="ann-row pra-toolbar">
+  <nav class="ann-row pra-switch" aria-label="{{ _('Filter') }}">
+    {% for key, label in cast_filters %}
+    <a class="ann-btn{{ ' pra-on' if status == key }}" href="{{ url_for('.index', party_id=party.id, tab='news', status=key or none) }}"{% if status == key %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <span class="ann-tag ann-sp">{{ count_label }}</span>
+</div>
+
+<section class="ann-card">
+  {{ cast_table(rows, party, now, onsite_name, mode_labels, can_publish, 'news') }}
+</section>

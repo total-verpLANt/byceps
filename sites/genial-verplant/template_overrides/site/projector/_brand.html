@@ -1,0 +1,4 @@
+{%- set parts = g.party.title.rsplit('#', 1) -%}
+<span class="gv-pb-brand"><img src="{{ url_for_site_file('images/owl.png') }}" alt=""><span><span data-projector-name>genial verp<u>LAN</u>t</span>
+{%- if parts|length == 2 and parts[1].strip().isdigit() %} <mark>#{{ parts[1].strip() }}</mark>{% endif -%}
+</span></span>

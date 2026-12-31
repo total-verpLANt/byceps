@@ -1,0 +1,69 @@
+{% from 'admin/projector/_icons.html' import icon %}
+{% from 'admin/projector/_macros.html' import screen_actions %}
+
+<div class="ann-row pra-toolbar">
+  <nav class="ann-row pra-switch" aria-label="{{ _('Screen source') }}">
+    {% for value, label in kind_filters %}
+    <a class="ann-btn{{ ' pra-on' if kind == value }}" href="{{ url_for('.index', party_id=party.id, tab='screens', kind=value or none) }}"{% if kind == value %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if can_manage %}<a class="ann-btn ann-prim ann-sp" href="{{ url_for('.index', party_id=party.id, tab='screens', dialog='new-show') }}">{{ icon('plus') }}{{ _('Create show') }}</a>{% endif %}
+</div>
+
+<section class="ann-card">
+  <header><h2>{{ _('Screens') }}</h2></header>
+  <div class="ann-scroll">
+    <table>
+      <thead><tr><th>{{ _('Item name') }}</th><th>{{ _('Screen source') }}</th><th>{{ _('Screen announcements') }}</th><th>{{ _('Actions') }}</th></tr></thead>
+      <tbody>
+      {% for s in listed %}
+        <tr>
+          <td><a href="{{ url_for('.index', party_id=party.id, tab='over', screen=s.key) }}"><b>{{ s.title }}</b></a><div class="ann-dim">{{ orientation_labels[s.orientation] }}</div></td>
+          <td>{{ kind_labels[s.kind] }}<div class="ann-dim">
+            {%- if s.kind.value == 'show' %}
+              {%- if s.announcements_only %}{{ _('Announcements only') }}
+              {%- else %}{{ ngettext('%(num)s screen in turn', '%(num)s screens in turn', item_counts.get(s.key, 0)) }}
+              {%- endif %}
+            {%- endif -%}
+          </div></td>
+          <td><span class="pra-label">{{ _('Screen announcements') }}: </span>{{ counts[s.key] or '–' }}</td>
+          <td><div class="ann-row pra-actions">{{ screen_actions(s, urls[s.key], edit_urls.get(s.key), url_for('.index', party_id=party.id, tab='screens', kind=kind or none, source=s.key)) }}</div></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="ann-dim">{{ _('There are no screens yet.') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ann-pad ann-dim">{{ _('Tournament screens and menu cards are set up in their own areas. They appear here by themselves.') }}</div>
+</section>
+
+{% if fullscreen %}
+<section class="ann-card">
+  <header><h2>{{ _('Single fullscreen announcements') }}</h2></header>
+  <div class="ann-scroll">
+    <table>
+      <tbody>
+      {% for a, status in fullscreen %}
+        {%- set url = url_for('.index', party_id=party.id, tab='screens', kind=kind or none, message=a.id) %}
+        <tr>
+          <td><b>{{ a.title }}{% if a.highlight %} · {{ a.highlight }}{% endif %}</b></td>
+          <td><span class="ann-tag{{ ' ann-ok' if status == 'active' }}">
+            {%- if status == 'active' %}{{ _('Active') }}
+            {%- elif status == 'draft' %}{{ _('Draft') }}
+            {%- elif status == 'scheduled' %}{{ _('Scheduled') }}
+            {%- else %}{{ _('Ended') }}
+            {%- endif -%}
+          </span></td>
+          <td><div class="ann-row pra-actions">
+            <a class="ann-btn" href="{{ url }}&amp;dialog=link">{{ icon('link') }}{{ _('Screen link') }}</a>
+            <a class="ann-btn" href="{{ url }}&amp;dialog=embed">{{ _('Embed') }}</a>
+          </div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ann-pad ann-dim">{{ _('For OBS or an extra screen. Before the release and after the end, the link shows the pause picture only.') }}</div>
+</section>
+{% endif %}

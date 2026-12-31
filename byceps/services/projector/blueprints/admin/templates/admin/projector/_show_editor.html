@@ -1,0 +1,106 @@
+{% from 'admin/projector/_icons.html' import icon %}
+{% from 'admin/projector/_macros.html' import preview %}
+
+<div class="ann-row pra-toolbar">
+  <a class="ann-btn ann-flat" href="{{ url_for('.index', party_id=party.id, tab='screens') }}">‹ {{ _('Back') }}</a>
+  <h2>{{ _('Edit show') }}</h2>
+</div>
+
+{%- set only = values.content == 'announcements' %}
+<div class="ann-two">
+  <section class="ann-card">
+    <header>
+      <h2>{{ show.name }}</h2>
+      {% if not only %}<span class="ann-dim">{{ _('One pass takes %(duration)s minutes', duration=duration) }}</span>{% endif %}
+    </header>
+    <form method="post" action="{{ url_for('.show_update', party_id=party.id, show_id=show.id) }}">
+      {# Enter must save, not press the first move button. #}
+      <button type="submit" class="pra-default" tabindex="-1" aria-hidden="true"></button>
+      <input type="hidden" name="expected_revision" value="{{ values.expected_revision }}">
+      <div class="ann-pad">
+        <div class="ann-pair">
+          <label>{{ _('Item name') }}<input name="name" maxlength="40" required value="{{ values.name }}"></label>
+          <label>{{ _('Format') }}<select name="orientation">
+            {% for o, label in orientation_labels.items() %}
+            <option value="{{ o.value }}"{% if values.orientation == o.value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select></label>
+        </div>
+        <label class="ann-f">{{ _('Content') }}<select name="content">
+          <option value="screens"{% if not only %} selected{% endif %}>{{ _('Screens in turn') }}</option>
+          <option value="announcements"{% if only %} selected{% endif %}>{{ _('Announcements only, else the pause picture') }}</option>
+        </select></label>
+      </div>
+
+      {% for item in items %}
+      {%- set source = item.source %}
+      {% if only %}
+      <input type="hidden" name="item_key" value="{{ item.key }}"><input type="hidden" name="item_seconds" value="{{ item.seconds }}">
+      {% else %}
+      <div class="ann-li pra-item">
+        <b class="pra-position">{{ loop.index }}</b>
+        <div class="ann-main">
+          <input type="hidden" name="item_key" value="{{ item.key }}">
+          {% if source %}
+          <span class="ann-title">{{ source.title }}</span>
+          <p class="ann-dim">{{ kind_labels[source.kind] }} · {{ orientation_labels[source.orientation] }}{% if source.orientation.value != values.orientation %} · {{ _('gets black borders') }}{% endif %}</p>
+          {% else %}
+          <span class="ann-title">
+            {%- if item.kind == 'menu' %}{{ _('Former menu card') }}
+            {%- elif item.kind == 'tournament' %}{{ _('Former tournament screen') }}
+            {%- else %}{{ _('Former screen') }}
+            {%- endif %} {{ _('“%(name)s”', name=item.slug.split(':')[0]) }}</span>
+          <span class="ann-tag ann-warn">{{ _('No longer exists') }}</span>
+          <p class="ann-dim">{{ _('It is skipped in the show.') }}</p>
+          <input type="hidden" name="item_seconds" value="{{ item.seconds }}">
+          {% endif %}
+        </div>
+        <div class="pra-item-actions">
+          {% if source %}
+          <label class="pra-seconds"><input type="number" name="item_seconds" aria-label="{{ _('Seconds') }}" min="5" max="300" required value="{{ item.seconds }}"> {{ _('sec.') }}</label>
+          {% endif %}
+          <button type="submit" class="ann-flat" name="op" value="up:{{ loop.index0 }}" aria-label="{{ _('Move up') }}"{% if loop.first %} disabled{% endif %}>{{ icon('up') }}</button>
+          <button type="submit" class="ann-flat" name="op" value="down:{{ loop.index0 }}" aria-label="{{ _('Move down') }}"{% if loop.last %} disabled{% endif %}>{{ icon('down') }}</button>
+          <button type="submit" class="ann-flat ann-del" name="op" value="remove:{{ loop.index0 }}" aria-label="{{ _('Remove') }}" formnovalidate>{{ icon('close') }}</button>
+        </div>
+      </div>
+      {% endif %}
+      {% endfor %}
+
+      {% if not only %}
+      <div class="ann-pad pra-add">
+        <label>{{ _('Add screen') }}<select name="add_key">
+          <option value="">{{ _('Choose …') }}</option>
+          {% for s in addable %}
+          <option value="{{ s.key }}"{% if values.add_key == s.key %} selected{% endif %}>{{ s.title }} · {{ kind_labels[s.kind] }} · {{ orientation_short_labels[s.orientation] }}</option>
+          {% endfor %}
+        </select></label>
+        <button type="submit">{{ _('Add') }}</button>
+      </div>
+      {% endif %}
+
+      <div class="ann-df">
+        <button type="submit" class="ann-prim">{{ _('Save') }}</button>
+      </div>
+    </form>
+  </section>
+
+  <div>
+    <section class="ann-card">
+      <header><h2>{{ _('Preview') }}</h2></header>
+      <div class="ann-pad">
+        {% if show_urls %}
+          {{ preview(show_urls[0], show.name, show.orientation) }}
+        {% else %}
+          <p class="ann-dim">{{ _('No site serves this party, so there is no address for this screen.') }}</p>
+        {% endif %}
+        {%- set url = url_for('.show_edit', party_id=party.id, show_id=show.id, source=show_key) %}
+        <div class="ann-row ann-f">
+          <a class="ann-btn" href="{{ url }}&amp;dialog=link">{{ _('Screen link') }}</a>
+          <a class="ann-btn" href="{{ url }}&amp;dialog=embed">{{ _('Embed') }}</a>
+          <a class="ann-btn ann-flat ann-del" href="{{ url_for('.show_edit', party_id=party.id, show_id=show.id, dialog='delete-show') }}">{{ _('Delete show') }}</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

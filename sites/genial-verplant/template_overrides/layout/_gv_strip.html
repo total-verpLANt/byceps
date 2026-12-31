@@ -1,0 +1,20 @@
+{#- Pinned messages below the header. Expects `gv_strip_items` and
+    `gv_onsite_nav`. -#}
+    <details class="gv-strip">
+      <summary class="gv-wrap">
+        <span class="gv-strip-label">{{ _('Orga info') }}</span>
+        <span class="gv-strip-heads">{% for item in gv_strip_items %}{{ item.title }}{% if item.highlight %} · {{ item.highlight }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+        <span class="gv-strip-more">{{ _('All (%(count)s)', count=gv_strip_items|length) }} <svg aria-hidden="true" class="gv-i"><use href="#gv-i-down"/></svg></span>
+      </summary>
+      <div class="gv-wrap gv-strip-body">
+      {%- for item in gv_strip_items %}
+        <div class="gv-strip-item">
+          <b>{{ item.title }}{% if item.highlight %} · {{ item.highlight }}{% endif %}</b>
+          <p>{{ item.text }}</p>
+        </div>
+      {%- endfor %}
+      {%- if gv_onsite_nav %}
+        <a href="{{ gv_onsite_nav.url }}">{{ _('Go to the page “%(name)s”', name=gv_onsite_nav.label) }}</a>
+      {%- endif %}
+      </div>
+    </details>

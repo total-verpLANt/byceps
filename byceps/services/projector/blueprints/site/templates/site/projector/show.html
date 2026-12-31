@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ show.name }}</title>
+  <style>
+    html, body.ps-page { height: 100%; margin: 0; overflow: hidden; background: #000; }
+    body.ps-page, body.ps-page * { cursor: none; }
+    .ps-stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; container-type: size; }
+    .ps-stage * { box-sizing: border-box; min-width: 0; }
+    .ps-stage > iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+    .ps-stage > iframe.ps-loading { visibility: hidden; }
+  </style>
+</head>
+<body class="ps-page">
+<div class="ps-stage pb-content" data-projector-show
+     data-state-url="{{ state_url }}"
+     {%- if show.announcements_only %} data-announcements-only{% endif %}
+     data-brand="{{ g.party.title }}"
+     data-label="{{ _('Orga info') }}"
+     data-pause="{{ _('Break') }}"></div>
+{%- set announcements_only = show.announcements_only %}
+{% include 'site/projector/_banner.html' %}
+<script src="{{ url_for('static', filename='behavior/projector_show.js') }}" defer></script>
+</body>
+</html>

@@ -23854,3 +23854,1400 @@ msgstr "%(count)d simuliert"
 #, python-format
 msgid "The simulator answers. No real TMT2 was asked. Simulated servers: %(count)d."
 msgstr "Der Simulator antwortet. Es wurde kein echtes TMT2 gefragt. Simulierte Server: %(count)d."
+
+msgid "The title must have 1 to 90 characters."
+msgstr "Die Überschrift muss 1 bis 90 Zeichen haben."
+
+msgid "The highlight must not exceed 32 characters."
+msgstr "Die Hervorhebung darf höchstens 32 Zeichen haben."
+
+msgid "The text must not exceed 650 characters."
+msgstr "Der Text darf höchstens 650 Zeichen haben."
+
+msgid "The screen text must not exceed 120 characters."
+msgstr "Der Kurztext für Beamer darf höchstens 120 Zeichen haben."
+
+msgid "The update must have 1 to 600 characters."
+msgstr "Das Update muss 1 bis 600 Zeichen haben."
+
+msgid "The text contains a character that is not allowed."
+msgstr "Der Text enthält ein unzulässiges Zeichen."
+
+msgid "The message needs a text."
+msgstr "Bitte einen Text eintragen."
+
+msgid "The message must end after its publication."
+msgstr "„Gültig bis“ muss nach der Veröffentlichung liegen."
+
+msgid "The pin must end after the publication."
+msgstr "Die Anheftung muss nach der Veröffentlichung enden."
+
+msgid "The screen is unknown."
+msgstr "Der Bildschirm ist unbekannt."
+
+msgid "The time per round must be 5 to 120 seconds."
+msgstr "Bitte 5 bis 120 Sekunden wählen."
+
+msgid "Technology"
+msgstr "Technik"
+
+msgid "Catering"
+msgstr "Catering"
+
+msgid "Important"
+msgstr "Wichtig"
+
+msgid "Urgent"
+msgstr "Dringend"
+
+msgid "Scheduled"
+msgstr "Geplant"
+
+msgid "Current"
+msgstr "Aktuell"
+
+msgid "Expired"
+msgstr "Abgelaufen"
+
+msgid "Draft created"
+msgstr "Entwurf angelegt"
+
+msgid "Draft edited"
+msgstr "Entwurf bearbeitet"
+
+msgid "Edited"
+msgstr "Bearbeitet"
+
+msgid "Update added"
+msgstr "Update"
+
+msgid "Addendum added"
+msgstr "Nachtrag"
+
+msgid "Reopened"
+msgstr "Wieder geöffnet"
+
+msgid "Pinned at the top"
+msgstr "Angeheftet"
+
+msgid "Unpinned"
+msgstr "Anheftung gelöst"
+
+msgid "Pin expired"
+msgstr "Anheftung abgelaufen"
+
+msgid "Extended"
+msgstr "Verlängert"
+
+msgid "Broadcast ended"
+msgstr "Durchsage beendet"
+
+msgid "Restored"
+msgstr "Wiederhergestellt"
+
+msgid "Deleted"
+msgstr "Gelöscht"
+
+msgid "Texts deleted"
+msgstr "Texte gelöscht"
+
+msgid "Headline"
+msgstr "Überschrift"
+
+msgid "Highlight"
+msgstr "Hervorhebung"
+
+msgid "Screen text"
+msgstr "Beamer-Text"
+
+msgid "Priority"
+msgstr "Priorität"
+
+msgid "Personal details"
+msgstr "Persönliche Angaben"
+
+msgid "On the guest page"
+msgstr "Auf der Gästeseite"
+
+msgid "Screens"
+msgstr "Bildschirme"
+
+msgid "All screens"
+msgstr "Alle Bildschirme"
+
+msgid "Display mode"
+msgstr "Anzeigeart"
+
+msgid "Banner at the top"
+msgstr "Banner oben"
+
+msgid "Accent colour"
+msgstr "Akzentfarbe"
+
+msgid "Seconds per round"
+msgstr "Sekunden je Runde"
+
+msgid "Publication"
+msgstr "Veröffentlichung"
+
+msgid "Valid until"
+msgstr "Gültig bis"
+
+msgid "Pinned until"
+msgstr "Angeheftet bis"
+
+msgid "Hide after expiry"
+msgstr "Nach Ablauf ausblenden"
+
+msgid "Please check your input."
+msgstr "Bitte prüfe deine Eingaben."
+
+msgid "Please enter a valid date and time."
+msgstr "Bitte gib ein gültiges Datum mit Uhrzeit ein."
+
+msgid "Please confirm that the personal details may be on the guest page."
+msgstr "Bitte die persönlichen Angaben bestätigen."
+
+msgid "The texts can be deleted only after the party has ended."
+msgstr "Die Texte können erst nach dem Ende der Party gelöscht werden."
+
+msgid "The message does not exist."
+msgstr "Die Meldung existiert nicht."
+
+msgid "The message has been changed in the meantime."
+msgstr "Die Meldung wurde inzwischen geändert."
+
+msgid "The message is not active."
+msgstr "Die Meldung ist nicht aktiv."
+
+msgid "Only a resolved or expired message can be reopened."
+msgstr "Nur eine erledigte oder abgelaufene Meldung kann wieder geöffnet werden."
+
+msgid "The message is already published."
+msgstr "Die Meldung ist bereits veröffentlicht."
+
+msgid "The message cannot be withdrawn."
+msgstr "Die Meldung kann nicht zurückgezogen werden."
+
+msgid "The message is not withdrawn."
+msgstr "Die Meldung ist nicht zurückgezogen."
+
+msgid "Only drafts, scheduled and withdrawn messages can be deleted."
+msgstr "Nur Entwürfe, geplante und zurückgezogene Meldungen können gelöscht werden."
+
+msgid "The message must end in the future."
+msgstr "Die Meldung muss in der Zukunft enden."
+
+msgid "The pin must end in the future."
+msgstr "Die Anheftung muss in der Zukunft enden."
+
+msgid "The message cannot be extended beyond the end of the party."
+msgstr "Die Meldung kann nicht über das Ende der Party hinaus verlängert werden."
+
+msgid "The title must have 1 to 32 characters."
+msgstr "Der Titel muss 1 bis 32 Zeichen haben."
+
+msgid "The highlight can have at most 32 characters."
+msgstr "Die Hervorhebung darf höchstens 32 Zeichen haben."
+
+msgid "The text can have at most 125 characters."
+msgstr "Der Text darf höchstens 125 Zeichen haben."
+
+msgid "The duration must be 1 to 720 minutes."
+msgstr "Die Dauer muss 1 bis 720 Minuten betragen."
+
+msgid "(Text deleted)"
+msgstr "(Text gelöscht)"
+
+#, python-format
+msgid "Pinned until %(time)s"
+msgstr "Angeheftet bis %(time)s"
+
+msgid "Addendum"
+msgstr "Nachtrag"
+
+msgid "Update"
+msgstr "Update"
+
+msgid "Strip on the website"
+msgstr "Streifen auf der Website"
+
+#, python-format
+msgid "All %(count)s screens"
+msgstr "Alle %(count)s Bildschirme"
+
+#, python-format
+msgid "from %(start)s, until %(end)s"
+msgstr "ab %(start)s, bis %(end)s"
+
+#, python-format
+msgid "valid until %(time)s"
+msgstr "gültig bis %(time)s"
+
+#, python-format
+msgid "resolved at %(time)s"
+msgstr "erledigt um %(time)s"
+
+#, python-format
+msgid "expired at %(time)s"
+msgstr "abgelaufen um %(time)s"
+
+msgid "The screen text is older than the last update. The screens show the update now."
+msgstr "Der Beamer-Text ist älter als das letzte Update. Auf den Bildschirmen steht jetzt das Update."
+
+msgid "Write a new screen text"
+msgstr "Neuen Kurztext schreiben"
+
+msgid "Resolve"
+msgstr "Erledigen"
+
+msgid "Write addendum"
+msgstr "Nachtrag"
+
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+msgid "Scheduled and drafts"
+msgstr "Geplant und Entwürfe"
+
+msgid "Past"
+msgstr "Vergangen"
+
+msgid "No message is running right now."
+msgstr "Gerade läuft keine Meldung."
+
+msgid "New message"
+msgstr "Neue Meldung"
+
+msgid "The message appears here"
+msgstr "Hier erscheint die Meldung"
+
+msgid "Guest page"
+msgstr "Gästeseite"
+
+msgid "At the top, with the full text"
+msgstr "Oben, mit vollem Text"
+
+msgid "In the messages"
+msgstr "In den Meldungen"
+
+msgid "For checked-in guests"
+msgstr "Für eingecheckte Gäste"
+
+msgid "No, only pinned messages"
+msgstr "Nein, nur angeheftete Meldungen"
+
+#, python-format
+msgid "%(num)s screen"
+msgid_plural "%(num)s screens"
+msgstr[0] "%(num)s Bildschirm"
+msgstr[1] "%(num)s Bildschirme"
+
+#, python-format
+msgid "Valid until %(time)s"
+msgstr "Gültig bis %(time)s"
+
+msgid "The personal details may be on the guest page."
+msgstr "Die persönlichen Angaben dürfen auf der Gästeseite stehen."
+
+#, python-format
+msgid "As before, until %(time)s"
+msgstr "Wie bisher, bis %(time)s"
+
+msgid "15 minutes"
+msgstr "15 Minuten"
+
+msgid "30 minutes"
+msgstr "30 Minuten"
+
+msgid "1 hour"
+msgstr "1 Stunde"
+
+msgid "2 hours"
+msgstr "2 Stunden"
+
+msgid "Until the end of the validity"
+msgstr "Bis zum Ende der Gültigkeit"
+
+msgid "Edit message"
+msgstr "Meldung bearbeiten"
+
+msgid "Short text for screens"
+msgstr "Kurztext für Beamer"
+
+#, python-format
+msgid "%(length)s of 120"
+msgstr "%(length)s von 120"
+
+msgid "Empty: the headline is shown"
+msgstr "Leer: die Überschrift wird gezeigt"
+
+msgid "Contains personal details, for example a number plate"
+msgstr "Enthält persönliche Angaben, zum Beispiel ein Kennzeichen"
+
+msgid "Also on all screens and in the strip on the website"
+msgstr "Zusätzlich auf allen Bildschirmen und im Streifen auf der Website"
+
+msgid "Pin for"
+msgstr "Anheften für"
+
+msgid "Immediately"
+msgstr "Sofort"
+
+msgid "At a certain time"
+msgstr "Zu einer bestimmten Zeit"
+
+#, python-format
+msgid "Published: %(time)s"
+msgstr "Veröffentlicht: %(time)s Uhr"
+
+msgid "Afterwards"
+msgstr "Danach"
+
+msgid "Keep on the guest page"
+msgstr "Auf der Gästeseite behalten"
+
+msgid "Hide from guests"
+msgstr "Für Gäste ausblenden"
+
+msgid "Save as draft"
+msgstr "Als Entwurf speichern"
+
+msgid "Schedule it"
+msgstr "Einplanen"
+
+msgid "Resolve message"
+msgstr "Meldung erledigen"
+
+msgid "Reopen message"
+msgstr "Meldung wieder öffnen"
+
+msgid "Write update"
+msgstr "Update schreiben"
+
+msgid "Conclusion"
+msgstr "Abschluss"
+
+msgid "Latest state"
+msgstr "Neuer Stand"
+
+msgid "New text for screens"
+msgstr "Neuer Text für Beamer"
+
+msgid "Empty: the update is shown"
+msgstr "Leer: das Update wird gezeigt"
+
+msgid "Disappears from website and screens at once. The message stays on the guest page as resolved."
+msgstr "Verschwindet sofort von Website und Bildschirmen. Auf der Gästeseite bleibt die Meldung als erledigt stehen."
+
+msgid "The message is not pinned afterwards."
+msgstr "Die Meldung ist danach nicht angeheftet."
+
+msgid "The status stays as it is."
+msgstr "Der Status bleibt, wie er ist."
+
+msgid "The previous version stays available. The message is unread again for everyone."
+msgstr "Die bisherige Fassung bleibt aufklappbar. Die Meldung ist für alle wieder ungelesen."
+
+msgid "How long?"
+msgstr "Wie lange?"
+
+msgid "Delete message?"
+msgstr "Meldung löschen?"
+
+msgid "Withdraw message?"
+msgstr "Meldung zurückziehen?"
+
+msgid "Delete the message for good? The log entry stays."
+msgstr "Meldung endgültig löschen? Der Eintrag im Protokoll bleibt."
+
+msgid "Hide the message from guests? It also disappears from website and screens."
+msgstr "Meldung für Gäste ausblenden? Sie verschwindet auch von Website und Bildschirmen."
+
+msgid "All changes to messages, from both areas"
+msgstr "Alle Änderungen an Meldungen, aus beiden Bereichen"
+
+msgid "Delete texts"
+msgstr "Texte löschen"
+
+msgid "Message"
+msgstr "Meldung"
+
+msgid "Unknown user"
+msgstr "Unbekannt"
+
+msgid "Text deleted"
+msgstr "Text gelöscht"
+
+msgid "Before and after"
+msgstr "Vorher und nachher"
+
+msgid "empty"
+msgstr "leer"
+
+msgid "The name must not be longer than 40 characters."
+msgstr "Der Name darf höchstens 40 Zeichen lang sein."
+
+msgid "Publish announcements"
+msgstr "Meldungen veröffentlichen"
+
+msgid "View the announcement log"
+msgstr "Protokoll der Meldungen ansehen"
+
+msgid "Delete all announcement texts"
+msgstr "Alle Texte der Meldungen löschen"
+
+msgid "Published."
+msgstr "Veröffentlicht."
+
+msgid "Pinned on all targets."
+msgstr "Angeheftet auf allen Zielen."
+
+msgid "Unpinned. The message stays on the guest page."
+msgstr "Gelöst. Die Meldung bleibt auf der Gästeseite."
+
+msgid "Guests no longer see the message."
+msgstr "Gäste sehen die Meldung nicht mehr."
+
+msgid "Visible again, not pinned."
+msgstr "Wieder sichtbar, nicht angeheftet."
+
+msgid "Deleted."
+msgstr "Gelöscht."
+
+msgid "Draft saved."
+msgstr "Entwurf gespeichert."
+
+msgid "Scheduled."
+msgstr "Eingeplant."
+
+msgid "Saved."
+msgstr "Gespeichert."
+
+msgid "View page"
+msgstr "Seite ansehen"
+
+msgid "Messages"
+msgstr "Meldungen"
+
+msgid "Information"
+msgstr "Infos"
+
+msgid "The texts of the messages are still stored."
+msgstr "Die Texte der Meldungen sind noch gespeichert."
+
+msgid "The party ended more than 30 days ago."
+msgstr "Die Party ist seit mehr als 30 Tagen vorbei."
+
+msgid "Delete the texts now"
+msgstr "Texte jetzt löschen"
+
+msgid "Please ask someone with the role brand_admin to delete them."
+msgstr "Bitte jemanden mit der Rolle brand_admin, sie zu löschen."
+
+msgid "Several entries can run at the same time. An entry with a tournament takes time and status from the tournament."
+msgstr "Mehrere Termine können gleichzeitig laufen. Ein Termin mit Turnier übernimmt Zeit und Status aus dem Turnier."
+
+msgid "New entry"
+msgstr "Neuer Termin"
+
+msgid "Over"
+msgstr "Vorbei"
+
+msgid "Hidden for guests"
+msgstr "Für Gäste ausgeblendet"
+
+msgid "Time to follow"
+msgstr "Zeit folgt"
+
+#, python-format
+msgid "Tournament: %(name)s, %(status)s"
+msgstr "Turnier: %(name)s, %(status)s"
+
+#, python-format
+msgid "Announced was %(old)s, the tournament now starts at %(new)s. Guests see “moved, previously %(old)s”."
+msgstr "Angekündigt war %(old)s, das Turnier startet jetzt um %(new)s. Gäste sehen „verschoben, vorher %(old)s“."
+
+msgid "Remove the notice"
+msgstr "Hinweis entfernen"
+
+msgid "Start now"
+msgstr "Jetzt starten"
+
+msgid "End now"
+msgstr "Jetzt beenden"
+
+msgid "Nothing has been added yet."
+msgstr "Noch nichts angelegt."
+
+msgid "Item name"
+msgstr "Name"
+
+msgid "No tournament"
+msgstr "Kein Turnier"
+
+#, python-format
+msgid "Start from the tournament: %(time)s. To change it, edit the tournament."
+msgstr "Beginn aus dem Turnier: %(time)s Uhr. Zum Ändern das Turnier bearbeiten."
+
+msgid "The tournament has no start time yet. Guests see “Time to follow”."
+msgstr "Das Turnier hat noch keine Startzeit. Gäste sehen „Zeit folgt“."
+
+msgid "The start comes from the tournament. To change it, edit the tournament."
+msgstr "Der Beginn kommt aus dem Turnier. Zum Ändern das Turnier bearbeiten."
+
+msgid "Guests see the addresses only during the party. The page does not check whether a server is running."
+msgstr "Gäste sehen die Adressen nur während der Party. Ob ein Server läuft, prüft die Seite nicht."
+
+msgid "Servers & addresses"
+msgstr "Server & Adressen"
+
+msgid "New address"
+msgstr "Neue Adresse"
+
+msgid "Show on page"
+msgstr "Einblenden"
+
+msgid "Hide from page"
+msgstr "Ausblenden"
+
+msgid "IP with port or host name"
+msgstr "IP mit Port oder Hostname"
+
+msgid "Do not enter passwords: all guests see this text."
+msgstr "Keine Passwörter eintragen: Alle Gäste sehen diesen Text."
+
+msgid "Delete address?"
+msgstr "Adresse löschen?"
+
+msgid "Delete for good?"
+msgstr "Wirklich löschen?"
+
+msgid "Good to know"
+msgstr "Gut zu wissen"
+
+msgid "New note"
+msgstr "Neuer Hinweis"
+
+msgid "Notice"
+msgstr "Hinweis"
+
+msgid "Delete note?"
+msgstr "Hinweis löschen?"
+
+msgid "Opening time of the guest page"
+msgstr "Öffnungszeit der Gästeseite"
+
+msgid "Always open"
+msgstr "Immer offen"
+
+msgid "Opens"
+msgstr "Öffnet"
+
+msgid "Closes"
+msgstr "Schließt"
+
+#, python-format
+msgid "Guests see the server addresses only during the party: %(start)s to %(end)s."
+msgstr "Die Server-Adressen sehen Gäste nur während der Party: %(start)s bis %(end)s."
+
+msgid "Names"
+msgstr "Bezeichnungen"
+
+msgid "German"
+msgstr "Deutsch"
+
+msgid "English"
+msgstr "Englisch"
+
+msgid "Name of the area"
+msgstr "Bezeichnung"
+
+msgid "Text for this party"
+msgstr "Text für diese Party"
+
+msgid "Default"
+msgstr "Standard"
+
+msgid "Empty fields use the default. Addresses and links do not change."
+msgstr "Leere Felder übernehmen den Standard. Adressen und Links ändern sich nicht."
+
+msgid "Delete the texts of all messages"
+msgstr "Texte aller Meldungen löschen"
+
+msgid "All texts of this party are deleted. The log still shows who did what and when."
+msgstr "Alle Texte dieser Party sind gelöscht. Das Protokoll zeigt weiterhin, wer wann was getan hat."
+
+msgid "Who did which action and when is kept. Timetable, servers and notes stay as they are."
+msgstr "Erhalten bleibt, wer wann welche Aktion ausgeführt hat. Zeitplan, Server und Infos bleiben unverändert."
+
+#, python-format
+msgid "Possible only after the party, from %(time)s. Otherwise running messages would suddenly be empty."
+msgstr "Erst nach der Party möglich, ab %(time)s. Sonst wären laufende Meldungen plötzlich leer."
+
+msgid "I want to delete the texts for good."
+msgstr "Ich möchte die Texte endgültig löschen."
+
+msgid "Menu item on the website"
+msgstr "Menüpunkt auf der Website"
+
+msgid "Heading of the guest page"
+msgstr "Überschrift der Gästeseite"
+
+msgid "Title in the browser tab"
+msgstr "Titel im Browser-Tab"
+
+msgid "Area “On Site” in the admin"
+msgstr "Bereich „Vor Ort“ im Admin"
+
+msgid "Area “Projector Shows” in the admin"
+msgstr "Bereich „Beamer-Shows“ im Admin"
+
+msgid "running"
+msgstr "läuft"
+
+msgid "paused"
+msgstr "pausiert"
+
+msgid "finished"
+msgstr "beendet"
+
+msgid "cancelled"
+msgstr "abgesagt"
+
+#, python-format
+msgid "Open until %(date)s"
+msgstr "Offen bis %(date)s"
+
+#, python-format
+msgid "Opens on %(date)s"
+msgstr "Öffnet am %(date)s"
+
+msgid "Voice chat"
+msgstr "Sprachchat"
+
+#, python-format
+msgid "Running now, ends at %(time)s."
+msgstr "Läuft jetzt, Ende %(time)s Uhr."
+
+msgid "Entry ended."
+msgstr "Termin beendet."
+
+msgid "The new time counts as announced."
+msgstr "Die neue Zeit gilt als angekündigt."
+
+msgid "Please confirm the deletion."
+msgstr "Bitte das Löschen bestätigen."
+
+msgid "Texts deleted."
+msgstr "Texte gelöscht."
+
+msgid "Tech"
+msgstr "Technik"
+
+#, python-format
+msgid "Show history (%(num)s update)"
+msgid_plural "Show history (%(num)s updates)"
+msgstr[0] "Verlauf anzeigen (%(num)s Update)"
+msgstr[1] "Verlauf anzeigen (%(num)s Updates)"
+
+msgid "First message"
+msgstr "Erstmeldung"
+
+#, python-format
+msgid "until %(time)s"
+msgstr "bis %(time)s"
+
+#, python-format
+msgid "in %(minutes)s min"
+msgstr "in %(minutes)s Min."
+
+#, python-format
+msgid "moved, previously %(time)s"
+msgstr "verschoben, vorher %(time)s"
+
+#, python-format
+msgid "Shown until %(time)s"
+msgstr "Gültig bis %(time)s Uhr"
+
+#, python-format
+msgid "Mark %(count)s as read"
+msgstr "%(count)s als gelesen markieren"
+
+msgid "All read"
+msgstr "Alles gelesen"
+
+msgid "Search messages"
+msgstr "Meldungen durchsuchen"
+
+msgid "Any status"
+msgstr "Alle Status"
+
+msgid "Unread"
+msgstr "Ungelesen"
+
+msgid "No matching messages."
+msgstr "Keine passenden Meldungen."
+
+msgid "No further dates."
+msgstr "Keine weiteren Termine."
+
+msgid "Full timetable"
+msgstr "Gesamter Zeitplan"
+
+msgid "Now"
+msgstr "Jetzt"
+
+msgid "Up next"
+msgstr "Als Nächstes"
+
+msgid "Nothing more today."
+msgstr "Heute nichts mehr."
+
+msgid "Guests see the addresses only during the party."
+msgstr "Gäste sehen die Adressen nur während der Party."
+
+#, python-format
+msgid "You see the addresses here as soon as the LAN party starts: %(day)s, %(time)s."
+msgstr "Die Adressen siehst du hier, sobald die LAN startet: %(day)s, %(time)s Uhr."
+
+msgid "The LAN party is over, the servers are off."
+msgstr "Die LAN ist vorbei, die Server sind aus."
+
+#, python-format
+msgid "%(name)s: copy address"
+msgstr "%(name)s: Adresse kopieren"
+
+msgid "You are editing the page. Changes are live at once."
+msgstr "Du bearbeitest die Seite. Änderungen sind sofort live."
+
+msgid "This is how guests see the page."
+msgstr "So sehen Gäste die Seite."
+
+msgid "Guest view"
+msgstr "Gästeansicht"
+
+msgid "Tournament cancelled or draft, hidden for guests"
+msgstr "Turnier abgesagt oder Entwurf, für Gäste ausgeblendet"
+
+msgid "No ticket is assigned to you"
+msgstr "Dir ist kein Ticket zugeordnet"
+
+msgid "This page is only for people who have a ticket assigned to them."
+msgstr "Diese Seite sehen nur die Personen, denen ein Ticket zugeordnet ist."
+
+msgid "Are you there yourself? Then assign one to yourself under \"My Tickets\"."
+msgstr "Bist du selbst dabei? Dann ordne dir unter „Meine Tickets“ eines zu."
+
+msgid "My Tickets"
+msgstr "Meine Tickets"
+
+msgid "Starting soon"
+msgstr "Bald geht’s los"
+
+#, python-format
+msgid "You find the timetable and the messages here from %(day)s, %(time)s."
+msgstr "Zeitplan und Meldungen findest du hier ab %(day)s, %(time)s Uhr."
+
+msgid "This page is closed"
+msgstr "Diese Seite ist geschlossen"
+
+msgid "Thanks for being there. See you at the next LAN party!"
+msgstr "Danke, dass du dabei warst. Bis zur nächsten LAN!"
+
+#, python-format
+msgid "It opens for guests on %(day)s."
+msgstr "Für Gäste öffnet sie am %(day)s."
+
+msgid "It is closed for guests."
+msgstr "Für Gäste ist sie geschlossen."
+
+msgid "Not yet published"
+msgstr "Noch nicht veröffentlicht"
+
+msgid "The timetable entry does not exist."
+msgstr "Den Termin gibt es nicht."
+
+msgid "The address does not exist."
+msgstr "Die Adresse gibt es nicht."
+
+msgid "The note does not exist."
+msgstr "Den Hinweis gibt es nicht."
+
+msgid "The tournament does not exist."
+msgstr "Das Turnier gibt es nicht."
+
+msgid "The time of this entry comes from the tournament."
+msgstr "Die Zeit dieses Termins kommt aus dem Turnier."
+
+msgid "This entry has no tournament."
+msgstr "Dieser Termin hat kein Turnier."
+
+msgid "Fill in every field."
+msgstr "Fülle alle Felder aus."
+
+msgid "Enter a start and an end."
+msgstr "Gib Beginn und Ende an."
+
+msgid "The end must be later than the start."
+msgstr "Das Ende muss nach dem Beginn liegen."
+
+msgid "The closing time must be after the opening time."
+msgstr "Die Seite muss nach dem Öffnen schließen."
+
+msgid "The entry has no end time."
+msgstr "Der Termin hat keine Endzeit."
+
+msgid "The entry is not running."
+msgstr "Der Termin läuft gerade nicht."
+
+msgid "The party is over."
+msgstr "Die Party ist vorbei."
+
+msgid "View on-site page"
+msgstr "Vor Ort ansehen"
+
+msgid "Manage on-site page"
+msgstr "Vor Ort verwalten"
+
+msgid "GV orange"
+msgstr "GV-Orange"
+
+msgid "A strip at the edge, the content keeps running."
+msgstr "Leiste am Rand, der Inhalt läuft weiter."
+
+msgid "Replaces the content while the announcement runs."
+msgstr "Ersetzt den Inhalt, solange die Durchsage läuft."
+
+msgid "Fullscreen, taking turns with the normal content."
+msgstr "Vollbild im Wechsel mit dem normalen Inhalt."
+
+msgid "Released."
+msgstr "Freigegeben."
+
+#, python-format
+msgid "Runs until %(time)s."
+msgstr "Läuft bis %(time)s Uhr."
+
+msgid "Ended."
+msgstr "Beendet."
+
+msgid "Template saved."
+msgstr "Vorlage gespeichert."
+
+msgid "Template deleted."
+msgstr "Vorlage gelöscht."
+
+msgid "Saved as a template, without the highlight."
+msgstr "Als Vorlage gespeichert, ohne Hervorhebung."
+
+#, python-format
+msgid "All (%(number)s)"
+msgstr "Alle (%(number)s)"
+
+msgid "Please choose at least one screen."
+msgstr "Bitte mindestens einen Bildschirm wählen."
+
+msgid "The start time must be in the future."
+msgstr "Der Zeitpunkt muss in der Zukunft liegen."
+
+msgid "The party is over by then."
+msgstr "Die Party ist dann schon vorbei."
+
+msgid "Link to the screen"
+msgstr "Link zum Bildschirm"
+
+msgid "Create show"
+msgstr "Show erstellen"
+
+msgid "End announcement?"
+msgstr "Durchsage beenden?"
+
+msgid "Delete show?"
+msgstr "Show löschen?"
+
+msgid "Code, for example for an OBS source"
+msgstr "Code, zum Beispiel für eine OBS-Quelle"
+
+msgid "Anyone with this address can see the display without a login."
+msgstr "Jeder mit dieser Adresse kann die Anzeige ohne Login sehen."
+
+msgid "No site serves this party, so there is no address for this screen."
+msgstr "Für diese Party gibt es keine Website, deshalb hat dieser Bildschirm keine Adresse."
+
+msgid "It disappears at once from all screens and from the strip on the website."
+msgstr "Sie verschwindet sofort von allen Bildschirmen und aus dem Streifen auf der Website."
+
+msgid "It disappears from all screens at once."
+msgstr "Sie verschwindet sofort von allen Bildschirmen."
+
+#, python-format
+msgid "The message stays on the guest page “%(name)s”."
+msgstr "Auf der Gästeseite „%(name)s“ bleibt die Meldung stehen."
+
+msgid "The link stops working. A screen that still shows this show must be changed to another address, because it gets no messages any more."
+msgstr "Der Link funktioniert dann nicht mehr. Ein Bildschirm, der diese Show noch zeigt, muss auf eine andere Adresse umgestellt werden, weil er keine Durchsagen mehr bekommt."
+
+msgid "Delete show"
+msgstr "Show löschen"
+
+msgid "Announcement"
+msgstr "Durchsage"
+
+msgid "Display"
+msgstr "Anzeige"
+
+msgid "Website"
+msgstr "Website"
+
+msgid "Time left"
+msgstr "Restzeit"
+
+#, python-format
+msgid "from %(area)s"
+msgstr "aus %(area)s"
+
+#, python-format
+msgid "%(number)s min."
+msgstr "%(number)s Min."
+
+#, python-format
+msgid "from %(time)s"
+msgstr "ab %(time)s"
+
+msgid "+5 min."
+msgstr "+5 Min."
+
+msgid "End broadcast"
+msgstr "Beenden"
+
+msgid "Send again"
+msgstr "Erneut senden"
+
+msgid "No announcements."
+msgstr "Keine Durchsagen."
+
+msgid "Open this screen"
+msgstr "Öffnen"
+
+msgid "Screen link"
+msgstr "Link"
+
+msgid "There are no screens yet."
+msgstr "Es gibt noch keine Bildschirme."
+
+msgid "Announcements only"
+msgstr "Nur Durchsagen"
+
+msgid "Screen announcements"
+msgstr "Durchsagen"
+
+msgid "Fullscreen"
+msgstr "Vollbild"
+
+msgid "Active announcements"
+msgstr "Aktive Durchsagen"
+
+msgid "All announcements"
+msgstr "Alle Durchsagen"
+
+msgid "Website preview"
+msgstr "Website-Vorschau"
+
+msgid "Preview mode"
+msgstr "Ansicht"
+
+msgid "Desktop"
+msgstr "Desktop"
+
+msgid "Phone"
+msgstr "Handy"
+
+msgid "Orga info"
+msgstr "Orga-Info"
+
+#, python-format
+msgid "%(num)s pinned message in the strip"
+msgid_plural "%(num)s pinned messages in the strip"
+msgstr[0] "%(num)s angeheftete Meldung im Streifen"
+msgstr[1] "%(num)s angeheftete Meldungen im Streifen"
+
+msgid "No strip"
+msgstr "Kein Streifen"
+
+msgid "The strip shows pinned messages only, and only to guests who are checked in."
+msgstr "Im Streifen stehen nur angeheftete Meldungen, und nur für eingecheckte Gäste."
+
+msgid "Screen source"
+msgstr "Quelle"
+
+#, python-format
+msgid "%(num)s screen in turn"
+msgid_plural "%(num)s screens in turn"
+msgstr[0] "%(num)s Bildschirm im Wechsel"
+msgstr[1] "%(num)s Bildschirme im Wechsel"
+
+msgid "Tournament screens and menu cards are set up in their own areas. They appear here by themselves."
+msgstr "Turnier-Bildschirme und Speisekarten legst du in ihren eigenen Bereichen an. Hier erscheinen sie von selbst."
+
+msgid "Single fullscreen announcements"
+msgstr "Einzelne Vollbild-Durchsagen"
+
+msgid "Ended"
+msgstr "Beendet"
+
+msgid "For OBS or an extra screen. Before the release and after the end, the link shows the pause picture only."
+msgstr "Für OBS oder einen Extra-Bildschirm. Vor der Freigabe und nach dem Ende zeigt der Link nur das Pausenbild."
+
+msgid "Edit show"
+msgstr "Show bearbeiten"
+
+#, python-format
+msgid "One pass takes %(duration)s minutes"
+msgstr "Ein Durchlauf dauert %(duration)s Minuten"
+
+msgid "Content"
+msgstr "Inhalt"
+
+msgid "Screens in turn"
+msgstr "Bildschirme im Wechsel"
+
+msgid "Announcements only, else the pause picture"
+msgstr "Nur Durchsagen, sonst Pausenbild"
+
+msgid "gets black borders"
+msgstr "bekommt schwarze Ränder"
+
+msgid "Former menu card"
+msgstr "Alte Speisekarte"
+
+msgid "Former tournament screen"
+msgstr "Alter Turnier-Bildschirm"
+
+msgid "Former screen"
+msgstr "Alter Bildschirm"
+
+msgid "No longer exists"
+msgstr "Nicht mehr vorhanden"
+
+msgid "It is skipped in the show."
+msgstr "Wird in der Show übersprungen."
+
+msgid "Seconds"
+msgstr "Sekunden"
+
+msgid "sec."
+msgstr "Sek."
+
+msgid "Add screen"
+msgstr "Bildschirm hinzufügen"
+
+msgid "Choose …"
+msgstr "Auswählen …"
+
+msgid "Message text"
+msgstr "Nachricht"
+
+msgid "No template yet."
+msgstr "Noch keine Vorlage."
+
+msgid "Edit template"
+msgstr "Vorlage bearbeiten"
+
+msgid "Edit the running announcement"
+msgstr "Aktive Durchsage bearbeiten"
+
+msgid "Prepare announcement"
+msgstr "Durchsage vorbereiten"
+
+#, python-format
+msgid "Announcement %(number)s / %(total)s"
+msgstr "Durchsage %(number)s / %(total)s"
+
+msgid "Break"
+msgstr "Pause"
+
+msgid "The previous version keeps running until you release the new one."
+msgstr "Die bisherige Fassung läuft weiter, bis du die neue freigibst."
+
+msgid "Use a template"
+msgstr "Vorlage übernehmen"
+
+msgid "Free text"
+msgstr "Freitext"
+
+msgid "Apply template"
+msgstr "Vorlage anwenden"
+
+msgid "e.g. number plate or team name"
+msgstr "z. B. Kennzeichen oder Teamname"
+
+msgid "Banner position"
+msgstr "Bannerposition"
+
+msgid "Bottom"
+msgstr "Unten"
+
+msgid "Top"
+msgstr "Oben"
+
+msgid "Total duration (minutes)"
+msgstr "Gesamtdauer (Minuten)"
+
+msgid "Per round (seconds)"
+msgstr "Pro Runde (Sekunden)"
+
+msgid "On which screens?"
+msgstr "Auf welchen Bildschirmen?"
+
+msgid "Selected screens"
+msgstr "Ausgewählte"
+
+#, python-format
+msgid "All %(number)s screens, also ones created later."
+msgstr "Alle %(number)s Bildschirme, auch später angelegte."
+
+#, python-format
+msgid "%(selected)s of %(number)s selected."
+msgstr "%(selected)s von %(number)s ausgewählt."
+
+msgid "On the website too?"
+msgstr "Auch auf der Website?"
+
+msgid "No, only on the screens"
+msgstr "Nein, nur auf den Bildschirmen"
+
+msgid "Anyone who has the link to a screen sees it there."
+msgstr "Wer den Link zu einem Bildschirm hat, sieht sie dort."
+
+#, python-format
+msgid "Also on the guest page “%(name)s”"
+msgstr "Auch auf der Gästeseite „%(name)s“"
+
+msgid "Among the messages, for everyone with a ticket."
+msgstr "In den Meldungen, für alle mit Ticket."
+
+msgid "All screens, at the top of the guest page and in the strip for checked-in guests."
+msgstr "Alle Bildschirme, oben auf der Gästeseite und im Streifen für eingecheckte Gäste."
+
+msgid "Already running. The duration counts from the new release."
+msgstr "Läuft bereits. Die Dauer zählt ab der neuen Freigabe."
+
+msgid "Immediately after the release"
+msgstr "Sofort nach der Freigabe"
+
+msgid "Running time"
+msgstr "Zeit"
+
+msgid "Delete template"
+msgstr "Vorlage löschen"
+
+msgid "Save draft"
+msgstr "Entwurf speichern"
+
+msgid "Check release"
+msgstr "Freigabe prüfen"
+
+msgid "Screen"
+msgstr "Bildschirm"
+
+msgid "The announcement does not run on this screen."
+msgstr "Auf diesem Bildschirm läuft die Durchsage nicht."
+
+msgid "This screen shows every announcement as fullscreen."
+msgstr "Dieser Bildschirm zeigt jede Durchsage im Vollbild."
+
+msgid "The text is too long for this screen. Please shorten it."
+msgstr "Der Text ist für diesen Bildschirm zu lang. Bitte kürzen."
+
+msgid "Release announcement"
+msgstr "Durchsage freigeben"
+
+#, python-format
+msgid "This is how it looks on “%(name)s”."
+msgstr "So sieht es auf „%(name)s“ aus."
+
+msgid "Pinned: top of the guest page and strip for checked-in guests"
+msgstr "Angeheftet: Gästeseite oben und Streifen für eingecheckte Gäste"
+
+#, python-format
+msgid "Takes turns with: %(titles)s"
+msgstr "Läuft im Wechsel mit: %(titles)s"
+
+msgid "Schedule release"
+msgstr "Einplanen"
+
+msgid "Release now"
+msgstr "Jetzt freigeben"
+
+msgid "Delete template?"
+msgstr "Vorlage löschen?"
+
+msgid "Delete announcement?"
+msgstr "Durchsage löschen?"
+
+msgid "New announcement"
+msgstr "Neue Durchsage"
+
+msgid "Combined show"
+msgstr "Show"
+
+msgid "Shows"
+msgstr "Shows"
+
+msgid "Banner"
+msgstr "Banner"
+
+msgid "Alternating"
+msgstr "Im Wechsel"
+
+#, python-format
+msgid "%(num)s announcement"
+msgid_plural "%(num)s announcements"
+msgstr[0] "%(num)s Durchsage"
+msgstr[1] "%(num)s Durchsagen"
+
+msgid "Pause picture"
+msgstr "Pausenbild"
+
+msgid "No announcement"
+msgstr "Keine Durchsage"
+
+msgid "No screens"
+msgstr "Keine Bildschirme"
+
+msgid "Pinned: strip and guest page"
+msgstr "Angeheftet: Streifen und Gästeseite"
+
+msgid "Screens only"
+msgstr "Nur Bildschirme"
+
+msgid "Show created."
+msgstr "Show erstellt."
+
+msgid "Show deleted."
+msgstr "Show gelöscht."
+
+msgid "View projector shows"
+msgstr "Beamer-Shows ansehen"
+
+msgid "Manage projector shows"
+msgstr "Beamer-Shows verwalten"
+
+msgid "The show does not exist."
+msgstr "Diese Show gibt es nicht."
+
+msgid "A party can have at most 20 shows."
+msgstr "Eine Party kann höchstens 20 Shows haben."
+
+msgid "A show can have at most 20 screens."
+msgstr "Eine Show kann höchstens 20 Screens haben."
+
+msgid "Enter a name."
+msgstr "Gib einen Namen ein."
+
+msgid "The name contains a forbidden character."
+msgstr "Der Name enthält ein unzulässiges Zeichen."
+
+msgid "A screen must be shown for 5 to 300 seconds."
+msgstr "Ein Screen muss 5 bis 300 Sekunden laufen."
+
+msgid "A show cannot contain another show."
+msgstr "Eine Show kann keine andere Show enthalten."
+
+msgid "The screen does not exist."
+msgstr "Diesen Screen gibt es nicht."
+
+msgid "The show has been changed in the meantime. Reload the page."
+msgstr "Die Show wurde inzwischen geändert. Lade die Seite neu."
+
+#, python-format
+msgid "All (%(count)s)"
+msgstr "Alle (%(count)s)"
+
+#, python-format
+msgid "Go to the page “%(name)s”"
+msgstr "Zur Seite „%(name)s“"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Log"
+msgstr "Protokoll"
+
+msgid "Always closed"
+msgstr "Geschlossen"
+
+msgid "Time of change"
+msgstr "Zeit"
+
+#, python-format
+msgid "%(count)s unread"
+msgstr "%(count)s ungelesen"
+
+msgid ""
+"This announcement has ended in the meantime. You can release your text as a "
+"new one."
+msgstr ""
+"Diese Durchsage ist inzwischen beendet. Du kannst deinen Text als neue "
+"Durchsage freigeben."
+
+msgid "Please fill in the headline and a text or highlight."
+msgstr "Bitte Überschrift und Nachricht oder Hervorhebung ausfüllen."
+
+msgid "Broadcast start"
+msgstr "Start"
+
+msgid "landscape"
+msgstr "quer"
+
+msgid "portrait"
+msgstr "hoch"
+
+#, python-format
+msgid "“%(name)s”"
+msgstr "„%(name)s“"
+
+msgid "To the admin"
+msgstr "Zum Admin"
+
+msgid "Hide history"
+msgstr "Verlauf schließen"
+
+msgid "Show less"
+msgstr "Weniger anzeigen"
+
+msgid "Also ones that you create later"
+msgstr "Auch solche, die du später anlegst"
+
+msgid "Afterwards no longer visible"
+msgstr "Danach nicht mehr sichtbar"
+
+msgid "Afterwards only on the guest page"
+msgstr "Danach nur noch auf der Gästeseite"
+
+msgid "Afterwards no longer on the screens"
+msgstr "Danach nicht mehr auf den Bildschirmen"
+
+msgid "Afterwards hidden"
+msgstr "Danach ausgeblendet"
+
+msgid "Afterwards shown as expired"
+msgstr "Danach als abgelaufen sichtbar"
+
+msgid "New: address"
+msgstr "Neu: Adresse"
+
+msgid "New: note"
+msgstr "Neu: Hinweis"
+
+msgid "Scheduled for publication"
+msgstr "Eingeplant"
+
+msgid "%(num)s message"
+msgid_plural "%(num)s messages"
+msgstr[0] "%(num)s Meldung"
+msgstr[1] "%(num)s Meldungen"
+
+msgid "This concerns %(messages)s of %(party)s. Headlines, highlights, texts, screen texts, updates and the old versions in the log are deleted."
+msgstr "Es geht um %(messages)s von %(party)s. Gelöscht werden Überschriften, Hervorhebungen, Texte, Beamer-Texte, Updates und die alten Fassungen im Protokoll."

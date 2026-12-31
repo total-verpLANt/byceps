@@ -1,0 +1,284 @@
+{#- The content of the guest page; `/onsite/state` returns exactly this.
+    For orgas, `_edit.html` fills the slots named by `edit_slot`. -#}
+
+{%- set categories = {
+  'orga': (_('Orga'), 'org'),
+  'tournaments': (_('Tournaments'), 'cup'),
+  'tech': (_('Tech'), 'server'),
+  'catering': (_('Catering'), 'food'),
+} %}
+{%- set kinds = {
+  'update': _('Update'),
+  'resolved': _('Resolved'),
+  'reopened': _('Reopened'),
+  'addendum': _('Addendum'),
+} %}
+
+{%- macro icon(name) -%}
+{%- set paths = {
+  'pin': 'M14 3l7 7-3 1-5 5v4l-9-9h4l5-5Z M9 15l-6 6',
+  'clock': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
+  'copy': 'M9 9h12v12H9Z M15 6V3H3v12h3',
+  'voice': 'M3 13v-2a9 9 0 0 1 18 0v6q0 4-6 4h-3 M3 11h4v6H3Z M21 11h-4v6h4Z',
+  'game': 'M8 6h8q4 0 5 6l1 5q0 5-6-1H8q-6 6-6 1l1-5q1-6 5-6Z M6 11h4m-2-2v4m7-2h.2m2-2h.2',
+  'server': 'M3 3h18v7H3Z M3 14h18v7H3Z M7 6.5h.2M7 17.5h.2',
+  'food': 'M3 3v6q4 5 8 0V3M7 3v18M20 21V3q-6 1-5 11h5',
+  'cup': 'M6 3h12v6a6 6 0 0 1-12 0Z M6 5H2q0 7 5 6M18 5h4q0 7-5 6M12 15v6m-5 0h10',
+  'org': 'M3 9h5l12-5v15L8 14H3Z M6 14l2 7h4l-2-6',
+  'plus': 'M4 12h16M12 4v16',
+  'eye': 'M2 12Q12 -3 22 12 12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  'off': 'M4 4l16 16 M5 8q-2 2-3 4 5 8 12 7 M9 5q8-2 13 7l-2 3',
+  'feed': 'M4 5h16M4 12h16M4 19h10',
+  'site': 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M2 12h20 M12 2q-8 10 0 20 M12 2q8 10 0 20',
+  'screen': 'M3 4h18v12H3Z M8 21h8M12 16v5',
+} -%}
+<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}
+
+{%- macro thread(message) %}
+  {%- if message.history %}
+  <details class="ons-thread" data-ons-key="thread-{{ message.id }}">
+    <summary class="ons-link" data-ons-focus="thread-{{ message.id }}"><span class="ons-closed">{{ ngettext('Show history (%(num)s update)', 'Show history (%(num)s updates)', message.history|length - 1) }}</span><span class="ons-opened">{{ _('Hide history') }}</span></summary>
+    <div class="ons-updates">
+    {%- for entry in message.history %}
+      <strong>{{ entry.time }} · {{ kinds[entry.kind] if entry.kind else _('First message') }}</strong>
+      <p>{{ entry.text }}</p>
+    {%- endfor %}
+    </div>
+  </details>
+  {%- endif %}
+{%- endmacro %}
+
+{%- macro body(message) %}
+  <h3>{{ message.title }}</h3>
+  <p>{% if message.kind %}<strong>{{ kinds[message.kind] }} · </strong>{% endif %}{{ message.text }}</p>
+  {{- thread(message) }}
+{%- endmacro %}
+
+{%- macro slot(name, message=none, entry=none, server=none, note=none, section=none) %}
+  {%- set shown = orga if name == 'bar' else (edit_messages if name == 'message' or section == 'messages' else edit_page) %}
+  {%- if shown %}
+    {%- with edit_slot=name, message=message, entry=entry, server=server, note=note, section=section, icon=icon %}
+      {%- include 'site/onsite/_edit.html' %}
+    {%- endwith %}
+  {%- endif %}
+{%- endmacro %}
+
+{%- macro row(entry) %}
+  <div class="ons-entry" data-ons-state="{{ entry.state }}">
+    <span class="ons-slot">{{ entry.slot or _('open') }}</span>
+    <div>
+      <strong>{{ entry.title }}</strong>
+      <small>{{ entry.place }}
+        {%- if entry.until %} · {{ _('until %(time)s', time=entry.until) }}{% endif %}
+        {%- if not entry.slot %} · {{ _('Time to follow') }}{% endif %}
+        {%- if entry.minutes %} <span class="ons-accent">· {{ _('in %(minutes)s min', minutes=entry.minutes) }}</span>{% endif %}</small>
+      {%- if entry.moved_from %}
+      <small class="ons-moved">{{ _('moved, previously %(time)s', time=entry.moved_from) }}</small>
+      {%- endif %}
+      {{- slot('entry', entry=entry) }}
+    </div>
+  </div>
+{%- endmacro %}
+
+{{- slot('bar') }}
+<div class="ons-wrap">
+  <section class="ons-hero">
+    <div class="ons-meta"><i class="ons-dot{% if not during_party %} ons-off{% endif %}"></i> {{ party_title }}</div>
+    {%- include 'site/onsite/_heading.html' %}
+    <div class="ons-row"><span>{{ today }}</span><span class="ons-accent">/</span><span>{{ clock }}</span></div>
+  </section>
+
+  <div class="ons-jump">
+    <a href="#ons-plan" data-ons-focus="jump-plan">{{ _('Timetable') }}</a>
+    <a href="#ons-server" data-ons-focus="jump-server">{{ _('Servers') }}</a>
+    {%- if notes or edit_page %}
+    <a href="#ons-info" data-ons-focus="jump-info">{{ _('Information') }}</a>
+    {%- endif %}
+  </div>
+
+  <div class="ons-cols">
+    <section>
+      {%- if pinned %}
+      <div class="ons-pins">
+      {%- for message in pinned %}
+        <div class="ons-pin">
+          <div class="ons-meta">{{ icon('pin') }} {{ _('Pinned at the top') }} · {{ categories[message.category][0] }}
+            {%- if message.unread %} <span class="ons-new">{{ _('New') }}</span>{% endif %}
+            {%- if message.priority == 'urgent' %} <span class="ons-red">{{ _('Urgent') }}</span>{% endif %}
+            <time>{{ message.time }}</time></div>
+          {{- body(message) }}
+          {%- if message.valid_until %}
+          <div class="ons-until">{{ icon('clock') }} {{ _('Shown until %(time)s', time=message.valid_until) }}</div>
+          {%- endif %}
+          {{- slot('message', message=message) }}
+        </div>
+      {%- endfor %}
+      </div>
+      {%- endif %}
+
+      <div class="ons-row ons-between">
+        <h2>{{ _('Messages') }}</h2>
+        {{- slot('heading', section='messages') }}
+        {%- if not edit_messages %}
+        <form class="ons-read" method="post" action="{{ url_for('.mark_read') }}" data-ons-read>
+        {%- for message in unread %}
+          <input type="hidden" name="read" value="{{ message.id }}:{{ message.text_revision }}">
+        {%- endfor %}
+          <button type="submit" class="ons-link" data-ons-focus="read"{% if not unread %} disabled{% endif %}>
+            {{- _('Mark %(count)s as read', count=unread|length) if unread else _('All read') -}}
+          </button>
+        </form>
+        {%- endif %}
+      </div>
+
+      <div class="ons-tabs" data-ons-script hidden>
+        <button type="button" data-ons-category="all" data-ons-focus="tab-all" aria-pressed="true">{{ _('All') }}</button>
+      {%- for key, category in categories.items() %}
+        <button type="button" data-ons-category="{{ key }}" data-ons-focus="tab-{{ key }}" aria-pressed="false">{{ category[0] }}</button>
+      {%- endfor %}
+      </div>
+      <div class="ons-filters ons-row" data-ons-script hidden>
+        <input type="search" data-ons-search data-ons-focus="search" placeholder="{{ _('Search messages') }}" aria-label="{{ _('Search messages') }}">
+        <select data-ons-status data-ons-focus="status" aria-label="{{ _('Status') }}">
+          <option value="all">{{ _('Any status') }}</option>
+          <option value="active">{{ _('Current') }}</option>
+        {%- if edit_messages %}
+          <option value="scheduled">{{ _('Scheduled') }}</option>
+          <option value="draft">{{ _('Draft') }}</option>
+          <option value="withdrawn">{{ _('Withdrawn') }}</option>
+        {%- else %}
+          <option value="new">{{ _('Unread') }}</option>
+        {%- endif %}
+          <option value="resolved">{{ _('Resolved') }}</option>
+          <option value="expired">{{ _('Expired') }}</option>
+        </select>
+      </div>
+
+      <div class="ons-feed" data-ons-feed>
+      {%- for day, messages in days %}
+        <div class="ons-date" data-ons-date>{{ day }}</div>
+        {%- for message in messages %}
+        <article class="{% if message.status in ['resolved', 'expired', 'withdrawn'] %}ons-past{% elif message.priority == 'urgent' %}ons-urgent{% endif %}" data-ons-message data-ons-status-value="{{ message.status }}" data-ons-category-value="{{ message.category }}" data-ons-unread="{{ 1 if message.unread else 0 }}" data-ons-text="{{ message.search_text }}">
+          <span class="ons-icon">{{ icon(categories[message.category][1]) }}</span>
+          <div>
+            <div class="ons-stamp">{{ categories[message.category][0] }}
+              {%- if message.unread %} <span class="ons-new">{{ _('New') }}</span>{% endif %}
+              {%- if message.status == 'draft' %} <span class="ons-wait">{{ _('Draft') }}</span>
+              {%- elif message.status == 'scheduled' %} <span class="ons-wait">{{ _('Scheduled') }}</span>
+              {%- elif message.status == 'withdrawn' %} <span>{{ _('Withdrawn') }}</span>
+              {%- elif message.status == 'resolved' %} <span class="ons-good">✓ {{ _('Resolved') }}</span>
+              {%- elif message.status == 'expired' %} <span>{{ _('Expired') }}</span>
+              {%- elif message.priority == 'urgent' %} <span class="ons-red">{{ _('Urgent') }}</span>
+              {%- elif message.priority == 'important' %} <span class="ons-accent">{{ _('Important') }}</span>
+              {%- endif %}
+              <time>{{ message.time }}</time></div>
+            {{- body(message) }}
+            {{- slot('message', message=message) }}
+          </div>
+        </article>
+        {%- endfor %}
+      {%- endfor %}
+      </div>
+      <div class="ons-empty" data-ons-empty{% if days %} hidden{% endif %}>{{ _('No matching messages.') }}</div>
+    </section>
+
+    <aside>
+      <section id="ons-plan">
+        <div class="ons-row ons-between">
+          <h2>{{ _('Timetable') }}</h2>
+          {{- slot('heading', section='plan') }}
+        </div>
+      {%- if edit_page %}
+        <div class="ons-panel">
+        {%- for entry in plan_edit %}{{ row(entry) }}{% else %}
+          <p class="ons-empty">{{ _('Nothing has been added yet.') }}</p>
+        {%- endfor %}
+        </div>
+      {%- elif not plan_now and not plan_has_open %}
+        <div class="ons-panel">
+          <p class="ons-empty">{{ _('No further dates.') }}</p>
+        {%- if plan_all %}
+          <div class="ons-panelhead ons-opened">{{ _('Full timetable') }}</div>
+          <details class="ons-allplan" data-ons-key="allplan">
+            <summary class="ons-link" data-ons-focus="allplan"><span class="ons-closed">{{ _('Full timetable') }}</span><span class="ons-opened">{{ _('Show less') }}</span></summary>
+          {%- for entry in plan_all %}{{ row(entry) }}{% endfor %}
+          </details>
+        {%- endif %}
+        </div>
+      {%- else %}
+        {%- if plan_now %}
+        <div class="ons-panel ons-live">
+          <div class="ons-panelhead ons-now"><i class="ons-dot"></i> {{ _('Now') }}</div>
+        {%- for entry in plan_now %}{{ row(entry) }}{% endfor %}
+        </div>
+        {%- endif %}
+        <div class="ons-panel">
+          <div class="ons-panelhead"><span class="ons-closed">{{ _('Up next') }}</span><span class="ons-opened">{{ _('Full timetable') }}</span></div>
+          <div data-ons-short>
+          {%- for entry in plan_next %}{{ row(entry) }}{% else %}
+            <p class="ons-empty">{{ _('Nothing more today.') }}</p>
+          {%- endfor %}
+          </div>
+          <details class="ons-allplan" data-ons-key="allplan">
+            <summary class="ons-link" data-ons-focus="allplan"><span class="ons-closed">{{ _('Full timetable') }}</span><span class="ons-opened">{{ _('Show less') }}</span></summary>
+          {%- for entry in plan_all %}{{ row(entry) }}{% endfor %}
+          </details>
+        </div>
+      {%- endif %}
+      </section>
+
+      <section id="ons-server">
+        <div class="ons-row ons-between">
+          <h2>{{ _('Servers & addresses') }}</h2>
+          {{- slot('heading', section='server') }}
+        </div>
+        <div class="ons-panel">
+        {%- if edit and outside_window %}
+          <p class="ons-empty">{{ _('Guests see the addresses only during the party.') }}</p>
+        {%- endif %}
+        {%- if servers is none %}
+          <p class="ons-empty">
+          {%- if before_party %}{{ _('You see the addresses here as soon as the LAN party starts: %(day)s, %(time)s.', day=starts_day, time=starts_time) }}
+          {%- else %}{{ _('The LAN party is over, the servers are off.') }}
+          {%- endif %}</p>
+        {%- else %}
+          {%- for server in servers %}
+          <div class="ons-entry">
+            {{ icon(server.kind) }}
+            <div>
+              <strong>{{ server.name }}</strong>
+              <code>{{ server.address }}</code>
+              {{- slot('server', server=server) }}
+            </div>
+            <button class="ons-copy" type="button" data-ons-copy="{{ server.address }}" data-ons-focus="copy-{{ server.id }}" aria-label="{{ _('%(name)s: copy address', name=server.name) }}" data-ons-clipboard hidden>{{ icon('copy') }}</button>
+          </div>
+          {%- endfor %}
+        {%- endif %}
+        </div>
+      </section>
+
+      {%- if notes or edit_page %}
+      <section id="ons-info">
+        <div class="ons-row ons-between">
+          <h2>{{ _('Good to know') }}</h2>
+          {{- slot('heading', section='info') }}
+        </div>
+        <div class="ons-panel">
+        {%- for note in notes %}
+          <details data-ons-key="note-{{ note.id }}"{% if edit_page %} open{% endif %}>
+            <summary data-ons-focus="note-{{ note.id }}">{{ note.title }}</summary>
+            <p>{{ note.body }}</p>
+            {{- slot('note', note=note) }}
+          </details>
+        {%- else %}
+          {%- if edit_page %}
+          <p class="ons-empty">{{ _('Nothing has been added yet.') }}</p>
+          {%- endif %}
+        {%- endfor %}
+        </div>
+      </section>
+      {%- endif %}
+    </aside>
+  </div>
+</div>

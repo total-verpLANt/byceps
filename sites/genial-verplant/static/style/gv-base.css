@@ -1715,6 +1715,40 @@ main#gv-content:focus {
 }
 
 
+/* unread messages in the navigation; `.tag` is a pill on tournament pages */
+
+.gv-unread {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--gv-orange);
+  color: var(--gv-on-orange);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+
+.gv-unread[hidden] {
+  display: none;
+}
+
+.gv-menu {
+  position: relative;
+}
+
+.gv-menu .gv-unread {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  padding: 0 4px;
+}
+
+.gv-menu[aria-expanded="true"] .gv-unread {
+  display: none;
+}
+
+
 /* print: a dark canvas would stay behind the black text */
 
 @media print {

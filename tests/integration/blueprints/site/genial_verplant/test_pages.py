@@ -83,6 +83,11 @@ SKIPPED_RULES = {
     '/lan-tournaments/matches/<match_id>/live',
     '/lan-tournaments/<tournament_id>/live',
     '/lan-tournaments/mine/live',
+    '/menu/screens/<slug>/<any(landscape, portrait):orientation>/state',
+    '/onsite/state',
+    '/projector/messages',
+    '/projector/messages/<uuid:announcement_id>/state',
+    '/projector/shows/<slug>/state',
     # redirects
     '/locale/set',
     '/chair_planning/',
@@ -93,6 +98,12 @@ SKIPPED_RULES = {
     # standalone documents with their own doctype
     '/guest_servers/<uuid:server_id>/printable_card.html',
     '/tickets/tickets/<uuid:ticket_id>/printable.html',
+    '/menu/screens/<slug>/<any(landscape, portrait):orientation>',
+    '/projector/messages/<uuid:announcement_id>',
+    '/projector/shows/<slug>',
+    # rendered by the tests of their modules
+    '/menu/',
+    '/onsite/',
 }
 
 

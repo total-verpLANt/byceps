@@ -1,0 +1,115 @@
+{#- The open dialog of the edit mode. `dialog` is set only if the user's
+    rights cover it. -#}
+{%- from 'common/announcement/_editor.html' import icon, message_dialog, when %}
+
+{%- macro message_dialog_url(name, id) -%}
+  {{ url_for('.index', edit=1, dialog=name, id=id) }}
+{%- endmacro %}
+
+{%- macro message_action_url(operation, id) -%}
+  {%- if operation == 'create' -%}
+    {{ url_for('.message_create') }}
+  {%- else -%}
+    {{ url_for('.message_' ~ operation, message_id=id) }}
+  {%- endif -%}
+{%- endmacro %}
+
+{%- set close_url = url_for('.index', edit=1) %}
+
+{%- macro open_dialog(name, heading, url) %}
+<dialog class="ann ann-dialog ann-small ons-dialog" id="ons-{{ name }}" open aria-labelledby="ons-{{ name }}-title">
+  <form method="post" action="{{ url }}">
+    <div class="ann-dh">
+      <h2 id="ons-{{ name }}-title">{{ heading }}</h2>
+      <a class="ann-btn ann-flat" href="{{ close_url }}" data-ann-close aria-label="{{ _('Close') }}">{{ icon('close') }}</a>
+    </div>
+    <div class="ann-db">
+{%- endmacro %}
+
+{%- macro dialog_foot(label, classes='ann-prim') %}
+    </div>
+    <div class="ann-df">
+      <span class="ann-err" role="alert">{% if error %}{{ _(error) }}{% endif %}</span>
+      {{ caller() if caller is defined }}
+      <a class="ann-btn" href="{{ close_url }}" data-ann-close>{{ _('Cancel') }}</a>
+      <button type="submit" class="{{ classes }}">{{ label }}</button>
+    </div>
+  </form>
+</dialog>
+{%- endmacro %}
+
+{%- if dialog == 'entry' %}
+<style>
+  .ons-dialog .ons-tournament-note { display: none; }
+  .ons-dialog .ons-entry-form:has(select[name=tournament_id] option:checked:not([value=""])) .ons-times { display: none; }
+  .ons-dialog .ons-entry-form:has(select[name=tournament_id] option:checked:not([value=""])) .ons-tournament-note { display: flex; }
+</style>
+  {%- if entry %}{% set url = url_for('.entry_update', entry_id=entry.id) %}
+  {%- else %}{% set url = url_for('.entry_create') %}
+  {%- endif %}
+  {{- open_dialog('entry', _('Edit entry') if entry else _('New entry'), url) }}
+      <div class="ons-entry-form">
+        <label class="ann-f">{{ _('Item name') }}<input name="title" maxlength="90" required autofocus value="{{ values.get('title', '') }}"></label>
+        <label class="ann-f">{{ _('Location') }}<input name="place" maxlength="90" required value="{{ values.get('place', '') }}"></label>
+        <label class="ann-f">{{ _('Tournament') }}<select name="tournament_id">
+          <option value="">{{ _('No tournament') }}</option>
+          {%- for t in tournaments %}
+          <option value="{{ t.id }}"{% if values.get('tournament_id') == t.id|string %} selected{% endif %}>{{ t.name }}</option>
+          {%- endfor %}
+        </select></label>
+        <div class="ann-pair ann-f ons-times">
+          <label>{{ _('Start') }}<input type="datetime-local" name="starts_at" value="{{ values.get('starts_at', '') }}"></label>
+          <label>{{ _('End') }}<input type="datetime-local" name="ends_at" value="{{ values.get('ends_at', '') }}"></label>
+        </div>
+        <div class="ann-note ann-f ons-tournament-note"><div>
+          {%- if linked and values.get('tournament_id') == linked.id|string %}
+            {%- if linked.start_time %}{{ _('Start from the tournament: %(time)s. To change it, edit the tournament.', time=when(linked.start_time, now)) }}
+            {%- else %}{{ _('The tournament has no start time yet. Guests see “Time to follow”.') }}
+            {%- endif %}
+          {%- else %}{{ _('The start comes from the tournament. To change it, edit the tournament.') }}
+          {%- endif -%}
+        </div></div>
+      </div>
+  {%- call dialog_foot(_('Save')) %}
+    {%- if entry %}<button type="submit" class="ann-flat ann-del" formaction="{{ url_for('.entry_delete', entry_id=entry.id) }}" formnovalidate>{{ _('Delete') }}</button>{% endif %}
+  {%- endcall %}
+
+{%- elif dialog == 'server' %}
+  {%- if server %}{% set url = url_for('.server_update', server_id=server.id) %}
+  {%- else %}{% set url = url_for('.server_create') %}
+  {%- endif %}
+  {{- open_dialog('server', _('Address') if server else _('New: address'), url) }}
+      <label class="ann-f">{{ _('Item name') }}<input name="name" maxlength="90" required autofocus value="{{ values.get('name', '') }}"></label>
+      <label class="ann-f">{{ _('IP with port or host name') }}<input name="address" maxlength="90" required value="{{ values.get('address', '') }}"></label>
+      <label class="ann-f">{{ _('Kind') }}<select name="kind">
+      {%- for value, label in [('game', _('Game')), ('voice', _('Voice chat')), ('server', _('Server'))] %}
+        <option value="{{ value }}"{% if values.get('kind') == value %} selected{% endif %}>{{ label }}</option>
+      {%- endfor %}
+      </select></label>
+      <p class="ann-dim ann-f">{{ _('Do not enter passwords: all guests see this text.') }}</p>
+  {{- dialog_foot(_('Save')) }}
+
+{%- elif dialog == 'note' %}
+  {%- if note %}{% set url = url_for('.note_update', note_id=note.id) %}
+  {%- else %}{% set url = url_for('.note_create') %}
+  {%- endif %}
+  {{- open_dialog('note', _('Notice') if note else _('New: note'), url) }}
+      <label class="ann-f">{{ _('Item name') }}<input name="title" maxlength="90" required autofocus value="{{ values.get('title', '') }}"></label>
+      <label class="ann-f">{{ _('Text') }}<textarea name="body" rows="4" maxlength="650" required>{{ values.get('body', '') }}</textarea></label>
+  {{- dialog_foot(_('Save')) }}
+
+{%- elif dialog == 'delete-server' %}
+  {{- open_dialog('delete-server', _('Delete address?'), url_for('.server_delete', server_id=server.id)) }}
+      <p><b>{{ server.name }}</b></p>
+      <p class="ann-f">{{ _('Delete for good?') }}</p>
+  {{- dialog_foot(_('Delete'), 'ann-danger') }}
+
+{%- elif dialog == 'delete-note' %}
+  {{- open_dialog('delete-note', _('Delete note?'), url_for('.note_delete', note_id=note.id)) }}
+      <p><b>{{ note.title }}</b></p>
+      <p class="ann-f">{{ _('Delete for good?') }}</p>
+  {{- dialog_foot(_('Delete'), 'ann-danger') }}
+
+{%- else %}
+  {{- message_dialog(dialog, row, values, error, review, now, local_now, message_action_url, close_url, screen_count, 'ons-dialog') }}
+{%- endif %}

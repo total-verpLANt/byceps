@@ -1,0 +1,43 @@
+{% extends 'layout/admin/base.html' %}
+{% from 'admin/onsite/_icons.html' import icon %}
+{% set current_page = 'onsite_admin' %}
+{% set current_page_party = party %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/announcement_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/onsite_admin.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="ann ons-admin">
+
+  <div class="ann-head">
+    <h1 class="ons-title">{{ page_title }}</h1>
+  </div>
+
+  <section class="ann-card ons-narrow">
+    <header><h2>{{ _('Delete the texts of all messages') }}</h2></header>
+    <div class="ann-pad">
+      {% if purged %}
+      <p>{{ icon('info') }} {{ _('All texts of this party are deleted. The log still shows who did what and when.') }}</p>
+      {% else %}
+      {%- set messages %}<b>{{ ngettext('%(num)s message', '%(num)s messages', count) }}</b>{% endset %}
+      <p>{{ _('This concerns %(messages)s of %(party)s. Headlines, highlights, texts, screen texts, updates and the old versions in the log are deleted.', messages=messages, party=party.title) }}</p>
+      <p class="ann-f">{{ _('Who did which action and when is kept. Timetable, servers and notes stay as they are.') }} <b>{{ _('This cannot be undone.') }}</b></p>
+      {% if not is_over %}
+      <div class="ann-note ann-warn ann-f">{{ icon('clock') }}<div>{{ _('Possible only after the party, from %(time)s. Otherwise running messages would suddenly be empty.', time=party.ends_at|datetimeformat('short')) }}</div></div>
+      {% endif %}
+      <form method="post" action="{{ url_for('.purge_texts', party_id=party.id) }}">
+        <label class="ann-check ann-f"><input type="checkbox" name="confirm" value="1" required{% if not is_over %} disabled{% endif %}><span>{{ _('I want to delete the texts for good.') }}</span></label>
+        <div class="ann-row ann-f">
+          <button type="submit" class="ann-danger"{% if not is_over %} disabled{% endif %}>{{ icon('trash') }}{{ _('Delete texts') }}</button>
+          {% if can_view %}<a class="ann-btn" href="{{ url_for('.index', party_id=party.id, tab='log') }}">{{ _('Cancel') }}</a>{% endif %}
+        </div>
+      </form>
+      {% endif %}
+      {% if error %}<p class="ann-err ann-f" role="alert">{{ error }}</p>{% endif %}
+    </div>
+  </section>
+
+</div>
+{% endblock %}

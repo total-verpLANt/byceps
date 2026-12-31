@@ -1,0 +1,36 @@
+/* Vor Ort admin pages: only what `announcement_admin.css` lacks. */
+
+.ann.ons-admin h2 { font-weight: 700; }
+.ann .ons-title { margin: 0; font-size: 30px; letter-spacing: -.8px; line-height: 1.2; }
+.ann .ons-time { flex: none; width: 128px; font-weight: 700; }
+.ann .ann-acts .ann-svg + .ann-svg { margin-left: 0; }
+.ann .ann-note form { margin: 6px 0 0; }
+.ann .ons-narrow { max-width: 680px; }
+.ann.ons-admin > .ann-note a { font-weight: 700; }
+
+/* entry dialog: a tournament replaces the time fields */
+.ann .ons-tournament-note { display: none; }
+.ann .ons-entry:has(select[name=tournament_id] option:checked:not([value=""])) .ons-times { display: none; }
+.ann .ons-entry:has(select[name=tournament_id] option:checked:not([value=""])) .ons-tournament-note { display: flex; }
+
+/* settings */
+.ann fieldset.ons-plain { margin: 0; padding: 0; border: 0; }
+.ann .ons-settings .ann-row { gap: 8px 22px; }
+.ann .ons-settings:has(input[value=open]:checked) .ons-window,
+.ann .ons-settings:has(input[value=closed]:checked) .ons-window { display: none; }
+.ann .ons-lang .ann-btn { min-height: 31px; padding: 3px 10px; font-size: 13px; }
+.ann .ons-preview { padding: 14px 18px; border-radius: 6px; background: #0e0e0e; color: #faf8f1; }
+.ann .ons-preview-nav { display: flex; flex-wrap: wrap; gap: 6px 20px; font-weight: 700; }
+.ann .ons-preview-nav i { font-style: normal; color: #ff9815; }
+.ann .ons-preview-heading { margin-top: 12px; font: 400 40px/1.2 Anton, Impact, sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
+.ann .ons-default { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; }
+.ann .ons-names input { margin: 0; }
+.ann td.ons-right { text-align: right; }
+
+@media (max-width: 800px) {
+  .ann .ons-time { width: 100%; }
+}
+
+@media (max-width: 560px) {
+  .ann table.ons-names td.ons-right { text-align: left; }
+}

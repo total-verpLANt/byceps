@@ -1,0 +1,53 @@
+{% extends 'layout/admin/base.html' %}
+{% from 'admin/projector/_icons.html' import icon %}
+{% set current_page = 'projector_admin' %}
+{% set current_page_party = party %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/announcement_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/projector_admin.css') }}">
+  {% if preview_script %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/projector_fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/projector_banner.css') }}">
+  <script src="{{ url_for('static', filename='behavior/projector_banner.js') }}" defer></script>
+  {% endif %}
+  <script src="{{ url_for('static', filename='behavior/announcement_admin.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='behavior/projector_admin.js') }}" defer></script>
+{% endblock %}
+
+{% block body %}
+<div class="ann pra">
+
+  <div class="ann-head">
+    <h1 class="pra-title">{{ page_title }}</h1>
+    {% if can_publish and not editing %}
+    <a class="ann-btn ann-prim ann-sp" href="{{ url_for('.broadcast_new', party_id=party.id, screen=selected.key if tab == 'over' and selected else none) }}">{{ icon('plus') }}{{ _('New announcement') }}</a>
+    {% endif %}
+  </div>
+
+  <nav class="ann-tabs">
+    {% for key, label in tabs %}
+    <a href="{{ url_for('.index', party_id=party.id, tab=key) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}
+      {%- if key == 'news' and on_air_count %} <span class="ann-tag ann-blue">{{ on_air_count }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+
+  {% if purge_overdue %}
+  <div class="ann-note ann-warn">{{ icon('warn') }}<div><b>{{ _('The texts of the messages are still stored.') }}</b> {{ _('The party ended more than 30 days ago.') }}
+    {% if purge_url %}<a href="{{ purge_url }}">{{ _('Delete the texts now') }}</a>
+    {% else %}{{ _('Please ask someone with the role brand_admin to delete them.') }}
+    {% endif %}</div></div>
+  {% endif %}
+
+  {% if error and not dialog %}
+  <div class="ann-note ann-bad" role="alert">{{ icon('warn') }}<div>{{ _(error) }}</div></div>
+  {% endif %}
+
+  {% include tab_template %}
+
+  {% if dialog %}
+    {% include 'admin/projector/_dialogs.html' %}
+  {% endif %}
+
+</div>
+{% endblock %}

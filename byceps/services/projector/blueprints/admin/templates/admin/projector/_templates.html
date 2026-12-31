@@ -1,0 +1,34 @@
+{% from 'admin/projector/_icons.html' import icon %}
+
+<section class="ann-card">
+  <header>
+    <h2>{{ _('Templates') }}</h2>
+    {% if can_publish %}
+    <a class="ann-btn ann-sp" href="{{ url_for('.template_edit', party_id=party.id) }}">{{ icon('plus') }}{{ _('Create template') }}</a>
+    {% endif %}
+  </header>
+  <div class="ann-scroll">
+    <table>
+      <thead><tr><th>{{ _('Headline') }}</th><th>{{ _('Message text') }}</th><th>{{ _('Actions') }}</th></tr></thead>
+      <tbody>
+      {% for t in templates %}
+        <tr>
+          <td class="ann-nowrap"><span class="pra-dot pra-{{ t.accent.value }}"></span><b>{{ t.title or _('Text deleted') }}</b>
+            <div class="ann-dim">{{ mode_labels[t.display_mode] }}, {{ _('%(number)s min.', number=t.minutes) }}</div></td>
+          <td>{{ t.body }}</td>
+          <td>
+            {% if can_publish %}
+            <div class="ann-row pra-actions">
+              <a class="ann-btn" href="{{ url_for('.broadcast_new', party_id=party.id, tpl=template_ref(t)) }}">{{ _('Use') }}</a>
+              <a class="ann-btn" href="{{ url_for('.template_edit', party_id=party.id, tpl=template_ref(t)) }}">{{ _('Edit') }}</a>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3" class="ann-dim">{{ _('No template yet.') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

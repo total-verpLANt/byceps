@@ -17,6 +17,15 @@ from .common import get_common_blueprints
 log = structlog.get_logger()
 
 
+def _has_module(name: str) -> bool:
+    """Tell if the module exists; its parent packages may be absent."""
+    parts = name.split('.')
+    return all(
+        importlib_util.find_spec('.'.join(parts[:end]))
+        for end in range(1, len(parts) + 1)
+    )
+
+
 def register_site_blueprints(
     app: Flask, *, style_guide_enabled: bool = False
 ) -> None:
@@ -106,5 +115,18 @@ def register_site_blueprints(
             'Module byceps.services.ticket_sale.blueprints.site '
             'is not importable; skipping site blueprints for ticket_sale'
         )
+
+    for package_path, url_prefix in (
+        ('services.announcement.blueprints.common', None),
+        ('services.onsite.blueprints.site', '/onsite'),
+        ('services.projector.blueprints.site', '/projector'),
+    ):
+        if _has_module(f'byceps.{package_path}.views'):
+            blueprints.append((package_path, url_prefix))
+        else:
+            log.warning(
+                'Module is not importable; skipping site blueprints',
+                module=f'byceps.{package_path}',
+            )
 
     register_blueprints(app, blueprints)

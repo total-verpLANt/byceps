@@ -20,6 +20,9 @@
           {%- for item in gv_main_items %}
           <a href="{{ item.target }}"{{ current(item) }}>{{ item.label }}</a>
           {%- endfor %}
+          {%- if gv_onsite_nav|default(none) %}
+          <a href="{{ gv_onsite_nav.url }}"{% if current_page|default('') == 'onsite' %} aria-current="page"{% endif %}><span>{{ gv_onsite_nav.label }} <span class="gv-unread" data-onsite-unread aria-label="{{ _('%(count)s unread', count=gv_onsite_nav.unread) }}"{% if not gv_onsite_nav.unread %} hidden{% endif %}>{{ gv_onsite_nav.unread }}</span></span></a>
+          {%- endif %}
           {%- if gv_community_items %}
           <div class="gv-drop">
             <button type="button" aria-expanded="false" aria-controls="gv-community">Community {{ icon('down') }}</button>
@@ -56,7 +59,10 @@
           {%- else %}
           <a class="gv-btn gv-login" href="{{ url_for('authn_login.log_in_form') }}">{{ icon('user') }} {{ _('Log in') }}</a>
           {%- endif %}
-          <button type="button" class="gv-menu" aria-label="Menü öffnen" aria-expanded="false" aria-controls="gv-nav">{{ icon('menu') }}</button>
+          {%- set gv_unread = gv_onsite_nav.unread if gv_onsite_nav|default(none) else 0 %}
+          {#- Labelled by itself first: the script changes its `aria-label`. #}
+          <button type="button" class="gv-menu" id="gv-menu-button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="gv-nav"{% if gv_unread %} aria-labelledby="gv-menu-button gv-menu-unread"{% endif %}{% if gv_onsite_nav|default(none) %} data-onsite-menu{% endif %}>{{ icon('menu') }}
+          {%- if gv_onsite_nav|default(none) %}<span class="gv-unread" id="gv-menu-unread" data-onsite-unread aria-label="{{ _('%(count)s unread', count=gv_unread) }}"{% if not gv_unread %} hidden{% endif %}>{{ gv_unread }}</span>{% endif %}</button>
         </div>
       </div>
     </header>

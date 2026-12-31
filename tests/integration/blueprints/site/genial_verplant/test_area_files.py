@@ -36,6 +36,7 @@ TOURNAMENT_SHEETS = [
     'lan-pages',
     'lan-overview',
     'lan-orga',
+    'lan-server',
 ]
 AREA_SHEETS = {'pizza', *TOURNAMENT_SHEETS}
 AREA_SCRIPTS = ['gv-tournament.js', 'gv-bracket.js']

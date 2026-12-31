@@ -28,6 +28,10 @@ SHEETS = [
     '/static_sites/genial-verplant/style/gv-fonts.css',
     '/static/style/lan_tournament_projector.css',
     '/static_sites/genial-verplant/style/gv-lan-projector.css',
+    # messages
+    '/static/style/projector_banner.css',
+    '/static_sites/genial-verplant/style/gv-fonts.css',
+    '/static_sites/genial-verplant/style/gv-projector.css',
 ]
 
 # screen token -> token of `gv-base.css`

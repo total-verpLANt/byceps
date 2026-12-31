@@ -1,0 +1,58 @@
+{% from 'macros/pagination.html' import render_pagination_nav %}
+
+
+{#
+  `rows` come from `build_log_rows`, `pagination` from
+  `get_entries_for_party`. `users` maps initiator IDs to users,
+  `area_names` the module keys to their titles.
+#}
+{% macro _trash() -%}
+  <svg class="ann-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15"/></svg>
+{%- endmacro %}
+
+
+{% macro log_table(rows, pagination, users, area_names, endpoint, url_args, purge_url=none) %}
+<section class="ann-card">
+  <header>
+    <h2>{{ _('Log') }}</h2>
+    <span class="ann-dim">{{ _('All changes to messages, from both areas') }}</span>
+    {% if purge_url %}<a class="ann-btn ann-flat ann-del ann-sp" href="{{ purge_url }}">{{ _trash() }}{{ _('Delete texts') }}</a>{% endif %}
+  </header>
+  <div class="ann-scroll">
+    <table>
+      <thead>
+        <tr><th>{{ _('Time of change') }}</th><th>{{ _('Who') }}</th><th>{{ _('Action') }}</th><th>{{ _('Message') }}</th><th>{{ _('Area') }}</th></tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        {%- set entry = row.entry %}
+        <tr>
+          <td class="ann-nowrap">{{ entry.occurred_at|datetimeformat('short') }}</td>
+          <td>
+            {%- if entry.initiator_id is none %}{{ _('System') }}
+            {%- else %}{% set user = users.get(entry.initiator_id) %}{{ user.screen_name if user and user.screen_name else _('Unknown user') }}
+            {%- endif -%}
+          </td>
+          <td><b>{{ row.operation }}</b></td>
+          <td>
+            {% if row.title %}{{ row.title }}{% elif entry.announcement_id %}<span class="ann-dim">{{ _('Text deleted') }}</span>{% else %}–{% endif %}
+            {% if row.changes %}
+            <details>
+              <summary class="ann-dim">{{ _('Before and after') }}</summary>
+              {% for label, old, new in row.changes %}
+              <div>{{ label }}: <del>{{ old or _('empty') }}</del> → <ins>{{ new or _('empty') }}</ins></div>
+              {% endfor %}
+            </details>
+            {% endif %}
+          </td>
+          <td>{{ area_names.get(entry.module, '') }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="ann-dim">{{ _('No entries yet.') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{ render_pagination_nav(pagination, endpoint, url_args) }}
+{% endmacro %}

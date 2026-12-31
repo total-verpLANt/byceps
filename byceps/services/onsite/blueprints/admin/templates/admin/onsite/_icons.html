@@ -1,0 +1,17 @@
+{%- macro icon(name) -%}
+{%- set d = {
+  'plus': 'M12 5v14M5 12h14',
+  'eye': 'M2 12q10-14 20 0-10 14-20 0Z M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  'off': 'M3 3l18 18M10 6q7-2 12 6l-3 4M6 6q-2 1-4 6 7 10 14 6',
+  'trash': 'M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15',
+  'info': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.5',
+  'warn': 'M12 3 2 21h20Z M12 10v5 M12 18v.2',
+  'clock': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
+  'cup': 'M6 3h12v6a6 6 0 0 1-12 0Z M6 5H2q0 7 5 6M18 5h4q0 7-5 6M12 15v6m-5 0h10',
+  'game': 'M8 6h8q4 0 5 6l1 5q0 5-6-1H8q-6 6-6 1l1-5q1-6 5-6Z M6 11h4m-2-2v4m7-2h.2m2-2h.2',
+  'voice': 'M3 13v-2a9 9 0 0 1 18 0v6q0 4-6 4h-3 M3 11h4v6H3Z M21 11h-4v6h4Z',
+  'server': 'M3 3h18v7H3Z M3 14h18v7H3Z M7 6.5h.2M7 17.5h.2',
+  'close': 'M5 5l14 14M19 5 5 19',
+}[name] -%}
+<svg class="ann-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ d }}"/></svg>
+{%- endmacro %}

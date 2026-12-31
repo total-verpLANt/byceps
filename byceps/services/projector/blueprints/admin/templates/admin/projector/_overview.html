@@ -1,0 +1,67 @@
+{% from 'admin/projector/_macros.html' import cast_table, preview, screen_actions, source_icon, web_site, web_switch %}
+
+{% if not sources %}
+<section class="ann-card"><div class="ann-pad ann-dim">{{ _('There are no screens yet.') }}</div></section>
+{% else %}
+<div class="pra-split">
+  <section class="ann-card">
+    <header>
+      <h2>{{ _('Screens') }}</h2>
+      <span class="ann-tag ann-sp">{{ sources|length }}</span>
+    </header>
+    <nav class="pra-devices" aria-label="{{ _('Screens') }}">
+      {% for s in sources %}
+      <a class="pra-device" href="{{ url_for('.index', party_id=party.id, tab='over', screen=s.key) }}"{% if s.key == selected.key %} aria-current="true"{% endif %}>
+        {{ source_icon(s) }}
+        <span><b>{{ s.title }}</b><small>
+          {%- if s.announcements_only %}{{ _('Announcements only') }}
+          {%- else %}{{ kind_labels[s.kind] }} · {{ orientation_short_labels[s.orientation] }}
+          {%- endif -%}
+        </small></span>
+        {% if counts[s.key] %}<span class="ann-tag ann-blue" title="{{ _('Screen announcements') }}">{{ counts[s.key] }}</span>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+  </section>
+
+  <section class="ann-card">
+    <header>
+      <h2>{{ selected.title }}</h2>
+      <button type="button" class="ann-flat ann-sp" data-pra-fullscreen hidden>{{ _('Fullscreen') }}</button>
+    </header>
+    <div class="pra-stage{{ ' pra-stage-portrait' if selected.orientation.value == 'portrait' }}">
+      <div class="pra-picture">
+        {% if urls[selected.key] %}
+          {{ preview(urls[selected.key][0], selected.title, selected.orientation) }}
+        {% else %}
+          <p class="ann-pad ann-dim">{{ _('No site serves this party, so there is no address for this screen.') }}</p>
+        {% endif %}
+      </div>
+      <div class="pra-controls">
+        <span class="ann-dim">{{ playing }}</span>
+        <span class="ann-row">{{ screen_actions(selected, urls[selected.key], edit_urls.get(selected.key), url_for('.index', party_id=party.id, tab='over', screen=selected.key, source=selected.key)) }}</span>
+      </div>
+    </div>
+  </section>
+</div>
+{% endif %}
+
+<section class="ann-card">
+  <header>
+    <h2>{{ _('Active announcements') }}</h2>
+    <a class="ann-btn ann-flat ann-sp" href="{{ url_for('.index', party_id=party.id, tab='news') }}">{{ _('All announcements') }}</a>
+  </header>
+  {{ cast_table(active, party, now, onsite_name, mode_labels, can_publish, 'over') }}
+</section>
+
+{%- macro web_url(out, phone) -%}
+  {{ url_for('.index', party_id=party.id, tab='over', screen=selected.key if selected else none, web='out' if out else none, phone=1 if phone else none) }}
+{%- endmacro %}
+
+<section class="ann-card">
+  <header>
+    <h2>{{ _('Website preview') }}</h2>
+    {{ web_switch(web_checked_in, web_phone, web_url) }}
+  </header>
+  {{ web_site(party, nav_name, strip if web_checked_in else [], web_phone) }}
+</section>

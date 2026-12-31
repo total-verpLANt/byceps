@@ -1,0 +1,335 @@
+{% extends 'layout/admin/base.html' %}
+{% from 'admin/onsite/_icons.html' import icon %}
+{% from 'common/announcement/_editor.html' import message_dialog, message_list, when %}
+{% from 'common/announcement/_log.html' import log_table %}
+{% set current_page = 'onsite_admin' %}
+{% set current_page_party = party %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/announcement_admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/projector_fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style/onsite_admin.css') }}">
+  <script src="{{ url_for('static', filename='behavior/announcement_admin.js') }}" defer></script>
+{% endblock %}
+
+{%- macro tab_url(name) -%}
+  {{ url_for('.index', party_id=party.id, tab=name) }}
+{%- endmacro %}
+
+{%- macro dialog_link(tab_name, dialog, label, classes='', id=none) -%}
+  <a class="ann-btn {{ classes }}" href="{{ url_for('.index', party_id=party.id, tab=tab_name, dialog=dialog, id=id) }}">{{ label }}</a>
+{%- endmacro %}
+
+{%- macro post_button(url, label, classes='', field=none, value=none) %}
+<form method="post" action="{{ url }}">
+  {%- if field %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endif %}
+  <button type="submit" class="{{ classes }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{%- macro message_dialog_url(name, id) -%}
+  {{ url_for('.index', party_id=party.id, tab='news', dialog=name, id=id) }}
+{%- endmacro %}
+
+{%- macro message_action_url(operation, id) -%}
+  {%- if operation == 'create' -%}
+    {{ url_for('.message_create', party_id=party.id) }}
+  {%- else -%}
+    {{ url_for('.message_' ~ operation, party_id=party.id, message_id=id) }}
+  {%- endif -%}
+{%- endmacro %}
+
+{%- macro open_dialog(name, heading, url, classes='ann-small') %}
+<dialog class="ann ann-dialog {{ classes }}" id="ons-{{ name }}" open aria-labelledby="ons-{{ name }}-title">
+  <form method="post" action="{{ url }}">
+    <div class="ann-dh">
+      <h2 id="ons-{{ name }}-title">{{ heading }}</h2>
+      <a class="ann-btn ann-flat" href="{{ tab_url(tab) }}" data-ann-close aria-label="{{ _('Close') }}">{{ icon('close') }}</a>
+    </div>
+    <div class="ann-db">
+{%- endmacro %}
+
+{%- macro dialog_foot(label, classes='ann-prim') %}
+    </div>
+    <div class="ann-df">
+      <span class="ann-err" role="alert">{% if error %}{{ _(error) }}{% endif %}</span>
+      {{ caller() if caller is defined }}
+      <a class="ann-btn" href="{{ tab_url(tab) }}" data-ann-close>{{ _('Cancel') }}</a>
+      <button type="submit" class="{{ classes }}">{{ label }}</button>
+    </div>
+  </form>
+</dialog>
+{%- endmacro %}
+
+{% block body %}
+<div class="ann ons-admin">
+
+  <div class="ann-head">
+    <h1 class="ons-title">{{ page_title }}</h1>
+    <span class="ann-tag{{ ' ann-ok' if opening.is_open }}">{{ opening.label }}</span>
+    <span class="ann-row ann-sp">
+      {% if server_name %}<a class="ann-btn" href="https://{{ server_name }}/onsite/">{{ icon('eye') }}{{ _('View page') }}</a>{% endif %}
+      {% if can_publish %}<a class="ann-btn ann-prim" href="{{ url_for('.index', party_id=party.id, tab='news', dialog='new') }}">{{ icon('plus') }}{{ _('New message') }}</a>{% endif %}
+    </span>
+  </div>
+
+  <nav class="ann-tabs">
+    {% for key, label in [('news', _('Messages')), ('plan', _('Timetable')), ('server', _('Servers')), ('info', _('Information')), ('set', _('Settings')), ('log', _('Log'))] if key != 'log' or can_view_log %}
+    <a href="{{ tab_url(key) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}{% if key == 'news' and active_count %} <span class="ann-tag ann-blue">{{ active_count }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+
+  {% if purge_overdue %}
+  <div class="ann-note ann-warn">{{ icon('warn') }}<div><b>{{ _('The texts of the messages are still stored.') }}</b> {{ _('The party ended more than 30 days ago.') }}
+    {% if can_purge %}<a href="{{ url_for('.purge_texts_form', party_id=party.id) }}">{{ _('Delete the texts now') }}</a>
+    {% else %}{{ _('Please ask someone with the role brand_admin to delete them.') }}
+    {% endif %}</div></div>
+  {% endif %}
+
+  {% if error and not dialog %}
+  <div class="ann-note ann-bad" role="alert">{{ icon('warn') }}<div>{{ _(error) }}</div></div>
+  {% endif %}
+
+{% if tab == 'news' %}
+  {{ message_list(groups, now, message_dialog_url, message_action_url, screen_names, screen_count, feed_name, can_write=can_publish) }}
+  {% if dialog %}
+    {{ message_dialog(dialog, row, values, error, review, now, local_now, message_action_url, tab_url('news'), screen_count) }}
+  {% endif %}
+
+{% elif tab == 'plan' %}
+  <div class="ann-note">{{ icon('info') }}<div>{{ _('Several entries can run at the same time. An entry with a tournament takes time and status from the tournament.') }}</div></div>
+  <section class="ann-card">
+    <header>
+      <h2>{{ _('Timetable') }}</h2>
+      {% if can_manage %}<span class="ann-sp">{{ dialog_link('plan', 'entry', icon('plus') ~ _('New entry')) }}</span>{% endif %}
+    </header>
+    {% for item in items %}
+    {%- set e = item.entry %}
+    {%- set state = item.state.value %}
+    <div class="ann-li{{ ' ann-dimmed' if state in ['over', 'hidden'] }}">
+      <div class="ons-time">
+        {%- if item.starts_at is none %}{{ _('open') }}
+        {%- else %}{{ when(item.starts_at, now) }}{% if item.ends_at %} – {{ item.ends_at|timeformat('short') }}{% endif %}
+        {%- endif -%}
+      </div>
+      <div class="ann-main">
+        <span class="ann-title">{{ e.title }}</span>
+        {% if state == 'now' %}<span class="ann-tag ann-ok">{{ _('Running') }}</span>
+        {% elif state == 'over' %}<span class="ann-tag">{{ _('Over') }}</span>
+        {% elif state == 'hidden' %}<span class="ann-tag ann-warn">{{ _('Hidden for guests') }}</span>
+        {% elif state == 'without_time' %}<span class="ann-tag ann-warn">{{ _('Time to follow') }}</span>
+        {% endif %}
+        <p class="ann-dim">{{ e.place }}</p>
+        {% if item.tournament %}
+        <div class="ann-dest"><span>{{ icon('cup') }}{{ _('Tournament: %(name)s, %(status)s', name=item.tournament.name, status=status_labels.get(item.tournament.status_name, '–')) }}</span></div>
+        {% endif %}
+        {% if item.moved_from and item.starts_at and state not in ['now', 'hidden'] %}
+        <div class="ann-note ann-warn">{{ icon('clock') }}<div>
+          {{ _('Announced was %(old)s, the tournament now starts at %(new)s. Guests see “moved, previously %(old)s”.', old=when(item.moved_from, now), new=when(item.starts_at, now)) }}
+          {% if can_manage %}{{ post_button(url_for('.entry_accept', party_id=party.id, entry_id=e.id), _('Remove the notice'), 'ann-flat') }}{% endif %}
+        </div></div>
+        {% endif %}
+      </div>
+      <div class="ann-acts">
+        {% if item.tournament %}
+          {% if can_view_tournaments %}<a class="ann-btn" href="{{ url_for('lan_tournament_admin.view', tournament_id=item.tournament.id) }}">{{ _('To the tournament') }}</a>{% endif %}
+        {% elif can_manage and state == 'later' and item.ends_at %}
+          {{ post_button(url_for('.entry_start', party_id=party.id, entry_id=e.id), _('Start now')) }}
+        {% elif can_manage and state == 'now' %}
+          {{ post_button(url_for('.entry_end', party_id=party.id, entry_id=e.id), _('End now')) }}
+        {% endif %}
+        {% if can_manage %}{{ dialog_link('plan', 'entry', _('Edit'), id=e.id) }}{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="ann-pad ann-dim">{{ _('Nothing has been added yet.') }}</div>
+    {% endfor %}
+  </section>
+
+  {% if dialog == 'entry' %}
+    {%- if entry %}{% set url = url_for('.entry_update', party_id=party.id, entry_id=entry.id) %}
+    {%- else %}{% set url = url_for('.entry_create', party_id=party.id) %}
+    {%- endif %}
+    {{ open_dialog('entry', _('Edit entry') if entry else _('New entry'), url) }}
+      <div class="ons-entry">
+        <label class="ann-f">{{ _('Item name') }}<input name="title" maxlength="90" required autofocus value="{{ values.get('title', '') }}"></label>
+        <label class="ann-f">{{ _('Location') }}<input name="place" maxlength="90" required value="{{ values.get('place', '') }}"></label>
+        <label class="ann-f">{{ _('Tournament') }}<select name="tournament_id">
+          <option value="">{{ _('No tournament') }}</option>
+          {% for t in tournaments %}
+          <option value="{{ t.id }}"{% if values.get('tournament_id') == t.id|string %} selected{% endif %}>{{ t.name }}</option>
+          {% endfor %}
+        </select></label>
+        <div class="ann-pair ann-f ons-times">
+          <label>{{ _('Start') }}<input type="datetime-local" name="starts_at" value="{{ values.get('starts_at', '') }}"></label>
+          <label>{{ _('End') }}<input type="datetime-local" name="ends_at" value="{{ values.get('ends_at', '') }}"></label>
+        </div>
+        <div class="ann-note ann-f ons-tournament-note">{{ icon('cup') }}<div>
+          {%- if linked and values.get('tournament_id') == linked.id|string %}
+            {%- if linked.start_time %}{{ _('Start from the tournament: %(time)s. To change it, edit the tournament.', time=when(linked.start_time, now)) }}
+            {%- else %}{{ _('The tournament has no start time yet. Guests see “Time to follow”.') }}
+            {%- endif %}
+          {%- else %}{{ _('The start comes from the tournament. To change it, edit the tournament.') }}
+          {%- endif -%}
+        </div></div>
+      </div>
+    {% call dialog_foot(_('Save')) %}
+      {% if entry %}<button type="submit" class="ann-flat ann-del" formaction="{{ url_for('.entry_delete', party_id=party.id, entry_id=entry.id) }}" formnovalidate>{{ _('Delete') }}</button>{% endif %}
+    {% endcall %}
+  {% endif %}
+
+{% elif tab == 'server' %}
+  <div class="ann-note">{{ icon('info') }}<div>{{ _('Guests see the addresses only during the party. The page does not check whether a server is running.') }}</div></div>
+  <section class="ann-card">
+    <header>
+      <h2>{{ _('Servers & addresses') }}</h2>
+      {% if can_manage %}<span class="ann-sp">{{ dialog_link('server', 'server', icon('plus') ~ _('New address')) }}</span>{% endif %}
+    </header>
+    {% for s in servers %}
+    <div class="ann-li{{ ' ann-dimmed' if s.hidden }}">
+      <span class="ann-ic">{{ icon(s.kind.value) }}</span>
+      <div class="ann-main">
+        <span class="ann-title">{{ s.name }}</span>
+        {% if s.hidden %}<span class="ann-tag">{{ _('Hidden') }}</span>{% endif %}
+        <p class="ann-dim">{{ s.address }}</p>
+      </div>
+      {% if can_manage %}
+      <div class="ann-acts">
+        {{ post_button(url_for('.server_set_visibility', party_id=party.id, server_id=s.id), icon('eye') ~ _('Show on page') if s.hidden else icon('off') ~ _('Hide from page'), field='hidden', value='0' if s.hidden else '1') }}
+        {{ dialog_link('server', 'server', _('Edit'), id=s.id) }}
+        {{ dialog_link('server', 'delete-server', _('Delete'), 'ann-flat ann-del', id=s.id) }}
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="ann-pad ann-dim">{{ _('Nothing has been added yet.') }}</div>
+    {% endfor %}
+  </section>
+
+  {% if dialog == 'server' %}
+    {%- if server %}{% set url = url_for('.server_update', party_id=party.id, server_id=server.id) %}
+    {%- else %}{% set url = url_for('.server_create', party_id=party.id) %}
+    {%- endif %}
+    {{ open_dialog('server', _('Address') if server else _('New: address'), url) }}
+      <label class="ann-f">{{ _('Item name') }}<input name="name" maxlength="90" required autofocus value="{{ values.get('name', '') }}"></label>
+      <label class="ann-f">{{ _('IP with port or host name') }}<input name="address" maxlength="90" required value="{{ values.get('address', '') }}"></label>
+      <label class="ann-f">{{ _('Kind') }}<select name="kind">
+        {% for kind, label in kinds.items() %}
+        <option value="{{ kind.value }}"{% if values.get('kind') == kind.value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select></label>
+      <p class="ann-dim ann-f">{{ _('Do not enter passwords: all guests see this text.') }}</p>
+    {{ dialog_foot(_('Save')) }}
+  {% elif dialog == 'delete-server' %}
+    {{ open_dialog('delete-server', _('Delete address?'), url_for('.server_delete', party_id=party.id, server_id=server.id)) }}
+      <p><b>{{ server.name }}</b></p>
+      <p class="ann-f">{{ _('Delete for good?') }}</p>
+    {{ dialog_foot(_('Delete'), 'ann-danger') }}
+  {% endif %}
+
+{% elif tab == 'info' %}
+  <section class="ann-card">
+    <header>
+      <h2>{{ _('Good to know') }}</h2>
+      {% if can_manage %}<span class="ann-sp">{{ dialog_link('info', 'note', icon('plus') ~ _('New note')) }}</span>{% endif %}
+    </header>
+    {% for n in notes %}
+    <div class="ann-li">
+      <div class="ann-main">
+        <span class="ann-title">{{ n.title }}</span>
+        <p>{{ n.body }}</p>
+      </div>
+      {% if can_manage %}
+      <div class="ann-acts">
+        {{ dialog_link('info', 'note', _('Edit'), id=n.id) }}
+        {{ dialog_link('info', 'delete-note', _('Delete'), 'ann-flat ann-del', id=n.id) }}
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="ann-pad ann-dim">{{ _('Nothing has been added yet.') }}</div>
+    {% endfor %}
+  </section>
+
+  {% if dialog == 'note' %}
+    {%- if note %}{% set url = url_for('.note_update', party_id=party.id, note_id=note.id) %}
+    {%- else %}{% set url = url_for('.note_create', party_id=party.id) %}
+    {%- endif %}
+    {{ open_dialog('note', _('Notice') if note else _('New: note'), url) }}
+      <label class="ann-f">{{ _('Item name') }}<input name="title" maxlength="90" required autofocus value="{{ values.get('title', '') }}"></label>
+      <label class="ann-f">{{ _('Text') }}<textarea name="body" rows="4" maxlength="650" required>{{ values.get('body', '') }}</textarea></label>
+    {{ dialog_foot(_('Save')) }}
+  {% elif dialog == 'delete-note' %}
+    {{ open_dialog('delete-note', _('Delete note?'), url_for('.note_delete', party_id=party.id, note_id=note.id)) }}
+      <p><b>{{ note.title }}</b></p>
+      <p class="ann-f">{{ _('Delete for good?') }}</p>
+    {{ dialog_foot(_('Delete'), 'ann-danger') }}
+  {% endif %}
+
+{% elif tab == 'set' %}
+  <section class="ann-card">
+    <header><h2>{{ _('Opening time of the guest page') }}</h2></header>
+    <form class="ann-pad ons-settings" method="post" action="{{ url_for('.settings_update', party_id=party.id) }}">
+      <fieldset class="ons-plain"{% if not can_manage %} disabled{% endif %}>
+        <div class="ann-row">
+          {% for value, label in [('auto', _('Automatic')), ('open', _('Always open')), ('closed', _('Always closed'))] %}
+          <label class="ann-check"><input type="radio" name="mode" value="{{ value }}"{% if window.get('mode') == value %} checked{% endif %}>{{ label }}</label>
+          {% endfor %}
+        </div>
+        <div class="ann-pair ann-f ons-window">
+          <label>{{ _('Opens') }}<input type="datetime-local" name="opens_at" value="{{ window.get('opens_at', '') }}"></label>
+          <label>{{ _('Closes') }}<input type="datetime-local" name="closes_at" value="{{ window.get('closes_at', '') }}"></label>
+        </div>
+        <p class="ann-dim ann-f">{{ _('Guests see the server addresses only during the party: %(start)s to %(end)s.', start=party.starts_at|datetimeformat('short'), end=party.ends_at|datetimeformat('short')) }}</p>
+        {% if can_manage %}<div class="ann-f"><button type="submit" class="ann-prim">{{ _('Save') }}</button></div>{% endif %}
+      </fieldset>
+    </form>
+  </section>
+
+  <section class="ann-card">
+    <header>
+      <h2>{{ _('Names') }}</h2>
+      <nav class="ann-row ann-sp ons-lang" aria-label="{{ _('Language') }}">
+        {% for code, label in [('de', _('German')), ('en', _('English'))] %}
+        <a class="ann-btn{{ ' ann-prim' if lang == code }}" href="{{ url_for('.index', party_id=party.id, tab='set', lang=code) }}"{% if lang == code %} aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </header>
+    <div class="ann-pad">
+      <div class="ons-preview"><div class="ons-preview-nav"><span>{{ _('Tickets') }}</span><span>{{ _('Tournaments') }}</span><i>{{ preview_nav }}</i></div><div class="ons-preview-heading">{{ preview_heading }}</div></div>
+    </div>
+    <form method="post" action="{{ url_for('.names_update', party_id=party.id) }}">
+      <input type="hidden" name="locale" value="{{ lang }}">
+      {# Enter must save, not press the first reset button. #}
+      <button type="submit" class="ons-default" tabindex="-1" aria-hidden="true"></button>
+      <div class="ann-scroll">
+        <table class="ons-names">
+          <thead><tr><th>{{ _('Name of the area') }}</th><th>{{ _('Text for this party') }}</th><th></th></tr></thead>
+          <tbody>
+          {% for n in names %}
+            <tr>
+              <td><b>{{ n.label }}</b></td>
+              <td><input aria-label="{{ n.label }}" name="{{ n.field }}" maxlength="40" value="{{ n.value }}" placeholder="{{ n.fallback }}"{% if not can_manage %} disabled{% endif %}></td>
+              <td class="ons-right">
+                {% if n.is_set and can_manage %}<button type="submit" class="ann-flat" name="reset" value="{{ n.key }}">{{ _('Reset') }}</button>
+                {% elif not n.is_set %}<span class="ann-dim">{{ _('Default') }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="ann-pad">
+        <p class="ann-dim">{{ _('Empty fields use the default. Addresses and links do not change.') }}</p>
+        {% if can_manage %}<div class="ann-f"><button type="submit" class="ann-prim">{{ _('Save') }}</button></div>{% endif %}
+      </div>
+    </form>
+  </section>
+
+{% else %}
+  {{ log_table(rows, pagination, users, area_names, '.index', {'party_id': party.id, 'tab': 'log'}, purge_url) }}
+{% endif %}
+
+</div>
+{% endblock %}

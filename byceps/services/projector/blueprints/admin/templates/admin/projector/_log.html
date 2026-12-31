@@ -1,0 +1,3 @@
+{% from 'common/announcement/_log.html' import log_table %}
+
+{{ log_table(rows, pagination, users, area_names, '.index', {'party_id': party.id, 'tab': 'log'}, purge_url) }}

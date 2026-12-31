@@ -17,6 +17,15 @@ from .common import get_common_blueprints
 log = structlog.get_logger()
 
 
+def _has_module(name: str) -> bool:
+    """Tell if the module exists; its parent packages may be absent."""
+    parts = name.split('.')
+    return all(
+        importlib_util.find_spec('.'.join(parts[:end]))
+        for end in range(1, len(parts) + 1)
+    )
+
+
 def register_admin_blueprints(
     app: Flask,
     *,
@@ -122,5 +131,18 @@ def register_admin_blueprints(
             'Module byceps.services.menu_card.blueprints.admin '
             'is not importable; skipping admin blueprints for menu_card'
         )
+
+    for package_path, url_prefix in (
+        ('services.announcement.blueprints.common', None),
+        ('services.onsite.blueprints.admin', '/onsite'),
+        ('services.projector.blueprints.admin', '/projector'),
+    ):
+        if _has_module(f'byceps.{package_path}.views'):
+            blueprints.append((package_path, url_prefix))
+        else:
+            log.warning(
+                'Module is not importable; skipping admin blueprints',
+                module=f'byceps.{package_path}',
+            )
 
     register_blueprints(app, blueprints)

@@ -46,6 +46,8 @@ STANDALONE_DOCUMENTS = {
     'site/lan_tournament/projector/screen.html',
     'site/menu_card/screen.html',
     'site/pizza_delivery/beamershow.html',
+    'site/projector/message.html',
+    'site/projector/show.html',
     'site/ticketing/view_printable_html.html',
 }
 

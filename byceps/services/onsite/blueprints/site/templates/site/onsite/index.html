@@ -1,0 +1,61 @@
+{% extends 'layout/base.html' %}
+{% set current_page = 'onsite' %}
+{% set page_title = [browser_title] %}
+
+{% block head %}
+  {%- if edit %}
+<link rel="stylesheet" href="{{ url_for('static', filename='style/announcement_admin.css') }}">
+  {%- endif %}
+{% endblock %}
+
+{% block body %}
+<div class="ons"{% if not gate %} data-ons-page data-state-url="{{ url_for('.state', edit=1) if edit else url_for('.state') }}"{% endif %}>
+  <div data-ons-content>
+  {%- if gate %}
+    {%- if orga %}
+      {%- with edit_slot='bar' %}
+        {%- include 'site/onsite/_edit.html' %}
+      {%- endwith %}
+    {%- endif %}
+    <div class="ons-wrap">
+      <section class="ons-hero">
+        <div class="ons-meta"><i class="ons-dot ons-off"></i> {{ party_title }}</div>
+        {%- include 'site/onsite/_heading.html' %}
+      </section>
+      <div class="ons-gate">
+      {%- if gate == 'denied' %}
+        <h2>{{ _('No ticket is assigned to you') }}</h2>
+        <p>{{ _('This page is only for people who have a ticket assigned to them.') }}</p>
+        <p>{{ _('Are you there yourself? Then assign one to yourself under "My Tickets".') }}</p>
+        <a class="ons-cta" href="{{ url_for('ticketing.index_mine') }}">{{ _('My Tickets') }}</a>
+      {%- elif gate == 'early' %}
+        <h2>{{ _('Starting soon') }}</h2>
+        <p>{{ _('You find the timetable and the messages here from %(day)s, %(time)s.', day=opens_day, time=opens_time) }}</p>
+      {%- else %}
+        <h2>{{ _('This page is closed') }}</h2>
+        <p>{{ _('Thanks for being there. See you at the next LAN party!') }}</p>
+      {%- endif %}
+      </div>
+    </div>
+  {%- else %}
+    {%- include 'site/onsite/_content.html' %}
+  {%- endif %}
+  </div>
+  {%- if not gate %}
+  <div class="ons-toast" role="status" data-ons-toast data-copied="{{ _('Copied') }}"></div>
+  {%- endif %}
+  {#- Outside the content: a refresh must not remove an open dialog. #}
+  {%- if edit and dialog %}
+    {%- include 'site/onsite/_edit_dialogs.html' %}
+  {%- endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {%- if not gate %}
+<script src="{{ url_for('static', filename='behavior/onsite.js') }}" defer></script>
+  {%- endif %}
+  {%- if edit %}
+<script src="{{ url_for('static', filename='behavior/announcement_admin.js') }}" defer></script>
+  {%- endif %}
+{% endblock %}

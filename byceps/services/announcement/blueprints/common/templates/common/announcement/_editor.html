@@ -1,0 +1,413 @@
+{#
+  Message list and dialogs, shared by the admin pages and the guest page.
+
+  The including page passes all addresses:
+    dialog_url(name, message_id)     page address that opens a dialog;
+                                     `message_id` is `none` for `new`
+    action_url(operation, message_id) POST target; `none` for `create`
+  Dialogs: new edit update resolve reopen addendum pin withdraw delete
+  Operations: create edit update resolve reopen pin unpin withdraw restore
+              publish delete
+#}
+
+{% macro icon(name) -%}
+  {%- set d = {
+    'pin': 'M14 3l7 7-3 1-5 5v4l-9-9h4l5-5Z M9 15l-6 6',
+    'feed': 'M4 5h16M4 12h16M4 19h10',
+    'site': 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M2 12h20 M12 2q-8 10 0 20 M12 2q8 10 0 20',
+    'screen': 'M3 4h18v12H3Z M8 21h8M12 16v5',
+    'clock': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
+    'warn': 'M12 3 2 21h20Z M12 10v5 M12 18v.2',
+    'close': 'M5 5l14 14M19 5 5 19',
+    'orga': 'M3 9h5l12-5v15L8 14H3Z M6 14l2 7h4l-2-6',
+    'tournaments': 'M6 3h12v6a6 6 0 0 1-12 0Z M6 5H2q0 7 5 6M18 5h4q0 7-5 6M12 15v6m-5 0h10',
+    'tech': 'M3 3h18v7H3Z M3 14h18v7H3Z M7 6.5h.2M7 17.5h.2',
+    'catering': 'M3 3v6q4 5 8 0V3M7 3v18M20 21V3q-6 1-5 11h5',
+    'trash': 'M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15',
+  }[name] -%}
+  <svg class="ann-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ d }}"/></svg>
+{%- endmacro %}
+
+
+{% macro when(value, now) -%}
+  {{- announcement_when(value, now) -}}
+{%- endmacro %}
+
+
+{% macro _post(url, revision, label, classes='') %}
+<form method="post" action="{{ url }}">
+  <input type="hidden" name="expected_revision" value="{{ revision }}">
+  <button type="submit" class="{{ classes }}">{{ label }}</button>
+</form>
+{% endmacro %}
+
+
+{% macro _link(url, label, classes='') -%}
+  <a class="ann-btn {{ classes }}" href="{{ url }}">{{ label }}</a>
+{%- endmacro %}
+
+
+{% macro message_row(row, now, dialog_url, action_url, screen_names, screen_count, feed_name, can_write=true) %}
+{%- set a = row.a %}
+{%- set status = row.status.value %}
+<div class="ann-li{{ ' ann-dimmed' if status in ['resolved', 'expired', 'withdrawn'] }}" id="message-{{ a.id }}">
+  <span class="ann-ic">{{ icon(a.category.value) }}</span>
+  <div class="ann-main">
+    <span class="ann-title">{% if a.title %}{{ a.title }}{% if a.highlight %} · {{ a.highlight }}{% endif %}{% else %}{{ _('(Text deleted)') }}{% endif %}</span>
+    {% if row.pinned %}
+    <span class="ann-tag ann-pinned">{{ icon('pin') }}{{ _('Pinned until %(time)s', time=when(row.pin_ends_at, now)) }}</span>
+    {% elif status != 'active' %}
+    <span class="ann-tag{{ ' ann-ok' if status == 'resolved' }}">
+      {%- if status == 'draft' %}{{ _('Draft') }}
+      {%- elif status == 'scheduled' %}{{ _('Scheduled') }}
+      {%- elif status == 'resolved' %}{{ _('Resolved') }}
+      {%- elif status == 'expired' %}{{ _('Expired') }}
+      {%- else %}{{ _('Withdrawn') }}
+      {%- endif -%}
+    </span>
+    {% endif %}
+    {% if a.priority.value == 'urgent' %}<span class="ann-tag ann-bad">{{ _('Urgent') }}</span>
+    {% elif a.priority.value == 'important' %}<span class="ann-tag ann-warn">{{ _('Important') }}</span>
+    {% endif %}
+    {% if a.sensitive %}<span class="ann-tag ann-bad">{{ _('Personal details') }}</span>{% endif %}
+    <p>
+      {%- if row.newest_update and row.newest_update.text %}<b>
+        {%- set kind = row.newest_update.kind.value %}
+        {%- if kind == 'resolved' %}{{ _('Resolved') }}
+        {%- elif kind == 'reopened' %}{{ _('Reopened') }}
+        {%- elif kind == 'addendum' %}{{ _('Addendum') }}
+        {%- else %}{{ _('Update') }}
+        {%- endif %}:</b> {{ row.newest_update.text }}
+      {%- else %}{{ a.body }}{% endif -%}
+    </p>
+    {% if status not in ['draft', 'withdrawn'] %}
+    {%- set planned_pin = row.pin_ends_at and (row.pinned or status == 'scheduled') %}
+    <div class="ann-dest">
+      {% if a.in_guest_feed and not (a.hide_after_expiry and status == 'expired') %}<span>{{ icon('feed') }}{{ feed_name }}</span>{% endif %}
+      {% if planned_pin %}
+      <span>{{ icon('site') }}{{ _('Strip on the website') }}</span>
+      <span>{{ icon('screen') }}{{ _('All %(count)s screens', count=screen_count) }}</span>
+      {% elif status in ['active', 'scheduled'] and a.all_screens %}
+      <span>{{ icon('screen') }}{{ _('All %(count)s screens', count=screen_count) }}</span>
+      {% elif status in ['active', 'scheduled'] and a.screen_keys %}
+      <span>{{ icon('screen') }}{% for key in a.screen_keys if screen_names.get(key) %}{{ screen_names.get(key) }}{{ ', ' if not loop.last }}{% endfor %}</span>
+      {% endif %}
+      <span>{{ icon('clock') }}
+        {%- if status == 'scheduled' %}{{ _('from %(start)s, until %(end)s', start=when(a.publish_at, now), end=when(a.expires_at, now)) }}
+        {%- elif status == 'active' %}{{ _('valid until %(time)s', time=when(a.expires_at, now)) }}
+        {%- elif status == 'resolved' %}{{ _('resolved at %(time)s', time=when(a.resolved_at, now)) }}
+        {%- else %}{{ _('expired at %(time)s', time=when(a.expires_at, now)) }}
+        {%- endif -%}
+      </span>
+    </div>
+    {% endif %}
+    {% if status == 'active' and row.screen_text_outdated and (row.pinned or a.all_screens or a.screen_keys) %}
+    <div class="ann-note ann-warn">{{ icon('warn') }}<div>{{ _('The screen text is older than the last update. The screens show the update now.') }}{% if can_write %} <a href="{{ dialog_url('edit', a.id) }}">{{ _('Write a new screen text') }}</a>{% endif %}</div></div>
+    {% endif %}
+  </div>
+  {% if can_write and a.title %}
+  <div class="ann-acts">
+    {% if status == 'active' %}
+      {{ _link(dialog_url('update', a.id), _('Update')) }}
+      {{ _link(dialog_url('resolve', a.id), _('Resolve')) }}
+      {% if row.pinned %}{{ _post(action_url('unpin', a.id), a.revision, icon('pin') ~ _('Unpin')) }}
+      {% else %}{{ _link(dialog_url('pin', a.id), icon('pin') ~ _('Pin')) }}
+      {% endif %}
+    {% elif status in ['resolved', 'expired'] %}
+      {{ _link(dialog_url('addendum', a.id), _('Write addendum')) }}
+      {{ _link(dialog_url('reopen', a.id), _('Reopen')) }}
+    {% elif status == 'withdrawn' %}
+      {{ _post(action_url('restore', a.id), a.revision, _('Restore')) }}
+    {% elif status == 'draft' and a.sensitive and a.in_guest_feed %}
+      {# Publishing needs the confirmation in the editor. #}
+      {{ _link(dialog_url('edit', a.id), _('Publish now')) }}
+    {% else %}
+      {{ _post(action_url('publish', a.id), a.revision, _('Publish now')) }}
+    {% endif %}
+    {{ _link(dialog_url('edit', a.id), _('Edit'), 'ann-flat') }}
+    {% if status in ['active', 'resolved', 'expired'] %}
+      {{ _link(dialog_url('withdraw', a.id), _('Withdraw'), 'ann-flat') }}
+    {% else %}
+      {{ _link(dialog_url('delete', a.id), _('Delete'), 'ann-flat ann-del') }}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro message_list(groups, now, dialog_url, action_url, screen_names, screen_count, feed_name, can_write=true) %}
+{% for key, rows in groups if rows or key == 'current' %}
+<section class="ann-card">
+  <header>
+    <h2>{% if key == 'current' %}{{ _('Current') }}{% elif key == 'upcoming' %}{{ _('Scheduled and drafts') }}{% else %}{{ _('Past') }}{% endif %}</h2>
+    <span class="ann-tag">{{ rows|length }}</span>
+  </header>
+  {% for row in rows %}
+    {{ message_row(row, now, dialog_url, action_url, screen_names, screen_count, feed_name, can_write) }}
+  {% else %}
+    <div class="ann-pad ann-dim">{{ _('No message is running right now.') }}{% if can_write %} {{ _link(dialog_url('new', none), _('New message'), 'ann-flat') }}{% endif %}</div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endmacro %}
+
+
+{% macro _open(name, heading, url, close_url, dialog_class, small) %}
+<dialog class="ann ann-dialog{{ ' ann-small' if small }} {{ dialog_class }}" id="ann-{{ name }}" open aria-labelledby="ann-{{ name }}-title">
+  <form method="post" action="{{ url }}" data-ann-form>
+    <div class="ann-dh">
+      <h2 id="ann-{{ name }}-title">{{ heading }}</h2>
+      <a class="ann-btn ann-flat" href="{{ close_url }}" data-ann-close aria-label="{{ _('Close') }}">{{ icon('close') }}</a>
+    </div>
+    <div class="ann-db">
+{% endmacro %}
+
+
+{% macro _foot(close_url, error) %}
+    </div>
+    <div class="ann-df">
+      <span class="ann-err" role="alert">{% if error %}{{ _(error) }}{% endif %}</span>
+      <a class="ann-btn" href="{{ close_url }}" data-ann-close>{{ _('Cancel') }}</a>
+{% endmacro %}
+
+
+{% macro _time_data() -%}
+  {%- set data = announcement_time_data() %} data-weekdays="{{ data.weekdays }}" data-window="{{ data.window }}"
+{%- endmacro %}
+
+
+{% macro _review(review, now, screen_count) %}
+<div class="ann-review">
+  <h3>{{ _('The message appears here') }}</h3>
+  <ul>
+    <li data-ann-row="feed"{% if not review.in_feed %} class="ann-no"{% endif %}>{{ icon('feed') }}<div><b>{{ _('Guest page') }}</b>
+      <span data-ann-text data-pinned="{{ _('At the top, with the full text') }}" data-on="{{ _('In the messages') }}" data-off="{{ _('No') }}">
+        {%- if review.pinned %}{{ _('At the top, with the full text') }}{% elif review.in_feed %}{{ _('In the messages') }}{% else %}{{ _('No') }}{% endif -%}
+      </span></div></li>
+    <li data-ann-row="site"{% if not review.pinned %} class="ann-no"{% endif %}>{{ icon('site') }}<div><b>{{ _('Strip on the website') }}</b>
+      <span data-ann-text data-on="{{ _('For checked-in guests') }}" data-off="{{ _('No, only pinned messages') }}">
+        {%- if review.pinned %}{{ _('For checked-in guests') }}{% else %}{{ _('No, only pinned messages') }}{% endif -%}
+      </span></div></li>
+    {%- set selected = ngettext('%(num)s screen', '%(num)s screens', review.selected_screens) if review.selected_screens else _('No') %}
+    {%- set all = _('All %(count)s screens', count=screen_count) %}
+    {%- set none_label = _('Screens') %}
+    {%- set also = _('Also ones that you create later') %}
+    {%- set chosen = all if review.all_screens else selected if review.selected_screens else none_label %}
+    <li data-ann-row="screen"{% if not review.screens %} class="ann-no"{% endif %}>{{ icon('screen') }}<div>
+      <b data-ann-text data-pinned="{{ all }}" data-on="{{ chosen }}" data-off="{{ none_label }}" data-count="{{ review.selected_screens }}">{{ all if review.pinned else chosen }}</b>
+      <span data-ann-sub data-pinned="{{ also }}" data-on="{{ also if review.all_screens and not review.pinned }}" data-off="{{ _('No') }}">
+        {%- if review.all_screens %}{{ also }}{% elif not review.screens %}{{ _('No') }}{% endif -%}
+      </span></div></li>
+    {%- set time = when(review.ends_at, now) if review.ends_at else '–' %}
+    {%- set after = {
+      'gone': _('Afterwards no longer visible'),
+      'guest': _('Afterwards only on the guest page'),
+      'screens': _('Afterwards no longer on the screens'),
+      'hidden': _('Afterwards hidden'),
+      'expired': _('Afterwards shown as expired'),
+    } %}
+    {%- if review.pinned %}{% set outcome = 'gone' if review.hidden_after and review.until_expiry else 'guest' %}
+    {%- else %}{% set outcome = 'screens' if not review.in_feed else 'hidden' if review.hidden_after else 'expired' %}
+    {%- endif %}
+    <li data-ann-row="end">{{ icon('clock') }}<div>
+      <b data-ann-text data-pinned="{{ _('Pinned until %(time)s', time='{time}') }}" data-on="{{ _('Valid until %(time)s', time='{time}') }}">
+        {%- if review.pinned %}{{ _('Pinned until %(time)s', time=time) }}{% else %}{{ _('Valid until %(time)s', time=time) }}{% endif -%}
+      </b>
+      <span data-ann-sub data-gone="{{ after.gone }}" data-guest="{{ after.guest }}" data-screens="{{ after.screens }}" data-hidden="{{ after.hidden }}" data-expired="{{ after.expired }}" data-hide="{{ '1' if review.hidden_after }}">{{ after[outcome] }}</span></div></li>
+  </ul>
+  <div class="ann-screen" data-ann-preview{% if not review.screens %} hidden{% endif %}>
+    <div class="ann-pic" aria-hidden="true"></div>
+    <div class="ann-band ann-tone-{{ review.tone }}">
+      <b>{{ icon('orga') }}<span data-ann-band="label">{{ review.label }}</span></b>
+      {% if review.highlight %}<strong>{{ review.highlight }}</strong>{% endif %}
+      <span data-ann-band="text">{{ review.text }}</span>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+
+{% macro _confirm_sensitive(values, shown) %}
+<div class="ann-note ann-warn" data-ann-show="sensitive"{% if not shown %} hidden{% endif %}>{{ icon('warn') }}
+  <label class="ann-check"><input type="checkbox" name="confirm_sensitive"{% if values.get('confirm_sensitive') %} checked{% endif %}><span>{{ _('The personal details may be on the guest page.') }}</span></label>
+</div>
+{% endmacro %}
+
+
+{% macro _durations(values, row, now, focus=false) %}
+<select name="duration"{% if focus %} autofocus{% endif %}>
+  {%- set selected = values.get('duration', '30') %}
+  {% if row and row.times_editable and row.pin_ends_at and row.pin_ends_at > now %}
+  <option value="keep" data-until="{{ row.pin_ends_at|to_local_input }}"{% if selected == 'keep' %} selected{% endif %}>{{ _('As before, until %(time)s', time=when(row.pin_ends_at, now)) }}</option>
+  {% endif %}
+  {% for value, label in [('15', _('15 minutes')), ('30', _('30 minutes')), ('60', _('1 hour')), ('120', _('2 hours')), ('validity', _('Until the end of the validity'))] %}
+  <option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ label }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}
+
+
+{% macro editor_dialog(row, values, error, review, now, local_now, url, close_url, screen_count, dialog_class='') %}
+{%- set a = row.a if row else none %}
+{%- set fresh = not row or row.fresh %}
+{%- set editable = not row or row.times_editable %}
+{%- set projector = a and a.origin.value == 'projector' %}
+{%- set pinned = editable and values.get('pin') %}
+{%- set feed = pinned or not a or a.in_guest_feed %}
+{{ _open('edit' if row else 'new', _('Edit message') if row else _('New message'), url, close_url, dialog_class, false) }}
+      <input type="hidden" name="expected_revision" value="{{ a.revision if a else 0 }}">
+      <div class="ann-two" data-ann-editor data-now="{{ local_now }}" data-fresh="{{ '1' if fresh else '' }}" data-feed="{{ '1' if not a or a.in_guest_feed else '' }}" data-all="{{ screen_count }}" data-fallback="{{ review.fallback }}" data-origin="{{ a.origin.value if a else 'onsite' }}" {{- _time_data() }}>
+        <div>
+          <label class="ann-f">{{ _('Headline') }}<input name="title" maxlength="{{ 32 if projector else 90 }}" required autofocus value="{{ values.get('title', '') }}"></label>
+          <label class="ann-f">{{ _('Text') }}<textarea name="body" rows="4" maxlength="650"{% if not projector %} required{% endif %}>{{ values.get('body', '') }}</textarea></label>
+          {% if not projector %}
+          <label class="ann-f">{{ _('Short text for screens') }} <span class="ann-dim" data-ann-counter data-label="{{ _('%(length)s of 120', length='{length}') }}"></span><input name="screen_text" maxlength="120" value="{{ values.get('screen_text', '') }}" placeholder="{{ _('Empty: the headline is shown') }}"></label>
+          {% endif %}
+          <div class="ann-pair ann-f">
+            <label>{{ _('Category') }}<select name="category">
+              {% for value, label in [('orga', _('Orga')), ('tournaments', _('Tournaments')), ('tech', _('Technology')), ('catering', _('Catering'))] %}
+              <option value="{{ value }}"{% if values.get('category') == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select></label>
+            <label>{{ _('Priority') }}<select name="priority">
+              {% for value, label in [('normal', _('Normal')), ('important', _('Important')), ('urgent', _('Urgent'))] %}
+              <option value="{{ value }}"{% if values.get('priority') == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select></label>
+          </div>
+          <label class="ann-check ann-f"><input type="checkbox" name="sensitive"{% if values.get('sensitive') %} checked{% endif %}><span>{{ _('Contains personal details, for example a number plate') }}</span></label>
+
+          <fieldset>
+            <legend>{{ _('Where?') }}</legend>
+            {% if editable %}
+            <label class="ann-check"><input type="checkbox" name="pin"{% if pinned %} checked{% endif %}><span><b>{{ _('Pin') }}</b>{{ _('Also on all screens and in the strip on the website') }}</span></label>
+            <label class="ann-f" data-ann-show="pin"{% if not pinned %} hidden{% endif %}>{{ _('Pin for') }}{{ _durations(values, row, now) }}</label>
+            {% endif %}
+            {{ _confirm_sensitive(values, values.get('sensitive') and feed) }}
+          </fieldset>
+
+          {% if editable %}
+          <fieldset>
+            <legend>{{ _('When?') }}</legend>
+            <div class="ann-pair">
+              {% if fresh %}
+              <label>{{ _('Publish') }}<select name="publish">
+                <option value="now"{% if values.get('publish') != 'plan' %} selected{% endif %}>{{ _('Immediately') }}</option>
+                <option value="plan"{% if values.get('publish') == 'plan' %} selected{% endif %}>{{ _('At a certain time') }}</option>
+              </select></label>
+              <label data-ann-show="plan"{% if values.get('publish') != 'plan' %} hidden{% endif %}>{{ _('Point in time') }}<input type="datetime-local" name="publish_at" value="{{ values.get('publish_at', '') }}"></label>
+              {% else %}
+              <p class="ann-dim">{{ _('Published: %(time)s', time=when(a.publish_at, now)) }}</p><span></span>
+              {% endif %}
+              <label>{{ _('Valid until') }}<input type="datetime-local" name="expires_at" required value="{{ values.get('expires_at', '') }}"></label>
+              <label data-ann-show="feed"{% if not feed %} hidden{% endif %}>{{ _('Afterwards') }}<select name="after_expiry">
+                <option value="keep"{% if values.get('after_expiry') != 'hide' %} selected{% endif %}>{{ _('Keep on the guest page') }}</option>
+                <option value="hide"{% if values.get('after_expiry') == 'hide' %} selected{% endif %}>{{ _('Hide from guests') }}</option>
+              </select></label>
+            </div>
+          </fieldset>
+          {% endif %}
+        </div>
+        {{ _review(review, now, screen_count) }}
+      </div>
+{{ _foot(close_url, error) }}
+      {% if fresh %}
+      <button type="submit" name="action" value="draft">{{ _('Save as draft') }}</button>
+      <button type="submit" name="action" value="publish" class="ann-prim" data-ann-submit data-now="{{ _('Publish') }}" data-plan="{{ _('Schedule it') }}">{{ _('Schedule it') if values.get('publish') == 'plan' else _('Publish') }}</button>
+      {% else %}
+      <button type="submit" name="action" value="save" class="ann-prim">{{ _('Save') }}</button>
+      {% endif %}
+    </div>
+  </form>
+</dialog>
+{% endmacro %}
+
+
+{% macro update_dialog(name, row, values, error, url, close_url, dialog_class='') %}
+{%- set a = row.a %}
+{%- set past = row.status.value in ['resolved', 'expired'] %}
+{%- if name == 'resolve' %}{% set heading = _('Resolve message') %}
+{%- elif name == 'reopen' %}{% set heading = _('Reopen message') %}
+{%- elif past %}{% set heading = _('Write addendum') %}
+{%- else %}{% set heading = _('Write update') %}
+{%- endif %}
+{{ _open(name, heading, url, close_url, dialog_class, true) }}
+      <input type="hidden" name="expected_revision" value="{{ a.revision }}">
+      <p><b>{{ a.title }}</b></p>
+      <p class="ann-dim">{{ row.newest_update.text if row.newest_update else a.body }}</p>
+      <label class="ann-f">{{ _('Conclusion') if name == 'resolve' else _('Latest state') }}<textarea name="text" rows="4" maxlength="600" required autofocus>{{ values.get('text', '') }}</textarea></label>
+      {% if name == 'update' and not past and (row.pinned or a.all_screens or a.screen_keys) and a.origin.value == 'onsite' %}
+      <label class="ann-f">{{ _('New text for screens') }}<input name="screen_text" maxlength="120" value="{{ values.get('screen_text', '') }}" placeholder="{{ _('Empty: the update is shown') }}"></label>
+      {% endif %}
+      {% if name == 'reopen' %}
+      <label class="ann-f">{{ _('Valid until') }}<input type="datetime-local" name="expires_at" required value="{{ values.get('expires_at', '') }}"></label>
+      {% endif %}
+      <p class="ann-dim ann-f">
+        {%- if name == 'resolve' %}{{ _('Disappears from website and screens at once. The message stays on the guest page as resolved.') }}
+        {%- elif name == 'reopen' %}{{ _('The message is not pinned afterwards.') }}
+        {%- elif past %}{{ _('The status stays as it is.') }}
+        {%- else %}{{ _('The previous version stays available. The message is unread again for everyone.') }}
+        {%- endif -%}
+      </p>
+{{ _foot(close_url, error) }}
+      <button type="submit" class="ann-prim">{{ _('Publish') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endmacro %}
+
+
+{% macro pin_dialog(row, values, error, review, now, local_now, url, close_url, screen_count, dialog_class='') %}
+{%- set a = row.a %}
+{{ _open('pin', _('Pin'), url, close_url, dialog_class, true) }}
+      <input type="hidden" name="expected_revision" value="{{ a.revision }}">
+      <div data-ann-editor data-pin="always" data-now="{{ local_now }}" data-expires="{{ a.expires_at|to_local_input }}" data-all="{{ screen_count }}" data-origin="{{ a.origin.value }}" {{- _time_data() }}>
+        <p><b>{{ a.title }}</b></p>
+        <label class="ann-f">{{ _('How long?') }}{{ _durations(values, row, now, true) }}</label>
+        {% if a.sensitive and not a.in_guest_feed %}{{ _confirm_sensitive(values, true) }}{% endif %}
+        <div class="ann-f">{{ _review(review, now, screen_count) }}</div>
+      </div>
+{{ _foot(close_url, error) }}
+      <button type="submit" class="ann-prim">{{ _('Pin') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endmacro %}
+
+
+{% macro confirm_dialog(name, row, error, url, close_url, dialog_class='') %}
+{{ _open(name, _('Delete message?') if name == 'delete' else _('Withdraw message?'), url, close_url, dialog_class, true) }}
+      <input type="hidden" name="expected_revision" value="{{ row.a.revision }}">
+      <p><b>{{ row.a.title }}</b></p>
+      <p class="ann-f">
+        {%- if name == 'delete' %}{{ _('Delete the message for good? The log entry stays.') }}
+        {%- else %}{{ _('Hide the message from guests? It also disappears from website and screens.') }}
+        {%- endif -%}
+      </p>
+{{ _foot(close_url, error) }}
+      <button type="submit" class="ann-danger">{{ _('Delete') if name == 'delete' else _('Withdraw') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endmacro %}
+
+
+{#
+  The dialog `name` for `row` (`none` for `new`). `values` are those of the
+  `build_*_form` helpers or, after a refused POST, the request's form.
+  `review` (`build_review`) is needed for `new`, `edit` and `pin`.
+#}
+{% macro message_dialog(name, row, values, error, review, now, local_now, action_url, close_url, screen_count, dialog_class='') %}
+{%- if name == 'new' %}
+  {{ editor_dialog(none, values, error, review, now, local_now, action_url('create', none), close_url, screen_count, dialog_class) }}
+{%- elif name == 'edit' %}
+  {{ editor_dialog(row, values, error, review, now, local_now, action_url('edit', row.a.id), close_url, screen_count, dialog_class) }}
+{%- elif name in ['update', 'addendum', 'resolve', 'reopen'] %}
+  {{ update_dialog(name, row, values, error, action_url('update' if name == 'addendum' else name, row.a.id), close_url, dialog_class) }}
+{%- elif name == 'pin' %}
+  {{ pin_dialog(row, values, error, review, now, local_now, action_url('pin', row.a.id), close_url, screen_count, dialog_class) }}
+{%- elif name in ['withdraw', 'delete'] %}
+  {{ confirm_dialog(name, row, error, action_url(name, row.a.id), close_url, dialog_class) }}
+{%- endif %}
+{% endmacro %}

@@ -1,0 +1,21 @@
+/* Messages on screens: the fonts of gv-fonts.css. */
+
+:root {
+  --pb-font: 'Reddit Sans', Arial, sans-serif;
+  --pb-font-display: Anton, Impact, sans-serif;
+}
+
+/* The brand mark on fullscreen messages. */
+.gv-pb-brand { display: flex; align-items: center; gap: 1.15cqw; }
+.gv-pb-brand img { flex: none; width: 5cqw; height: 5cqw; }
+.gv-pb-brand u { color: #ff9815; text-decoration: none; }
+.gv-pb-brand mark {
+  background: none;
+  color: transparent;
+  -webkit-text-stroke: .08cqw #faf8f1;
+}
+
+@container (orientation: portrait) {
+  .gv-pb-brand { gap: 2cqw; }
+  .gv-pb-brand img { width: 10cqw; height: 10cqw; }
+}
