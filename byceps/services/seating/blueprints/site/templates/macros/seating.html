@@ -13,7 +13,7 @@
 
 
 {% macro render_seat_with_tooltip(seat) -%}
-    <div id="seat-{{ seat.id }}" class="seat-with-tooltip" style="left: {{ seat.coord_x }}px; top: {{ seat.coord_y }}px;" data-seat-id="{{ seat.id }}" data-label="{{ seat.label }}"
+    <div id="seat-{{ seat.id }}" class="seat-with-tooltip" style="left: {{ seat.coord_x }}px; top: {{ seat.coord_y }}px;" data-seat-id="{{ seat.id }}" data-label="{{ seat.label }}" data-blocked="{{ seat.blocked|lower }}"
       {%- if seat.occupied %}
       {{- ' ' }}data-ticket-id="{{ seat.occupied_by_ticket_id }}"
         {%- if seat.occupied_by_user %}

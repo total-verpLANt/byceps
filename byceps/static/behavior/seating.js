@@ -232,10 +232,10 @@ function mark_seat_for_selected_managed_ticket() {
 
 
 function mark_seats_as_occupiable() {
-  document.querySelectorAll('.seat')
+  document.querySelectorAll('.seat-with-tooltip .seat')
     .forEach(seat => {
-      const ticket_id = seat.parentNode.dataset.ticketId;
-      if (ticket_id === undefined) {
+      const {ticketId, blocked} = seat.parentNode.dataset;
+      if (ticketId === undefined && blocked !== 'true') {
         seat.classList.add('seat--occupiable');
       }
     }
