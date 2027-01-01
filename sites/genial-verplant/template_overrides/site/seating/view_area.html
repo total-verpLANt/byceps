@@ -32,7 +32,13 @@
     <div class="gv-hall-grid">
 
       <div class="gv-hall-info">
-{{ meter(seat_utilization.occupied, seat_utilization.total, 'Plätze belegt', rest=('Kein Platz frei', '%d Platz frei', '%d Plätze frei'), show_percent=True) }}
+        {%- set available_seats = seats|rejectattr('blocked')|list %}
+        {%- set blocked_count = seats|length - available_seats|length %}
+{{ meter(available_seats|selectattr('occupied')|list|length, available_seats|length, 'Plätze belegt', rest=('Kein Platz frei', '%d Platz frei', '%d Plätze frei'), show_percent=True) }}
+
+        {%- if blocked_count %}
+        <p>{{ blocked_count }} {{ 'Platz' if blocked_count == 1 else 'Plätze' }} gesperrt</p>
+        {%- endif %}
 
         {%- if g.user.authenticated and seat_management_enabled %}
         <p class="gv-hall-manage">

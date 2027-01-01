@@ -10,6 +10,13 @@
   const MAX = 2.5;
   const STEP = 1.25;
   const seats = Array.from(area.querySelectorAll('.seat-with-tooltip'));
+  for (const seat of seats) {
+    if (seat.dataset.blocked === 'true') {
+      seat.setAttribute('role', 'img');
+      seat.setAttribute('aria-label', 'Platz ' + seat.dataset.label + ' · gesperrt');
+    }
+  }
+
   const controls = document.querySelector('.gv-zoom');
   const level = controls.querySelector('.gv-zoom-level');
   const areaWidth = parseFloat(area.style.width) || area.offsetWidth;
@@ -127,6 +134,9 @@
     if (!tooltip) {
       return;
     }
+    if (seat.dataset.blocked === 'true') {
+      tooltip.querySelector('.seat-label').append(' · Gesperrt');
+    }
     const tip = tooltip.getBoundingClientRect();
     const box = pane.getBoundingClientRect();
     seat.classList.toggle('gv-below', tip.top < box.top + pane.clientTop);
@@ -186,7 +196,8 @@
     seat.classList.add('gv-found');
     reveal(seat);
     const taken = seat.querySelector('.seat').classList.contains('seat--occupied');
-    const parts = ['Platz ' + seat.dataset.label, taken ? 'belegt' : 'frei'];
+    const status = seat.dataset.blocked === 'true' ? 'gesperrt' : taken ? 'belegt' : 'frei';
+    const parts = ['Platz ' + seat.dataset.label, status];
     if (seat.dataset.occupierName !== undefined) {
       parts.push(seat.dataset.occupierName);
     }
