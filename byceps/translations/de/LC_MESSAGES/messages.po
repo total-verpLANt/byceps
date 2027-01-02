@@ -8293,15 +8293,18 @@ msgid "Somebody has already been checked in with this ticket."
 msgstr "Es ist bereits jemand mit diesem Ticket eingecheckt worden."
 
 #: byceps/services/ticketing/blueprints/site/templates/site/ticketing/appoint_seat_manager_form.html:5
-msgid "Appoint seat manager for ticket %(ticket_code)"
+#, python-format
+msgid "Appoint seat manager for ticket %(ticket_code)s"
 msgstr "Sitzplatz-Verwalter/in für Ticket %(ticket_code)s festlegen"
 
 #: byceps/services/ticketing/blueprints/site/templates/site/ticketing/appoint_user_form.html:5
-msgid "Assign user of ticket %(ticket_code)"
+#, python-format
+msgid "Assign user of ticket %(ticket_code)s"
 msgstr "Nutzer/in von Ticket %(ticket_code)s festlegen"
 
 #: byceps/services/ticketing/blueprints/site/templates/site/ticketing/appoint_user_manager_form.html:5
-msgid "Appoint user manager for ticket %(ticket_code)"
+#, python-format
+msgid "Appoint user manager for ticket %(ticket_code)s"
 msgstr "Nutzer-Verwalter/in für Ticket %(ticket_code)s festlegen"
 
 #: byceps/services/ticketing/blueprints/site/templates/site/ticketing/index_mine.html:16
